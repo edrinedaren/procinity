@@ -113,7 +113,7 @@
     return false;
   };
   function splash() {
-    ensureGate().innerHTML = '<div class="px-w" style="padding-top:34vh"><div class="px-logo">Procinity</div></div>';
+    ensureGate().innerHTML = '<div style="height:100%;display:flex;align-items:center;justify-content:center"><img src="/icons/icon-512.png" alt="Procinity" style="width:108px;height:108px;border-radius:24px;display:block;object-fit:cover"></div>';
   }
   function busy(btn, on, label) {
     btn.disabled = on;
