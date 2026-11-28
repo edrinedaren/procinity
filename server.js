@@ -8,7 +8,9 @@ import worker from './src/index.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+const PORT = process.env.APP_PORT
+  ? parseInt(process.env.APP_PORT, 10)
+  : (process.env.PORT && process.env.PORT !== '8080' ? parseInt(process.env.PORT, 10) : 3000);
 const HOST = process.env.HOST || '0.0.0.0';
 
 // Load local .env if present
@@ -72,7 +74,9 @@ if (db) {
         try {
           db.exec(fs.readFileSync(path.join(migrationsDir, f), 'utf-8'));
         } catch (err) {
-          console.warn(`[AI Studio] Migration ${f} warning:`, err.message);
+          if (!err.message.includes('duplicate column') && !err.message.includes('already exists')) {
+            console.warn(`[AI Studio] Migration ${f} warning:`, err.message);
+          }
         }
       }
     }
