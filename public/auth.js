@@ -100,7 +100,7 @@
     (document.body || document.documentElement).appendChild(gate);
     return gate;
   }
-  function hideGate() { if (gate) { gate.remove(); gate = null; } }
+  function hideGate() { if (gate) { gate.removeAttribute("data-px-interactive"); gate.remove(); gate = null; } }
   PX.clearPending = function () { pendingFn = null; pendingMsg = ""; };
   PX.requireAuth = function (msg, fn, which) {
     if (PX.u) {
@@ -136,6 +136,7 @@
       pendingMsg = msg || "";
     }
     var g = ensureGate();
+    g.setAttribute("data-px-interactive", "1");
     var up = mode === "up";
     var rec = recent();
     var guestLabel = pendingFn ? "Continue browsing" : "Browse as guest";
@@ -207,15 +208,18 @@
       });
     };
     var pk = $("pxPk"); if (pk) pk.onclick = passkeySignIn;
-    var gs = $("pxGuest");
-    if (gs) gs.onclick = function () {
+    function dismissGuest() {
       PX.clearPending();
       ls.set("px_guest", 1);
       PX.guest = true;
       hideGate();
       if (window.render) { try { render(); } catch (e) { console.error(e); } }
-    };
+    }
+    g._navClose = dismissGuest;
+    var gs = $("pxGuest");
+    if (gs) gs.onclick = dismissGuest;
     mountGoogle();
+    if (window._nav && typeof window._nav.sync === "function") window._nav.sync();
     var first = $(up ? "pxN" : "pxE"); if (first && !("ontouchstart" in window)) first.focus();
   }
   PX.showGate = showGate;
@@ -387,6 +391,7 @@
     document.addEventListener("keydown", esc);
     o.addEventListener("mousedown", function (e) { if (e.target === o) close(); });
     o.close = close;
+    o._navClose = close;
     return o;
   }
   function field(id, label, type, val, extra) {
