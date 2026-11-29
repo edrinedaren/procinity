@@ -1087,14 +1087,18 @@ export async function getPublicJobs(env, { region = "all", q = "", limit = 100 }
     binds.push(pat, pat, pat, pat, pat);
   }
 
-  const safeLimit = Math.max(1, Math.min(200, Number(limit) || 100));
+  const safeLimit = Math.max(1, Math.min(300, Number(limit) || 250));
+  const orderBy =
+    region === "latest"
+      ? " ORDER BY published_ts DESC, CASE source_type WHEN 'employer_career_page' THEN 3 WHEN 'recruitment_platform' THEN 2 ELSE 1 END DESC, region_priority DESC, last_seen_at DESC LIMIT ?"
+      : " ORDER BY region_priority DESC, CASE source_type WHEN 'employer_career_page' THEN 3 WHEN 'recruitment_platform' THEN 2 ELSE 1 END DESC, published_ts DESC, last_seen_at DESC LIMIT ?";
   const sql =
     "SELECT id,source_id,source_name,source_type,title,company,description,location,region_priority," +
     "employment_type,experience,application_deadline,published_at,published_ts,apply_url,source_url," +
     "is_verified,verified_at,last_seen_at " +
     "FROM external_jobs WHERE " +
     where.join(" AND ") +
-    " ORDER BY region_priority DESC, CASE source_type WHEN 'employer_career_page' THEN 3 WHEN 'recruitment_platform' THEN 2 ELSE 1 END DESC, published_ts DESC, last_seen_at DESC LIMIT ?";
+    orderBy;
 
   binds.push(safeLimit);
 
@@ -1131,6 +1135,7 @@ export async function getPublicJobs(env, { region = "all", q = "", limit = 100 }
       experience: r.experience || "",
       application_deadline: r.application_deadline || "",
       published_at: r.published_at || "",
+      published_ts: Number(r.published_ts || 0),
       apply_url: safeApplyUrl,
       source_url: safeSourceUrl,
       is_verified: !!r.is_verified,

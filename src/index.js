@@ -997,9 +997,9 @@ async function handle(request, env, url) {
   // --- public real external job listings (no session needed) ---
   if (path === "jobs" && method === "GET") {
     const regionRaw = String(url.searchParams.get("region") || "all").trim().toLowerCase();
-    const region = ["all", "uganda", "east_africa", "remote"].includes(regionRaw) ? regionRaw : "all";
+    const region = ["all", "latest", "uganda", "east_africa", "remote"].includes(regionRaw) ? regionRaw : "all";
     const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
-    const limitParam = Number(url.searchParams.get("limit") || 120);
+    const limitParam = Number(url.searchParams.get("limit") || 250);
     const allowAutoRefresh = url.searchParams.get("refresh") !== "0";
 
     let data = await getPublicJobs(env, { region, q, limit: limitParam });
@@ -1019,10 +1019,10 @@ async function handle(request, env, url) {
   if (path === "jobs/refresh" && method === "POST") {
     await limit(env, "jobs_refresh:" + ip, 10, 600);
     const regionRaw = String(url.searchParams.get("region") || "all").trim().toLowerCase();
-    const region = ["all", "uganda", "east_africa", "remote"].includes(regionRaw) ? regionRaw : "all";
+    const region = ["all", "latest", "uganda", "east_africa", "remote"].includes(regionRaw) ? regionRaw : "all";
     const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
     const result = await syncJobs(env, { force: true, verify: true });
-    const data = await getPublicJobs(env, { region, q, limit: 120 });
+    const data = await getPublicJobs(env, { region, q, limit: 250 });
     return json({
       jobs: data.jobs,
       sources: data.sources,
