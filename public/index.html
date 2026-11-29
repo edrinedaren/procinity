@@ -498,13 +498,150 @@ document.body.appendChild(o);draw()}
 var VIDS=[{t:"How we make fresh pasta",by:"Mama Rosa’s Kitchen",e:"🍝",v:"12K",d:"0:45",k:"Business"},{t:"Bookkeeping basics in 60 seconds",by:"Jake Miller",e:"📊",v:"48K",d:"1:00",k:"Career"},{t:"Dry-aging beef explained",by:"Prime Cut Butchers",e:"🥩",v:"9K",d:"2:10",k:"Business"},{t:"A day in the life of a secretary",by:"Tom Anderson",e:"📋",v:"21K",d:"3:20",k:"Career"},{t:"Unboxing: used espresso machine",by:"Mama Rosa’s Kitchen",e:"☕",v:"4K",d:"1:30",k:"Shopping"},{t:"Sourdough from scratch",by:"Golden Crust Bakery",e:"🥐",v:"31K",d:"2:45",k:"Business"}];
 function videosView(){return VIDS.filter(function(x){return(!S.vk||x.k===S.vk)&&match(x.t+x.by+x.k)}).map(function(x,i){return '<div class="card" onclick="toast(\'Video player goes here\')" style="cursor:pointer"><div class="cover" style="height:190px;font-size:64px;justify-content:center;align-items:center;position:relative;background:'+COLORS[i%6]+'">'+x.e+'<span style="position:absolute;font-size:34px;bottom:10px;left:12px;background:#0008;color:#fff;border-radius:99px;width:44px;height:44px;display:grid;place-items:center">▶</span><span class="tag" style="position:absolute;right:10px;bottom:10px;background:#0008;color:#fff">'+x.d+'</span></div><div class="pad"><div class="name">'+esc(x.t)+'</div><div class="row"><span class="mu">'+esc(x.by)+' · '+x.v+' views</span><span class="tag">'+x.k+'</span></div></div></div>'}).join("")||'<p class="mu">No videos found.</p>'}
 var _wk={loaded:false,loading:false,refreshing:false,err:"",jobs:[],sources:[],lastSync:0,region:"all",q:""};
-var SREQ=[{e:"🎂",t:"Custom cake for 50 guests",b:"Sweet Crumbs Bakery",loc:"Kampala",ty:"One-off",pay:"$80–120"},{e:"🚚",t:"Weekly produce delivery",b:"Green Basket Grocer",loc:"Entebbe",ty:"Recurring",pay:"$150/wk"},{e:"🔧",t:"Fix commercial oven",b:"Mama Rosa's Kitchen",loc:"Kampala",ty:"Urgent",pay:"$60–90"},{e:"📸",t:"Menu photography",b:"Golden Crust Bakery",loc:"Kampala",ty:"One-off",pay:"$100"},{e:"🎨",t:"Shop sign design",b:"Prime Cut Butchers",loc:"Jinja",ty:"One-off",pay:"$50–75"}];
-window.sendOffer=function(i){authRun("Sign in to send an offer.",function(){S.offered=S.offered||{};if(!S.offered[i]){S.offered[i]=1;toast("Offer sent")}render()})};
+var _fr={loaded:false,loading:false,refreshing:false,err:"",jobs:[],sources:[],lastSync:0,region:"all",q:""};
 function workTabs(){return '<div style="display:flex;justify-content:space-between;gap:24px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;min-width:0;max-width:100%;box-shadow:inset 0 -1px 0 #2b2b2e">'+["Job listings","Freelance","Requests"].map(function(t,n){var on=(S.wt||0)===n;return '<button onclick="S.wt='+n+';render()" style="flex:0 0 auto;white-space:nowrap;padding:8px 0 10px;border:0;border-bottom:2px solid '+(on?'var(--act)':'transparent')+';margin-bottom:0;background:none;font:inherit;font-size:16px;font-weight:600;color:'+(on?'var(--act)':'var(--mu)')+';cursor:pointer">'+t+'</button>'}).join("")+'</div>'}
-function svcList(){return SREQ.map(function(j,i){var d=S.offered&&S.offered[i];return '<div class="card pad"><div class="row" style="justify-content:flex-start;gap:12px"><div class="av" style="background:'+COLORS[i%6]+'">'+j.e+'</div><div><div class="name">'+esc(j.t)+'</div><div class="mu">'+esc(j.b)+' · '+j.loc+'</div></div></div><div class="row" style="margin-top:10px"><span><span class="tag">'+j.ty+'</span> <b class="price">'+esc(fmtTextPrice(j.pay))+'</b></span><button class="'+(d?'sec':'pri')+'" onclick="sendOffer('+i+')">'+(d?'Offered':'Offer')+'</button></div></div>'}).join("")}
-var DREQ=[{e:"📱",t:"Booking app for a salon",b:"Glow Studio",loc:"Queens",ty:"Fixed price",pay:"$1,800",d:"Needs a simple appointment booking app with reminders."},{e:"🛒",t:"Online ordering page",b:"Mama Rosa’s Kitchen",loc:"Brooklyn",ty:"Fixed price",pay:"$950",d:"Wants a menu page where customers can order for pickup."},{e:"🔧",t:"Fix checkout bug",b:"Prime Cut Butchers",loc:"Bronx",ty:"Hourly",pay:"$45/hr",d:"Card payments fail on some phones. Needs a quick fix."}];
-function respondDirect(i,a){authRun("Sign in to respond to direct requests.",function(){S.dres=S.dres||{};if(!S.dres[i]){S.dres[i]=a;toast(a===1?"Request accepted":"Request declined")}render()})}
-function dirList(){return DREQ.map(function(j,i){var r=S.dres&&S.dres[i];return '<div class="card pad"><div class="row" style="justify-content:flex-start;gap:12px"><div class="av" style="background:'+COLORS[i%6]+'">'+j.e+'</div><div><div class="name">'+esc(j.t)+'</div><div class="mu">'+esc(j.b)+' · '+j.loc+'</div></div></div><div class="mu" style="margin-top:8px">'+esc(j.d)+'</div><div class="row" style="margin-top:10px"><span><span class="tag">'+j.ty+'</span> <b class="price">'+esc(fmtTextPrice(j.pay))+'</b></span>'+(r?'<button class="sec" disabled>'+(r===1?'Accepted':'Declined')+'</button>':'<span style="display:flex;gap:8px"><button class="sec" onclick="respondDirect('+i+',2)">Decline</button><button class="pri" onclick="respondDirect('+i+',1)">Accept</button></span>')+'</div></div>'}).join("")}
+window.loadWorkFreelance=function(force){
+  if(_fr.loading)return;
+  if(_fr.loaded&&!force)return;
+  _fr.loading=true;_fr.refreshing=!!force;_fr.err="";
+  var endpoint=force?"/api/jobs/refresh?type=freelance":"/api/jobs?type=freelance";
+  fetch(endpoint,{method:force?"POST":"GET",credentials:"include"}).then(function(r){
+    return r.json().catch(function(){return {}}).then(function(d){
+      if(!r.ok)throw new Error(d&&d.error||"Could not load freelance listings.");
+      _fr.jobs=Array.isArray(d.jobs)?d.jobs:[];
+      _fr.sources=Array.isArray(d.sources)?d.sources:[];
+      _fr.lastSync=Number(d.last_sync_at||0);
+      _fr.loaded=true;_fr.loading=false;_fr.refreshing=false;_fr.err="";
+      if(S.tab==="me"&&S.mt==="Work"&&S.wt===1){var box=$("frCards");if(box)box.innerHTML=frCardsHTML();else render()}
+    });
+  }).catch(function(err){
+    _fr.loading=false;_fr.refreshing=false;
+    _fr.err=(err&&err.message)||"Could not load freelance listings right now.";
+    if(S.tab==="me"&&S.mt==="Work"&&S.wt===1){var box=$("frCards");if(box)box.innerHTML=frCardsHTML();else render()}
+  });
+};
+window.frSetRegion=function(r){_fr.region=r;render()};
+window.frSearch=function(val){_fr.q=val||"";var box=$("frCards");if(box)box.innerHTML=frCardsHTML()};
+window.openWorkFreelanceSourcesModal=function(){
+  var srcs=_fr.sources||[];
+  var rows=srcs.length?srcs.map(function(s){
+    var stLabel=s.status==="connected"?"Connected ("+(s.jobs_count||0)+" active)":s.status==="requires_config"?"Needs API setup":"Temporarily unavailable";
+    var stColor=s.status==="connected"?"var(--ac2)":s.status==="requires_config"?"var(--mu)":"#ff6b6b";
+    return '<div style="padding:10px 0;border-bottom:1px solid var(--bd)"><div class="row"><b style="font-size:14px">'+esc(s.source_name)+'</b><span style="font-size:12px;color:'+stColor+'">'+esc(stLabel)+'</span></div><div class="mu" style="font-size:12px;margin-top:2px">'+esc(wkSourceKind(s.source_type))+(s.detail?' · '+esc(s.detail):'')+'</div></div>';
+  }).join(""):'<p class="mu">Sources load automatically with freelance listings.</p>';
+  openModal('<div class="row"><div class="name" style="font-size:18px">Freelance sources</div><button class="sec" onclick="closeModal()" style="padding:6px 12px">Close</button></div><p class="mu" style="margin:0;font-size:13px">Freelance projects come from established marketplaces and remote contract feeds. Tapping View Project opens the original listing directly.</p><div>'+rows+'</div>');
+};
+window.openWorkFreelance=function(id){
+  var j=frById(id);if(!j)return;
+  var applyUrl=wkSafeUrl(j.apply_url);
+  var srcUrl=wkSafeUrl(j.source_url)||applyUrl;
+  var pub=wkFmtDate(j.published_at),dl=wkFmtDate(j.application_deadline);
+  var facts=[];
+  if(j.location)facts.push('<span class="tag">'+esc(j.location)+'</span>');
+  if(j.employment_type)facts.push('<span class="tag">'+esc(j.employment_type)+'</span>');
+  if(j.budget)facts.push('<span class="tag" style="color:var(--pc);font-weight:600">Budget: '+esc(j.budget)+'</span>');
+  if(j.skills)facts.push('<span class="tag">Skills: '+esc(j.skills)+'</span>');
+  if(pub)facts.push('<span class="tag">Posted '+esc(pub)+'</span>');
+  if(dl)facts.push('<span class="tag">Proposal deadline '+esc(dl)+'</span>');
+  openModal(
+    '<div class="row" style="align-items:flex-start"><div style="min-width:0"><div class="name" style="font-size:18px;line-height:1.3">'+esc(j.title)+'</div><div class="mu" style="margin-top:4px">'+esc(j.company||j.source_name)+(j.location?' · '+esc(j.location):'')+'</div></div><button class="sec" onclick="closeModal()" style="flex:none;padding:6px 12px">Close</button></div>'
+    +'<div class="mu" style="font-size:13px">Source: <b style="color:var(--tx)">'+esc(j.source_name)+'</b> · '+esc(wkSourceKind(j.source_type))+(j.source_host?' ('+esc(j.source_host)+')':'')+'</div>'
+    +(facts.length?'<div style="display:flex;flex-wrap:wrap;gap:6px">'+facts.join("")+'</div>':'')
+    +(j.description?'<div style="max-height:42vh;overflow:auto;font-size:14px;line-height:1.5;white-space:pre-line;border-top:1px solid var(--bd);border-bottom:1px solid var(--bd);padding:10px 0">'+esc(j.description)+'</div>':'<p class="mu">Full project details and briefs are available on the original marketplace or project feed.</p>')
+    +(applyUrl?'<a class="pri" href="'+esc(applyUrl)+'" target="_blank" rel="noopener noreferrer" style="padding:11px 14px">View & Submit Proposal on '+esc(j.source_host||j.source_name)+'</a>':'')
+    +(srcUrl&&srcUrl!==applyUrl?'<a class="sec" href="'+esc(srcUrl)+'" target="_blank" rel="noopener noreferrer" style="padding:9px 14px;border:1px solid #4a4a4f;background:transparent">View original listing</a>':'')
+    +'<div class="mu" style="font-size:12px;text-align:center">Proposals and applications are handled directly on the original freelance platform.</div>'
+  );
+};
+function frFiltered(){
+  var q=(_fr.q||"").trim().toLowerCase(),reg=_fr.region||"all";
+  var arr=(_fr.jobs||[]).filter(function(j){
+    if(reg==="uganda"&&j.region_priority!==3)return false;
+    if(reg==="east_africa"&&j.region_priority<2)return false;
+    if(reg==="remote"&&j.region_priority!==1)return false;
+    if(q){
+      var hay=(j.title+" "+j.company+" "+j.location+" "+j.source_name+" "+j.employment_type+" "+j.skills+" "+j.description+" "+j.budget).toLowerCase();
+      if(hay.indexOf(q)<0)return false;
+    }
+    return true;
+  });
+  if(reg==="latest"){
+    arr=arr.slice().sort(function(a,b){
+      var ta=Number(a.published_ts)||(a.published_at?Date.parse(a.published_at)||0:0);
+      var tb=Number(b.published_ts)||(b.published_at?Date.parse(b.published_at)||0:0);
+      if(tb!==ta)return tb-ta;
+      return (b.region_priority||0)-(a.region_priority||0);
+    });
+  }
+  return arr;
+}
+function frById(id){for(var i=0;i<_fr.jobs.length;i++){if(_fr.jobs[i]&&_fr.jobs[i].id===id)return _fr.jobs[i]}return null}
+function frCardsHTML(){
+  if(_fr.loading&&!_fr.loaded){
+    return '<div class="card pad"><div class="mu" style="text-align:center;padding:16px 0">Loading real freelance opportunities…</div></div>';
+  }
+  if(_fr.err&&!_fr.jobs.length){
+    return '<div class="card pad" style="text-align:center;padding:20px 14px"><div class="name" style="font-size:16px">Could not load freelance listings</div><p class="mu" style="margin:6px 0 14px">'+esc(_fr.err)+'</p><button class="pri" onclick="loadWorkFreelance(true)">Try again</button></div>';
+  }
+  var list=frFiltered();
+  if(!list.length){
+    var filtered=!!((_fr.q||"").trim()||(_fr.region&&_fr.region!=="all"&&_fr.region!=="latest"));
+    return '<div class="card pad" style="text-align:center;padding:22px 14px"><div class="name" style="font-size:16px">'+(filtered?'No matching freelance projects':'No active freelance projects available')+'</div><p class="mu" style="margin:6px 0 '+(filtered?14:0)+'px">'+(filtered?'Try another region or search keyword to see all active freelance opportunities.':'Real freelance opportunities will appear here automatically from connected freelance marketplaces and remote feeds.')+'</p>'+(filtered?'<button class="sec" onclick="_fr.region=\'all\';_fr.q=\'\';render()">Show all projects</button>':'')+'</div>';
+  }
+  return list.map(function(j,i){
+    var applyUrl=wkSafeUrl(j.apply_url);
+    if(!applyUrl)return "";
+    var pub=wkFmtDate(j.published_at),dl=wkFmtDate(j.application_deadline);
+    var tags=[];
+    if(j.employment_type)tags.push('<span class="tag">'+esc(j.employment_type)+'</span>');
+    if(j.budget)tags.push('<span class="tag" style="color:var(--pc);font-weight:600">'+esc(j.budget)+'</span>');
+    if(dl)tags.push('<span class="tag">Closes '+esc(dl)+'</span>');
+    else if(pub)tags.push('<span class="tag">'+esc(pub)+'</span>');
+    if(j.skills)tags.push('<span class="tag">'+esc(j.skills)+'</span>');
+    var safeId=String(j.id||"").replace(/[^a-zA-Z0-9_-]/g,"");
+    return '<div class="card pad" onclick="openWorkFreelance(\''+safeId+'\')" style="cursor:pointer;min-width:0;max-width:100%">'
+      +'<div class="row" style="justify-content:flex-start;gap:12px;min-width:0">'
+        +'<div class="av" style="background:'+COLORS[i%6]+';color:#111;font-size:16px;font-weight:700">'+esc(wkInitials(j.company||j.source_name))+'</div>'
+        +'<div style="min-width:0;flex:1;overflow-wrap:anywhere">'
+          +'<div class="name">'+esc(j.title)+'</div>'
+          +'<div class="mu">'+esc(j.company||j.source_name)+(j.location?' · '+esc(j.location):'')+'</div>'
+          +'<div class="mu" style="font-size:12px;margin-top:2px">'+esc(j.source_name)+' · Freelance project</div>'
+        +'</div>'
+      +'</div>'
+      +(j.description?'<div class="mu" style="margin-top:8px;font-size:13px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere">'+esc(j.description)+'</div>':'')
+      +'<div class="row" style="margin-top:10px;align-items:center;min-width:0">'
+        +'<span style="display:flex;flex-wrap:wrap;gap:6px;min-width:0;flex:1 1 auto">'+tags.join("")+'</span>'
+        +'<a class="pri" href="'+esc(applyUrl)+'" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="flex:none">View Project</a>'
+      +'</div>'
+    +'</div>';
+  }).join("");
+}
+function freelanceList(){
+  if(!_fr.loaded&&!_fr.loading)setTimeout(function(){loadWorkFreelance(false)},0);
+  var regs=[["all","All"],["latest","Latest"],["remote","Remote"],["uganda","Uganda"],["east_africa","East Africa"]];
+  var bar='<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;width:100%">'
+    +'<input id="frQ" value="'+esc(_fr.q||"")+'" placeholder="Search freelance title, client, skills or source…" oninput="frSearch(this.value)" style="font-size:14px;width:100%;min-width:0">'
+    +'<div class="chips" style="padding:0;margin:0;min-width:0;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch">'
+      +regs.map(function(r){var on=(_fr.region||"all")===r[0];return '<button class="chip'+(on?' on':'')+'" style="flex:none;white-space:nowrap;padding:6px 17px" onclick="frSetRegion(\''+r[0]+'\')">'+r[1]+'</button>'}).join("")
+      +'<button class="chip" onclick="openWorkFreelanceSourcesModal()" style="flex:none;white-space:nowrap;padding:6px 17px">Sources</button>'
+    +'</div>'
+  +'</div>';
+  return bar+'<div id="frCards" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;width:100%">'+frCardsHTML()+'</div>';
+}
+window.respondDirect=function(i,a){authRun("Sign in to respond to direct requests.",function(){S.dres=S.dres||{};if(!S.dres[i]){S.dres[i]=a;toast(a===1?"Request accepted":"Request declined")}render()})};
+function dirList(){
+  if(!window.PX||!PX.u){
+    return '<div class="card pad" style="text-align:center;padding:32px 14px"><div class="name" style="font-size:18px;margin-bottom:8px">Sign in to view direct requests</div><p class="mu" style="margin:0 0 16px;font-size:13px">Requests are direct inquiries from employers or individuals that require your services on a project or job position</p><button class="pri" onclick="PX.showGate(\'\',\'in\')" style="padding:10px 20px">Sign in</button></div>';
+  }
+  var reqs=Array.isArray(S.directRequests)?S.directRequests:[];
+  if(!reqs.length){
+    return '<div class="card pad" style="text-align:center;padding:32px 14px"><div class="name" style="font-size:18px;margin-bottom:8px">No direct requests yet</div><p class="mu" style="margin:0;font-size:13px">Requests are direct inquiries from employers or individuals that require your services on a project or job position</p></div>';
+  }
+  return reqs.map(function(j,i){
+    var r=S.dres&&S.dres[i];
+    return '<div class="card pad"><div class="row" style="justify-content:flex-start;gap:12px"><div class="av" style="background:'+COLORS[i%6]+'">'+(j.e||'✉️')+'</div><div><div class="name">'+esc(j.t)+'</div><div class="mu">'+esc(j.b)+' · '+esc(j.loc)+'</div></div></div><div class="mu" style="margin-top:8px">'+esc(j.d)+'</div><div class="row" style="margin-top:10px"><span><span class="tag">'+esc(j.ty)+'</span>'+(j.pay?' <b class="price">'+esc(fmtTextPrice(j.pay))+'</b>':'')+'</span>'+(r?'<button class="sec" disabled>'+(r===1?'Accepted':'Declined')+'</button>':'<span style="display:flex;gap:8px"><button class="sec" onclick="respondDirect('+i+',2)">Decline</button><button class="pri" onclick="respondDirect('+i+',1)">Accept</button></span>')+'</div></div>';
+  }).join("");
+}
 window.bkMenu=function(btn){var old=document.getElementById("bkPop");if(old){old.remove();return}var r=btn.getBoundingClientRect(),m=document.createElement("div");m.id="bkPop";m.style.cssText="position:fixed;z-index:40;top:"+(r.bottom+4)+"px;right:14px;min-width:190px;background:#141416;border:1px solid #2b2b2e;border-radius:12px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.6)";m.innerHTML='<div style="padding:14px 16px;font-size:16px;cursor:pointer">'+(S.bko?"Hide my bookings":"My bookings")+'</div>';m.onclick=function(){m.remove();S.bko=!S.bko;render()};document.body.appendChild(m);setTimeout(function(){document.addEventListener("click",function f(){var p=document.getElementById("bkPop");if(p)p.remove();document.removeEventListener("click",f)})},0)};
 function bkForm(i){if(i===undefined||i<0||i>5)return '';var f=function(l,t,ph){return '<div style="margin-bottom:10px;position:relative">'+(l?'<div class="mu" style="margin-bottom:4px">'+l+'</div>':'')+'<input type="'+(t||'text')+'" placeholder="'+(ph||'')+'">'+(t==="date"?'<svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>':'')+'</div>'},two=function(a,b){return '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">'+a+b+'</div>'};var T=["flights","hotels","rentals","trips","services","restaurants"],F=[f("","text","City or airport")+f("To","text","City or airport")+'<div style="display:flex;gap:8px;margin:15px 0 14px">'+["Round Trip","Multi City","One way"].map(function(b,n){var on=(S.ft||0)===n;return '<button class="chip'+(on?' on':'')+'" style="flex:1;padding:3px 4px;font-size:13px" onclick="S.ft='+n+';render()">'+b+'</button>'}).join("")+'</div>'+((S.ft||0)===2?f("Depart","date"):two(f("Depart","date"),f("Return","date")))+two(f("Travelers","number","1"),'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Class</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px"><option>Economy</option><option>Premium</option><option>Business</option><option>First class</option></select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>'),f("","text","City or hotel name")+two(f("Check-in","date"),f("Check-out","date"))+f("Guests","number","2"),f("","text","City or area")+'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px"><button type="button" class="chip on" onclick="var p=this.parentNode.children,c=this.closest(\'.card\');p[0].classList.add(\'on\');p[1].classList.remove(\'on\');c.querySelector(\'.rA\').hidden=false;c.querySelector(\'.rV\').hidden=true;document.querySelector(\'.rSug\').hidden=false;document.querySelector(\'.rVSug\').hidden=true">Accommodation</button><button type="button" class="chip" onclick="var p=this.parentNode.children,c=this.closest(\'.card\');p[1].classList.add(\'on\');p[0].classList.remove(\'on\');c.querySelector(\'.rV\').hidden=false;c.querySelector(\'.rA\').hidden=true;document.querySelector(\'.rSug\').hidden=true;document.querySelector(\'.rVSug\').hidden=false">Vehicles</button></div><div class="rA">'+two(f("Check-in","date"),f("Check-out","date"))+two(f("Guests","number","2"),f("Bedrooms","number","1"))+'</div><div class="rV" hidden>'+two(f("Pick-up","date"),f("Return","date"))+f("Vehicle type","text","Car, van, bike")+'</div>',f("","text","Where to?")+two(f("Start","date"),f("End","date"))+f("Travelers","number","1"),f("","text","What do you need?")+f("Location","text","City or area")+'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Rating</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px"><option>Any rating</option><option>4 ★ minimum</option><option>4.5 ★ minimum</option><option>5 ★ only</option></select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>',f("","text","Restaurant or cuisine")+f("Location","text","City or area")+two(f("Date","date"),f("Time","text","7:00 PM"))+f("Guests","number","2")];return '<div class="card pad" style="margin-top:8px"><div class="row" style="margin-bottom:10px"><span class="mu">'+["From","Destination","Location","Destination","Service","Restaurant"][i]+'</span><span class="name" style="margin-right:4px">Search '+T[i]+'</span></div>'+F[i]+'<button class="pri" style="width:100%" onclick="toast(&quot;Searching '+T[i]+'&quot;)">Search</button></div>'+(i===3&&window.tripMapHTML?window.tripMapHTML():'')}
 function flightSug(){var L=[["EBB","Entebbe","NBO","Nairobi","1h 25m · Direct"],["EBB","Entebbe","IST","Istanbul","6h 30m · Direct"],["EBB","Entebbe","LHR","London","9h 15m · 1 stop"]];return '<div class="name" style="font-size:18px;margin:22px 0 12px">Popular flights in your area</div><div style="display:grid;gap:12px">'+L.map(function(f){return '<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 14px"><div><div style="font-size:28px;font-weight:700;line-height:1.1">'+f[0]+'</div><div class="mu" style="margin-top:4px">'+f[1]+'</div></div><div style="text-align:center;color:var(--mu)"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" style="display:block;margin:0 auto 6px"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg><span style="font-size:14px">'+f[4]+'</span></div><div style="text-align:right"><div style="font-size:28px;font-weight:700;line-height:1.1">'+f[2]+'</div><div class="mu" style="margin-top:4px">'+f[3]+'</div></div></div>'}).join("")+'</div>'}
@@ -656,7 +793,7 @@ function wkCardsHTML(){
     +'</div>';
   }).join("");
 }
-function jobsView(){S.wt=S.wt||0;return workTabs()+(S.wt===2?dirList():S.wt===1?svcList():jobsList())}
+function jobsView(){S.wt=S.wt||0;return workTabs()+(S.wt===2?dirList():S.wt===1?freelanceList():jobsList())}
 function jobsList(){
   if(!_wk.loaded&&!_wk.loading)setTimeout(function(){loadWorkJobs(false)},0);
   var regs=[["all","All"],["latest","Latest"],["remote","Remote"],["uganda","Uganda"],["east_africa","East Africa"]];
