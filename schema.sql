@@ -64,6 +64,8 @@ CREATE TABLE IF NOT EXISTS businesses (
   name TEXT NOT NULL,
   category TEXT NOT NULL,
   location TEXT NOT NULL DEFAULT '',
+  latitude REAL,
+  longitude REAL,
   phone TEXT NOT NULL DEFAULT '',
   email TEXT NOT NULL DEFAULT '',
   description TEXT NOT NULL DEFAULT '',

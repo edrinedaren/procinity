@@ -80,9 +80,15 @@ html[data-theme="light"] [style*="background:#2b2b2e"]{background:#d4d4d8!import
 html[data-theme="light"] [style*="background:#111"]{background:#fff!important}
 html[data-font="system"] *,html[data-font="system"] body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif!important}
 @keyframes hpop{0%{transform:scale(1)}35%{transform:scale(1.35)}65%{transform:scale(.92)}100%{transform:scale(1)}}
+@keyframes qrScan{0%,100%{transform:translateY(0)}50%{transform:translateY(216px)}}
+#mzMap .leaflet-container{background:inherit;font:inherit;outline:none}
+#mzMap .leaflet-tile{max-width:none!important}
+#mzMap .mz-tiles-dark .leaflet-tile-pane{filter:invert(96%) hue-rotate(165deg) brightness(.82) contrast(1.15) saturate(.65)}
+#mzMap .mz-tiles-sat .leaflet-tile-pane{filter:brightness(.74) contrast(1.14) saturate(1.22) sepia(.3) hue-rotate(42deg)}
+#mzMap .mz-map-3d .leaflet-map-pane{transform-origin:50% 60%}
 </style><meta name="theme-color" content="#000000"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Procinity"><script>window.ACC_I=["images/6f4583c165.jpg", "images/a355c73752.jpg", "images/cc3ea4a16c.jpg", "images/465cfcc7b8.jpg", "images/03b305bb97.jpg", "images/1ee5ce27bb.jpg", "images/b71f8de40d.jpg", "images/51cf4012fc.jpg", "images/cf975ea98d.jpg", "images/9e5a4a8901.jpg", "images/60bd1898ff.jpg", "images/d0c1eeab67.jpg", "images/acf6923756.jpg", "images/418b564088.jpg", "images/fcb4535680.jpg"];window.ACC_L=[["Clubhouse Pool Apartments", "Charlotte, NC", 210, 4.8, 126, [0]], ["Sunset Pool Residences", "Atlanta, GA", 185, 4.7, 94, [1]], ["Modern Calgary Loft", "Calgary, AB", 165, 4.8, 212, [2, 3, 4, 5]], ["Brick &amp; Gable Flats", "Raleigh, NC", 140, 4.5, 58, [6]], ["Garden Gate Townhouse", "Dallas, TX", 220, 4.8, 101, [7]], ["Poolside Tower Suites", "Nairobi, Kenya", 260, 4.9, 176, [8]], ["Family House with Driveway", "London, ON", 320, 4.7, 39, [9]], ["Courtyard Pool Residences", "Westlands, Nairobi", 240, 4.8, 133, [10]], ["Night Courtyard Apartments", "Warsaw, Poland", 195, 4.6, 72, [11]], ["Skyline Glow Apartments", "Dubai, UAE", 380, 4.9, 254, [12]], ["Brick &amp; Glass Flats", "London, UK", 340, 4.7, 118, [13]], ["Garden Terrace Flats", "Lisbon, Portugal", 230, 4.8, 165, [14]]];window.accScroll=function(el){var k=Math.round(el.scrollLeft/el.clientWidth),w=el.parentNode,c=w.querySelector('.ac'),d=w.querySelectorAll('.ad i');if(c)c.textContent=(k+1)+'/'+el.children.length;for(var j=0;j<d.length;j++){d[j].style.background=j===k?'#2effb9':'rgba(255,255,255,.35)';d[j].style.transform=j===k?'scale(1)':'scale(.75)'}};window.accSug=function(){var I=window.ACC_I;return '<div class="rSug" style="margin-top:18px"><div style="font-weight:650;font-size:18px;margin:0 2px 10px">Suggested for you</div><div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">'+window.ACC_L.map(function(x){var m=x[5],n=m.length,pic;if(n>1){pic='<div style="position:relative;aspect-ratio:4/3"><div onscroll="accScroll(this)" style="display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none">'+m.map(function(q){return '<img src="'+I[q]+'" alt="" draggable="false" style="flex:none;width:100%;height:100%;object-fit:cover;scroll-snap-align:center;display:block">'}).join('')+'</div><div class="ac" style="position:absolute;top:10px;right:10px;padding:4px 10px;border-radius:99px;background:rgba(0,0,0,.55);color:#fff;font-size:13px;font-weight:600;pointer-events:none">1/'+n+'</div><div class="ad" style="position:absolute;right:10px;bottom:10px;padding:6px 8px;border-radius:99px;background:rgba(0,0,0,.4);display:flex;gap:5px;pointer-events:none">'+m.map(function(q,j){return '<i style="width:6px;height:6px;border-radius:50%;transition:all .2s;background:'+(j?'rgba(255,255,255,.35)':'#2effb9')+';transform:scale('+(j?.75:1)+')"></i>'}).join('')+'</div></div>'}else{pic='<img src="'+I[m[0]]+'" alt="" style="display:block;width:100%;aspect-ratio:4/3;object-fit:cover">'}return '<div class="card">'+pic+'<div class="pad"><div class="row"><span class="name">'+x[0]+'</span><span style="white-space:nowrap;color:var(--ac)">★ '+x[3]+' <span class="mu">('+x[4]+')</span></span></div><div class="mu" style="display:flex;align-items:center;gap:4px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>'+x[1]+'</span></div><div style="margin-top:6px;font-weight:600">'+(window.fmtPrice?fmtPrice(x[2]):('£'+x[2]))+' <span class="mu" style="font-weight:400">for 2 nights</span></div></div></div>'}).join('')+'</div></div>'};window.HOT_I=["images/d8b47e0e86.jpg", "images/610048611d.jpg", "images/260a429c70.jpg", "images/d558db3ad7.jpg", "images/0f1eed0882.jpg", "images/f2daba9a39.jpg", "images/acee7713d6.jpg", "images/be3e8f9879.jpg", "images/43cac1bd28.jpg", "images/8a576a30a0.jpg", "images/017f4bad86.jpg", "images/63d038910a.jpg", "images/747c5edec6.jpg", "images/c9f8412b96.jpg"];window.HOT_L=[["Oasis Pool Resort", "Miami, FL", 190, 4.6, 215, [0]], ["Arch Corridor Boutique", "Edinburgh, UK", 120, 4.5, 76, [1]], ["Moroccan Courtyard Hotel", "Nice, France", 150, 4.8, 164, [2]], ["Lotus Grand Hotel", "New York, NY", 110, 4.8, 203, [3, 4]], ["Skyline Tower Hotel", "Thanh Hoa, Vietnam", 95, 4.6, 88, [5, 6]], ["Heritage Palace Hotel", "Bath, UK", 175, 4.9, 129, [7]], ["Lagoon Pool Resort", "Orlando, FL", 340, 4.8, 167, [8]], ["Cliffside Infinity Villas", "Uluwatu, Bali", 420, 4.9, 238, [9]], ["Skyline Pool Hotel", "Las Vegas, NV", 310, 4.7, 194, [10]], ["Palais Royale Hotel", "Paris, France", 480, 4.8, 121, [11]], ["Garden Palms Resort", "Cannes, France", 210, 4.6, 152, [12]], ["Courtyard Heritage Inn", "York, UK", 85, 4.9, 97, [13]]];window.hotSug=function(){var I=window.HOT_I;return '<div class="hSug" style="margin-top:18px"><div style="font-weight:650;font-size:18px;margin:0 2px 10px">Suggested for you</div><div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">'+window.HOT_L.map(function(x){var m=x[5],n=m.length,pic;if(n>1){pic='<div style="position:relative;aspect-ratio:4/3"><div onscroll="accScroll(this)" style="display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none">'+m.map(function(q){return '<img src="'+I[q]+'" alt="" draggable="false" style="flex:none;width:100%;height:100%;object-fit:cover;scroll-snap-align:center;display:block">'}).join('')+'</div><div class="ac" style="position:absolute;top:10px;right:10px;padding:4px 10px;border-radius:99px;background:rgba(0,0,0,.55);color:#fff;font-size:13px;font-weight:600;pointer-events:none">1/'+n+'</div><div class="ad" style="position:absolute;right:10px;bottom:10px;padding:6px 8px;border-radius:99px;background:rgba(0,0,0,.4);display:flex;gap:5px;pointer-events:none">'+m.map(function(q,j){return '<i style="width:6px;height:6px;border-radius:50%;transition:all .2s;background:'+(j?'rgba(255,255,255,.35)':'#2effb9')+';transform:scale('+(j?.75:1)+')"></i>'}).join('')+'</div></div>'}else{pic='<img src="'+I[m[0]]+'" alt="" style="display:block;width:100%;aspect-ratio:4/3;object-fit:cover">'}return '<div class="card">'+pic+'<div class="pad"><div class="row"><span class="name">'+x[0]+'</span><span style="white-space:nowrap;color:var(--ac)">★ '+x[3]+' <span class="mu">('+x[4]+')</span></span></div><div class="mu" style="display:flex;align-items:center;gap:4px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>'+x[1]+'</span></div><div style="margin-top:6px;font-weight:600">'+(window.fmtPrice?fmtPrice(x[2]):('£'+x[2]))+' <span class="mu" style="font-weight:400">for 2 nights</span></div></div></div>'}).join('')+'</div></div>'};window.VEH_I=["images/85b29af87b.jpg", "images/c1a6499e8e.jpg", "images/bdd190f768.jpg", "images/8d586c5a98.jpg", "images/46db2e0607.jpg", "images/42cd06c04c.jpg", "images/f85a3c5ca1.jpg", "images/4308dc0158.jpg", "images/7a4e5f7a75.jpg", "images/0565e9d115.jpg", "images/5bfa4b0da4.jpg", "images/e9cb0b960c.jpg", "images/3d8e8ece2e.jpg", "images/cbd3a08f9f.jpg", "images/7a166b3fb6.jpg"];window.VEH_L=[["Orange McLaren 765LT", "New York, NY", 950, 4.9, 58, [13], "50% 60%"], ["Lime McLaren 765LT", "London, UK", 990, 4.9, 71, [14], "50% 50%"], ["Stealth Concept Motorcycle", "Paris, France", 320, 4.9, 47, [1], "50% 80%"], ["Neon Yellow BMW i8", "Milan, Italy", 340, 4.8, 143, [11], "50% 50%"], ["Sky Blue BMW X6 M", "Berlin, Germany", 260, 4.8, 97, [10], "50% 85%"], ["Matte Green BMW X6", "Houston, TX", 210, 4.7, 86, [9], "50% 50%"], ["Desert Tan Lexus LX", "Riyadh, Saudi Arabia", 240, 4.8, 119, [8], "50% 70%"], ["Sky Blue Range Rover Evoque", "São Paulo, Brazil", 190, 4.7, 68, [12], "50% 70%"], ["Luxury Yacht Day Charter", "Sardinia, Italy", 1850, 4.9, 91, [3, 6, 7], "50% 50%"], ["Black Fat-Tyre Mountain Bike", "Denver, CO", 25, 4.7, 88, [0], "50% 75%"], ["Neon Racing Road Bike", "Amsterdam, Netherlands", 22, 4.6, 64, [2], "50% 30%"], ["Red Trail Mountain Bike", "Vancouver, BC", 28, 4.7, 73, [4], "50% 45%"], ["Graphite Limit Racing Bike", "Calgary, AB", 26, 4.5, 52, [5], "50% 50%"]];window.vehSug=function(){var I=window.VEH_I;return '<div class="rVSug" hidden style="margin-top:18px"><div style="font-weight:650;font-size:18px;margin:0 2px 10px">Suggested for you</div><div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">'+window.VEH_L.map(function(x){var m=x[5],n=m.length,op=x[6]||'50% 50%',pic;if(n>1){pic='<div style="position:relative;aspect-ratio:4/3"><div onscroll="accScroll(this)" style="display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none">'+m.map(function(q){return '<img src="'+I[q]+'" alt="" draggable="false" style="flex:none;width:100%;height:100%;object-fit:cover;object-position:'+op+';scroll-snap-align:center;display:block">'}).join('')+'</div><div class="ac" style="position:absolute;top:10px;right:10px;padding:4px 10px;border-radius:99px;background:rgba(0,0,0,.55);color:#fff;font-size:13px;font-weight:600;pointer-events:none">1/'+n+'</div><div class="ad" style="position:absolute;right:10px;bottom:10px;padding:6px 8px;border-radius:99px;background:rgba(0,0,0,.4);display:flex;gap:5px;pointer-events:none">'+m.map(function(q,j){return '<i style="width:6px;height:6px;border-radius:50%;transition:all .2s;background:'+(j?'rgba(255,255,255,.35)':'#2effb9')+';transform:scale('+(j?.75:1)+')"></i>'}).join('')+'</div></div>'}else{pic='<img src="'+I[m[0]]+'" alt="" style="display:block;width:100%;aspect-ratio:4/3;object-fit:cover;object-position:'+op+'">'}return '<div class="card">'+pic+'<div class="pad"><div class="row"><span class="name">'+x[0]+'</span><span style="white-space:nowrap;color:var(--ac)">★ '+x[3]+' <span class="mu">('+x[4]+')</span></span></div><div class="mu" style="display:flex;align-items:center;gap:4px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>'+x[1]+'</span></div><div style="margin-top:6px;font-weight:600">'+(window.fmtPrice?fmtPrice(x[2]):('£'+x[2].toLocaleString('en-GB')))+' <span class="mu" style="font-weight:400">per day</span></div></div></div>'}).join('')+'</div></div>'};window.DEST_P={"New York":"images/f3e045a1a7.jpg","Sydney":"images/21c4cb2ca1.jpg","Dubai":"images/a65d94ab08.jpg","Los Angeles":"images/df0f3193e2.jpg","Paris": "images/79d278587e.jpg", "London": "images/7745d0bdae.jpg"};window.bkClick=function(i,b){var j=[].indexOf.call(b.parentNode.children,b),sl=b.parentNode.scrollLeft;S.bkc=S.bkc===i?-1:i;render();var r=document.querySelector('.bkrow');if(!r)return;r.scrollLeft=sl;var nb=r.children[j],nx=nb&&nb.nextElementSibling,pv=nb&&nb.previousElementSibling;var rr=r.getBoundingClientRect();if(nx){var n=nx.getBoundingClientRect();if(n.right>rr.right-1){r.scrollTo({left:r.scrollLeft+(n.right-rr.right)+12,behavior:'smooth'});return}}if(pv){var q=pv.getBoundingClientRect();if(q.left<rr.left+1){r.scrollTo({left:Math.max(0,r.scrollLeft-(rr.left-q.left)-12),behavior:'smooth'})}}};window.fmtD=function(x){var k=parseFloat(x);return k<1?Math.round(k*1000)+' m':k.toFixed(1)+' km'};try{var cv=document.createElement("canvas");function ic(n){cv.width=cv.height=n;var x=cv.getContext("2d");x.fillStyle="#000";x.fillRect(0,0,n,n);x.fillStyle="#2effb9";x.font="700 "+Math.round(n*.45)+"px system-ui,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("P",n/2,n/2);return cv.toDataURL("image/png")}var mf={name:"Procinity",short_name:"Procinity",start_url:location.href.split("#")[0],display:"standalone",background_color:"#000000",theme_color:"#000000",icons:[{src:ic(192),sizes:"192x192",type:"image/png"},{src:ic(512),sizes:"512x512",type:"image/png"}]};var lk=document.createElement("link");lk.rel="manifest";lk.href=URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:"application/manifest+json"}));document.head.appendChild(lk);var ai=document.createElement("link");ai.rel="apple-touch-icon";ai.href=ic(180);document.head.appendChild(ai)}catch(e){}</script><script>try{if(self!==top)document.documentElement.classList.add("framed")}catch(e){document.documentElement.classList.add("framed")}</script><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><script src="auth.js"></script><div id="app">
 <header>
-<h1><button class="chip" id="msgBtn" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 0 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMenu()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="setBtn" aria-label="Settings" title="Settings" style="display:none;order:-1;padding:4px;margin:4px 4px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="S.mt='Settings';window.scrollTo(0,0);render()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="12" r="2.9"/><path d="M9.75 4.70 L10.05 2.40 L13.95 2.40 L14.25 4.70 L15.57 5.25 L17.41 3.83 L20.17 6.59 L18.75 8.43 L19.30 9.75 L21.60 10.05 L21.60 13.95 L19.30 14.25 L18.75 15.57 L20.17 17.41 L17.41 20.17 L15.57 18.75 L14.25 19.30 L13.95 21.60 L10.05 21.60 L9.75 19.30 L8.43 18.75 L6.59 20.17 L3.83 17.41 L5.25 15.57 L4.70 14.25 L2.40 13.95 L2.40 10.05 L4.70 9.75 L5.25 8.43 L3.83 6.59 L6.59 3.83 L8.43 5.25Z"/></svg></button><div id="logo">Procinity</div><div style="display:flex;gap:6px;margin-left:auto"><button id="bkBtn" class="chip" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="bkMenu(this)"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="meMsgBtn" aria-label="Messages" title="Messages" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMessages()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M7.5 9h9M7.5 12.5h5"/></svg></button><button class="chip" id="menuBtn" aria-label="Messages" title="Messages" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMessages()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M7.5 9h9M7.5 12.5h5"/></svg></button><button class="chip" id="shopMenuBtn" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="locBtn" aria-label="Show businesses closest to me" title="Closest to me"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button><button class="chip" id="cartBtn">🛒 <span id="cartN">0</span></button></div></h1>
+<h1><button class="chip" id="msgBtn" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 0 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMenu()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="setBtn" aria-label="Settings" title="Settings" style="display:none;order:-1;padding:4px;margin:4px 4px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="S.mt='Settings';window.scrollTo(0,0);render()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="12" r="2.9"/><path d="M9.75 4.70 L10.05 2.40 L13.95 2.40 L14.25 4.70 L15.57 5.25 L17.41 3.83 L20.17 6.59 L18.75 8.43 L19.30 9.75 L21.60 10.05 L21.60 13.95 L19.30 14.25 L18.75 15.57 L20.17 17.41 L17.41 20.17 L15.57 18.75 L14.25 19.30 L13.95 21.60 L10.05 21.60 L9.75 19.30 L8.43 18.75 L6.59 20.17 L3.83 17.41 L5.25 15.57 L4.70 14.25 L2.40 13.95 L2.40 10.05 L4.70 9.75 L5.25 8.43 L3.83 6.59 L6.59 3.83 L8.43 5.25Z"/></svg></button><div id="logo">Procinity</div><div style="display:flex;gap:6px;margin-left:auto"><button id="bkBtn" class="chip" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="bkMenu(this)"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="meMsgBtn" aria-label="Messages" title="Messages" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMessages()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M7.5 9h9M7.5 12.5h5"/></svg></button><button class="chip" id="menuBtn" aria-label="Messages" title="Messages" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMessages()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M7.5 9h9M7.5 12.5h5"/></svg></button><button class="chip" id="shopMenuBtn" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="qrBtn" aria-label="Scan QR code" title="Scan QR code" style="display:none;padding:4px;margin:4px 2px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openQrScanner()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="6" y="6" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.5" fill="none"/><rect x="8" y="8" width="1" height="1" fill="currentColor"/><rect x="13" y="6" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.5" fill="none"/><rect x="15" y="8" width="1" height="1" fill="currentColor"/><rect x="6" y="13" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.5" fill="none"/><rect x="8" y="15" width="1" height="1" fill="currentColor"/><rect x="13" y="13" width="2" height="2" fill="currentColor" stroke="none"/><rect x="16" y="13" width="2" height="2" fill="currentColor" stroke="none"/><rect x="13" y="16" width="2" height="2" fill="currentColor" stroke="none"/><rect x="16" y="16" width="2" height="2" fill="currentColor" stroke="none"/></svg></button><button class="chip" id="locBtn" aria-label="Show businesses closest to me" title="Closest to me"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button><button class="chip" id="cartBtn">🛒 <span id="cartN">0</span></button></div></h1>
 <div style="position:relative"><input id="q" placeholder="Search businesses, personnel, items…"><button id="qClear" aria-label="Clear search" title="Clear" style="display:none;position:absolute;right:46px;top:50%;transform:translateY(-50%);width:28px;height:28px;border:0;border-radius:50%;background:none;color:var(--mu);align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button id="qCam" aria-label="Search by photo" title="Search by photo" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:36px;height:28px;border:0;border-radius:50%;background:none;color:var(--mu);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer" onclick="toast('Search by photo')"><svg viewBox="0 0 28 22" width="28" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4.5l1-2h6l1 2h4a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3h4z"/><circle cx="14" cy="12" r="4"/><circle cx="21.5" cy="8" r=".5" fill="currentColor"/></svg></button></div>
 <div style="position:relative"><div class="chips" id="chips"></div><button id="cartChip" aria-label="Cart" title="Cart" style="display:none;position:absolute;right:14px;top:50%;transform:translateY(-50%);border:0;background:none;padding:2px 4px;font-size:24px;line-height:1;color:var(--tx);cursor:pointer" onclick="$('cartBtn').onclick()">🛒</button></div>
 </header>
@@ -313,7 +319,7 @@ mine=(window.PX&&PX.u&&S.rev&&S.rev[i])?S.rev[i]:[];
 var st=o.scrollTop,f=S.follow&&S.follow["b"+i],sold=ITEMS.filter(function(x){return x.by===b.n});
 var list=mine.concat(REV.map(function(r){return{n:r[0],t:r[1],s:r[2]}})).slice(0,mine.length+5);
 o.innerHTML='<div style="max-width:720px;margin:0 auto;padding-bottom:28px">'
-+'<div style="position:relative;aspect-ratio:16/9;overflow:hidden;background:'+COLORS[i%6]+';display:flex;align-items:center;justify-content:center;font-size:80px">'+(IMGS[i]?'<img src="'+IMGS[i]+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">':b.e)+'<button id="bpBack" aria-label="Back" style="'+bs+'">'+BK+'</button></div>'
++'<div style="position:relative;aspect-ratio:16/9;overflow:hidden;background:'+COLORS[i%6]+';display:flex;align-items:center;justify-content:center;font-size:80px">'+(IMGS[i]?'<img src="'+IMGS[i]+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">':b.e)+'<button id="bpBack" aria-label="Back" style="'+bs+'">'+BK+'</button><button id="bpQr" aria-label="Show QR code" title="Business QR code" style="'+bs.replace('left:12px','right:12px')+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:block"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 14h2v6h-6v-2h4v-4z"/></svg></button></div>'
 +'<div style="padding:14px"><div class="row"><div class="name" style="font-size:22px;font-weight:700">'+esc(b.n)+'</div><span style="flex:none;border:1.2px solid var(--ac);color:var(--act);border-radius:999px;padding:1.5px 6px;font-size:10.5px">✓ Verified</span></div>'
 +'<div class="row" style="margin-top:6px;justify-content:space-between;align-items:center;gap:6px"><div class="mu" style="font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span><span style="color:var(--ac)">★</span> <span style="color:#fff">'+b.r.toFixed(1)+'</span> <span class="mu">('+b.rc+')</span></span><span style="display:flex;align-items:center;gap:4px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>'+esc(b.loc)+' '+b.d+'</span></div><button type="button" data-dm="'+i+'" aria-label="More options" style="flex:none;width:32px;height:22px;border:0;background:none;color:var(--mu);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;transform:translateY(3px)"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="display:block"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button></div>'
 +'<div class="mu" style="font-size:15px"><span style="color:var(--ac2)">Open · closes 9pm</span></div>'
@@ -329,6 +335,7 @@ o.innerHTML='<div style="max-width:720px;margin:0 auto;padding-bottom:28px">'
 o.scrollTop=st;
 o._navClose=function(){window.bpRedraw=null;o.remove()};
 q("#bpBack").onclick=o._navClose;
+if(q("#bpQr"))q("#bpQr").onclick=function(){if(window.showQrCode)showQrCode({title:b.n,subtitle:b.c+" · "+b.loc,url:location.origin+"/?b="+i})};
 Array.prototype.forEach.call(o.querySelectorAll("[data-bt]"),function(x){x.onclick=function(){tab=x.dataset.bt;draw()}});
 window.bpRedraw=draw;
 q("#bpF").onclick=function(){var wg=!(window.PX&&PX.u);authRun("Sign in to follow "+b.n+".",function(){var k="b"+i;S.follow=S.follow||{};S.likes=S.likes||{};if(wg){if(!S.follow[k]){S.follow[k]=true;S.likes[b.c]=(S.likes[b.c]||0)+1}}else{S.follow[k]=!S.follow[k];if(S.follow[k])S.likes[b.c]=(S.likes[b.c]||0)+1}render();if(document.body.contains(o))draw()})};
@@ -406,13 +413,14 @@ o.style.cssText="position:fixed;inset:0;z-index:30;background:var(--bg);overflow
 var more=ITEMS.map(function(x,i){return i}).filter(function(i){return i!==k}).sort(function(a,b){return(ITEMS[b].k===it.k)-(ITEMS[a].k===it.k)}).slice(0,10);
 var mc=more.map(function(i){var x=ITEMS[i];return '<div data-m="'+i+'" style="flex:0 0 150px;cursor:pointer"><div style="position:relative;overflow:hidden;aspect-ratio:1/1;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:48px;background:'+(x.im!=null?'transparent':COLORS[i%6])+'">'+(x.im!=null?'<img src="'+PICS[x.im]+'" loading="lazy" decoding="async" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">':x.e)+'</div><div class="row" style="margin:6px 0 0;align-items:baseline;justify-content:space-between;padding-right:10px"><span class="price">'+esc(fmtPrice(x.p))+'</span><span class="mu" style="font-size:12px">'+x.s+'</span></div><div class="name" style="font-size:14px">'+esc(x.n)+'</div><div class="mu" style="font-size:12px">'+esc(x.by)+'</div></div>'}).join("");
 o.innerHTML='<div style="max-width:720px;margin:0 auto;padding:0 0 24px">'
-+'<div class="cover" style="background:'+COLORS[k%6]+';height:'+(it.im!=null?'auto;overflow:hidden':'200px')+';font-size:84px;display:flex;align-items:center;justify-content:center;padding:0;position:relative">'+'<button id="ipBack" aria-label="Back" style="position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 12px);left:12px;border:0;border-radius:50%;width:42px;height:42px;background:rgba(0,0,0,.38);-webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%);box-shadow:0 2px 10px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.18);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;font-size:16px"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill="currentColor" stroke="none"/></svg></button><button id="ipHeart" aria-label="Save to wishlist" style="position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 12px);right:12px;border:0;border-radius:50%;width:42px;height:42px;background:rgba(0,0,0,.38);-webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%);box-shadow:0 2px 10px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.18);color:'+((S.wish||[]).indexOf(it)>-1?'#ff1f3d':'#fff')+';display:flex;align-items:center;justify-content:center;padding:0;transition:color .2s"><svg viewBox="0 0 24 24" width="23" height="23" fill="'+((S.wish||[]).indexOf(it)>-1?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin-top:1px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))"><path d="M12 20.8l-1.2-1.1C5.9 15.4 3 12.8 3 9.3 3 6.7 5 4.7 7.5 4.7c1.8 0 3.5.9 4.5 2.4 1-1.5 2.7-2.4 4.5-2.4C19 4.7 21 6.7 21 9.3c0 3.5-2.9 6.1-7.8 10.4L12 20.8z"/></svg></button>'+(it.im!=null?'<img src="'+PICS[it.im]+'" alt="" style="width:100%;max-height:70vh;object-fit:contain;display:block">':it.e)+'</div>'
++'<div class="cover" style="background:'+COLORS[k%6]+';height:'+(it.im!=null?'auto;overflow:hidden':'200px')+';font-size:84px;display:flex;align-items:center;justify-content:center;padding:0;position:relative">'+'<button id="ipBack" aria-label="Back" style="position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 12px);left:12px;border:0;border-radius:50%;width:42px;height:42px;background:rgba(0,0,0,.38);-webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%);box-shadow:0 2px 10px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.18);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;font-size:16px"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill="currentColor" stroke="none"/></svg></button><button id="ipQr" aria-label="Product QR code" title="Product QR code" style="position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 12px);right:62px;border:0;border-radius:50%;width:42px;height:42px;background:rgba(0,0,0,.38);-webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%);box-shadow:0 2px 10px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.18);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:block"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 14h2v6h-6v-2h4v-4z"/></svg></button><button id="ipHeart" aria-label="Save to wishlist" style="position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 12px);right:12px;border:0;border-radius:50%;width:42px;height:42px;background:rgba(0,0,0,.38);-webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%);box-shadow:0 2px 10px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.18);color:'+((S.wish||[]).indexOf(it)>-1?'#ff1f3d':'#fff')+';display:flex;align-items:center;justify-content:center;padding:0;transition:color .2s"><svg viewBox="0 0 24 24" width="23" height="23" fill="'+((S.wish||[]).indexOf(it)>-1?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin-top:1px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))"><path d="M12 20.8l-1.2-1.1C5.9 15.4 3 12.8 3 9.3 3 6.7 5 4.7 7.5 4.7c1.8 0 3.5.9 4.5 2.4 1-1.5 2.7-2.4 4.5-2.4C19 4.7 21 6.7 21 9.3c0 3.5-2.9 6.1-7.8 10.4L12 20.8z"/></svg></button>'+(it.im!=null?'<img src="'+PICS[it.im]+'" alt="" style="width:100%;max-height:70vh;object-fit:contain;display:block">':it.e)+'</div>'
 +'<div style="padding:14px;display:flex;flex-direction:column;gap:10px"><div class="row"><div class="name" style="font-size:20px">'+esc(it.n)+'</div><span class="price" style="font-size:20px">'+esc(fmtPrice(it.p))+'</span></div><div class="mu">'+esc(it.by)+' <span class="tag" style="margin-left:6px">'+it.s+'</span></div>'+(it.d||it.s==="Resale"?'<p style="margin:0">'+esc(it.d||"Well kept and ready for a new home.")+'</p>':"")+'<div style="display:flex;gap:8px"><button id="ic" style="flex:1 1 0;min-width:0;white-space:nowrap;padding:7px 6px;border-radius:999px;border:1.5px solid var(--tx);background:none;color:var(--tx);font:inherit;font-size:14px;font-weight:600">Message</button><button id="ia" style="flex:1 1 0;min-width:0;white-space:nowrap;padding:7px 6px;border-radius:999px;border:1.5px solid var(--tx);background:none;color:var(--tx);font:inherit;font-size:14px;font-weight:600">Add to cart</button><button class="pri" id="io" style="flex:1 1 0;min-width:0;white-space:nowrap;padding:7px 6px;border-radius:999px;font-size:14px;font-weight:600">Start order</button></div></div>'
 +'<div class="name" style="font-size:18px;padding:8px 14px 10px">Similar items</div><div style="display:flex;gap:10px;overflow-x:auto;padding:0 14px 8px;-webkit-overflow-scrolling:touch">'+mc+'</div></div>';
 document.body.appendChild(o);
 function syncHeart(){var w=S.wish||[],has=w.indexOf(it)>-1;if(!has){for(var j=0;j<w.length;j++){if(w[j]&&w[j].n===it.n&&w[j].by===it.by&&!w[j].id){has=true;break}}}var hb=$("ipHeart");if(!hb)return;hb.style.color=has?"#ff1f3d":"#fff";var sv=hb.querySelector("svg");if(sv)sv.setAttribute("fill",has?"currentColor":"none")}
 o._pxRefresh=syncHeart;
 $("ipBack").onclick=function(){o.remove()};
+if($("ipQr"))$("ipQr").onclick=function(){if(window.showQrCode)showQrCode({title:it.n,subtitle:it.by+" · "+fmtPrice(it.p),url:location.origin+"/?item="+k})};
 $("ipHeart").onclick=function(){var btn=this,wg=!(window.PX&&PX.u);authRun("Sign in to save items to your wishlist.",function(){S.wish=S.wish||[];var i=S.wish.indexOf(it);if(i<0){for(var j=0;j<S.wish.length;j++){if(S.wish[j]&&S.wish[j].n===it.n&&S.wish[j].by===it.by&&!S.wish[j].id){i=j;break}}}var on;if(wg){if(i<0)S.wish.unshift(it);on=true}else{if(i>-1)S.wish.splice(i,1);else S.wish.unshift(it);on=i<0}if(document.body.contains(o)){btn.style.color=on?"#ff1f3d":"#fff";var sv=btn.querySelector("svg");sv.setAttribute("fill",on?"currentColor":"none");sv.style.animation="none";void sv.getBoundingClientRect();if(on)sv.style.animation="hpop .38s ease-out"}toast(on?(wg&&i>-1?"Saved in wishlist":"Added to wishlist"):"Removed from wishlist");render()})};
 $("ic").onclick=function(){authRun("Sign in to message "+it.by+".",function(){if(document.body.contains(o))o.remove();toast("Chat opened with "+it.by)})};
 $("io").onclick=function(){authRun("Sign in to start your order.",function(){openCheckout(it)})};
@@ -548,7 +556,46 @@ var POSTS=[
 {p:4,ago:"1w",l:57,c:5,t:"Safety first: label your breaker panel clearly. In an emergency, that small habit saves time and prevents mistakes."},
 {p:3,ago:"1w",l:143,c:19,t:"Colour tip: pick one bold brand colour and use it everywhere. Consistency builds recognition faster than a fancy logo."}];
 function postLike(i){var wg=!(window.PX&&PX.u);authRun("Sign in to like posts.",function(){S.pl=S.pl||{};S.pl[i]=wg?true:!S.pl[i];render();if(window.bpRedraw)window.bpRedraw()})}
-function postCmt(){authRun("Sign in to comment on posts.",function(){toast("Comments coming soon")})}
+function postCmt(){
+  var sampleComments = [
+    { name: "Sarah M.", role: "Local Customer", text: "Love this update! Keep up the great work.", ago: "1h" },
+    { name: "David K.", role: "Shop Owner", text: "Very helpful info, thanks for sharing.", ago: "3h" },
+    { name: "Amina R.", role: "Visitor", text: "Will definitely check this out.", ago: "5h" }
+  ];
+  openModal(
+    '<div class="name" style="font-size:18px;margin-bottom:4px">Comments & replies</div>' +
+    '<p class="mu" style="margin:0 0 16px;font-size:13px">Discussion and feedback</p>' +
+    '<div style="max-height:300px;overflow-y:auto;display:grid;gap:12px;margin-bottom:16px">' +
+      sampleComments.map(function(c) {
+        return '<div style="background:#141416;border:1px solid #2b2b2e;border-radius:12px;padding:12px">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">' +
+            '<b>' + esc(c.name) + '</b>' +
+            '<span class="mu" style="font-size:12px">' + c.ago + '</span>' +
+          '</div>' +
+          '<div class="mu" style="font-size:12px;margin-bottom:6px">' + esc(c.role) + '</div>' +
+          '<div style="font-size:14px;line-height:1.4">' + esc(c.text) + '</div>' +
+        '</div>';
+      }).join('') +
+    '</div>' +
+    '<div style="display:flex;gap:8px">' +
+      '<input id="newCmtIn" placeholder="Write a comment..." style="flex:1;font-size:14px">' +
+      '<button type="button" class="pri" id="newCmtBtn" style="padding:0 16px;font-size:14px">Post</button>' +
+    '</div>'
+  );
+  setTimeout(function() {
+    var btn = $("newCmtBtn");
+    var inp = $("newCmtIn");
+    if (btn && inp) {
+      btn.onclick = function() {
+        var val = inp.value.trim();
+        if (!val) { toast("Write a comment first"); return; }
+        sampleComments.unshift({ name: (window.PX && PX.u && PX.u.name) || "You", role: "Procinity Member", text: val, ago: "Just now" });
+        toast("Comment posted");
+        postCmt();
+      };
+    }
+  }, 50);
+}
 function postShare(){toast("Link copied")}
 function postTab(n){S.ft=n;S.cjs=null;render()}
 function postIc(d){return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>'}
@@ -1174,6 +1221,7 @@ function render(){
   $("cartChip").innerHTML="🛒<span style=\"font-size:17px;font-weight:600;font-family:'Inter Tight',system-ui,-apple-system,sans-serif\">"+S.cart.length+"</span>";
   requestAnimationFrame(function(){var f=$("chips").firstElementChild;if(f&&S.tab==="market")$("cartChip").style.top=(f.offsetTop+f.offsetHeight/2)+"px"});
   $("locBtn").style.display=S.tab==="discover"?"":"none";
+  if($("qrBtn"))$("qrBtn").style.display=(S.tab==="discover"||S.tab==="market"||S.tab==="people")?"":"none";
   $("shopMenuBtn").style.display=S.tab==="market"?"":"none";
   $("menuBtn").style.display=(S.tab==="me"&&S.mt!=="Settings"&&S.mt!=="Listings"&&S.mt!=="Bookings"&&S.mt!=="BizProfile"&&S.mt!=="Businesses"&&S.mt!=="Notifications"&&S.mt!=="ShopCur"&&S.mt!=="DelLoc"&&S.mt!=="PayM"&&S.mt!=="ShipAddr")||S.tab==="people"||S.tab==="profile"?"":"none";$("meMsgBtn").style.display=S.tab==="profile"?"":"none";window._mb=window._mb||$("menuBtn").innerHTML;var onWorkPg=S.tab==="me"&&S.mt==="Work";$("menuBtn").innerHTML=S.tab==="profile"?'<svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="12" r="2.9"/><path d="M9.75 4.70 L10.05 2.40 L13.95 2.40 L14.25 4.70 L15.57 5.25 L17.41 3.83 L20.17 6.59 L18.75 8.43 L19.30 9.75 L21.60 10.05 L21.60 13.95 L19.30 14.25 L18.75 15.57 L20.17 17.41 L17.41 20.17 L15.57 18.75 L14.25 19.30 L13.95 21.60 L10.05 21.60 L9.75 19.30 L8.43 18.75 L6.59 20.17 L3.83 17.41 L5.25 15.57 L4.70 14.25 L2.40 13.95 L2.40 10.05 L4.70 9.75 L5.25 8.43 L3.83 6.59 L6.59 3.83 L8.43 5.25Z"/></svg>':onWorkPg?'<svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg>':window._mb;$("menuBtn").setAttribute("aria-label",S.tab==="profile"?"Settings":onWorkPg?"Menu":"Messages");$("menuBtn").title=S.tab==="profile"?"Settings":onWorkPg?"Menu":"Messages";(function(){var mb=$("menuBtn"),h=document.querySelector("h1"),mm=$("meMsgBtn");if(S.tab==="profile"){if(mb.parentNode!==h)h.insertBefore(mb,h.firstChild);mb.style.margin="4px 4px 0 0"}else if(mb.parentNode===h){mm.parentNode.insertBefore(mb,mm.nextSibling);mb.style.margin="4px 8px 0 0"}})();$("menuBtn").onclick=S.tab==="profile"?function(){goMe("Settings")}:onWorkPg?function(){workMenu(this)}:function(){openMessages()};
   var onProf=S.tab==="profile",fromP=S.from==="profile"&&S.tab==="me";var inSet=S.tab==="people"||(S.tab==="me"&&(S.mt==="Settings"||S.mt==="Work"||S.mt==="BizProfile"||S.mt==="Businesses"||S.mt==="Listings"||(fromP&&(S.mt==="Bookings"||S.mt==="Cart"||S.mt==="Notifications"||S.mt==="ShopCur"||S.mt==="DelLoc"||S.mt==="PayM"||S.mt==="ShipAddr"))));$("logo").innerHTML=inSet?(S.tab==="people"?"Personnel":onProf?"Me":S.mt==="ShipAddr"?"Shipping address":S.mt==="PayM"?"Cards and payments":S.mt==="DelLoc"?"Delivery location":S.mt==="ShopCur"?"Shopping currency":S.mt==="Listings"?"My listings":S.mt==="Businesses"?"Businesses":S.mt==="BizProfile"?"My business":S.mt):"Procinity";$("logo").classList.toggle("brand",!inSet);$("logo").style.marginLeft=inSet||onProf?(S.mt==="Bookings"&&!onProf?"-1px":"4px"):"";$("logo").style.fontSize=inSet?"18px":"";$("logo").style.color=S.tab==="me"&&S.mt==="Work"?"#a3a3a3":"";var lc=(S.tab==="me"&&!inSet)||onProf;$("logo").style.display="";$("logo").style.position=lc?"absolute":"";$("logo").style.left=lc?"50%":"";$("logo").style.transform=lc?(onProf?"translate(-50%,2px)":"translateX(-50%)"):"";$("logo").style.pointerEvents=lc?"none":"";document.querySelector("h1").style.position="relative";
@@ -1234,8 +1282,8 @@ function render(){
         // Frosty Bite Ice Cream: bright retro ice-cream cone illustration
         svg='<div style="'+box+'background:#dff7f4"><svg viewBox="0 0 72 72" width="72" height="72" role="img" aria-label="'+esc(b.n)+'"><polygon points="28,37 44,37 36,61" fill="#d99b52"/><path d="M31 43h10M33 49h6" stroke="#b3742d" stroke-width="1.3"/><circle cx="31" cy="31" r="8.5" fill="#ff6b8b"/><circle cx="41" cy="31" r="8.5" fill="#5c3a21"/><circle cx="36" cy="23" r="9" fill="#fffdf7"/><circle cx="36" cy="14" r="2.6" fill="#e11d48"/></svg></div>';
       }else if(i2===10){
-        // Mariam Sharia Store: emerald & gold crescent arch with calligraphic M
-        svg='<div style="'+box+'background:#0b2b22"><svg viewBox="0 0 72 72" width="72" height="72" role="img" aria-label="'+esc(b.n)+'"><path d="M18 57V31a18 18 0 0 1 36 0v26" fill="none" stroke="#d4af37" stroke-width="1.5"/><path d="M38 17a6 6 0 1 0 5 9 4.8 4.8 0 1 1-5-9z" fill="#e9c86b"/><text x="36" y="48" text-anchor="middle" fill="#f7eed6" font-family="Georgia,\'Times New Roman\',serif" font-size="22" font-weight="700">M</text></svg></div>';
+        // Mariam Sharia Store: deep plum-burgundy satin with champagne-gold embroidered drape emblem
+        svg='<div style="'+box+'background:#261019"><img src="images/mariam_store_logo.jpg" alt="'+esc(b.n)+'" decoding="async" style="width:100%;height:100%;object-fit:cover;transform:scale(1.12);display:block"></div>';
       }else if(i2===12){
         // Kampala Kit Hub: bold diagonal split athletic jersey mark
         svg='<div style="'+box+'background:#0f1f3d"><svg viewBox="0 0 72 72" width="72" height="72" role="img" aria-label="'+esc(b.n)+'"><polygon points="0,72 72,0 72,72" fill="#17305c"/><path d="M23 19l7-3c2 3 10 3 12 0l7 3 7 9-6 6-4-3v24H26V31l-4 3-6-6z" fill="#2effb9"/><path d="M33 17c1.5 2.5 4.5 2.5 6 0" fill="none" stroke="#0f1f3d" stroke-width="2"/><text x="36" y="43" text-anchor="middle" fill="#0b1528" font-family="\'Inter Tight\',system-ui,sans-serif" font-size="13" font-weight="900">10</text></svg></div>';
@@ -1379,93 +1427,459 @@ var RAT=[4.7,4.9,4.5,4.6,4.4,4.8];
 var IC={discover:'<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></svg>',market:'<svg viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg>',people:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14c2.5 0 4.5 2 4.5 4.5"/></svg>',me:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>',meFill:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg>'};
 $("nav").innerHTML=[["discover","🏠","Discover"],["market","🏷️","Shopping"],["me","👤","Social"],["profile","🙂","Me"]].map(function(t){return '<button data-t="'+t[0]+'"><b>'+IC[{people:"me",me:"people",profile:"meFill"}[t[0]]||t[0]]+'</b>'+t[2]+'</button>'}).join("");
 Array.prototype.forEach.call($("nav").children,function(b){b.onclick=function(){if(S.tab!==b.dataset.t){S.q="";$("q").value=""}if(b.dataset.t==="profile"||S.from){S.from="";if(b.dataset.t==="profile"||b.dataset.t==="me")S.mt=""}S.tab=b.dataset.t;window.scrollTo(0,0);render()}});
-window.openNearMap=function(){var old=$("nearMap");if(old)old.remove();var o=document.createElement("div");o.id="nearMap";o.style.cssText="position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
-var fr=function(d){return 60+d/1*88},P=BIZ.slice(0,10).map(function(b,i){return {i:i,b:b,d:parseFloat(b.d)}}),order=P.slice().sort(function(a,b){return a.d-b.d}),sel=order[0].i;
-var AN=[59,152,264,311,-7,193,226,22,87,126,266];order.forEach(function(q,k){var a=AN[k%11]*Math.PI/180,r=fr(q.d);q.x=180+r*Math.cos(a);q.y=150+r*Math.sin(a)});
-var av=function(i,z){var b=BIZ[i];return IMGS[i]?'<img src="'+IMGS[i]+'" alt="" style="width:'+z+'px;height:'+z+'px;border-radius:12px;object-fit:cover;flex:none;display:block">':'<div style="width:'+z+'px;height:'+z+'px;border-radius:12px;background:'+COLORS[i%6]+';display:flex;align-items:center;justify-content:center;font-size:'+Math.round(z/2)+'px;flex:none">'+b.e+'</div>'};
-var RD=(function(){var sd=11,R=function(){sd=sd*16807%2147483647;return sd/2147483647},NC=12,NR=14,CW=40,N=[],E=[],r,c,j;
-for(r=0;r<NR;r++)for(c=0;c<NC;c++)N.push({x:-50+c*CW+(r%2?7:0)+(R()-.5)*24,y:-120+r*CW+(R()-.5)*24,a:[]});
-var o=0,bd0=1e9;N.forEach(function(n,k){var d=Math.hypot(n.x-180,n.y-150);if(d<bd0){bd0=d;o=k}});N[o].x=180;N[o].y=150;
-var add=function(a,b,mj){var A=N[a],B=N[b],dx=B.x-A.x,dy=B.y-A.y,l=Math.hypot(dx,dy),k=(R()-.5)*.3*l,e={a:a,b:b,mj:mj,cx:(A.x+B.x)/2-dy/l*k,cy:(A.y+B.y)/2+dx/l*k,l:l*1.04};E.push(e);A.a.push({to:b,e:e});B.a.push({to:a,e:e})};
-for(r=0;r<NR;r++)for(c=0;c<NC;c++){var id=r*NC+c,mr=(r===3||r===7||r===10),mc=(c===3||c===6);if(c<NC-1&&(mr||R()>.26))add(id,id+1,mr);if(r<NR-1&&(mc||R()>.26))add(id,id+NC,mc);if(r<NR-1&&c<NC-1&&R()<.1)add(id,id+NC+1,false)}
-var dist=N.map(function(){return 1e9}),pv=N.map(function(){return null}),dn=N.map(function(){return 0});dist[o]=0;
-for(var t=0;t<N.length;t++){var u=-1;for(j=0;j<N.length;j++)if(!dn[j]&&(u<0||dist[j]<dist[u]))u=j;if(u<0||dist[u]>=1e9)break;dn[u]=1;for(var z=0;z<N[u].a.length;z++){var q=N[u].a[z];if(dist[u]+q.e.l<dist[q.to]){dist[q.to]=dist[u]+q.e.l;pv[q.to]={n:u,e:q.e}}}}
-var pe=function(e){return "M"+N[e.a].x.toFixed(1)+" "+N[e.a].y.toFixed(1)+"Q"+e.cx.toFixed(1)+" "+e.cy.toFixed(1)+" "+N[e.b].x.toFixed(1)+" "+N[e.b].y.toFixed(1)},mn="",mj="";E.forEach(function(e){if(e.mj)mj+=pe(e);else mn+=pe(e)});
-var svgs='<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="'+mn+'" stroke="#16201c" stroke-width="2.2"/><path d="'+mj+'" stroke="#1d2925" stroke-width="4.5"/></g>';
-var route=function(px,py){var best=-1,bd=1e9;N.forEach(function(n,k){if(dist[k]<1e9){var d=Math.hypot(n.x-px,n.y-py);if(d<bd){bd=d;best=k}}});
-var ch=[],k=best;while(pv[k]){ch.unshift({e:pv[k].e,f:pv[k].n,t:k});k=pv[k].n}
-var legs=ch.map(function(s){var A=N[s.f],B=N[s.t];return {x0:A.x,y0:A.y,x1:B.x,y1:B.y,cx:s.e.cx,cy:s.e.cy,len:s.e.l}});
-var Bn=N[best];if(bd>1)legs.push({x0:Bn.x,y0:Bn.y,x1:px,y1:py,cx:(Bn.x+px)/2,cy:(Bn.y+py)/2,len:bd});
-var d="M180 150",segs=[];legs.forEach(function(g){d+="Q"+g.cx.toFixed(1)+" "+g.cy.toFixed(1)+" "+g.x1.toFixed(1)+" "+g.y1.toFixed(1);var h=Math.atan2(g.y1-g.y0,g.x1-g.x0)*180/Math.PI,s=segs[segs.length-1],df=s?Math.abs(((h-s.h+540)%360)-180):999;
-if(s&&df<40){s.len+=g.len;s.dx=g.x1-s.x;s.dy=g.y1-s.y;s.h=h}else{s={x:g.x0,y:g.y0,dx:g.x1-g.x0,dy:g.y1-g.y0,len:g.len,h:h,bl:0};segs.push(s)}
-if(g.len>s.bl){s.bl=g.len;s.mx=.25*g.x0+.5*g.cx+.25*g.x1;s.my=.25*g.y0+.5*g.cy+.25*g.y1;s.ang=h}});
-return {d:d,segs:segs}};
-return {svg:svgs,route:route}})();
-var rt=function(){var p=P.filter(function(q){return q.i===sel})[0],rp=RD.route(p.x,p.y),segs=rp.segs;
-var tl=segs.reduce(function(a,s){return a+s.len},0)||1,sc=1.25*p.d/tl,tot=1.25*p.d,d=rp.d,sv='',h='',pv=null,AR={east:'→',west:'←',north:'↑',south:'↓'},dir=function(dx,dy){return Math.abs(dx)>=Math.abs(dy)?(dx>0?'east':'west'):(dy>0?'south':'north')},fk=function(k){return k<1?Math.round(k*100)*10+' m':k.toFixed(1)+' km'};
-sv+='<path d="'+d+'" fill="none" stroke="#2effb9" stroke-width="9" opacity=".18" stroke-linejoin="round" stroke-linecap="round"/><path d="'+d+'" fill="none" stroke="#2effb9" stroke-width="3.5" stroke-dasharray="7 6" stroke-linejoin="round" stroke-linecap="round"><animate attributeName="stroke-dashoffset" from="13" to="0" dur="0.8s" repeatCount="indefinite"/></path>';
-segs.forEach(function(s){var len=s.len,dn=dir(s.dx,s.dy),ic,tx;if(len>26)sv+='<path d="M-4.5 -4.5L4.5 0L-4.5 4.5Z" fill="#fff" stroke="#000" stroke-width="1" transform="translate('+s.mx.toFixed(1)+' '+s.my.toFixed(1)+') rotate('+s.ang.toFixed(0)+')"/>';
-if(!pv){ic=AR[dn];tx='Head '+dn}else{var cr=pv[0]*s.dy-pv[1]*s.dx;ic=cr>0?'↱':'↰';tx=(cr>0?'Turn right':'Turn left')+' and go '+dn}
-pv=[s.dx,s.dy];h+='<div style="display:flex;align-items:center;gap:10px;padding:5px 0;font-size:14px"><span style="width:22px;text-align:center;color:var(--ac);font-size:17px">'+ic+'</span><span style="flex:1">'+tx+'</span><span class="mu">'+fk(len*sc)+'</span></div>'});
-h='<div style="margin-top:12px;border-top:1px solid #2b2b2e;padding-top:10px"><div class="mu" style="font-size:13px;margin-bottom:4px">Route · '+fk(tot)+'</div>'+h+'<div style="display:flex;align-items:center;gap:10px;padding:5px 0;font-size:14px"><span style="width:22px;text-align:center;font-size:15px">📍</span><span style="flex:1">Arrive at '+esc(p.b.n)+'</span></div></div>';
-return {svg:sv,html:h,tot:tot}};
-var zm=1,vc=[180,150],br=0,sat=0,hd=0,lp=0,td=0,ovh='';var svg=function(){var vw=360/zm,vh=440/zm,vx=Math.min(360-vw,Math.max(0,vc[0]-vw/2)),vy=Math.min(370-vh,Math.max(-70,vc[1]-vh/2));var cxr=vx+vw/2,cyr=vy+vh/2,pk=sat?'#2d5a2b':'#0f2019',wt=sat?'#1c4a66':'#10242b',bgc=sat?'#3a4630':'#0b100e';ovh='';var bld='',mkl=[],obs=[],kml=[],pj=function(x,y){var a=br*Math.PI/180,dx=x-cxr,dy=y-cyr,rx=cxr+dx*Math.cos(a)-dy*Math.sin(a),ry=cyr+dx*Math.sin(a)+dy*Math.cos(a),W=Math.min(520,document.documentElement.clientWidth||360),H=W*440/360,u=(rx-vx)/vw*W,v=(ry-vy)/vh*H,ox=W/2,oy=H*.6,X=(u-ox)*1.55,Y=(v-oy)*1.55,c=Math.cos(55*Math.PI/180),sn=Math.sin(55*Math.PI/180),z=Y*sn,f=650/(650-z);return {x:ox+X*f,y:oy+Y*c*f,k:f*1.55*W*zm/360}};var s='<svg viewBox="'+vx.toFixed(1)+' '+vy.toFixed(1)+' '+vw.toFixed(1)+' '+vh.toFixed(1)+'" width="100%" style="display:block'+(td?';transform:perspective(650px) rotateX(55deg) scale(1.55);transform-origin:50% 60%':'')+'" preserveAspectRatio="xMidYMid slice">'+(sat?'<defs><filter id="satN" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".03 .045" numOctaves="4" seed="7"/><feColorMatrix type="matrix" values=".5 0 0 0 .08  0 .55 0 0 .12  0 0 .3 0 .05  0 0 0 0 1"/></filter></defs>':'')+'<g transform="rotate('+br+' '+cxr.toFixed(1)+' '+cyr.toFixed(1)+')"><rect x="-200" y="-250" width="760" height="800" fill="'+bgc+'"/>'+(sat?'<rect x="-200" y="-250" width="760" height="800" filter="url(#satN)"/>':'')+'<ellipse cx="70" cy="225" rx="42" ry="24" fill="'+pk+'"/><rect x="250" y="195" width="72" height="50" rx="14" fill="'+pk+'"/><ellipse cx="300" cy="35" rx="38" ry="20" fill="'+pk+'"/><path d="M-10 70C80 95 120 40 200 70S330 110 380 80" fill="none" stroke="'+wt+'" stroke-width="16" stroke-linecap="round"/>'+(sat?RD.svg.replace('#16201c','#8a8574').replace('#1d2925','#b3ad99'):RD.svg)+'';
-var RG=(function(){if(td||!(br!==0||hd))return [.866,-.5];var ra=br*Math.PI/180,rc=Math.cos(ra),rs=Math.sin(ra),rot=function(x,y){var dx=x-cxr,dy=y-cyr;return [cxr+dx*rc-dy*rs,cyr+dx*rs+dy*rc]},ov=function(a,b){return a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1]},bx=[],u=rot(180,150),rr=[fr(1/3),fr(2/3),fr(1)],best=-30,bc=1e9,ph;bx.push([u[0]-14,u[1]-24,u[0]+14,u[1]+24]);P.forEach(function(p){var m=rot(p.x,p.y),n=p.b.n,two=n.length>14,w=(two?Math.ceil(n.length/2)+3:n.length)*4.9,h=two?20:11,sx=m[0]-cxr,yo=p.b.n==='Green Basket Market'?-27:26;bx.push([m[0]-17,m[1]-17,m[0]+17,m[1]+17]);if(sx<-50)bx.push([m[0]-21-w,m[1]-h/2-2,m[0]-14,m[1]+h/2+2]);else if(sx>50)bx.push([m[0]+14,m[1]-h/2-2,m[0]+21+w,m[1]+h/2+2]);else if(yo>0)bx.push([m[0]-w/2,m[1]+yo-9,m[0]+w/2,m[1]+yo-7+h]);else bx.push([m[0]-w/2,m[1]+yo-9-(h-11),m[0]+w/2,m[1]+yo+2])});for(ph=0;ph<360;ph+=10){var rd=ph*Math.PI/180,cost=0;rr.forEach(function(r){var S=rot(180+r*Math.cos(rd),150+r*Math.sin(rd)-2),lb=[S[0]-14,S[1]-9,S[0]+14,S[1]+2];bx.forEach(function(b){if(ov(lb,b))cost+=10});if(S[0]<vx+16||S[0]>vx+vw-16||S[1]<vy+10||S[1]>vy+vh-10)cost+=100});var ad=Math.abs(((ph+30+540)%360)-180);cost+=ad/360;if(cost<bc){bc=cost;best=ph}}var bd=best*Math.PI/180;return [Math.cos(bd),Math.sin(bd)]})();
-[1/3,2/3,1].forEach(function(d,ix){var r=fr(d);s+='<circle cx="180" cy="150" r="'+r+'" fill="none" stroke="#2b2b2e" stroke-dasharray="3 4"/>'+(td?'':'<text x="'+(180+r*RG[0]).toFixed(1)+'" y="'+(150+r*RG[1]-2).toFixed(1)+'" transform="rotate('+(-br)+' '+(180+r*RG[0]).toFixed(1)+' '+(150+r*RG[1]-2).toFixed(1)+')" text-anchor="middle" font-size="8" fill="'+'#22d3ee'+'">'+['300 m','500 m','700 m'][ix]+'</text>');if(td){var qk=pj(180+r*0.866,150-r*0.5-2);kml.push({x:qk.x,y:qk.y,t:['300 m','500 m','700 m'][ix]})}});
-s+='<circle cx="180" cy="150" r="6" fill="none" stroke="#2effb9" stroke-width="2"><animate attributeName="r" from="6" to="24" dur="2s" repeatCount="indefinite"/><animate attributeName="opacity" from="0.9" to="0" dur="2s" repeatCount="indefinite"/></circle><circle cx="180" cy="150" r="6" fill="#2effb9" stroke="#000" stroke-width="2"/>'+(td?'':'<text x="180" transform="rotate('+(-br)+' 180 150)" y="'+(function(){var q=P.filter(function(z){return z.i===sel})[0];return q&&q.y<150?170:138})()+'" text-anchor="middle" font-size="9" fill="#2effb9" stroke="#000" stroke-width="3" paint-order="stroke">You</text>');if(td){var qy=pj(180,150),pq=P.filter(function(z){return z.i===sel})[0],up=pq&&pq.y<150,yy=qy.y+(up?17:-15)*Math.min(qy.k,1.6);obs.push({x0:qy.x-9,y0:qy.y-9,x1:qy.x+9,y1:qy.y+9},{x0:qy.x-15,y0:yy-8,x1:qy.x+15,y1:yy+8});ovh+='<div style="position:absolute;left:'+qy.x.toFixed(1)+'px;top:'+yy.toFixed(1)+'px;transform:translate(-50%,-50%);font-size:11px;font-weight:600;color:#2effb9;pointer-events:none;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000">You</div>'}
-if(td){var bf=sat?['#d6cfbb','#a8a18d','#7f7963']:['#3c4d47','#27342f','#1b2521'],BW=Math.min(520,document.documentElement.clientWidth||360),BH=BW*440/360,bl=[];P.forEach(function(bp){[[-24,16,14,12],[24,18,12,14],[-6,-26,16,10]].forEach(function(bo,bk){var w=bo[2]/2,dd=bo[3]/2,hh=10+((bp.i*7+bk*5)%4)*5,cx=bp.x+bo[0],cy=bp.y+bo[1],cc=pj(cx,cy),ht=hh*cc.k*1.1,cs=[[-w,-dd],[w,-dd],[w,dd],[-w,dd]].map(function(c){return pj(cx+c[0],cy+c[1])}),g='',i;for(i=0;i<4;i++){var A=cs[i],B=cs[(i+1)%4],nx=B.y-A.y,ny=-(B.x-A.x);if(ny>0)g+='<path d="M'+A.x.toFixed(1)+' '+A.y.toFixed(1)+'L'+B.x.toFixed(1)+' '+B.y.toFixed(1)+'L'+B.x.toFixed(1)+' '+(B.y-ht).toFixed(1)+'L'+A.x.toFixed(1)+' '+(A.y-ht).toFixed(1)+'Z" fill="'+(Math.abs(ny)>Math.abs(nx)?bf[1]:bf[2])+'"/>'}g+='<path d="M'+cs.map(function(c){return c.x.toFixed(1)+' '+(c.y-ht).toFixed(1)}).join('L')+'Z" fill="'+bf[0]+'"/>';bl.push({y:cc.y,g:g})})});bld='<svg width="'+BW+'" height="'+BH.toFixed(1)+'" viewBox="0 0 '+BW+' '+BH.toFixed(1)+'" style="position:absolute;left:0;top:0;pointer-events:none;overflow:visible">'+bl.sort(function(a,b){return a.y-b.y}).map(function(o){return o.g}).join('')+'</svg>'}
-s+=(function(g){return td?g.replace('stroke-width="9"','stroke-width="5"').replace('stroke-width="3.5"','stroke-width="2"').replace('stroke-dasharray="7 6"','stroke-dasharray="5 4.5"').replace('from="13"','from="9.5"'):g})(rt().svg);P.slice().sort(function(a,b){return (a.i===sel)-(b.i===sel)}).forEach(function(p){var on=p.i===sel;var _cm=br!==0||hd,_a=br*Math.PI/180,_dx=p.x-cxr,_dy=p.y-cyr,_sx=_dx*Math.cos(_a)-_dy*Math.sin(_a),LF=_cm?_sx<-50:p.x<130,RT=_cm?_sx>50:p.x>250;if(td){var q=pj(p.x,p.y);mkl.push({p:p,on:on,q:q,dia:Math.min(33,Math.max(18,2*13*q.k*.7))*(on?1.25:1)});return}s+='<g data-p="'+p.i+'" transform="translate('+p.x.toFixed(1)+' '+p.y.toFixed(1)+') rotate('+(-br)+')'+(td?' scale(1 1.75)':'')+'" style="cursor:pointer"><circle r="'+(on?17:13)+'" fill="'+COLORS[p.i%6]+'" stroke="'+(on?'#2effb9':'#000')+'" stroke-width="2.5"/><text text-anchor="middle" dy="'+(on?6:5)+'" font-size="'+(on?17:14)+'">'+p.b.e+'</text><text y="'+((LF||RT)?0:(p.b.n==='Green Basket Market'?(on?-31:-27):(on?31:26)))+'" text-anchor="'+(LF?'end':RT?'start':'middle')+'" font-size="9" font-weight="600" fill="'+(on?'#2effb9':'#f1eee7')+'" stroke="#000" stroke-width="3" paint-order="stroke" stroke-linejoin="round">'+(function(n){var ls=[n];if(n.length>14){var m=Math.floor(n.length/2),bi=-1,k;for(k=0;k<n.length;k++)if(n[k]===' '&&(bi<0||Math.abs(k-m)<Math.abs(bi-m)))bi=k;if(bi>0)ls=[n.slice(0,bi),n.slice(bi+1)]}return ls.map(function(l,k){return '<tspan x="'+(LF?-(on?21:17):RT?(on?21:17):0)+'" dy="'+(k?10:((LF||RT)?3-(ls.length-1)*5:0))+'">'+esc(l)+'</tspan>'}).join('')})(p.b.n)+'</text></g>'});if(td){var W=Math.min(520,document.documentElement.clientWidth||360),H=W*440/360,FS=11,CW=FS*.6,LH=FS*1.2,rects=obs.slice(),hit=function(a,b){return a.x0<b.x1&&a.x1>b.x0&&a.y0<b.y1&&a.y1>b.y0},labs='',mks='';mkl.forEach(function(m){rects.push({x0:m.q.x-m.dia/2,y0:m.q.y-m.dia/2,x1:m.q.x+m.dia/2,y1:m.q.y+m.dia/2,mk:1})});mkl.slice().sort(function(a,b){return (b.on-a.on)||(Math.hypot(a.q.x-W/2,a.q.y-H*.6)-Math.hypot(b.q.x-W/2,b.q.y-H*.6))}).forEach(function(m){var n=m.p.b.n,ls=[n],q=m.q,d=m.dia;if(n.length>12){var mid=n.length/2,bi=-1,k;for(k=0;k<n.length;k++)if(n[k]===' '&&(bi<0||Math.abs(k-mid)<Math.abs(bi-mid)))bi=k;if(bi>0)ls=[n.slice(0,bi),n.slice(bi+1)]}var ws=n.split(' '),bal=[n],bi2=-1,k2;for(k2=0;k2<n.length;k2++)if(n[k2]===' '&&(bi2<0||Math.abs(k2-n.length/2)<Math.abs(bi2-n.length/2)))bi2=k2;if(bi2>0)bal=[n.slice(0,bi2),n.slice(bi2+1)];var vs=[];if(n.length<=14)vs.push([n]);if(bal.length>1)vs.push(bal);if(ws.length>2)vs.push(ws);if(!vs.length)vs.push(bal);var w=0,h=0,pl=null,bs=1e12,ed=Math.abs(q.x-W/2)>W*.22,pf=q.x<W/2?'right':'left';var eb=null,nb=mkl.some(function(o){return o!==m&&o.q.y>q.y&&Math.hypot(o.q.x-q.x,o.q.y-q.y)<40});if(n==='Lumen Accessories'||n==="Michael's Restaurant and Takeaway"||n.indexOf('Mama Rosa')===0){var fv=vs[0],fw=Math.max.apply(null,fv.map(function(l){var c=window._lc||(window._lc=document.createElement('canvas').getContext('2d'));c.font='600 11px system-ui,-apple-system,sans-serif';return c.measureText(l).width}))+3,fh=fv.length*LH+2;eb=n==='Lumen Accessories'?{s:-1e9,x:q.x+d/2+2,y:q.y-fh/2,a:'left',v:fv,w:fw,h:fh}:{s:-1e9,x:Math.min(W-fw-2,Math.max(2,q.x-fw/2)),y:q.y+d/2+2,a:'center',v:fv,w:fw,h:fh}}vs.forEach(function(v){var vw=Math.max.apply(null,v.map(function(l){var c=window._lc||(window._lc=document.createElement('canvas').getContext('2d'));c.font='600 11px system-ui,-apple-system,sans-serif';return c.measureText(l).width}))+3,vh=v.length*LH+2,sd=[pf==='right'?'L':'R',pf==='right'?'R':'L'],si,k3,sg3;for(si=0;si<2;si++)for(k3=0;k3<=6;k3++)for(sg3=1;sg3>=-1;sg3-=2){if(!k3&&sg3<0)continue;if(k3*4>vh/2-3)continue;var ey=Math.min(H-vh-2,Math.max(2,q.y-vh/2+sg3*k3*4)),ex=sd[si]==='L'?q.x-d/2-2-vw:q.x+d/2+2,er={x0:ex,y0:ey,x1:ex+vw,y1:ey+vh};if(ex<2||ex+vw>W-2||rects.some(function(o){var s=o.mk?5:0;return er.x0<o.x1-s&&er.x1>o.x0+s&&er.y0<o.y1-s&&er.y1>o.y0+s}))continue;var es=si*100+(nb?500:0)+Math.abs(ey-(q.y-vh/2))+(v.length-1)*40;if(!eb||es<eb.s)eb={s:es,x:ex,y:ey,a:sd[si]==='L'?'right':'left',v:v,w:vw,h:vh}};[[q.y+d/2+2,0],[q.y-d/2-2-vh,1]].forEach(function(t){var ex2=Math.min(W-vw-2,Math.max(2,q.x-vw/2)),er2={x0:ex2-2,y0:t[0]-1,x1:ex2+vw+2,y1:t[0]+vh+1};if(t[0]<2||t[0]+vh>H-2||q.x<ex2+4||q.x>ex2+vw-4||rects.some(function(o){return hit(er2,o)}))return;var es2=(nb?(t[1]?250:350):300+t[1]*10)+Math.abs(ex2-(q.x-vw/2))+(v.length-1)*40;if(!eb||es2<eb.s)eb={s:es2,x:ex2,y:t[0],a:'center',v:v,w:vw,h:vh}});});if(eb){pl=[eb.x,eb.y,eb.a];ls=eb.v;w=eb.w;h=eb.h}if(!pl)vs.forEach(function(v){var vw=Math.max.apply(null,v.map(function(l){return l.length}))*CW+4,vh=v.length*LH+2,C=[[q.x+d/2+3,q.y-vh/2,'left'],[q.x-d/2-3-vw,q.y-vh/2,'right'],[q.x-vw/2,q.y+d/2+2,'center'],[q.x-vw/2,q.y-d/2-2-vh,'center'],[q.x+d/2+3,q.y+d/2-2,'left'],[q.x-d/2-3-vw,q.y+d/2-2,'right'],[q.x+d/2+3,q.y-d/2-vh+2,'left'],[q.x-d/2-3-vw,q.y-d/2-vh+2,'right'],[q.x-vw/2,q.y+d/2+2+LH,'center'],[q.x-vw/2,q.y-d/2-2-vh-LH,'center']],i2;for(i2=0;i2<C.length;i2++){var c=C[i2],cx=Math.min(W-vw-2,Math.max(2,c[0])),cy=Math.min(H-vh-2,Math.max(2,c[1])),r={x0:cx,y0:cy,x1:cx+vw,y1:cy+vh},gx=Math.max(r.x0-q.x,0,q.x-r.x1),gy=Math.max(r.y0-q.y,0,q.y-r.y1),sc=(Math.abs(cx-c[0])+Math.abs(cy-c[1]))*10+Math.max(0,Math.hypot(gx,gy)-d/2)*1.5+(v.length-1)*4+(ed&&c[2]!==pf&&c[2]!=='center'?3:0)+i2*.01;rects.forEach(function(o){if(hit(r,o))sc+=(Math.min(r.x1,o.x1)-Math.max(r.x0,o.x0))*(Math.min(r.y1,o.y1)-Math.max(r.y0,o.y0))*3});if(sc<bs){bs=sc;pl=[cx,cy,c[2]];ls=v;w=vw;h=vh}}});rects.push({x0:pl[0],y0:pl[1],x1:pl[0]+w,y1:pl[1]+h});if(pl)labs+='<div style="position:absolute;left:'+pl[0].toFixed(1)+'px;top:'+pl[1].toFixed(1)+'px;width:'+w.toFixed(1)+'px;font-size:'+FS+'px;line-height:'+LH.toFixed(1)+'px;font-weight:600;white-space:nowrap;text-align:'+pl[2]+';color:'+(m.on?'#2effb9':'#f1eee7')+';pointer-events:none;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000">'+ls.map(esc).join('<br>')+'</div>'});mkl.forEach(function(m){var q=m.q,d=m.dia;mks+='<div data-p="'+m.p.i+'" style="position:absolute;left:'+(q.x-d/2).toFixed(1)+'px;top:'+(q.y-d/2).toFixed(1)+'px;width:'+d.toFixed(1)+'px;height:'+d.toFixed(1)+'px;border-radius:50%;box-sizing:border-box;background:'+COLORS[m.p.i%6]+';border:2.5px solid '+(m.on?'#2effb9':'#000')+';display:flex;align-items:center;justify-content:center;font-size:'+(d*.5).toFixed(1)+'px;line-height:1;cursor:pointer;pointer-events:auto;z-index:'+(m.on?60:Math.round(q.y/10))+'">'+m.p.b.e+'</div>'});kml.forEach(function(g){var w=g.t.length*8*.6+4,r={x0:g.x-w/2,y0:g.y-6,x1:g.x+w/2,y1:g.y+6};if(r.x0<2||r.x1>W-2||r.y0<2||r.y1>H-2)return;if(rects.some(function(o){return hit(r,o)}))return;labs+='<div style="position:absolute;left:'+g.x.toFixed(1)+'px;top:'+g.y.toFixed(1)+'px;transform:translate(-50%,-50%);font-size:9px;color:#22d3ee;white-space:nowrap;pointer-events:none;text-shadow:0 0 3px #000,0 0 3px #000">'+g.t+'</div>'});ovh=bld+ovh+mks+'<div style="position:absolute;inset:0;z-index:70;pointer-events:none">'+labs+'</div>'}
-return s+'</g></svg>'};
-var dirOpen=0,menuOpen=0,lastSel=-1,bmk={},SG={Restaurants:'Restaurant',Supermarkets:'Supermarket',Butchers:'Butcher',Bakeries:'Bakery',Boutiques:'Boutique',Services:'Service',Shops:'Shop'},sg=function(c){return SG[c]||c};
-var placeCard=function(b,R){var i=sel,n=Math.max(1,Math.min(5,Math.round(b.r))),rc=b.rc||(typeof REV!=="undefined"?REV.length+20:24),oh=7+(i%3),ch=19+(i%4),hr=new Date().getHours(),op=hr>=oh&&hr<ch,
-st=op?'<span style="color:#34d399;font-weight:500">Open</span> · Closes '+ch+':00':'<span style="color:#ff6b5e;font-weight:500">Closed</span> · Opens 0'+oh+':00',
-ib='width:40px;height:40px;border-radius:50%;border:0;background:#1c1c1f;color:var(--tx);display:flex;align-items:center;justify-content:center;padding:0;flex:none',
-pill='height:34px;padding:0 14px;border-radius:17px;border:0;font:inherit;font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap;flex:none;cursor:pointer;',
-ph=(IMGS[i]?'<img src="'+IMGS[i]+'" alt="" style="width:240px;height:150px;border-radius:16px;object-fit:cover;flex:none;display:block">':'')+'<div style="width:'+(IMGS[i]?'150':'240')+'px;height:150px;border-radius:16px;background:'+COLORS[i%6]+';display:flex;align-items:center;justify-content:center;font-size:56px;flex:none">'+b.e+'</div>';
-return '<div style="display:flex;align-items:baseline;justify-content:flex-start;gap:18px;padding:16px 14px 0"><span style="display:inline-grid;font-size:16px;font-weight:700;color:var(--ac);font-family:Inter Tight,system-ui,-apple-system,sans-serif"><span style="grid-area:1/1;visibility:hidden">Closest business</span><span style="grid-area:1/1;'+(sel===order[0].i?'margin-left:10px':'margin-left:24px')+'">'+(sel===order[0].i?'Closest business':'<span style=\"color:#22d3ee\">'+fmtD(b.d)+'</span><span style=\"color:var(--mu);font-weight:400;margin-left:4px\"> away</span>')+'</span></span><span style="display:flex;align-items:center;gap:14px;color:var(--mu);font-size:15px;line-height:1;font-family:Inter Tight,system-ui,-apple-system,sans-serif;font-weight:400"><span style="display:flex;align-items:baseline;gap:4px"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="display:block;flex:none"><path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7"/></svg>'+Math.max(1,Math.round(R.tot/5*60))+' min</span><span style="display:flex;align-items:baseline;gap:4px"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="display:block;flex:none;position:relative;top:2px"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>'+Math.max(1,Math.round(R.tot/25*60))+' min</span></span></div>'
-+'<div class="card" id="placeCard" style="margin:10px 14px 0;padding:16px;border-radius:20px;overflow:visible;position:relative"><div style="'+(sel===order[0].i?'':'padding-right:48px;')+'font-size:24px;line-height:1.2;font-weight:600;font-family:Inter Tight,system-ui,sans-serif">'+esc(b.n)+'</div>'
-+'<div class="mu" style="font-size:16px;margin-top:6px">'+esc(sg(b.c))+' · '+esc(b.loc)+'</div>'
-+'<div style="display:flex;align-items:center;gap:10px;margin-top:4px"><div style="flex:1;min-width:0"><div style="margin-top:0;font-size:16px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span>'+b.r.toFixed(1)+'</span><span style="color:#fbbc04;letter-spacing:1px">'+'★'.repeat(n)+'<span style="color:#4a4a4f">'+'★'.repeat(5-n)+'</span></span><span class="mu" style="font-size:16px">('+rc+')</span></div>'
-+'<div style="font-size:16px;margin-top:1px">'+st+'</div>'+'</div><div style="display:flex;gap:10px;flex:none">'+(sel===order[0].i?'':'<button id="pcClose" aria-label="Close" style="'+ib+';background:none;position:absolute;top:10px;right:16px"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="display:block"><path d="M6 6l12 12M18 6L6 18"/></svg></button>')+'</div></div>'
-+'<div style="display:flex;gap:8px;margin:12px 0 0;align-items:center"><button id="pcDir" style="'+pill+'flex:1 1 0;justify-content:center;border-radius:10px;border:1px solid #4a4a4f;background:#000;color:var(--tx)">Directions</button><button id="pcView" style="'+pill+'flex:1 1 0;justify-content:center;border-radius:10px;background:var(--ac);color:#04130d">View Business</button><div style="position:relative;flex:none"><button id="pcMore" aria-label="More options" style="'+ib+';width:40px;height:34px;border-radius:10px"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="display:block"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg></button><div id="pcMenu" style="display:'+(menuOpen?'block':'none')+';position:absolute;right:0;top:40px;z-index:20;min-width:150px;padding:6px;border-radius:14px;background:#1c1c1f;border:1px solid #2b2b2e;box-shadow:0 8px 24px rgba(0,0,0,.6)"><button id="pcBm" style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:none;color:var(--tx);font:inherit;font-size:15px;cursor:pointer"><svg viewBox="0 0 24 24" width="20" height="20" fill="'+(bmk[i]?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg>'+(bmk[i]?'Saved':'Save')+'</button><button id="pcShare" style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:none;color:var(--tx);font:inherit;font-size:15px;cursor:pointer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="6" cy="12" r="2.5"/><circle cx="17.5" cy="6" r="2.5"/><circle cx="17.5" cy="18" r="2.5"/><path d="M8.3 10.8l7-3.6M8.3 13.2l7 3.6"/></svg>Share</button></div></div></div>'
-+(dirOpen?R.html:'')
-+'</div>'};
-var draw=function(){var b=BIZ[sel],R=rt();if(lastSel!==sel){dirOpen=0;menuOpen=0;lastSel=sel}o.innerHTML='<div style="max-width:520px;margin:0 auto;padding-bottom:24px">'
-+'<div style="display:flex;align-items:center;gap:8px;padding:12px 14px"><button id="nmBack" aria-label="Back" style="border:0;background:none;color:var(--tx);padding:4px;line-height:0"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" style="display:block"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button><div style="font-size:20px;font-weight:600;color:var(--ac);font-family:Inter Tight,system-ui,-apple-system,sans-serif">Businesses around you</div></div>'
-+'<div id="mzMap" style="position:relative;margin:0;border-top:1px solid #2b2b2e;border-bottom:1px solid #2b2b2e;overflow:hidden'+(td?';touch-action:pan-y':'')+';background:'+(sat?'#3a4630':'#0b100e')+'">'+svg()+(td?'<div class="mzOv" style="position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden">'+ovh+'</div><div style="position:absolute;left:0;right:0;top:0;height:35%;pointer-events:none;background:linear-gradient('+(sat?'#3a4630':'#0b100e')+',transparent)"></div>':'')+'<button id="mzCompass" aria-label="Compass, reset view" style="position:absolute;left:10px;bottom:10px;width:40px;height:40px;border-radius:50%;border:1px solid #2b2b2e;background:rgba(0,0,0,.65);color:var(--tx);display:flex;align-items:center;justify-content:center;padding:0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="12" r="9"/><g transform="rotate('+br+' 12 12)"><path d="M12 4.5l3 7.5H9z" fill="#ff5a4d" stroke="none"/><path d="M12 19.5L9 12h6z" fill="currentColor" stroke="none" opacity=".55"/></g></svg></button><button id="mzSat" aria-label="Satellite view" aria-pressed="'+(sat?'true':'false')+'" style="position:absolute;right:10px;top:10px;width:40px;height:40px;border-radius:50%;border:1px solid '+(sat?'#2effb9':'#2b2b2e')+';background:rgba(0,0,0,.65);color:'+(sat?'#2effb9':'var(--tx)')+';display:flex;align-items:center;justify-content:center;padding:0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 16.5l9 5 9-5"/></svg></button><button id="mzTd" aria-label="'+(td?'2D':'3D')+' view" aria-pressed="'+(td?'true':'false')+'" style="position:absolute;right:10px;bottom:10px;width:40px;height:40px;border-radius:50%;border:1px solid #2b2b2e;background:rgba(0,0,0,.65);color:var(--tx);display:flex;align-items:center;justify-content:center;padding:0"><span style="font-size:14px;font-weight:700;letter-spacing:.2px;line-height:1;font-family:Inter Tight,system-ui,sans-serif">'+(td?'2D':'3D')+'</span></button><div style="position:absolute;left:50%;transform:translateX(-50%);bottom:10px;display:flex;flex-direction:row;gap:40px"><button id="mzZoom" aria-label="Zoom" style="width:40px;height:40px;border-radius:50%;border:1px solid #2b2b2e;background:rgba(0,0,0,.65);color:var(--tx);display:flex;align-items:center;justify-content:center;padding:0'+(zm>=2.4?';opacity:.4':'')+'"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/><path d="M8 11h6"/><path d="M11 8v6"/></svg></button>'+(zm>1?'<button id="mzOut" aria-label="Zoom out" style="width:40px;height:40px;border-radius:50%;border:1px solid #2b2b2e;background:rgba(0,0,0,.65);color:var(--tx);display:flex;align-items:center;justify-content:center;padding:0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/><path d="M8 11h6"/></svg></button>':'')+'</div></div>'
-+placeCard(b,R)
-+'<div class="mu" style="padding:16px 14px 4px;font-size:14px">'+P.length+' businesses within 1 km</div>'
-+order.map(function(q){var x=q.b;return '<div data-r="'+q.i+'" style="display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer"><div style="flex:1;min-width:0"><div style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.n)+'</div><div class="mu" style="font-size:13px">'+'<span style="color:#22d3ee">'+sg(x.c)+'</span> · ⭐ '+x.r+'</div></div><span class="mu" style="font-size:14px">'+Math.round(parseFloat(x.d)*1000)+' m</span></div>'}).join("")+'</div>';
-o.querySelector("#nmBack").onclick=function(){o.remove()};
-var _st=function(f){var t=o.scrollTop;f();draw();o.scrollTop=t};
-o.querySelector("#mzCompass").onclick=function(){_st(function(){if(hd){hd=0;br=0}else if(br!==0){br=0}else{hd=1;var pp=P.filter(function(q){return q.i===sel})[0];br=Math.round(-90-Math.atan2(pp.y-150,pp.x-180)*180/Math.PI)}zm=1;vc=[180,150]})};
-o.querySelector("#mzSat").onclick=function(){_st(function(){sat=sat?0:1})};
-o.querySelector("#mzTd").onclick=function(){_st(function(){td=td?0:1})};
-(function(){var mp=o.querySelector("#mzMap");if(!td||!mp)return;var dx0=0,bs=0,act=0,dr=0,raf=0,pid=0;
-var bindP=function(){Array.prototype.forEach.call(o.querySelectorAll("[data-p]"),function(g){g.onclick=function(){sel=+g.dataset.p;draw()}})};
-mp.addEventListener("pointerdown",function(e){if(e.target.closest&&e.target.closest("button"))return;act=1;dr=0;dx0=e.clientX;bs=br;pid=e.pointerId});
-mp.addEventListener("pointermove",function(e){if(!act)return;var dx=e.clientX-dx0;if(!dr&&Math.abs(dx)<6)return;if(!dr){dr=1;hd=0;try{mp.setPointerCapture(pid)}catch(x){}}br=Math.round(bs+dx*0.5);
-if(!raf)raf=requestAnimationFrame(function(){raf=0;var sv=mp.querySelector("svg");if(sv){sv.outerHTML=svg();var ov=mp.querySelector(".mzOv");if(ov)ov.innerHTML=ovh;bindP()}var cg=mp.querySelector("#mzCompass g");if(cg)cg.setAttribute("transform","rotate("+br+" 12 12)")})});
-["pointerup","pointercancel"].forEach(function(ev){mp.addEventListener(ev,function(){act=0;dr=0})})})();
-var _hold=function(el,fn){if(!el)return;var t;el.addEventListener("pointerdown",function(){lp=0;clearTimeout(t);t=setTimeout(function(){lp=1;_st(fn)},450)});["pointerup","pointerleave","pointercancel"].forEach(function(ev){el.addEventListener(ev,function(){clearTimeout(t)})});el.oncontextmenu=function(e){e.preventDefault()}};
-o.querySelector("#mzZoom").onclick=function(){if(lp){lp=0;return}_st(function(){zm=Math.min(2.4,+(zm*1.1).toFixed(3))})};
-_hold(o.querySelector("#mzZoom"),function(){zm=2.4});
-var _zo=o.querySelector("#mzOut");if(_zo)_zo.onclick=function(){if(lp){lp=0;return}_st(function(){zm=Math.max(1,+(zm/1.1).toFixed(3));if(zm<1.05){zm=1;vc=[180,150]}})};
-_hold(_zo,function(){zm=1;vc=[180,150]});
-var _nv=o.querySelector("#nmView");if(_nv)_nv.onclick=function(){openProfile(sel)};
-(function(){var g=function(id){return o.querySelector(id)},t=o.scrollTop;
-if(g("#pcClose"))g("#pcClose").onclick=function(){sel=order[0].i;draw();o.scrollTop=t};
-if(g("#pcBm"))g("#pcBm").onclick=function(){bmk[sel]=!bmk[sel];menuOpen=0;draw();o.scrollTop=t;if(bmk[sel])toast("Saved")};
-if(g("#pcShare"))g("#pcShare").onclick=function(){var b=BIZ[sel];menuOpen=0;draw();o.scrollTop=t;if(navigator.share){navigator.share({title:b.n,text:b.n+" · "+b.c+" · "+b.loc}).catch(function(){})}else toast("Sharing not supported here")};
-if(g("#pcMore"))g("#pcMore").onclick=function(e){e.stopPropagation();menuOpen=!menuOpen;var m=g("#pcMenu");if(m)m.style.display=menuOpen?"block":"none"};
-if(g("#pcDir"))g("#pcDir").onclick=function(){dirOpen=!dirOpen;draw();o.scrollTop=t};
-if(g("#pcMsg"))g("#pcMsg").onclick=function(){toast("Message sent to "+BIZ[sel].n)};
-if(g("#pcView"))g("#pcView").onclick=function(){openProfile(sel)};
-})();
-Array.prototype.forEach.call(o.querySelectorAll("[data-p]"),function(g){g.onclick=function(){sel=+g.dataset.p;draw()}});
-Array.prototype.forEach.call(o.querySelectorAll("[data-r]"),function(r){r.onclick=function(){sel=+r.dataset.r;draw();o.scrollTo({top:0,behavior:"smooth"})}})};
-o.addEventListener("click",function(e){if(menuOpen&&!(e.target.closest&&e.target.closest("#pcMenu,#pcMore"))){menuOpen=0;var m=o.querySelector("#pcMenu");if(m)m.style.display="none"}});
-document.body.appendChild(o);draw()};
+window.hasValidCoords=function(b){if(!b)return false;var lat=b.latitude,lng=b.longitude;if(lat==null||lat===""||lng==null||lng==="")return false;lat=Number(lat);lng=Number(lng);return isFinite(lat)&&isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180};
+window.buildGoogleMapsDirectionsUrl=function(b){
+  if(!b)return "";
+  if(window.hasValidCoords(b)){
+    return "https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(Number(b.latitude).toFixed(6)+","+Number(b.longitude).toFixed(6));
+  }
+  var addr=String(b.location||b.loc||"").trim();
+  var nm=String(b.name||b.n||"").trim();
+  var q=addr?(nm&&addr.toLowerCase().indexOf(nm.toLowerCase())<0?(nm+", "+addr):addr):nm;
+  return q?"https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(q):"";
+};
+window.openExternalMapUrl=function(url){
+  if(!url)return false;
+  var a=document.createElement("a");
+  a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.style.display="none";
+  document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},120);
+  return true;
+};
+window.openFindNearbyGoogleMaps=function(knownPos){
+  var fallbackUrl="https://www.google.com/maps/search/?api=1&query=nearby+businesses";
+  function coordsUrl(p){return "https://www.google.com/maps/search/businesses/@"+Number(p.lat).toFixed(6)+","+Number(p.lng).toFixed(6)+",15z";}
+  if(knownPos&&isFinite(knownPos.lat)&&isFinite(knownPos.lng)){
+    window.openExternalMapUrl(coordsUrl(knownPos));
+    return;
+  }
+  if(!navigator.geolocation){
+    window.openExternalMapUrl(fallbackUrl);
+    return;
+  }
+  var old=$("gmNearbySheet");if(old)old.remove();
+  var ov=document.createElement("div");
+  ov.id="gmNearbySheet";
+  ov.style.cssText="position:fixed;inset:0;z-index:65;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:24px";
+  ov.innerHTML='<div role="dialog" aria-modal="true" style="width:100%;max-width:340px;background:var(--bg);border:1px solid var(--bd);border-radius:18px;padding:20px">'
+    +'<div class="name" style="font-size:18px">Find nearby businesses</div>'
+    +'<p id="gmMsg" class="mu" style="margin:8px 0 0;font-size:14px">Checking your current location to search nearby on Google Maps...</p>'
+    +'<div id="gmActs" style="display:grid;gap:8px;margin-top:16px">'
+      +'<a id="gmOpen" href="'+fallbackUrl+'" target="_blank" rel="noopener noreferrer" class="pri" style="display:none;text-align:center;text-decoration:none;border-radius:999px;padding:10px 14px;font-size:14px">Open Google Maps</a>'
+      +'<button type="button" id="gmCancel" class="sec" style="border-radius:999px;padding:9px 14px;font-size:14px">Cancel</button>'
+    +'</div></div>';
+  document.body.appendChild(ov);
+  var cancelled=false;
+  function closeOv(){cancelled=true;ov.remove()}
+  ov._navClose=closeOv;
+  ov.onclick=function(e){if(e.target===ov)closeOv()};
+  ov.querySelector("#gmCancel").onclick=closeOv;
+  navigator.geolocation.getCurrentPosition(function(pos){
+    if(cancelled)return;
+    var p={lat:pos.coords.latitude,lng:pos.coords.longitude};
+    var url=coordsUrl(p);
+    var msg=ov.querySelector("#gmMsg"),btn=ov.querySelector("#gmOpen");
+    if(msg)msg.textContent="Location ready. Open Google Maps to view nearby businesses around you.";
+    if(btn){btn.href=url;btn.textContent="Open in Google Maps";btn.style.display="block";btn.onclick=function(){setTimeout(closeOv,250)};}
+  },function(){
+    if(cancelled)return;
+    var msg=ov.querySelector("#gmMsg"),btn=ov.querySelector("#gmOpen");
+    if(msg)msg.textContent="Location permission was denied or unavailable. You can still search nearby businesses in Google Maps.";
+    if(btn){btn.href=fallbackUrl;btn.textContent="Continue to Google Maps";btn.style.display="block";btn.onclick=function(){setTimeout(closeOv,250)};}
+  },{enableHighAccuracy:true,timeout:6500,maximumAge:120000});
+};
+window.openNearMap=function(){
+  var old=$("nearMap");if(old){if(old._navClose)old._navClose();else old.remove();}
+  var o=document.createElement("div");o.id="nearMap";
+  o.style.cssText="position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
+
+  var CAT_EM={Restaurants:"🍝",Supermarkets:"🛒",Butchers:"🥩",Bakeries:"🥐",Boutiques:"👗",Services:"🔧",Shops:"🛍️",Resorts:"🏨",Other:"📍"};
+  var lmap=null,tileLayer=null,userLayer=null,ringsLayer=null,routeLayer=null,bizLayer=null;
+  var closed=false,businesses=[],loadingBiz=true,loadErr="",userPos=null,locState="pending";
+  var selId=null,lastSelId=null,sat=0,td=0,zm=14,bmk={},menuOpen=0,lp=0,tileErrs=0;
+
+  function haversineKm(lat1,lng1,lat2,lng2){
+    var R=6371,dLat=(lat2-lat1)*Math.PI/180,dLng=(lng2-lng1)*Math.PI/180;
+    var a=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)*Math.sin(dLng/2);
+    return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+  }
+  function ensureLeaflet(cb){
+    if(window.L){cb(true);return}
+    if(!document.getElementById("lfCss")){
+      var lk=document.createElement("link");
+      lk.id="lfCss";lk.rel="stylesheet";lk.href="vendor/leaflet/leaflet.css";
+      lk.onload=function(){if(lmap){lmap.invalidateSize();syncMarkers();}};
+      document.head.appendChild(lk);
+    }
+    var ex=document.getElementById("lfJs");
+    if(ex){
+      if(window.L){cb(true);return}
+      ex.addEventListener("load",function(){cb(!!window.L)});
+      ex.addEventListener("error",function(){cb(false)});
+      return;
+    }
+    var sc=document.createElement("script");
+    sc.id="lfJs";sc.src="vendor/leaflet/leaflet.js";sc.async=true;
+    sc.onload=function(){cb(!!window.L)};
+    sc.onerror=function(){cb(false)};
+    document.head.appendChild(sc);
+  }
+  function getSortedList(){
+    var arr=businesses.map(function(b,idx){
+      var lat=Number(b.latitude),lng=Number(b.longitude);
+      var d=userPos?haversineKm(userPos.lat,userPos.lng,lat,lng):null;
+      return {b:b,idx:idx,lat:lat,lng:lng,d:d};
+    });
+    if(userPos)arr.sort(function(a,b){return a.d-b.d});
+    return arr;
+  }
+  function getSelItem(list){
+    if(!list.length)return null;
+    for(var i=0;i<list.length;i++)if(list[i].b.id===selId)return list[i];
+    return list[0];
+  }
+  function closeNearMap(){
+    closed=true;
+    if(lmap){try{lmap.remove()}catch(e){}lmap=null}
+    o.remove();
+  }
+  o._navClose=closeNearMap;
+
+  function renderScaffold(){
+    o.innerHTML='<div style="max-width:520px;margin:0 auto;padding-bottom:28px">'
+      +'<div style="display:flex;align-items:center;gap:8px;padding:12px 14px">'
+        +'<button id="nmBack" aria-label="Back" style="border:0;background:none;color:var(--tx);padding:4px;line-height:0;cursor:pointer"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" style="display:block"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button>'
+        +'<div style="font-size:20px;font-weight:600;color:var(--ac);font-family:Inter Tight,system-ui,-apple-system,sans-serif">Businesses around you</div>'
+      +'</div>'
+      +'<div id="mzMap" style="position:relative;margin:0;aspect-ratio:360/440;max-height:635px;border-top:1px solid #2b2b2e;border-bottom:1px solid #2b2b2e;overflow:hidden;background:#0b100e">'
+        +'<div id="mzLeaflet" class="mz-tiles-dark" style="position:absolute;inset:0;z-index:1"></div>'
+        +'<div id="mzTdFade" style="display:none;position:absolute;left:0;right:0;top:0;height:35%;z-index:2;pointer-events:none;background:linear-gradient(#0b100e,transparent)"></div>'
+        +'<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" style="position:absolute;left:8px;top:8px;z-index:450;padding:2px 6px;border-radius:6px;background:rgba(0,0,0,.55);color:#a1a1aa;font-size:10px;text-decoration:none">© OpenStreetMap</a>'
+        +'<div id="mzTileMsg" style="display:none;position:absolute;left:8px;top:28px;right:58px;z-index:450;padding:4px 8px;border-radius:8px;background:rgba(0,0,0,.78);border:1px solid #2b2b2e;color:#f1eee7;font-size:11px">Map tiles unavailable right now — markers and coordinates remain active.</div>'
+        +'<button id="mzCompass" aria-label="Compass, reset view" style="position:absolute;left:10px;bottom:10px;z-index:500;width:40px;height:40px;border-radius:50%;border:1px solid #2b2b2e;background:rgba(0,0,0,.65);color:var(--tx);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="12" r="9"/><path d="M12 4.5l3 7.5H9z" fill="#ff5a4d" stroke="none"/><path d="M12 19.5L9 12h6z" fill="currentColor" stroke="none" opacity=".55"/></svg></button>'
+        +'<button id="mzSat" aria-label="Satellite view" aria-pressed="false" style="position:absolute;right:10px;top:10px;z-index:500;width:40px;height:40px;border-radius:50%;border:1px solid #2b2b2e;background:rgba(0,0,0,.65);color:var(--tx);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 16.5l9 5 9-5"/></svg></button>'
+        +'<button id="mzTd" aria-label="3D view" aria-pressed="false" style="position:absolute;right:10px;bottom:10px;z-index:500;width:40px;height:40px;border-radius:50%;border:1px solid #2b2b2e;background:rgba(0,0,0,.65);color:var(--tx);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><span style="font-size:14px;font-weight:700;letter-spacing:.2px;line-height:1;font-family:Inter Tight,system-ui,sans-serif">3D</span></button>'
+        +'<div style="position:absolute;left:50%;transform:translateX(-50%);bottom:10px;z-index:500;display:flex;flex-direction:row;gap:40px">'
+          +'<button id="mzZoom" aria-label="Zoom in" style="width:40px;height:40px;border-radius:50%;border:1px solid #2b2b2e;background:rgba(0,0,0,.65);color:var(--tx);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/><path d="M8 11h6"/><path d="M11 8v6"/></svg></button>'
+          +'<button id="mzOut" aria-label="Zoom out" style="width:40px;height:40px;border-radius:50%;border:1px solid #2b2b2e;background:rgba(0,0,0,.65);color:var(--tx);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/><path d="M8 11h6"/></svg></button>'
+        +'</div>'
+      +'</div>'
+      +'<div id="nmDetails"></div>'
+    +'</div>';
+    o.querySelector("#nmBack").onclick=closeNearMap;
+  }
+
+  function syncControls(){
+    var mp=o.querySelector("#mzMap"),lf=o.querySelector("#mzLeaflet"),fade=o.querySelector("#mzTdFade");
+    var satBtn=o.querySelector("#mzSat"),tdBtn=o.querySelector("#mzTd"),zIn=o.querySelector("#mzZoom"),zOut=o.querySelector("#mzOut");
+    if(mp)mp.style.background=sat?"#3a4630":"#0b100e";
+    if(fade){fade.style.display=td?"block":"none";fade.style.background="linear-gradient("+(sat?"#3a4630":"#0b100e")+",transparent)";}
+    if(lf){
+      lf.className=(sat?"mz-tiles-sat":"mz-tiles-dark")+(td?" mz-map-3d":"");
+      lf.style.transform=td?"perspective(650px) rotateX(40deg) scale(1.24)":"";
+      lf.style.transformOrigin="50% 60%";
+    }
+    if(satBtn){satBtn.setAttribute("aria-pressed",sat?"true":"false");satBtn.style.borderColor=sat?"#2effb9":"#2b2b2e";satBtn.style.color=sat?"#2effb9":"var(--tx)";}
+    if(tdBtn){tdBtn.setAttribute("aria-pressed",td?"true":"false");tdBtn.querySelector("span").textContent=td?"2D":"3D";}
+    if(lmap&&zIn&&zOut){
+      var z=lmap.getZoom();
+      zIn.style.opacity=z>=19?".4":"1";
+      zOut.style.opacity=z<=2?".4":"1";
+    }
+  }
+
+  function fitMapToData(preferUser){
+    if(!lmap||!window.L)return;
+    var list=getSortedList();
+    if(userPos){
+      if(list.length&&preferUser){
+        var nearPts=[[userPos.lat,userPos.lng]];
+        list.slice(0,5).forEach(function(item){if(item.d<=25)nearPts.push([item.lat,item.lng]);});
+        if(nearPts.length>1){lmap.fitBounds(L.latLngBounds(nearPts),{padding:[48,48],maxZoom:16});return;}
+      }
+      lmap.setView([userPos.lat,userPos.lng],15);
+      return;
+    }
+    if(list.length){
+      if(list.length===1){lmap.setView([list[0].lat,list[0].lng],15);return;}
+      lmap.fitBounds(L.latLngBounds(list.map(function(x){return [x.lat,x.lng]})),{padding:[48,48],maxZoom:15});
+      return;
+    }
+    lmap.setView([0.3476,32.5825],12);
+  }
+
+  function syncMarkers(){
+    if(!lmap||!window.L)return;
+    var list=getSortedList(),selItem=getSelItem(list);
+    if(selItem)selId=selItem.b.id;
+
+    userLayer.clearLayers();ringsLayer.clearLayers();routeLayer.clearLayers();bizLayer.clearLayers();
+
+    if(userPos){
+      [300,500,700].forEach(function(r,ix){
+        L.circle([userPos.lat,userPos.lng],{radius:r,color:"#2b2b2e",weight:1,dashArray:"3 4",fill:false,interactive:false}).addTo(ringsLayer);
+        var dLat=(r*0.5)/111320,dLng=(r*0.866)/(111320*Math.max(0.15,Math.cos(userPos.lat*Math.PI/180)));
+        L.marker([userPos.lat+dLat,userPos.lng+dLng],{
+          interactive:false,
+          icon:L.divIcon({className:"",iconSize:[42,14],iconAnchor:[21,7],html:'<div style="font-size:9px;font-weight:600;color:#22d3ee;text-align:center;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none">'+["300 m","500 m","700 m"][ix]+"</div>"})
+        }).addTo(ringsLayer);
+      });
+      L.marker([userPos.lat,userPos.lng],{
+        interactive:false,zIndexOffset:400,
+        icon:L.divIcon({
+          className:"",iconSize:[54,54],iconAnchor:[27,27],
+          html:'<div style="position:relative;width:54px;height:54px;pointer-events:none">'
+            +'<svg viewBox="0 0 54 54" width="54" height="54" style="display:block;overflow:visible">'
+              +'<circle cx="27" cy="27" r="6" fill="none" stroke="#2effb9" stroke-width="2"><animate attributeName="r" from="6" to="24" dur="2s" repeatCount="indefinite"/><animate attributeName="opacity" from="0.9" to="0" dur="2s" repeatCount="indefinite"/></circle>'
+              +'<circle cx="27" cy="27" r="6" fill="#2effb9" stroke="#000" stroke-width="2"/>'
+            +'</svg>'
+            +'<div style="position:absolute;left:50%;top:37px;transform:translateX(-50%);font-size:10px;font-weight:600;color:#2effb9;white-space:nowrap;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000">You</div>'
+          +'</div>'
+        })
+      }).addTo(userLayer);
+    }
+
+    if(userPos&&selItem){
+      L.polyline([[userPos.lat,userPos.lng],[selItem.lat,selItem.lng]],{color:"#2effb9",weight:9,opacity:0.18,lineCap:"round",interactive:false}).addTo(routeLayer);
+      L.polyline([[userPos.lat,userPos.lng],[selItem.lat,selItem.lng]],{color:"#2effb9",weight:3.5,dashArray:"7 6",opacity:0.95,lineCap:"round",interactive:false}).addTo(routeLayer);
+    }
+
+    var placedRects=[];
+    var sz=lmap.getSize();
+    var sortedForPlace=list.slice().sort(function(a,b){return (b.b.id===selId)-(a.b.id===selId)});
+    sortedForPlace.forEach(function(item){
+      var b=item.b,on=selItem&&b.id===selItem.b.id,dia=on?34:26;
+      var pt=lmap.latLngToContainerPoint([item.lat,item.lng]);
+      placedRects.push({x0:pt.x-dia/2-2,y0:pt.y-dia/2-2,x1:pt.x+dia/2+2,y1:pt.y+dia/2+2});
+    });
+
+    sortedForPlace.forEach(function(item){
+      var b=item.b,on=selItem&&b.id===selItem.b.id,dia=on?34:26,col=COLORS[item.idx%6];
+      var logo=b.logo&&(/^(\/api\/images\/|\/images\/|https?:\/\/)/i.test(b.logo))?b.logo:"";
+      var em=CAT_EM[b.category]||"📍";
+      var inner=logo?'<img src="'+esc(logo)+'" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block">':em;
+
+      var pt=lmap.latLngToContainerPoint([item.lat,item.lng]);
+      var lw=Math.min(130,Math.max(46,b.name.length*6.2+6)),lh=15;
+      var candidates=[
+        {dx:0,dy:dia/2+3,tx:"-50%",ty:"0",align:"center",x0:pt.x-lw/2,y0:pt.y+dia/2+3,x1:pt.x+lw/2,y1:pt.y+dia/2+3+lh},
+        {dx:dia/2+4,dy:0,tx:"0",ty:"-50%",align:"left",x0:pt.x+dia/2+4,y0:pt.y-lh/2,x1:pt.x+dia/2+4+lw,y1:pt.y+lh/2},
+        {dx:-(dia/2+4),dy:0,tx:"-100%",ty:"-50%",align:"right",x0:pt.x-dia/2-4-lw,y0:pt.y-lh/2,x1:pt.x-dia/2-4,y1:pt.y+lh/2},
+        {dx:0,dy:-(dia/2+3),tx:"-50%",ty:"-100%",align:"center",x0:pt.x-lw/2,y0:pt.y-dia/2-3-lh,x1:pt.x+lw/2,y1:pt.y-dia/2-3}
+      ];
+      var chosen=candidates[0];
+      for(var ci=0;ci<candidates.length;ci++){
+        var c=candidates[ci];
+        var outOfBounds=sz&&(c.x0<4||c.x1>sz.x-4||c.y0<4||c.y1>sz.y-4);
+        var hits=placedRects.some(function(r){return c.x0<r.x1&&c.x1>r.x0&&c.y0<r.y1&&c.y1>r.y0});
+        if(!outOfBounds&&!hits){chosen=c;break;}
+      }
+      placedRects.push({x0:chosen.x0,y0:chosen.y0,x1:chosen.x1,y1:chosen.y1});
+
+      var html='<div style="position:relative;width:'+dia+'px;height:'+dia+'px;cursor:pointer">'
+        +'<div style="width:'+dia+'px;height:'+dia+'px;border-radius:50%;box-sizing:border-box;background:'+col+';border:2.5px solid '+(on?"#2effb9":"#000")+';display:flex;align-items:center;justify-content:center;font-size:'+Math.round(dia*0.5)+'px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.55)">'+inner+'</div>'
+        +'<div style="position:absolute;left:'+(dia/2+chosen.dx)+'px;top:'+(dia/2+chosen.dy)+'px;transform:translate('+chosen.tx+','+chosen.ty+');max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px;line-height:1.2;font-weight:600;text-align:'+chosen.align+';color:'+(on?"#2effb9":"#f1eee7")+';pointer-events:none;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000">'+esc(b.name)+"</div>"
+      +"</div>";
+
+      var mk=L.marker([item.lat,item.lng],{
+        zIndexOffset:on?600:Math.round(pt.y),
+        icon:L.divIcon({className:"",iconSize:[dia,dia],iconAnchor:[dia/2,dia/2],html:html})
+      }).addTo(bizLayer);
+      mk.on("click",function(){
+        selId=b.id;
+        syncMarkers();
+        renderDetails();
+      });
+    });
+  }
+
+  function renderDetails(){
+    var box=o.querySelector("#nmDetails");
+    if(!box)return;
+    var list=getSortedList(),selItem=getSelItem(list);
+    if(selItem)selId=selItem.b.id;
+    if(lastSelId!==selId){menuOpen=0;lastSelId=selId;}
+
+    var locBanner="";
+    if(locState==="denied"){
+      locBanner='<div style="margin:12px 14px 0;padding:10px 12px;border-radius:12px;border:1px solid #2b2b2e;background:#141416;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px"><span class="mu">Location permission denied — explore the map or enable access to see distances.</span><button id="nmLocRetry" class="sec" style="flex:none;padding:5px 10px;font-size:12px;border-radius:999px">Allow</button></div>';
+    }else if(locState==="unavailable"){
+      locBanner='<div style="margin:12px 14px 0;padding:10px 12px;border-radius:12px;border:1px solid #2b2b2e;background:#141416;font-size:13px" class="mu">Device location is unavailable right now — showing businesses by saved map coordinates.</div>';
+    }
+
+    var findNearbyBar='<div style="margin:12px 14px 0"><button id="nmFindNearby" type="button" class="sec" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 14px;border-radius:12px;border:1px solid #2b2b2e;background:#0b100e;color:var(--ac);font-size:15px;font-weight:600">'
+      +'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>'
+      +'<span>Find nearby businesses</span></button></div>';
+
+    var bodyHtml="";
+    if(loadingBiz){
+      bodyHtml='<div style="padding:18px 14px" class="mu">Loading registered businesses...</div>'+findNearbyBar;
+    }else if(loadErr){
+      bodyHtml='<div class="card pad" style="margin:14px 14px 0"><div style="color:#ff6b6b;margin-bottom:10px">'+esc(loadErr)+'</div><button id="nmReloadBiz" class="sec">Try again</button></div>'+findNearbyBar;
+    }else if(!list.length){
+      bodyHtml='<div class="card pad" style="margin:14px 14px 0">'
+        +'<div class="name" style="font-size:17px">No businesses on the map yet</div>'
+        +'<p class="mu" style="margin:6px 0 0;font-size:14px">Only registered Procinity businesses with saved latitude and longitude coordinates appear on the map.</p>'
+      +'</div>'+findNearbyBar;
+    }else{
+      var b=selItem.b,dKm=selItem.d,routeKm=dKm!=null?dKm*1.25:null,isClosest=userPos&&list[0]&&list[0].b.id===b.id;
+      var distHdr=userPos
+        ?(isClosest?'Closest business':'<span style="color:#22d3ee">'+fmtD(dKm)+'</span><span style="color:var(--mu);font-weight:400;margin-left:4px"> away</span>')
+        :'Saved location';
+      var timesHtml=routeKm!=null
+        ?'<span style="display:flex;align-items:center;gap:14px;color:var(--mu);font-size:15px;line-height:1;font-family:Inter Tight,system-ui,-apple-system,sans-serif;font-weight:400"><span style="display:flex;align-items:baseline;gap:4px"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="display:block;flex:none"><path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7"/></svg>'+Math.max(1,Math.round(routeKm/5*60))+' min</span><span style="display:flex;align-items:baseline;gap:4px"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="display:block;flex:none;position:relative;top:2px"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>'+Math.max(1,Math.round(routeKm/25*60))+' min</span></span>'
+        :'';
+      var dirUrl=window.buildGoogleMapsDirectionsUrl(b);
+      var ib="width:40px;height:40px;border-radius:50%;border:0;background:#1c1c1f;color:var(--tx);display:flex;align-items:center;justify-content:center;padding:0;flex:none";
+      var pill="height:34px;padding:0 14px;border-radius:17px;border:0;font:inherit;font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap;flex:none;cursor:pointer;";
+
+      var cardHtml='<div style="display:flex;align-items:baseline;justify-content:flex-start;gap:18px;padding:16px 14px 0">'
+          +'<span style="display:inline-grid;font-size:16px;font-weight:700;color:var(--ac);font-family:Inter Tight,system-ui,-apple-system,sans-serif"><span style="grid-area:1/1;visibility:hidden">Closest business</span><span style="grid-area:1/1;'+(isClosest?'margin-left:10px':'margin-left:10px')+'">'+distHdr+'</span></span>'
+          +timesHtml
+        +'</div>'
+        +'<div class="card" id="placeCard" style="margin:10px 14px 0;padding:16px;border-radius:20px;overflow:visible;position:relative">'
+          +'<div style="'+(list[0]&&b.id===list[0].b.id?'':'padding-right:48px;')+'font-size:24px;line-height:1.2;font-weight:600;font-family:Inter Tight,system-ui,sans-serif">'+esc(b.name)+'</div>'
+          +'<div class="mu" style="font-size:16px;margin-top:6px">'+esc(b.category)+(b.location?' · '+esc(b.location):'')+'</div>'
+          +(b.description?'<div class="mu" style="font-size:14px;margin-top:6px;color:var(--tx);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(b.description)+'</div>':'')
+          +(list[0]&&b.id===list[0].b.id?'':'<button id="pcClose" aria-label="Close" style="'+ib+';background:none;position:absolute;top:10px;right:16px"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="display:block"><path d="M6 6l12 12M18 6L6 18"/></svg></button>')
+          +'<div style="display:flex;gap:8px;margin:12px 0 0;align-items:center">'
+            +'<a id="pcDir" href="'+esc(dirUrl||"#")+'" target="_blank" rel="noopener noreferrer" style="'+pill+'flex:1 1 0;justify-content:center;border-radius:10px;border:1px solid #4a4a4f;background:#000;color:var(--tx);text-decoration:none">Get directions</a>'
+            +'<button id="pcView" style="'+pill+'flex:1 1 0;justify-content:center;border-radius:10px;background:var(--ac);color:#04130d">View Business</button>'
+            +'<div style="position:relative;flex:none">'
+              +'<button id="pcMore" aria-label="More options" style="'+ib+';width:40px;height:34px;border-radius:10px"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="display:block"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg></button>'
+              +'<div id="pcMenu" style="display:'+(menuOpen?'block':'none')+';position:absolute;right:0;top:40px;z-index:20;min-width:150px;padding:6px;border-radius:14px;background:#1c1c1f;border:1px solid #2b2b2e;box-shadow:0 8px 24px rgba(0,0,0,.6)">'
+                +'<button id="pcBm" style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:none;color:var(--tx);font:inherit;font-size:15px;cursor:pointer"><svg viewBox="0 0 24 24" width="20" height="20" fill="'+(bmk[b.id]?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg>'+(bmk[b.id]?'Saved':'Save')+'</button>'
+                +'<button id="pcShare" style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:none;color:var(--tx);font:inherit;font-size:15px;cursor:pointer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="6" cy="12" r="2.5"/><circle cx="17.5" cy="6" r="2.5"/><circle cx="17.5" cy="18" r="2.5"/><path d="M8.3 10.8l7-3.6M8.3 13.2l7 3.6"/></svg>Share</button>'
+              +'</div>'
+            +'</div>'
+          +'</div>'
+        +'</div>';
+
+      var listRows=list.map(function(item){
+        var x=item.b,onRow=x.id===b.id;
+        return '<div data-r="'+esc(x.id)+'" style="display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer;'+(onRow?'background:rgba(46,255,185,.07)':'')+'">'
+          +'<div style="flex:1;min-width:0">'
+            +'<div style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'+(onRow?'color:var(--ac);font-weight:600':'')+'">'+esc(x.name)+'</div>'
+            +'<div class="mu" style="font-size:13px"><span style="color:#22d3ee">'+esc(x.category)+'</span>'+(x.location?' · '+esc(x.location):'')+'</div>'
+          +'</div>'
+          +'<span class="mu" style="font-size:14px;flex:none">'+(item.d!=null?fmtD(item.d):'On map')+'</span>'
+        +'</div>';
+      }).join("");
+
+      bodyHtml=cardHtml+findNearbyBar
+        +'<div class="mu" style="padding:16px 14px 4px;font-size:14px">'+list.length+' registered '+(list.length===1?'business':'businesses')+' on map</div>'
+        +listRows;
+    }
+
+    box.innerHTML=locBanner+bodyHtml;
+
+    var retryLoc=box.querySelector("#nmLocRetry");
+    if(retryLoc)retryLoc.onclick=requestLocation;
+    var reloadBiz=box.querySelector("#nmReloadBiz");
+    if(reloadBiz)reloadBiz.onclick=fetchMapBusinesses;
+    var fnBtn=box.querySelector("#nmFindNearby");
+    if(fnBtn)fnBtn.onclick=function(){window.openFindNearbyGoogleMaps(userPos);};
+
+    if(selItem){
+      var bSel=selItem.b;
+      if(box.querySelector("#pcClose"))box.querySelector("#pcClose").onclick=function(){selId=list[0].b.id;syncMarkers();renderDetails();};
+      if(box.querySelector("#pcBm"))box.querySelector("#pcBm").onclick=function(){bmk[bSel.id]=!bmk[bSel.id];menuOpen=0;renderDetails();if(bmk[bSel.id])toast("Saved");};
+      if(box.querySelector("#pcShare"))box.querySelector("#pcShare").onclick=function(){
+        var url=location.origin+"/?biz="+encodeURIComponent(bSel.id);
+        menuOpen=0;renderDetails();
+        if(navigator.share){navigator.share({title:bSel.name,text:bSel.name+" · "+bSel.category+(bSel.location?" · "+bSel.location:""),url:url}).catch(function(){});}
+        else if(navigator.clipboard){navigator.clipboard.writeText(url).then(function(){toast("Link copied");},function(){toast("Sharing not supported here");});}
+        else toast("Sharing not supported here");
+      };
+      if(box.querySelector("#pcMore"))box.querySelector("#pcMore").onclick=function(e){e.stopPropagation();menuOpen=!menuOpen;var m=box.querySelector("#pcMenu");if(m)m.style.display=menuOpen?"block":"none";};
+      if(box.querySelector("#pcView"))box.querySelector("#pcView").onclick=function(){if(window.openRegisteredBusiness)openRegisteredBusiness(bSel);};
+    }
+
+    Array.prototype.forEach.call(box.querySelectorAll("[data-r]"),function(r){
+      r.onclick=function(){
+        var rid=r.getAttribute("data-r");
+        selId=rid;
+        var found=list.filter(function(x){return x.b.id===rid})[0];
+        if(found&&lmap)lmap.panTo([found.lat,found.lng],{animate:true});
+        syncMarkers();renderDetails();
+        o.scrollTo({top:0,behavior:"smooth"});
+      };
+    });
+  }
+
+  function requestLocation(){
+    if(!navigator.geolocation){locState="unavailable";renderDetails();return;}
+    locState="pending";
+    navigator.geolocation.getCurrentPosition(function(pos){
+      if(closed)return;
+      userPos={lat:pos.coords.latitude,lng:pos.coords.longitude};
+      locState="granted";
+      if(lmap){fitMapToData(true);syncMarkers();}
+      renderDetails();
+    },function(err){
+      if(closed)return;
+      locState=(err&&err.code===1)?"denied":"unavailable";
+      if(lmap&&!businesses.length)fitMapToData(false);
+      renderDetails();
+    },{enableHighAccuracy:true,timeout:8000,maximumAge:120000});
+  }
+
+  function fetchMapBusinesses(){
+    loadingBiz=true;loadErr="";renderDetails();
+    fetch("/api/businesses?with_coords=1",{credentials:"same-origin"})
+      .then(function(r){return r.json().catch(function(){return {}}).then(function(d){return {ok:r.ok,d:d}})})
+      .then(function(res){
+        if(closed)return;
+        loadingBiz=false;
+        if(!res.ok){loadErr=(res.d&&res.d.error)||"Could not load businesses.";renderDetails();return;}
+        businesses=((res.d&&res.d.businesses)||[]).filter(window.hasValidCoords);
+        if(window._biz)window._biz.dir=null;
+        if(lmap){fitMapToData(!!userPos);syncMarkers();}
+        renderDetails();
+      },function(){
+        if(closed)return;
+        loadingBiz=false;loadErr="No connection. Could not load businesses.";renderDetails();
+      });
+  }
+
+  renderScaffold();
+  document.body.appendChild(o);
+  o.addEventListener("click",function(e){if(menuOpen&&!(e.target.closest&&e.target.closest("#pcMenu,#pcMore"))){menuOpen=0;var m=o.querySelector("#pcMenu");if(m)m.style.display="none";}});
+
+  var _hold=function(el,fn){if(!el)return;var t;el.addEventListener("pointerdown",function(){lp=0;clearTimeout(t);t=setTimeout(function(){lp=1;fn()},450)});["pointerup","pointerleave","pointercancel"].forEach(function(ev){el.addEventListener(ev,function(){clearTimeout(t)})});el.oncontextmenu=function(e){e.preventDefault()}};
+  o.querySelector("#mzCompass").onclick=function(){fitMapToData(!!userPos)};
+  o.querySelector("#mzSat").onclick=function(){sat=sat?0:1;syncControls()};
+  o.querySelector("#mzTd").onclick=function(){td=td?0:1;syncControls();if(lmap)setTimeout(function(){if(lmap)lmap.invalidateSize()},20)};
+  o.querySelector("#mzZoom").onclick=function(){if(lp){lp=0;return}if(lmap)lmap.zoomIn()};
+  _hold(o.querySelector("#mzZoom"),function(){if(lmap)lmap.setZoom(18)});
+  o.querySelector("#mzOut").onclick=function(){if(lp){lp=0;return}if(lmap)lmap.zoomOut()};
+  _hold(o.querySelector("#mzOut"),function(){fitMapToData(!!userPos)});
+
+  ensureLeaflet(function(ok){
+    if(closed)return;
+    var el=o.querySelector("#mzLeaflet");
+    if(!ok||!window.L||!el){
+      var msg=o.querySelector("#mzTileMsg");
+      if(msg){msg.textContent="Interactive map library could not load. Use Find nearby businesses below to open Google Maps.";msg.style.display="block";}
+      return;
+    }
+    lmap=L.map(el,{zoomControl:false,attributionControl:false,minZoom:2,maxZoom:19,worldCopyJump:true});
+    userLayer=L.layerGroup().addTo(lmap);
+    ringsLayer=L.layerGroup().addTo(lmap);
+    routeLayer=L.layerGroup().addTo(lmap);
+    bizLayer=L.layerGroup().addTo(lmap);
+    tileLayer=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,maxNativeZoom:19,crossOrigin:true}).addTo(lmap);
+    tileLayer.on("tileerror",function(){tileErrs++;if(tileErrs>=3){var msg=o.querySelector("#mzTileMsg");if(msg)msg.style.display="block";}});
+    tileLayer.on("tileload",function(){tileErrs=0;var msg=o.querySelector("#mzTileMsg");if(msg)msg.style.display="none";});
+    lmap.on("zoomend moveend",function(){syncControls();syncMarkers();});
+    fitMapToData(!!userPos);
+    syncControls();
+    syncMarkers();
+    setTimeout(function(){if(lmap){lmap.invalidateSize();syncMarkers();}},80);
+  });
+
+  fetchMapBusinesses();
+  requestLocation();
+};
 $("locBtn").onclick=function(){openNearMap()};
 $("q").oninput=function(){S.q=this.value;render()};
 $("q").onfocus=function(){if(S.tab==="market"){this.blur();openSearch()}};
@@ -2022,6 +2436,14 @@ $("cartBtn").onclick=function(){
         '<div><div class="mu" style="margin-bottom:4px">Business name *</div><input id="bfName" maxlength="80" placeholder="e.g. Kampala Roast Coffee" value="' + esc(existing ? existing.name : "") + '"></div>' +
         '<div><div class="mu" style="margin-bottom:4px">Category *</div><select id="bfCat">' + catOpts + "</select></div>" +
         '<div><div class="mu" style="margin-bottom:4px">Location *</div><input id="bfLoc" maxlength="100" placeholder="Neighborhood, city or address" value="' + esc(existing ? existing.location : "") + '"></div>' +
+        '<div>' +
+          '<div class="row" style="margin-bottom:6px"><span class="mu">Map coordinates (optional)</span><div style="display:flex;gap:8px;align-items:center"><button type="button" id="bfClearCoords" style="border:0;background:none;color:var(--mu);font:inherit;font-size:12px;padding:0;cursor:pointer;' + (existing && existing.latitude != null && existing.longitude != null ? "" : "display:none") + '">Clear</button><button type="button" id="bfUseLoc" class="sec" style="padding:5px 10px;font-size:12px">Use current location</button></div></div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
+            '<input id="bfLat" type="number" step="any" min="-90" max="90" placeholder="Latitude (e.g. 0.3476)" value="' + esc(existing && existing.latitude != null ? String(existing.latitude) : "") + '">' +
+            '<input id="bfLng" type="number" step="any" min="-180" max="180" placeholder="Longitude (e.g. 32.5825)" value="' + esc(existing && existing.longitude != null ? String(existing.longitude) : "") + '">' +
+          '</div>' +
+          '<div id="bfCoordHint" class="mu" style="margin-top:4px;font-size:12px">Saved coordinates let customers view your business on the map.</div>' +
+        '</div>' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
           '<div><div class="mu" style="margin-bottom:4px">Phone</div><input id="bfPhone" type="tel" maxlength="30" placeholder="+256 700 000000" value="' + esc(existing ? existing.phone : "") + '"></div>' +
           '<div><div class="mu" style="margin-bottom:4px">Email</div><input id="bfEmail" type="email" maxlength="254" placeholder="hello@business.com" value="' + esc(existing ? existing.email : "") + '"></div>' +
@@ -2071,6 +2493,38 @@ $("cartBtn").onclick=function(){
     drawImgs();
     updateCount();
 
+    function syncCoordBtns() {
+      var hasVal = !!(o.querySelector("#bfLat").value.trim() || o.querySelector("#bfLng").value.trim());
+      o.querySelector("#bfClearCoords").style.display = hasVal ? "" : "none";
+    }
+    o.querySelector("#bfLat").oninput = syncCoordBtns;
+    o.querySelector("#bfLng").oninput = syncCoordBtns;
+    o.querySelector("#bfClearCoords").onclick = function () {
+      o.querySelector("#bfLat").value = "";
+      o.querySelector("#bfLng").value = "";
+      o.querySelector("#bfCoordHint").textContent = "Coordinates cleared.";
+      syncCoordBtns();
+    };
+    o.querySelector("#bfUseLoc").onclick = function () {
+      var hint = o.querySelector("#bfCoordHint");
+      var uBtn = this;
+      if (!navigator.geolocation) {
+        hint.textContent = "Location is not available in this browser.";
+        return;
+      }
+      uBtn.disabled = true;
+      hint.textContent = "Getting current coordinates...";
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        uBtn.disabled = false;
+        o.querySelector("#bfLat").value = pos.coords.latitude.toFixed(6);
+        o.querySelector("#bfLng").value = pos.coords.longitude.toFixed(6);
+        hint.textContent = "Coordinates captured from your device.";
+        syncCoordBtns();
+      }, function () {
+        uBtn.disabled = false;
+        hint.textContent = "Location permission denied or unavailable. You can enter coordinates manually.";
+      }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+    };
     o.querySelector("#bfBack").onclick = function () { o.remove(); };
     o.querySelector("#bfName").oninput = function () { if (!logo) drawLogo(); };
     o.querySelector("#bfDesc").oninput = updateCount;
@@ -2087,10 +2541,21 @@ $("cartBtn").onclick=function(){
       var err = o.querySelector("#bfErr");
       var btn = o.querySelector("#bfSubmit");
       err.textContent = "";
+      var rawLat = o.querySelector("#bfLat").value.trim();
+      var rawLng = o.querySelector("#bfLng").value.trim();
+      var latVal = null, lngVal = null;
+      if (rawLat || rawLng) {
+        if (!rawLat || !rawLng) { err.textContent = "Enter both latitude and longitude, or clear both."; return; }
+        latVal = Number(rawLat); lngVal = Number(rawLng);
+        if (!isFinite(latVal) || latVal < -90 || latVal > 90) { err.textContent = "Latitude must be between -90 and 90."; o.querySelector("#bfLat").focus(); return; }
+        if (!isFinite(lngVal) || lngVal < -180 || lngVal > 180) { err.textContent = "Longitude must be between -180 and 180."; o.querySelector("#bfLng").focus(); return; }
+      }
       var payload = {
         name: o.querySelector("#bfName").value.trim(),
         category: o.querySelector("#bfCat").value,
         location: o.querySelector("#bfLoc").value.trim(),
+        latitude: latVal,
+        longitude: lngVal,
         phone: o.querySelector("#bfPhone").value.trim(),
         email: o.querySelector("#bfEmail").value.trim(),
         description: o.querySelector("#bfDesc").value.trim(),
@@ -2149,11 +2614,13 @@ $("cartBtn").onclick=function(){
         galleryHTML = '<div style="aspect-ratio:16/10;overflow:hidden;border-bottom:1px solid var(--bd)"><img src="' + esc(imgs[0]) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></div>';
       }
       var shareUrl = location.origin + "/?biz=" + encodeURIComponent(b.id);
+      var dirUrl = window.buildGoogleMapsDirectionsUrl ? window.buildGoogleMapsDirectionsUrl(b) : "";
       o.innerHTML = '<div style="max-width:720px;margin:0 auto;padding-bottom:32px">' +
         '<div style="display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--bd)">' +
           '<button id="bpPubBack" aria-label="Back" style="border:0;background:none;color:var(--tx);padding:4px;line-height:0;cursor:pointer">' + BK + "</button>" +
           '<div class="name" style="font-size:18px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(b.name) + "</div>" +
           (b.is_owner ? '<button id="bpPubEdit" class="pri" style="padding:6px 14px;font-size:14px">Edit</button>' : "") +
+           '<button id="bpPubQr" class="sec" aria-label="Show QR code" title="Business QR code" style="padding:6px 10px;font-size:14px;display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 21 21" width="18" height="18" fill="currentColor" shape-rendering="crispEdges" style="display:block"><path d="M0 0h7v1h-7zM8 0h2v1h-2zM11 0h1v1h-1zM14 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h2v1h-2zM11 1h2v1h-2zM14 1h1v1h-1zM20 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM8 2h3v1h-3zM12 2h1v1h-1zM14 2h1v1h-1zM16 2h3v1h-3zM20 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h1v1h-1zM12 3h1v1h-1zM14 3h1v1h-1zM16 3h3v1h-3zM20 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM9 4h1v1h-1zM11 4h2v1h-2zM14 4h1v1h-1zM16 4h3v1h-3zM20 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h2v1h-2zM11 5h1v1h-1zM14 5h1v1h-1zM20 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h7v1h-7zM9 7h1v1h-1zM11 7h2v1h-2zM0 8h1v1h-1zM2 8h2v1h-2zM5 8h3v1h-3zM10 8h1v1h-1zM15 8h1v1h-1zM17 8h2v2h-2zM20 8h1v1h-1zM0 9h2v1h-2zM7 9h1v1h-1zM11 9h1v1h-1zM14 9h1v1h-1zM16 9h1v1h-1zM0 10h2v1h-2zM3 10h6v1h-6zM10 10h3v1h-3zM14 10h2v2h-2zM20 10h1v1h-1zM0 11h2v1h-2zM4 11h2v1h-2zM7 11h3v1h-3zM11 11h4v1h-4zM0 12h1v1h-1zM5 12h4v1h-4zM10 12h11v1h-11zM10 13h5v1h-5zM17 13h4v1h-4zM0 14h7v1h-7zM8 14h2v1h-2zM11 14h2v1h-2zM15 14h1v1h-1zM17 14h1v1h-1zM0 15h1v1h-1zM6 15h1v1h-1zM9 15h3v1h-3zM15 15h2v1h-2zM0 16h1v1h-1zM2 16h3v1h-3zM6 16h1v1h-1zM10 16h1v1h-1zM12 16h5v1h-5zM19 16h1v1h-1zM0 17h1v1h-1zM2 17h3v1h-3zM6 17h1v1h-1zM10 17h5v1h-5zM18 17h1v1h-1zM0 18h1v1h-1zM12 18h3v1h-3zM6 18h1v1h-1zM8 18h1v1h-1zM13 18h2v1h-2zM16 18h1v1h-1zM19 18h2v1h-2zM0 19h1v1h-1zM6 19h1v1h-1zM10 19h3v1h-3zM15 19h1v1h-1zM19 19h1v1h-1zM0 20h7v1h-7zM8 20h2v1h-2zM14 20h1v1h-1zM17 20h4v1h-4zមិនexistent"/></svg></button>' +
           '<button id="bpPubShare" class="sec" style="padding:6px 12px;font-size:14px">Share</button>' +
         "</div>" +
         galleryHTML +
@@ -2168,6 +2635,7 @@ $("cartBtn").onclick=function(){
               "</div>" +
             "</div>" +
           "</div>" +
+          (dirUrl ? '<a id="bpPubDir" href="' + esc(dirUrl) + '" target="_blank" rel="noopener noreferrer" class="pri" style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;width:100%;padding:10px 14px;border-radius:10px;text-decoration:none;font-size:15px">' + pinSvg(17) + "<span>Get directions</span></a>" : "") +
           '<div class="card pad" style="margin-top:16px">' +
             '<div class="name" style="font-size:15px;margin-bottom:6px">About</div>' +
             '<p style="margin:0;line-height:1.55;white-space:pre-wrap">' + esc(b.description) + "</p>" +
@@ -2184,6 +2652,10 @@ $("cartBtn").onclick=function(){
       var ed = o.querySelector("#bpPubEdit");
       if (ed) ed.onclick = function () { openBizForm(b, function (nb) { if (nb) draw(nb); render(); }); };
       if (window.loadBizProductsInto) window.loadBizProductsInto(o.querySelector("#bpPubProds"), b, function () { draw(b); });
+      var qrBtn = o.querySelector("#bpPubQr");
+      if (qrBtn) qrBtn.onclick = function () {
+        if (window.showQrCode) showQrCode({ title: b.name, subtitle: (b.category || "Business") + (b.location ? " · " + b.location : ""), url: shareUrl });
+      };
       o.querySelector("#bpPubShare").onclick = function () {
         if (navigator.share) { navigator.share({ title: b.name, text: b.name + " on Procinity", url: shareUrl }).catch(function () {}); }
         else if (navigator.clipboard) { navigator.clipboard.writeText(shareUrl).then(function () { toast("Link copied"); }, function () { toast(shareUrl); }); }
@@ -2224,8 +2696,26 @@ $("cartBtn").onclick=function(){
   };
 
   function checkBizLink() {
-    var m = location.search.match(/[?&]biz=([^&]+)/) || location.hash.match(/^#biz=([^&]+)/);
-    if (m && m[1]) openRegisteredBusiness(decodeURIComponent(m[1]));
+    var s = location.search || "", h = location.hash || "";
+    var mb = s.match(/[?&]biz=([^&]+)/) || h.match(/^#biz=([^&]+)/);
+    if (mb && mb[1]) { openRegisteredBusiness(decodeURIComponent(mb[1])); return; }
+    var ml = s.match(/[?&]b=(\d+)/) || h.match(/^#b=(\d+)/);
+    if (ml && ml[1] && BIZ[+ml[1]]) {
+      openProfile(+ml[1]);
+      try { history.replaceState(history.state, "", location.pathname); } catch (e) {}
+      return;
+    }
+    var mp = s.match(/[?&](?:product|prod)=([^&]+)/) || h.match(/^#(?:product|prod)=([^&]+)/);
+    if (mp && mp[1] && window.openRegisteredProduct) {
+      openRegisteredProduct(decodeURIComponent(mp[1]));
+      try { history.replaceState(history.state, "", location.pathname); } catch (e) {}
+      return;
+    }
+    var mi = s.match(/[?&]item=(\d+)/) || h.match(/^#item=(\d+)/);
+    if (mi && mi[1] && ITEMS[+mi[1]]) {
+      openItem(+mi[1]);
+      try { history.replaceState(history.state, "", location.pathname); } catch (e) {}
+    }
   }
   window.addEventListener("hashchange", checkBizLink);
   window.addEventListener("DOMContentLoaded", checkBizLink);
@@ -2432,11 +2922,12 @@ $("cartBtn").onclick=function(){
       var imgs = (Array.isArray(p.images) ? p.images : []).map(safeImgSrc).filter(Boolean);
       var inWish = wishIdxById(p.id) > -1;
       var backBtn = '<button id="ipBack" aria-label="Back" style="position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 12px);left:12px;border:0;border-radius:50%;width:42px;height:42px;background:rgba(0,0,0,.38);-webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%);box-shadow:0 2px 10px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.18);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill="currentColor" stroke="none"/></svg></button>';
+       var qrProdBtn = '<button id="rpQr" aria-label="Product QR code" title="Product QR code" style="position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 12px);right:62px;border:0;border-radius:50%;width:42px;height:42px;background:rgba(0,0,0,.38);-webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%);box-shadow:0 2px 10px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.18);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 21 21" width="20" height="20" fill="currentColor" shape-rendering="crispEdges" style="display:block"><path d="M0 0h7v1h-7zM8 0h2v1h-2zM11 0h1v1h-1zM14 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h2v1h-2zM11 1h2v1h-2zM14 1h1v1h-1zM20 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM8 2h3v1h-3zM12 2h1v1h-1zM14 2h1v1h-1zM16 2h3v1h-3zM20 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h1v1h-1zM12 3h1v1h-1zM14 3h1v1h-1zM16 3h3v1h-3zM20 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM9 4h1v1h-1zM11 4h2v1h-2zM14 4h1v1h-1zM16 4h3v1h-3zM20 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h2v1h-2zM11 5h1v1h-1zM14 5h1v1h-1zM20 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h7v1h-7zM9 7h1v1h-1zM11 7h2v1h-2zM0 8h1v1h-1zM2 8h2v1h-2zM5 8h3v1h-3zM10 8h1v1h-1zM15 8h1v1h-1zM17 8h2v2h-2zM20 8h1v1h-1zM0 9h2v1h-2zM7 9h1v1h-1zM11 9h1v1h-1zM14 9h1v1h-1zM16 9h1v1h-1zM0 10h2v1h-2zM3 10h6v1h-6zM10 10h3v1h-3zM14 10h2v2h-2zM20 10h1v1h-1zM0 11h2v1h-2zM4 11h2v1h-2zM7 11h3v1h-3zM11 11h4v1h-4zM0 12h1v1h-1zM5 12h4v1h-4zM10 12h11v1h-11zM10 13h5v1h-5zM17 13h4v1h-4zM0 14h7v1h-7zM8 14h2v1h-2zM11 14h2v1h-2zM15 14h1v1h-1zM17 14h1v1h-1zM0 15h1v1h-1zM6 15h1v1h-1zM9 15h3v1h-3zM15 15h2v1h-2zM0 16h1v1h-1zM2 16h3v1h-3zM6 16h1v1h-1zM10 16h1v1h-1zM12 16h5v1h-5zM19 16h1v1h-1zM0 17h1v1h-1zM2 17h3v1h-3zM6 17h1v1h-1zM10 17h5v1h-5zM18 17h1v1h-1zM0 18h1v1h-1zM12 18h3v1h-3zM6 18h1v1h-1zM8 18h1v1h-1zM13 18h2v1h-2zM16 18h1v1h-1zM19 18h2v1h-2zM0 19h1v1h-1zM6 19h1v1h-1zM10 19h3v1h-3zM15 19h1v1h-1zM19 19h1v1h-1zM0 20h7v1h-7zM8 20h2v1h-2zM14 20h1v1h-1zM17 20h4v1h-4z"/></svg></button>';
       var heartBtn = '<button id="ipHeart" aria-label="Save to wishlist" style="position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 12px);right:12px;border:0;border-radius:50%;width:42px;height:42px;background:rgba(0,0,0,.38);-webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%);box-shadow:0 2px 10px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.18);color:' + (inWish ? "#ff1f3d" : "#fff") + ';display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;transition:color .2s"><svg viewBox="0 0 24 24" width="23" height="23" fill="' + (inWish ? "currentColor" : "none") + '" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin-top:1px"><path d="M12 20.8l-1.2-1.1C5.9 15.4 3 12.8 3 9.3 3 6.7 5 4.7 7.5 4.7c1.8 0 3.5.9 4.5 2.4 1-1.5 2.7-2.4 4.5-2.4C19 4.7 21 6.7 21 9.3c0 3.5-2.9 6.1-7.8 10.4L12 20.8z"/></svg></button>';
       var mediaHTML = "";
       if (imgs.length > 1) {
         mediaHTML = '<div class="cover" style="background:#141416;height:auto;overflow:hidden;padding:0;position:relative">' +
-          backBtn + heartBtn +
+          backBtn + qrProdBtn + heartBtn +
           '<div id="rpTrack" style="display:flex;width:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none">' +
             imgs.map(function (src) {
               return '<img src="' + esc(src) + '" alt="" draggable="false" style="flex:none;width:100%;max-height:70vh;object-fit:contain;scroll-snap-align:center;display:block;background:#141416">';
@@ -2446,12 +2937,12 @@ $("cartBtn").onclick=function(){
         "</div>";
       } else if (imgs.length === 1) {
         mediaHTML = '<div class="cover" style="background:#141416;height:auto;overflow:hidden;padding:0;position:relative">' +
-          backBtn + heartBtn +
+          backBtn + qrProdBtn + heartBtn +
           '<img src="' + esc(imgs[0]) + '" alt="" style="width:100%;max-height:70vh;object-fit:contain;display:block">' +
         "</div>";
       } else {
         mediaHTML = '<div class="cover" style="background:#141416;height:220px;padding:0;position:relative">' +
-          backBtn + heartBtn +
+          backBtn + qrProdBtn + heartBtn +
         "</div>";
       }
 
@@ -2517,6 +3008,10 @@ $("cartBtn").onclick=function(){
         };
       }
       o.querySelector("#ipBack").onclick = function () { o.remove(); };
+      var rpQr = o.querySelector("#rpQr");
+      if (rpQr) rpQr.onclick = function () {
+        if (window.showQrCode) showQrCode({ title: p.name, subtitle: p.business_name + " · " + window._prodFmt(p.price, p.currency), url: location.origin + "/?product=" + encodeURIComponent(p.id) });
+      };
       o._pxRefresh = function () {
         if (!document.body.contains(o)) return;
         fetch("/api/products/" + encodeURIComponent(String(p.id)), { credentials: "same-origin" })
@@ -3257,6 +3752,452 @@ PX.onAuthRefresh = function () {
     }
   });
 };
+
+(function () {
+  function loadScript(src, check, cb) {
+    if (check()) return cb(true);
+    var s = document.createElement("script");
+    s.src = src;
+    s.onload = function () { cb(check()); };
+    s.onerror = function () { cb(false); };
+    document.head.appendChild(s);
+  }
+
+  function ensureJsQr(cb) {
+    loadScript("vendor/jsqr.js", function () { return typeof window.jsQR === "function"; }, cb);
+  }
+
+  function ensureQrGen(cb) {
+    loadScript("vendor/qrcode.js", function () { return typeof window.qrcode === "function"; }, cb);
+  }
+
+  window.showQrCode = function (opts) {
+    opts = opts || {};
+    var title = opts.title || "Procinity";
+    var subtitle = opts.subtitle || "";
+    var url = opts.url || location.href;
+    ensureQrGen(function (ok) {
+      if (!ok) {
+        if (navigator.clipboard) navigator.clipboard.writeText(url).catch(function () {});
+        toast("Link copied");
+        return;
+      }
+      var qr = window.qrcode(0, "M");
+      qr.addData(url);
+      qr.make();
+      var cnt = qr.getModuleCount();
+      var cell = Math.max(4, Math.floor(200 / cnt));
+      var pad = 16;
+      var size = cnt * cell + pad * 2;
+      var old = $("qrViewOverlay");
+      if (old) old.remove();
+      var ov = document.createElement("div");
+      ov.id = "qrViewOverlay";
+      ov.style.cssText = "position:fixed;inset:0;z-index:62;background:rgba(0,0,0,.76);display:flex;align-items:center;justify-content:center;padding:20px";
+      ov.innerHTML = '<div role="dialog" aria-modal="true" style="width:100%;max-width:340px;background:var(--bg);border:1px solid var(--bd);border-radius:20px;padding:20px;text-align:center">' +
+        '<div class="name" style="font-size:18px">' + esc(title) + "</div>" +
+        (subtitle ? '<div class="mu" style="margin-top:3px;font-size:13px">' + esc(subtitle) + "</div>" : "") +
+        '<div style="display:inline-flex;padding:10px;border-radius:16px;background:#fff;margin:16px auto 10px"><canvas id="qrOutCv" width="' + size + '" height="' + size + '" style="display:block;width:200px;height:200px"></canvas></div>' +
+        '<div class="mu" style="font-size:12px">Scan with the Procinity QR scanner</div>' +
+        '<div style="display:flex;gap:8px;margin-top:16px">' +
+          '<button type="button" id="qrVCopy" class="sec" style="flex:1;border-radius:999px;padding:10px;font-size:14px">Copy link</button>' +
+          '<button type="button" id="qrVDone" class="pri" style="flex:1;border-radius:999px;padding:10px;font-size:14px">Done</button>' +
+        "</div></div>";
+      document.body.appendChild(ov);
+      var cv = ov.querySelector("#qrOutCv");
+      if (cv && cv.getContext) {
+        var ctx = cv.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = "#000000";
+        for (var r = 0; r < cnt; r++) {
+          for (var c = 0; c < cnt; c++) {
+            if (qr.isDark(r, c)) ctx.fillRect(pad + c * cell, pad + r * cell, cell, cell);
+          }
+        }
+      }
+      function close() { ov.remove(); }
+      ov._navClose = close;
+      ov.onclick = function (e) { if (e.target === ov) close(); };
+      ov.querySelector("#qrVDone").onclick = close;
+      ov.querySelector("#qrVCopy").onclick = function () {
+        if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { toast("Link copied"); }, function () { toast(url); });
+        else toast("Link ready");
+      };
+    });
+  };
+
+  function parseQrTarget(raw) {
+    var s = String(raw || "").trim();
+    if (!s) return null;
+
+    if (s.charAt(0) === "{") {
+      try {
+        var j = JSON.parse(s);
+        if (j && typeof j === "object") {
+          if (j.biz || j.business) return { kind: "biz", id: String(j.biz || j.business) };
+          if (j.product || j.prod) return { kind: "product", id: String(j.product || j.prod) };
+          if (j.item != null && ITEMS[+j.item]) return { kind: "item", idx: +j.item };
+          if (j.type === "business" && j.id != null) return { kind: "biz", id: String(j.id) };
+          if (j.type === "product" && j.id != null) return { kind: "product", id: String(j.id) };
+        }
+      } catch (e) {}
+    }
+
+    var mScheme = s.match(/^(?:procinity:\/\/)?(business|biz|product|prod|item|b)[:/](.+)$/i);
+    if (mScheme) {
+      var kind = mScheme[1].toLowerCase();
+      var val = decodeURIComponent(mScheme[2].replace(/^\/+/, "").trim());
+      if (kind === "b" && /^\d+$/.test(val) && BIZ[+val]) return { kind: "localBiz", idx: +val };
+      if ((kind === "biz" || kind === "business") && /^\d+$/.test(val) && BIZ[+val]) return { kind: "localBiz", idx: +val };
+      if (kind === "biz" || kind === "business") return { kind: "biz", id: val };
+      if (kind === "item" && /^\d+$/.test(val) && ITEMS[+val]) return { kind: "item", idx: +val };
+      if (kind === "product" || kind === "prod") return { kind: "product", id: val };
+    }
+
+    if (/^https?:\/\//i.test(s) || s.charAt(0) === "/" || s.charAt(0) === "?" || s.charAt(0) === "#") {
+      try {
+        var u = new URL(s.charAt(0) === "#" ? ("/" + s) : s, location.origin);
+        var qBiz = u.searchParams.get("biz") || u.searchParams.get("business");
+        if (qBiz) return /^\d+$/.test(qBiz) && BIZ[+qBiz] ? { kind: "localBiz", idx: +qBiz } : { kind: "biz", id: qBiz };
+        var qB = u.searchParams.get("b");
+        if (qB != null && /^\d+$/.test(qB) && BIZ[+qB]) return { kind: "localBiz", idx: +qB };
+        var qProd = u.searchParams.get("product") || u.searchParams.get("prod");
+        if (qProd) return /^\d+$/.test(qProd) && ITEMS[+qProd] ? { kind: "item", idx: +qProd } : { kind: "product", id: qProd };
+        var qIt = u.searchParams.get("item");
+        if (qIt != null && /^\d+$/.test(qIt) && ITEMS[+qIt]) return { kind: "item", idx: +qIt };
+
+        var h = (u.hash || "").replace(/^#/, "");
+        var hmBiz = h.match(/^biz=([^&]+)/);
+        if (hmBiz && hmBiz[1]) return { kind: "biz", id: decodeURIComponent(hmBiz[1]) };
+        var hmB = h.match(/^b=(\d+)/);
+        if (hmB && BIZ[+hmB[1]]) return { kind: "localBiz", idx: +hmB[1] };
+        var hmProd = h.match(/^(?:product|prod)=([^&]+)/);
+        if (hmProd && hmProd[1]) return { kind: "product", id: decodeURIComponent(hmProd[1]) };
+        var hmIt = h.match(/^item=(\d+)/);
+        if (hmIt && ITEMS[+hmIt[1]]) return { kind: "item", idx: +hmIt[1] };
+
+        var pm = u.pathname.match(/^\/(?:biz|business|b)\/([^/]+)/i);
+        if (pm && pm[1]) return /^\d+$/.test(pm[1]) && BIZ[+pm[1]] ? { kind: "localBiz", idx: +pm[1] } : { kind: "biz", id: decodeURIComponent(pm[1]) };
+        var pp = u.pathname.match(/^\/(?:product|prod|item)\/([^/]+)/i);
+        if (pp && pp[1]) return /^\d+$/.test(pp[1]) && ITEMS[+pp[1]] ? { kind: "item", idx: +pp[1] } : { kind: "product", id: decodeURIComponent(pp[1]) };
+      } catch (e) {}
+    }
+
+    var low = s.toLowerCase();
+    for (var i = 0; i < BIZ.length; i++) {
+      if (BIZ[i].n && BIZ[i].n.toLowerCase() === low) return { kind: "localBiz", idx: i };
+    }
+    for (var k = 0; k < ITEMS.length; k++) {
+      if (ITEMS[k].n && ITEMS[k].n.toLowerCase() === low) return { kind: "item", idx: k };
+    }
+    if (/^[a-zA-Z0-9_-]{6,64}$/.test(s)) return { kind: "lookupId", id: s };
+    return { kind: "external", raw: s };
+  }
+
+  window.openQrScanner = function () {
+    var old = $("qrScanPage");
+    if (old) old.remove();
+
+    var o = document.createElement("div");
+    o.id = "qrScanPage";
+    o.style.cssText = "position:fixed;inset:0;z-index:46;background:#000;color:#fff;display:flex;flex-direction:column;overflow:hidden";
+    o.innerHTML =
+      '<div style="display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 12px;background:rgba(0,0,0,.78);backdrop-filter:blur(10px);z-index:3">' +
+        '<button id="qrBack" aria-label="Close scanner" style="border:0;background:none;color:#fff;padding:4px;line-height:0;cursor:pointer">' + BK + "</button>" +
+        '<div class="name" style="font-size:18px;flex:1">Scan QR code</div>' +
+        '<button id="qrTorch" aria-label="Toggle flash" title="Flash" style="display:none;border:0;background:rgba(255,255,255,.12);color:#fff;width:36px;height:36px;border-radius:50%;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg></button>' +
+        '<button id="qrFlip" aria-label="Switch camera" title="Switch camera" style="border:0;background:rgba(255,255,255,.12);color:#fff;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3l-2-2H9L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/><path d="M15 13a3 3 0 1 1-5.2-2"/><path d="M9 9v3h3"/></svg></button>' +
+      "</div>" +
+      '<div style="position:relative;flex:1;min-height:0;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden">' +
+        '<video id="qrVideo" playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>' +
+        '<div id="qrFrame" style="position:relative;width:244px;height:244px;pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,.52);border-radius:18px">' +
+          '<div style="position:absolute;inset:0;border-radius:18px;border:1px solid rgba(255,255,255,.22)"></div>' +
+          '<span style="position:absolute;top:-2px;left:-2px;width:28px;height:28px;border-top:3.5px solid #2effb9;border-left:3.5px solid #2effb9;border-top-left-radius:16px"></span>' +
+          '<span style="position:absolute;top:-2px;right:-2px;width:28px;height:28px;border-top:3.5px solid #2effb9;border-right:3.5px solid #2effb9;border-top-right-radius:16px"></span>' +
+          '<span style="position:absolute;bottom:-2px;left:-2px;width:28px;height:28px;border-bottom:3.5px solid #2effb9;border-left:3.5px solid #2effb9;border-bottom-left-radius:16px"></span>' +
+          '<span style="position:absolute;bottom:-2px;right:-2px;width:28px;height:28px;border-bottom:3.5px solid #2effb9;border-right:3.5px solid #2effb9;border-bottom-right-radius:16px"></span>' +
+          '<div id="qrBeam" style="position:absolute;left:12px;right:12px;top:14px;height:2px;background:linear-gradient(90deg,transparent,#2effb9,transparent);box-shadow:0 0 10px #2effb9;animation:qrScan 2.2s ease-in-out infinite"></div>' +
+        "</div>" +
+        '<div id="qrCamMsg" style="display:none;position:relative;z-index:2;max-width:300px;margin:0 20px;background:#141416;border:1px solid #2b2b2e;border-radius:18px;padding:18px;text-align:center">' +
+          '<div class="name" style="font-size:17px">Camera access needed</div>' +
+          '<p id="qrCamErr" class="mu" style="margin:6px 0 14px;font-size:14px;line-height:1.45">Allow camera access to scan a business or product QR code, or upload a QR image below.</p>' +
+          '<div style="display:flex;gap:8px"><button type="button" id="qrRetry" class="sec" style="flex:1">Retry</button><button type="button" id="qrPickErr" class="pri" style="flex:1">Upload photo</button></div>' +
+        "</div>" +
+      "</div>" +
+      '<div id="qrRes" style="display:none;padding:14px 16px;background:#141416;border-top:1px solid #2b2b2e"></div>' +
+      '<div style="padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 14px);background:rgba(0,0,0,.86);border-top:1px solid #1e1e22">' +
+        '<div id="qrHint" style="text-align:center;color:#a1a1aa;font-size:13px;margin-bottom:10px">Point camera at a business or product QR code</div>' +
+        '<div style="display:flex;gap:10px">' +
+          '<button type="button" id="qrUpload" class="sec" style="flex:1;padding:11px;font-size:14px;display:flex;align-items:center;justify-content:center;gap:8px"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/></svg>Scan photo</button>' +
+          '<button type="button" id="qrManualBtn" class="sec" style="flex:1;padding:11px;font-size:14px">Enter link</button>' +
+        "</div>" +
+        '<form id="qrManualForm" style="display:none;margin-top:10px;gap:8px"><input id="qrManualIn" placeholder="Paste business or product link / code" style="flex:1;font-size:14px"><button type="submit" class="pri" style="flex:none;padding:0 16px">Open</button></form>' +
+        '<input id="qrFile" type="file" accept="image/*" hidden>' +
+      "</div>";
+
+    document.body.appendChild(o);
+
+    var stream = null, rafId = 0, closed = false, paused = false, facing = "environment", torchOn = false;
+    var lastScanAt = 0, resolving = false;
+    var detector = null;
+    if (window.BarcodeDetector) {
+      try { detector = new window.BarcodeDetector({ formats: ["qr_code"] }); } catch (e) { detector = null; }
+    }
+    var scanCv = document.createElement("canvas");
+    var scanCtx = scanCv.getContext("2d", { willReadFrequently: true });
+    var video = o.querySelector("#qrVideo");
+
+    function stopStream() {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      if (stream) {
+        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+        stream = null;
+      }
+      if (video) video.srcObject = null;
+      torchOn = false;
+    }
+
+    function closeScanner() {
+      if (closed) return;
+      closed = true;
+      stopStream();
+      o.remove();
+    }
+    o._navClose = closeScanner;
+    o.querySelector("#qrBack").onclick = closeScanner;
+
+    function showResultCard(raw, subtitle) {
+      paused = true;
+      var box = o.querySelector("#qrRes");
+      var isUrl = /^https?:\/\//i.test(raw);
+      box.style.display = "block";
+      box.innerHTML = '<div class="name" style="font-size:15px">QR Code Scanned</div>' +
+        (subtitle ? '<div class="mu" style="font-size:12px;margin-top:2px">' + esc(subtitle) + "</div>" : "") +
+        '<div style="margin:8px 0 12px;padding:10px;border-radius:10px;background:#000;border:1px solid #2b2b2e;font-size:13px;word-break:break-all">' + esc(raw) + "</div>" +
+        '<div style="display:flex;gap:8px">' +
+          '<button type="button" id="qrResAgain" class="sec" style="flex:1;padding:9px;font-size:14px">Scan again</button>' +
+          '<button type="button" id="qrResCopy" class="sec" style="flex:1;padding:9px;font-size:14px">Copy</button>' +
+          (isUrl ? '<a href="' + esc(raw) + '" target="_blank" rel="noopener noreferrer" class="pri" style="flex:1;padding:9px;font-size:14px;border-radius:10px;text-decoration:none;text-align:center;font-weight:600;color:#111;background:var(--ac)">Open link</a>' : "") +
+        "</div>";
+      box.querySelector("#qrResAgain").onclick = function () { box.style.display = "none"; paused = false; };
+      box.querySelector("#qrResCopy").onclick = function () {
+        if (navigator.clipboard) navigator.clipboard.writeText(raw).then(function () { toast("Copied"); });
+        else toast("Ready");
+      };
+    }
+
+    function handleDecoded(raw) {
+      if (!raw || closed || resolving) return;
+      resolving = true;
+      paused = true;
+      try { if (navigator.vibrate) navigator.vibrate(40); } catch (e) {}
+
+      var tgt = parseQrTarget(raw);
+      if (!tgt) { resolving = false; paused = false; return; }
+
+      if (tgt.kind === "localBiz") {
+        closeScanner();
+        openProfile(tgt.idx);
+        return;
+      }
+      if (tgt.kind === "item") {
+        closeScanner();
+        openItem(tgt.idx);
+        return;
+      }
+      if (tgt.kind === "biz") {
+        closeScanner();
+        if (window.openRegisteredBusiness) openRegisteredBusiness(tgt.id);
+        return;
+      }
+      if (tgt.kind === "product") {
+        closeScanner();
+        if (window.openRegisteredProduct) openRegisteredProduct(tgt.id);
+        return;
+      }
+      if (tgt.kind === "lookupId") {
+        o.querySelector("#qrHint").textContent = "Looking up code...";
+        fetch("/api/businesses/" + encodeURIComponent(tgt.id), { credentials: "same-origin" })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (closed) return;
+            if (res.ok && res.d && res.d.business) {
+              closeScanner();
+              if (window.openRegisteredBusiness) openRegisteredBusiness(res.d.business);
+              return;
+            }
+            return fetch("/api/products/" + encodeURIComponent(tgt.id), { credentials: "same-origin" })
+              .then(function (r2) { return r2.json().catch(function () { return {}; }).then(function (d2) { return { ok: r2.ok, d: d2 }; }); })
+              .then(function (res2) {
+                if (closed) return;
+                if (res2.ok && res2.d && res2.d.product) {
+                  closeScanner();
+                  if (window.openRegisteredProduct) openRegisteredProduct(res2.d.product);
+                  return;
+                }
+                resolving = false;
+                o.querySelector("#qrHint").textContent = "Point camera at a business or product QR code";
+                showResultCard(raw, "No matching Procinity business or product found");
+              });
+          })
+          .catch(function () {
+            if (closed) return;
+            resolving = false;
+            o.querySelector("#qrHint").textContent = "Point camera at a business or product QR code";
+            showResultCard(raw, "Could not verify code online");
+          });
+        return;
+      }
+      resolving = false;
+      showResultCard(raw, "External QR code");
+    }
+
+    function tick(now) {
+      if (closed) return;
+      rafId = requestAnimationFrame(tick);
+      if (paused || resolving || !video || video.readyState < 2) return;
+      if (now - lastScanAt < 120) return;
+      lastScanAt = now;
+
+      var vw = video.videoWidth || 0, vh = video.videoHeight || 0;
+      if (!vw || !vh) return;
+      var maxSide = 720, scale = Math.min(1, maxSide / Math.max(vw, vh));
+      var cw = Math.max(1, Math.round(vw * scale)), ch = Math.max(1, Math.round(vh * scale));
+      if (scanCv.width !== cw || scanCv.height !== ch) { scanCv.width = cw; scanCv.height = ch; }
+      scanCtx.drawImage(video, 0, 0, cw, ch);
+
+      if (window.jsQR) {
+        try {
+          var imgData = scanCtx.getImageData(0, 0, cw, ch);
+          var hit = window.jsQR(imgData.data, cw, ch, { inversionAttempts: "dontInvert" });
+          if (hit && hit.data) { handleDecoded(hit.data); return; }
+        } catch (e) {}
+      }
+      if (detector && !tick._busy) {
+        tick._busy = true;
+        detector.detect(scanCv).then(function (codes) {
+          tick._busy = false;
+          if (!closed && !paused && codes && codes[0] && codes[0].rawValue) {
+            handleDecoded(codes[0].rawValue);
+          }
+        }).catch(function () { tick._busy = false; });
+      }
+    }
+
+    function startCamera() {
+      stopStream();
+      var msgBox = o.querySelector("#qrCamMsg");
+      var frame = o.querySelector("#qrFrame");
+      msgBox.style.display = "none";
+      frame.style.display = "";
+      o.querySelector("#qrHint").textContent = "Starting camera...";
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        frame.style.display = "none";
+        msgBox.style.display = "";
+        o.querySelector("#qrCamErr").textContent = "Camera streaming is not available in this browser view. Upload a QR photo or enter a link instead.";
+        o.querySelector("#qrHint").textContent = "Upload a QR photo or enter a link";
+        return;
+      }
+
+      ensureJsQr(function () {});
+      navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      }).then(function (s) {
+        if (closed) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+        stream = s;
+        video.srcObject = s;
+        var p = video.play();
+        if (p && p.catch) p.catch(function () {});
+        o.querySelector("#qrHint").textContent = "Point camera at a business or product QR code";
+
+        var track = s.getVideoTracks && s.getVideoTracks()[0];
+        var caps = track && track.getCapabilities ? track.getCapabilities() : {};
+        var torchBtn = o.querySelector("#qrTorch");
+        if (caps && caps.torch && track.applyConstraints) {
+          torchBtn.style.display = "flex";
+          torchBtn.onclick = function () {
+            torchOn = !torchOn;
+            track.applyConstraints({ advanced: [{ torch: torchOn }] }).catch(function () { torchOn = false; });
+            torchBtn.style.background = torchOn ? "var(--ac)" : "rgba(255,255,255,.12)";
+            torchBtn.style.color = torchOn ? "#111" : "#fff";
+          };
+        } else {
+          torchBtn.style.display = "none";
+        }
+        rafId = requestAnimationFrame(tick);
+      }).catch(function (err) {
+        if (closed) return;
+        frame.style.display = "none";
+        msgBox.style.display = "";
+        var name = (err && err.name) || "";
+        o.querySelector("#qrCamErr").textContent = name === "NotAllowedError" || name === "PermissionDeniedError"
+          ? "Camera permission was blocked. Allow camera access in browser settings or upload a QR photo."
+          : "Could not access a device camera here. You can upload a QR photo or enter a link below.";
+        o.querySelector("#qrHint").textContent = "Upload a QR photo or enter a link";
+      });
+    }
+
+    o.querySelector("#qrFlip").onclick = function () {
+      facing = facing === "environment" ? "user" : "environment";
+      startCamera();
+    };
+    o.querySelector("#qrRetry").onclick = startCamera;
+
+    var fileIn = o.querySelector("#qrFile");
+    o.querySelector("#qrUpload").onclick = function () { fileIn.click(); };
+    o.querySelector("#qrPickErr").onclick = function () { fileIn.click(); };
+    fileIn.onchange = function () {
+      var f = fileIn.files && fileIn.files[0];
+      fileIn.value = "";
+      if (!f) return;
+      ensureJsQr(function (ok) {
+        if (!ok && !detector) { toast("QR decoder unavailable"); return; }
+        var img = new Image();
+        var url = URL.createObjectURL(f);
+        img.onload = function () {
+          URL.revokeObjectURL(url);
+          var maxSide = 1200, scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+          var w = Math.max(1, Math.round(img.width * scale)), h = Math.max(1, Math.round(img.height * scale));
+          scanCv.width = w; scanCv.height = h;
+          scanCtx.drawImage(img, 0, 0, w, h);
+          if (window.jsQR) {
+            var data = scanCtx.getImageData(0, 0, w, h);
+            var hit = window.jsQR(data.data, w, h, { inversionAttempts: "attemptBoth" });
+            if (hit && hit.data) { handleDecoded(hit.data); return; }
+          }
+          if (detector) {
+            detector.detect(scanCv).then(function (codes) {
+              if (codes && codes[0] && codes[0].rawValue) handleDecoded(codes[0].rawValue);
+              else toast("No QR code found in image");
+            }).catch(function () { toast("No QR code found in image"); });
+          } else {
+            toast("No QR code found in image");
+          }
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); toast("Could not read image"); };
+        img.src = url;
+      });
+    };
+
+    var mf = o.querySelector("#qrManualForm");
+    o.querySelector("#qrManualBtn").onclick = function () {
+      var show = mf.style.display === "none";
+      mf.style.display = show ? "flex" : "none";
+      if (show) o.querySelector("#qrManualIn").focus();
+    };
+    mf.onsubmit = function (ev) {
+      ev.preventDefault();
+      var val = o.querySelector("#qrManualIn").value.trim();
+      if (!val) return;
+      handleDecoded(val);
+    };
+
+    startCamera();
+  };
+})();
 
 render();
 </script>

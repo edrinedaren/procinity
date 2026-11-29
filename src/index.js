@@ -350,6 +350,20 @@ const cleanPrice = (v) => {
   if (!Number.isFinite(n) || n <= 0 || n > 1000000000) throw bad("Enter a valid product price greater than 0.");
   return Math.round(n * 100) / 100;
 };
+const parseCoordPair = (latVal, lngVal) => {
+  const hasLat = latVal !== undefined && latVal !== null && String(latVal).trim() !== "";
+  const hasLng = lngVal !== undefined && lngVal !== null && String(lngVal).trim() !== "";
+  if (!hasLat && !hasLng) return { latitude: null, longitude: null };
+  if (!hasLat || !hasLng) throw bad("Enter both latitude and longitude, or leave both blank.");
+  const lat = typeof latVal === "number" ? latVal : Number(String(latVal).trim());
+  const lng = typeof lngVal === "number" ? lngVal : Number(String(lngVal).trim());
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) throw bad("Latitude must be between -90 and 90.");
+  if (!Number.isFinite(lng) || lng < -180 || lng > 180) throw bad("Longitude must be between -180 and 180.");
+  return {
+    latitude: Math.round(lat * 1e6) / 1e6,
+    longitude: Math.round(lng * 1e6) / 1e6,
+  };
+};
 const cleanProductImages = (arr) => {
   if (!Array.isArray(arr)) throw bad("Product images must be a list.");
   if (arr.length > PRODUCT_IMAGE_MAX_COUNT) throw bad(`You can upload up to ${PRODUCT_IMAGE_MAX_COUNT} images per product.`);
@@ -493,12 +507,17 @@ function publicUser(u) {
   };
 }
 function publicBusiness(b, viewer) {
+  const lat = b.latitude != null && b.latitude !== "" && Number.isFinite(Number(b.latitude)) ? Number(b.latitude) : null;
+  const lng = b.longitude != null && b.longitude !== "" && Number.isFinite(Number(b.longitude)) ? Number(b.longitude) : null;
+  const validCoords = lat !== null && lng !== null && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
   return {
     id: b.id,
     user_id: b.user_id,
     name: b.name || "",
     category: b.category || "",
     location: b.location || "",
+    latitude: validCoords ? lat : null,
+    longitude: validCoords ? lng : null,
     phone: b.phone || "",
     email: b.email || "",
     description: b.description || "",
@@ -646,6 +665,25 @@ async function ensureBusinessPostsTable(env) {
     env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_business_posts_user ON business_posts(user_id)"),
   ]);
   _bpReadyDbs.add(env.DB);
+}
+
+const _bizCoordsReadyDbs = new WeakSet();
+async function ensureBusinessCoordsColumns(env) {
+  if (!env || !env.DB || _bizCoordsReadyDbs.has(env.DB)) return;
+  try {
+    const info = await env.DB.prepare("PRAGMA table_info(businesses)").all();
+    const cols = new Set((info.results || []).map((c) => c.name));
+    if (!cols.has("latitude")) {
+      await env.DB.prepare("ALTER TABLE businesses ADD COLUMN latitude REAL").run();
+    }
+    if (!cols.has("longitude")) {
+      await env.DB.prepare("ALTER TABLE businesses ADD COLUMN longitude REAL").run();
+    }
+  } catch (err) {
+    const msg = String((err && err.message) || "");
+    if (!msg.includes("duplicate column")) throw err;
+  }
+  _bizCoordsReadyDbs.add(env.DB);
 }
 
 // ---------- routes ----------
@@ -855,10 +893,15 @@ async function handle(request, env, url) {
 
   // --- public business directory & profiles (no session needed) ---
   if (path === "businesses" && method === "GET") {
+    await ensureBusinessCoordsColumns(env);
     const q = String(url.searchParams.get("q") || "").trim().toLowerCase().slice(0, 80);
     const cat = String(url.searchParams.get("category") || "").trim();
+    const withCoords = url.searchParams.get("with_coords") === "1";
     const where = [];
     const binds = [];
+    if (withCoords) {
+      where.push("b.latitude IS NOT NULL AND b.longitude IS NOT NULL");
+    }
     if (cat && cat !== "All") {
       where.push("b.category=?");
       binds.push(cat);
@@ -871,7 +914,7 @@ async function handle(request, env, url) {
     const sql =
       "SELECT b.*, u.name AS owner_name, u.handle AS owner_handle FROM businesses b LEFT JOIN users u ON u.id=b.user_id" +
       (where.length ? " WHERE " + where.join(" AND ") : "") +
-      " ORDER BY b.created_at DESC LIMIT 100";
+      " ORDER BY b.created_at DESC LIMIT 200";
     const r = await env.DB.prepare(sql).bind(...binds).all();
     const viewer = await currentUser(env, request);
     return json({ businesses: (r.results || []).map((b) => publicBusiness(b, viewer)) });
@@ -879,6 +922,7 @@ async function handle(request, env, url) {
 
   const bizPublicMatch = path.match(/^businesses\/([^/]+)$/);
   if (bizPublicMatch && bizPublicMatch[1] !== "my" && method === "GET") {
+    await ensureBusinessCoordsColumns(env);
     const id = decodeURIComponent(bizPublicMatch[1]);
     const row = await env.DB.prepare(
       "SELECT b.*, u.name AS owner_name, u.handle AS owner_handle FROM businesses b LEFT JOIN users u ON u.id=b.user_id WHERE b.id=?"
@@ -1182,6 +1226,7 @@ async function handle(request, env, url) {
 
   // --- authenticated business registration & management ---
   if (path === "businesses/my" && method === "GET") {
+    await ensureBusinessCoordsColumns(env);
     const r = await env.DB.prepare(
       "SELECT b.*, u.name AS owner_name, u.handle AS owner_handle FROM businesses b LEFT JOIN users u ON u.id=b.user_id WHERE b.user_id=? ORDER BY b.created_at DESC"
     ).bind(user.id).all();
@@ -1194,6 +1239,7 @@ async function handle(request, env, url) {
   }
 
   if (path === "businesses" && method === "POST") {
+    await ensureBusinessCoordsColumns(env);
     const b = await body();
     await limit(env, "biz:" + user.id, 30, 3600);
     const premium = isPremiumUser(user);
@@ -1211,6 +1257,7 @@ async function handle(request, env, url) {
     if (!BIZ_CATEGORIES.has(category)) throw bad("Choose a valid business category.");
     const location = cleanText(b.location, 100, "Location");
     if (!location) throw bad("Enter a business location.");
+    const coords = parseCoordPair(b.latitude, b.longitude);
     const description = cleanText(b.description, 500, "Description");
     if (!description) throw bad("Enter a business description.");
     const phone = cleanPhone(b.phone);
@@ -1253,8 +1300,8 @@ async function handle(request, env, url) {
 
       const now = Date.now();
       await env.DB.prepare(
-        "INSERT INTO businesses(id,user_id,name,category,location,phone,email,description,logo,images,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)"
-      ).bind(id, user.id, name, category, location, phone, email, description, logoUrl, JSON.stringify(galleryUrls), now, now).run();
+        "INSERT INTO businesses(id,user_id,name,category,location,latitude,longitude,phone,email,description,logo,images,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+      ).bind(id, user.id, name, category, location, coords.latitude, coords.longitude, phone, email, description, logoUrl, JSON.stringify(galleryUrls), now, now).run();
     } catch (err) {
       for (const k of newlyUploadedKeys) await b2DeleteObject(env, k);
       throw err;
@@ -1267,6 +1314,7 @@ async function handle(request, env, url) {
 
   const bizMatch = path.match(/^businesses\/([^/]+)$/);
   if (bizMatch && bizMatch[1] !== "my" && (method === "PATCH" || method === "DELETE")) {
+    await ensureBusinessCoordsColumns(env);
     const id = decodeURIComponent(bizMatch[1]);
     const existing = await env.DB.prepare("SELECT * FROM businesses WHERE id=?").bind(id).first();
     if (!existing) throw bad("Business not found.", 404);
@@ -1316,6 +1364,13 @@ async function handle(request, env, url) {
     if ("location" in b) {
       f.location = cleanText(b.location, 100, "Location");
       if (!f.location) throw bad("Location can't be empty.");
+    }
+    if ("latitude" in b || "longitude" in b) {
+      const nextLat = "latitude" in b ? b.latitude : existing.latitude;
+      const nextLng = "longitude" in b ? b.longitude : existing.longitude;
+      const coords = parseCoordPair(nextLat, nextLng);
+      f.latitude = coords.latitude;
+      f.longitude = coords.longitude;
     }
     if ("description" in b) {
       f.description = cleanText(b.description, 500, "Description");
