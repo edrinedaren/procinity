@@ -33,3 +33,6 @@ database_id = "17c6024d-df21-48d4-9be9-afbbbbe2d770"
 
 [observability]
 enabled = true
+
+[triggers]
+crons = ["*/30 * * * *"]

@@ -8,6 +8,8 @@
 //   RESEND_API_KEY    optional secret     (same place)
 //   MAIL_FROM         optional variable   (same place)
 
+import { syncJobs, getPublicJobs, SYNC_INTERVAL_MS } from "./jobsSync.js";
+
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
@@ -992,6 +994,44 @@ async function handle(request, env, url) {
     return json({ posts: (r.results || []).map((p) => publicBusinessPost(p, viewer)) });
   }
 
+  // --- public real external job listings (no session needed) ---
+  if (path === "jobs" && method === "GET") {
+    const regionRaw = String(url.searchParams.get("region") || "all").trim().toLowerCase();
+    const region = ["all", "uganda", "east_africa", "remote"].includes(regionRaw) ? regionRaw : "all";
+    const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
+    const limitParam = Number(url.searchParams.get("limit") || 120);
+    const allowAutoRefresh = url.searchParams.get("refresh") !== "0";
+
+    let data = await getPublicJobs(env, { region, q, limit: limitParam });
+    const isStale = !data.last_sync_at || Date.now() - data.last_sync_at >= SYNC_INTERVAL_MS;
+    if (allowAutoRefresh && (data.jobs.length === 0 || isStale)) {
+      await syncJobs(env, { force: data.jobs.length === 0, verify: true });
+      data = await getPublicJobs(env, { region, q, limit: limitParam });
+    }
+    return json({
+      jobs: data.jobs,
+      sources: data.sources,
+      last_sync_at: data.last_sync_at,
+      refresh_interval_ms: SYNC_INTERVAL_MS,
+    });
+  }
+
+  if (path === "jobs/refresh" && method === "POST") {
+    await limit(env, "jobs_refresh:" + ip, 10, 600);
+    const regionRaw = String(url.searchParams.get("region") || "all").trim().toLowerCase();
+    const region = ["all", "uganda", "east_africa", "remote"].includes(regionRaw) ? regionRaw : "all";
+    const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
+    const result = await syncJobs(env, { force: true, verify: true });
+    const data = await getPublicJobs(env, { region, q, limit: 120 });
+    return json({
+      jobs: data.jobs,
+      sources: data.sources,
+      last_sync_at: data.last_sync_at,
+      refresh_interval_ms: SYNC_INTERVAL_MS,
+      sync: result,
+    });
+  }
+
   // ===== everything below needs a session =====
   const user = await requireUser(env, request);
 
@@ -1728,5 +1768,12 @@ export default {
       return plain(500, "Static files are not available (the ASSETS binding is missing).");
     }
     return env.ASSETS.fetch(request);
+  },
+  async scheduled(_event, env, ctx) {
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(syncJobs(env, { force: true, verify: true }));
+    } else {
+      await syncJobs(env, { force: true, verify: true });
+    }
   },
 };

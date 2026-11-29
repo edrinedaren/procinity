@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import worker from './src/index.js';
+import { syncJobs, SYNC_INTERVAL_MS } from './src/jobsSync.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -209,6 +210,10 @@ const env = {
   B2_BUCKET_NAME: process.env.B2_BUCKET_NAME || 'procinity-images-2026',
   B2_ENDPOINT: process.env.B2_ENDPOINT || 'https://s3.eu-central-003.backblazeb2.com',
   B2_REGION: process.env.B2_REGION || 'eu-central-003',
+  RELIEFWEB_APPNAME: process.env.RELIEFWEB_APPNAME || '',
+  ADZUNA_APP_ID: process.env.ADZUNA_APP_ID || '',
+  ADZUNA_APP_KEY: process.env.ADZUNA_APP_KEY || '',
+  LINKEDIN_ACCESS_TOKEN: process.env.LINKEDIN_ACCESS_TOKEN || '',
 };
 
 const app = express();
@@ -361,4 +366,15 @@ app.use((err, req, res, _next) => {
 
 app.listen(PORT, HOST, () => {
   console.log(`Server listening on http://${HOST}:${PORT}`);
+  // Warm up and periodically refresh real external job listings
+  setTimeout(() => {
+    syncJobs(env, { force: false, verify: true }).catch((err) => {
+      console.warn('[Jobs Sync] Initial warm-up warning:', err?.message || err);
+    });
+  }, 1500).unref();
+  setInterval(() => {
+    syncJobs(env, { force: true, verify: true }).catch((err) => {
+      console.warn('[Jobs Sync] Scheduled refresh warning:', err?.message || err);
+    });
+  }, SYNC_INTERVAL_MS).unref();
 });
