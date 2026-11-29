@@ -4,7 +4,7 @@
   "use strict";
   var PX = (window.PX = { u: null, pk: [], cfg: {}, offline: false, synced: false, guest: false });
   PX.isGuest = function () { return !PX.u; };
-  var KEYS = ["likes", "follow", "liked", "cart", "cur", "priv", "applied", "cj", "pl", "ship", "pay", "wish", "orders", "rev", "notif", "offered", "dloc", "dres"];
+  var KEYS = ["likes", "follow", "liked", "cart", "cur", "priv", "applied", "cj", "pl", "ship", "pay", "wish", "orders", "rev", "notif", "offered", "dloc", "dres", "blocked", "hidden"];
   var $ = function (id) { return document.getElementById(id); };
   var ls = {
     get: function (k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },

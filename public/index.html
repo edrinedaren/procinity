@@ -282,7 +282,7 @@ var ITEMS=[
 {n:"Heart Print Tank & Shorts Set (3 colours)",p:30,s:"New",e:"👚",by:"Babra Fashions",k:"Apparel",im:47,ar:"735/919"},
 {n:"Knit Polo Sweaters (3 colours)",p:65,s:"New",e:"🧥",by:"Threadline Boutique",k:"Apparel",im:48,ar:"736/736"},
 {n:"Orange Fleece Hoodie & Joggers Set",p:95,s:"New",e:"🧥",by:"Threadline Boutique",k:"Apparel",im:49,ar:"736/920"}];
-var S={tab:"discover",cat:null,field:null,cond:"All",likes:{"Restaurants":2},q:"",cart:[],follow:{},liked:{}};
+var S={tab:"discover",cat:null,field:null,cond:"All",likes:{"Restaurants":2},q:"",cart:[],follow:{},liked:{},blocked:{}};
 var MENU={"Boutiques":[["Best seller",35],["New arrival",48],["Gift card",25]],"Restaurants":[["Signature dish",14],["Soup of the day",8],["Dessert",7]],"Supermarkets":[["Weekly produce box",25],["Free-range eggs",6],["Fresh bread",4]],"Butchers":[["Ribeye 1lb",18],["Sausage pack",10],["Whole chicken",12]],"Bakeries":[["Sourdough loaf",7],["Croissant x4",9],["Cake slice",5]],"Shops":[["Best seller",35],["New arrival",48],["Gift card",25]],"Services":[["Call-out visit",40],["Full inspection",90],["Maintenance plan",15]]};
 var REV=[["Sam","Fantastic, will be back!",5],["Jo","Great service and friendly staff.",4],["Lee","Good value for money.",4]];
 function deals(){return '<div class="deals">'+BIZ.slice(0,6).map(function(b,i){return '<div class="deal" data-p="'+i+'" style="background:'+COLORS[i%6]+'"><div style="font-size:26px">'+b.e+'</div><b>'+(10+i*5)+'% off</b><span>'+esc(b.n)+'</span></div>'}).join("")+'</div>'}
@@ -575,7 +575,7 @@ function mixTypes(items){
   return out.map(function(x){return x.h});
 }
 function fyMix(arr){
-  var tp=FYT.map(function(f,i){var k=-1;BIZ.forEach(function(b,j){if(k<0&&b.n.indexOf(f[0])===0)k=j});if(k<0)return "";var b=BIZ[k];return postCard({name:b.n,role:b.c,loc:b.loc,bi:k,av:IMGS[k]||null,em:b.e,ago:f[1],t:f[4],l:f[2],c:f[3]},300+i)}).filter(Boolean);
+  var tp=FYT.map(function(f,i){var k=-1;BIZ.forEach(function(b,j){if(k<0&&b.n.indexOf(f[0])===0)k=j});if(k<0||(S.blocked&&S.blocked[k]))return "";var b=BIZ[k];return postCard({name:b.n,role:b.c,loc:b.loc,bi:k,av:IMGS[k]||null,em:b.e,ago:f[1],t:f[4],l:f[2],c:f[3]},300+i)}).filter(Boolean);
   return mixTypes(arr.map(function(h){return {h:h,t:"img"}}).concat(tp.map(function(h){return {h:h,t:"txt"}})));
 }
 var COMM=[
@@ -660,7 +660,7 @@ function feedView(){
     var cl=POSTS.map(function(x,i){return {x:x,i:i}}).filter(function(q){return conn.indexOf(q.x.p)>-1&&fmatch(PEOPLE[q.x.p].n+" "+PEOPLE[q.x.p].role+" "+q.x.t)});var tk=cl.findIndex(function(q){return !q.x.e});if(tk>0)cl.unshift(cl.splice(tk,1)[0]);cards=cl.map(function(q){var x=q.x,p=PEOPLE[x.p];return {h:postCard({name:p.n,role:p.role,loc:p.loc,av:AVS[x.p],ago:x.ago,t:x.t,l:x.l,c:x.c,e:x.e},q.i),t:x.e?"emoji":"txt"}});cards=mixTypes(cards).join("")||'<div class="mu">'+(fq?'No posts found.':'Follow people in Personnel to see their posts here.')+'</div>';
   }else if(S.ft===2){S.cq=S.q||"";cards=commView()}else if(S.ft===3){cards=persView(fmatch)}else{
     var AGO=["1h","3h","6h","10h","1d","2d","2d","3d","3d","4d","4d","5d","5d","6d","1w","1w"];
-    cards=BIZ.slice(0,10).map(function(b,k){return k}).filter(function(k){return IMGS[k]&&fmatch(BIZ[k].n+" "+BIZ[k].c+" "+BIZ[k].t)}).slice(0,16).map(function(k,n){var b=BIZ[k];return postCard({name:b.n,role:b.c,loc:b.loc,bi:k,av:IMGS[k],em:b.e,ago:AGO[n%16],t:fmtTextPrice(b.t),l:60+((k*37)%180),c:4+((k*13)%30),img:IMGS[k]},200+k)});cards=fyMix(cards).join("")||'<div class="mu">No posts found.</div>';
+    cards=BIZ.slice(0,10).map(function(b,k){return k}).filter(function(k){return IMGS[k]&&!(S.blocked&&S.blocked[k])&&fmatch(BIZ[k].n+" "+BIZ[k].c+" "+BIZ[k].t)}).slice(0,16).map(function(k,n){var b=BIZ[k];return postCard({name:b.n,role:b.c,loc:b.loc,bi:k,av:IMGS[k],em:b.e,ago:AGO[n%16],t:fmtTextPrice(b.t),l:60+((k*37)%180),c:4+((k*13)%30),img:IMGS[k]},200+k)});cards=fyMix(cards).join("")||'<div class="mu">No posts found.</div>';
   }
   return tabs+cards;
 }
@@ -1192,7 +1192,7 @@ function render(){
   $("cartN").textContent=S.cart.length;
   if(S.tab==="discover"){
     chips(["Browse"].concat(CATS),S.cat||"Browse",function(x){S.cat=(!x||x==="Browse")?null:x;render()});
-    var l=BIZ.filter(function(b){var idx=BIZ.indexOf(b);return IMGS[idx]&&!(S.hidden&&S.hidden[idx])&&(!S.cat||b.c===S.cat)&&match(b.n+b.c+b.t)}).sort(function(a,b){return S.near?parseFloat(a.d)-parseFloat(b.d):score(b)-score(a)});
+    var l=BIZ.filter(function(b){var idx=BIZ.indexOf(b);return IMGS[idx]&&!(S.hidden&&S.hidden[idx])&&!(S.blocked&&S.blocked[idx])&&(!S.cat||b.c===S.cat)&&match(b.n+b.c+b.t)}).sort(function(a,b){return S.near?parseFloat(a.d)-parseFloat(b.d):score(b)-score(a)});
     var out=[];
     l.forEach(function(b){
       var i2=BIZ.indexOf(b),pKeys=[i2];
@@ -1333,11 +1333,12 @@ function render(){
     var r=b.getBoundingClientRect(),m=document.createElement("div");
     m.id="discPop";m.dataset.dm=b.dataset.dm;
     var saved=!!(S.saved&&S.saved[idx]);
-    m.style.cssText="position:fixed;z-index:40;right:"+Math.max(8,window.innerWidth-r.right)+"px;min-width:168px;padding:6px;background:var(--card);border:1px solid var(--bd);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.55);color:var(--tx)";
+    m.style.cssText="position:fixed;z-index:40;right:"+Math.max(8,window.innerWidth-r.right)+"px;min-width:172px;padding:7px;display:flex;flex-direction:column;gap:5px;background:var(--card);border:1px solid var(--bd);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.55);color:var(--tx)";
     var btnCss="display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:none;color:var(--tx);font:inherit;font-size:15px;text-align:left;cursor:pointer";
-    m.innerHTML='<button type="button" data-dm-act="share" style="'+btnCss+'"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M14 5l7 6.5-7 6.5v-3.8c-4.5 0-7.7 1.3-10 4.3.9-4.5 3.6-8.4 10-9.7V5z"/></svg>Share</button>'+
-      '<button type="button" data-dm-act="save" style="'+btnCss+'"><svg viewBox="0 0 24 24" width="18" height="18" fill="'+(saved?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg>'+(saved?'Saved':'Save')+'</button>'+
-      '<button type="button" data-dm-act="hide" style="'+btnCss+'"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>Not interested</button>';
+    m.innerHTML='<button type="button" data-dm-act="save" style="'+btnCss+'"><svg viewBox="0 0 24 24" width="18" height="18" fill="'+(saved?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg>'+(saved?'Saved':'Save')+'</button>'+
+      '<button type="button" data-dm-act="share" style="'+btnCss+'"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin:-1.5px"><path d="M14 5l7 6.5-7 6.5v-3.8c-4.5 0-7.7 1.3-10 4.3.9-4.5 3.6-8.4 10-9.7V5z"/></svg>Share</button>'+
+      '<button type="button" data-dm-act="hide" style="'+btnCss+'"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin:-1.5px"><path d="M12 2.5l8 3.2v5.8c0 5-3.4 9-8 10.5-4.6-1.5-8-5.5-8-10.5V5.7l8-3.2z"/><path d="M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6"/></svg>Not interested</button>'+
+      '<button type="button" data-dm-act="block" style="'+btnCss+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin:-1px"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>Block business</button>';
     m.style.top=(r.bottom+6)+"px";
     document.body.appendChild(m);
     var mr=m.getBoundingClientRect();
@@ -1361,6 +1362,7 @@ function render(){
       if(k==="share"){try{if(navigator.share){navigator.share({title:biz.n,url:location.href}).catch(function(){})}else if(navigator.clipboard){navigator.clipboard.writeText(location.href);toast("Link copied")}else toast("Link copied")}catch(x){toast("Link copied")}}
       else if(k==="save"){S.saved=S.saved||{};S.saved[idx]=!S.saved[idx];toast(S.saved[idx]?"Saved":"Removed from saved")}
       else if(k==="hide"){S.hidden=S.hidden||{};S.hidden[idx]=true;toast("Post hidden");render()}
+      else if(k==="block"){S.blocked=S.blocked||{};S.blocked[idx]=true;if(S.follow&&S.follow["b"+idx])delete S.follow["b"+idx];toast("Blocked "+biz.n);render()}
     };
     window.addEventListener("scroll",closePop,{passive:true});
     document.addEventListener("scroll",closePop,{capture:true,passive:true});
