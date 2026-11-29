@@ -8,7 +8,7 @@
 //   RESEND_API_KEY    optional secret     (same place)
 //   MAIL_FROM         optional variable   (same place)
 
-import { syncJobs, getPublicJobs, SYNC_INTERVAL_MS } from "./jobsSync.js";
+import { syncJobs, getPublicJobs, isSyncInProgress, SYNC_INTERVAL_MS } from "./jobsSync.js";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -35,9 +35,90 @@ const BIZ_MAX_PER_USER = 10;
 const BIZ_IMAGE_MAX_COUNT = 4;
 const BIZ_CATEGORIES = new Set(["Shops", "Boutiques", "Bakeries", "Restaurants", "Resorts", "Supermarkets", "Butchers", "Services", "Other"]);
 const PRODUCT_IMAGE_MAX_COUNT = 4;
-const PRODUCT_CURRENCIES = new Set(["USD", "UGX", "EUR", "GBP", "KES"]);
+const PRODUCT_CURRENCIES = new Set(["AED","AFN","ALL","AMD","ANG","AOA","ARS","AUD","AWG","AZN","BAM","BBD","BDT","BGN","BHD","BIF","BMD","BND","BOB","BOV","BRL","BSD","BTN","BWP","BYN","BZD","CAD","CDF","CHE","CHF","CHW","CLF","CLP","CNY","COP","COU","CRC","CUP","CVE","CZK","DJF","DKK","DOP","DZD","EGP","ERN","ETB","EUR","FJD","FKP","GBP","GEL","GHS","GIP","GMD","GNF","GTQ","GYD","HKD","HNL","HTG","HUF","IDR","ILS","INR","IQD","IRR","ISK","JMD","JOD","JPY","KES","KGS","KHR","KMF","KPW","KRW","KWD","KYD","KZT","LAK","LBP","LKR","LRD","LSL","LYD","MAD","MDL","MGA","MKD","MMK","MNT","MOP","MRU","MUR","MVR","MWK","MXN","MXV","MYR","MZN","NAD","NGN","NIO","NOK","NPR","NZD","OMR","PAB","PEN","PGK","PHP","PKR","PLN","PYG","QAR","RON","RSD","RUB","RWF","SAR","SBD","SCR","SDG","SEK","SGD","SHP","SLE","SOS","SRD","SSP","STN","SVC","SYP","SZL","THB","TJS","TMT","TND","TOP","TRY","TTD","TWD","TZS","UAH","UGX","USD","USN","UYI","UYU","UYW","UZS","VED","VES","VND","VUV","WST","XAF","XCD","XCG","XDR","XOF","XPF","XSU","XUA","YER","ZAR","ZMW","ZWG"]);
 const PRODUCT_CONDITIONS = new Set(["New", "Resale"]);
 const PRODUCT_CATEGORIES = new Set(["Apparel", "Tech", "Accessories", "Footwear", "Home", "Vehicles", "Equipment", "Food & Drink", "Beauty", "Books", "Other"]);
+
+const FX_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+let fxCache = null;
+let fxInFlight = null;
+
+async function fetchJsonWithTimeout(url, timeoutMs = 6000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: "GET",
+      headers: { accept: "application/json" },
+      signal: ctrl.signal,
+    });
+    if (!res.ok) return null;
+    return await res.json().catch(() => null);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function collectValidRates(rawMap, out, overwrite) {
+  if (!rawMap || typeof rawMap !== "object") return 0;
+  let added = 0;
+  for (const [k, rawVal] of Object.entries(rawMap)) {
+    const code = String(k || "").trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(code) || !PRODUCT_CURRENCIES.has(code)) continue;
+    if (!overwrite && out[code] !== undefined) continue;
+    const val = Number(rawVal);
+    if (!Number.isFinite(val) || val <= 0) continue;
+    out[code] = val;
+    added++;
+  }
+  return added;
+}
+
+async function getExchangeRates() {
+  const now = Date.now();
+  if (fxCache && now - fxCache.updated_at < FX_CACHE_TTL_MS) {
+    return fxCache;
+  }
+  if (fxInFlight) return fxInFlight;
+  fxInFlight = (async () => {
+    const rates = Object.create(null);
+    const [primary, secondary] = await Promise.all([
+      fetchJsonWithTimeout("https://open.er-api.com/v6/latest/USD"),
+      fetchJsonWithTimeout("https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json"),
+    ]);
+
+    let source = "";
+    if (primary && primary.result === "success" && collectValidRates(primary.rates, rates, true) >= 50) {
+      source = "open.er-api.com";
+      if (secondary && secondary.usd) {
+        collectValidRates(secondary.usd, rates, false);
+      }
+    } else if (secondary && secondary.usd && collectValidRates(secondary.usd, rates, true) >= 50) {
+      source = "fawazahmed0/currency-api";
+    }
+
+    if (!source) {
+      return null;
+    }
+
+    rates.USD = 1;
+    const payload = {
+      base: "USD",
+      rates,
+      source,
+      updated_at: Date.now(),
+    };
+    fxCache = payload;
+    return payload;
+  })();
+  try {
+    return await fxInFlight;
+  } finally {
+    fxInFlight = null;
+  }
+}
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -1006,7 +1087,7 @@ async function handle(request, env, url) {
 
     let data = await getPublicJobs(env, { region, q, limit: limitParam, type });
     const isStale = !data.last_sync_at || Date.now() - data.last_sync_at >= SYNC_INTERVAL_MS;
-    if (allowAutoRefresh && (data.jobs.length === 0 || isStale)) {
+    if (allowAutoRefresh && (data.jobs.length === 0 || isStale || isSyncInProgress())) {
       await syncJobs(env, { force: data.jobs.length === 0, verify: true });
       data = await getPublicJobs(env, { region, q, limit: limitParam, type });
     }
@@ -1034,6 +1115,19 @@ async function handle(request, env, url) {
       refresh_interval_ms: SYNC_INTERVAL_MS,
       sync: result,
     });
+  }
+
+  // --- public live exchange rates (free upstream feeds, 6h cache, no session needed) ---
+  if (path === "exchange-rates" && method === "GET") {
+    const fx = await getExchangeRates();
+    if (!fx) {
+      return json({ ok: false, error: "Live exchange rates are currently unavailable." }, 503);
+    }
+    return json(
+      { ok: true, base: fx.base, rates: fx.rates, updated_at: fx.updated_at },
+      200,
+      { "cache-control": "public, max-age=3600" }
+    );
   }
 
   // ===== everything below needs a session =====

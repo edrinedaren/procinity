@@ -322,11 +322,22 @@
   function applyState(st) {
     if (!window.S || !st) return;
     KEYS.forEach(function (k) { if (k in st) S[k] = st[k]; });
-    if (S.cur) {
+    if (st.cur !== undefined && st.cur !== null && String(st.cur).trim()) {
+      S.cur = st.cur;
       if (!S.pick || typeof S.pick !== "object") S.pick = {};
       S.pick.Currency = S.cur;
-    } else if (S.pick && S.pick.Currency) {
-      S.cur = S.pick.Currency;
+      try { localStorage.setItem("px_cur", String(S.cur)); } catch (e) {}
+    } else if (st.pick && st.pick.Currency) {
+      S.cur = st.pick.Currency;
+      try { localStorage.setItem("px_cur", String(S.cur)); } catch (e) {}
+    } else {
+      var localCur = null;
+      try { localCur = localStorage.getItem("px_cur"); } catch (e) {}
+      if (localCur) {
+        S.cur = localCur;
+        if (!S.pick || typeof S.pick !== "object") S.pick = {};
+        S.pick.Currency = localCur;
+      }
     }
   }
   function signedIn(d, isNew) {
@@ -371,6 +382,7 @@
     var s = snap(); if (s === lastSnap) return; lastSnap = s;
     try { fetch("/api/state", { method: "PUT", credentials: "include", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ state: JSON.parse(s) }) }); } catch (e) {}
   }
+  PX.flushState = flush;
   window.addEventListener("pagehide", flush);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flush(); });
 

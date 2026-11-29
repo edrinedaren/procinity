@@ -136,7 +136,8 @@ CREATE TABLE IF NOT EXISTS external_jobs (
   updated_at INTEGER NOT NULL,
   is_freelance INTEGER NOT NULL DEFAULT 0,
   skills TEXT NOT NULL DEFAULT '',
-  budget TEXT NOT NULL DEFAULT ''
+  budget TEXT NOT NULL DEFAULT '',
+  company_logo TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_external_jobs_active_sort ON external_jobs(status, region_priority DESC, published_ts DESC);
 CREATE INDEX IF NOT EXISTS idx_external_jobs_source ON external_jobs(source_id, status);

@@ -7,7 +7,25 @@ const MAX_JOB_AGE_MS = 90 * 24 * 60 * 60 * 1000; // 90 days max age for undated 
 const VERIFY_STALE_MS = 6 * 60 * 60 * 1000; // Re-verify active links every 6h
 
 const _readyDbs = new WeakSet();
+const _logoColDbs = new WeakSet();
 let _syncPromise = null;
+
+export function isSyncInProgress() {
+  return !!_syncPromise;
+}
+
+async function hasCompanyLogoColumn(env) {
+  if (!env || !env.DB) return false;
+  if (_logoColDbs.has(env.DB)) return true;
+  try {
+    const res = await env.DB.prepare("PRAGMA table_info(external_jobs)").all();
+    const found = (res.results || []).some((r) => String(r?.name || "").toLowerCase() === "company_logo");
+    if (found) _logoColDbs.add(env.DB);
+    return found;
+  } catch {
+    return false;
+  }
+}
 
 export async function ensureJobsTables(env) {
   if (!env || !env.DB || _readyDbs.has(env.DB)) return;
@@ -60,7 +78,7 @@ export async function ensureJobsTables(env) {
     ),
   ]);
 
-  // Defensively ensure columns exist for pre-existing databases
+  // Defensively ensure pre-0008 columns exist for older databases; company_logo is managed by migration 0008
   const extraCols = [
     "is_freelance INTEGER NOT NULL DEFAULT 0",
     "skills TEXT NOT NULL DEFAULT ''",
@@ -157,6 +175,43 @@ function normalizeHttpUrl(raw) {
   } catch {
     return "";
   }
+}
+
+const GENERIC_LOGO_URL_RE = /(?:^https?:\/\/(?:www\.)?workable\.com\/assets\/|^https?:\/\/og-images\.arbeitnow\.com\/|^https?:\/\/(?:www\.)?arbeitnow\.com\/images\/logo|greenhouse\.io\/assets\/)/i;
+
+function normalizeLogoUrl(raw) {
+  const u = normalizeHttpUrl(raw);
+  if (!u) return "";
+  if (GENERIC_LOGO_URL_RE.test(u)) return "";
+  return u;
+}
+
+const ARBEITNOW_ALLOWED_HOSTS = ["arbeitnow.com", "arbeitnow.co.uk", "arbeitnow.ch", "arbeitnow.nl", "arbeitnow.de", "arbeitnow.fr", "arbeitnow.at"];
+
+async function extractArbeitnowCompanyLogo(applyUrl) {
+  if (!applyUrl || !isRecognizedApplyHost(applyUrl, ARBEITNOW_ALLOWED_HOSTS)) return "";
+  try {
+    const r = await fetch(applyUrl, {
+      headers: { accept: "text/html", "user-agent": "ProcinityJobsSync/1.0 (+https://procinity.app)" },
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!r.ok) return "";
+    const html = await r.text();
+    const ldScripts = html.match(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi) || [];
+    for (const block of ldScripts) {
+      const inner = block.replace(/^<script[^>]*>/i, "").replace(/<\/script>$/i, "").trim();
+      try {
+        const parsed = JSON.parse(inner);
+        const nodes = Array.isArray(parsed?.["@graph"]) ? parsed["@graph"] : [parsed];
+        for (const n of nodes) {
+          const logoRaw = n?.hiringOrganization?.logo?.url || n?.hiringOrganization?.logo;
+          const safe = normalizeLogoUrl(logoRaw);
+          if (safe) return safe;
+        }
+      } catch {}
+    }
+  } catch {}
+  return "";
 }
 
 function hostMatches(hostname, allowedHosts) {
@@ -323,6 +378,7 @@ function normalizeGreenhouseJobs(data, cfg) {
       is_freelance: isContract ? 1 : 0,
       skills: "",
       budget: "",
+      company_logo: normalizeLogoUrl(j.company_logo || cfg.logoUrl || ""),
     });
   }
   if (cfg.maxItems && mapped.length > cfg.maxItems) {
@@ -377,6 +433,7 @@ function normalizeAshbyJobs(data, cfg) {
       is_freelance: isContract ? 1 : 0,
       skills: "",
       budget: "",
+      company_logo: normalizeLogoUrl(j.company_logo || cfg.logoUrl || ""),
     });
   }
   return out;
@@ -419,12 +476,14 @@ function normalizeWorkableJobs(data, cfg) {
       is_freelance: isContract ? 1 : 0,
       skills: "",
       budget: "",
+      company_logo: normalizeLogoUrl(j.company_logo || cfg.logoUrl || ""),
     });
   }
   return out;
 }
 
-function buildSourceDefinitions(env) {
+function buildSourceDefinitions(env, opts = {}) {
+  const cachedArbeitnowLogos = opts.cachedArbeitnowLogos instanceof Map ? opts.cachedArbeitnowLogos : new Map();
   const ghEmployers = [
     {
       sourceId: "gh_oneacrefund",
@@ -432,6 +491,7 @@ function buildSourceDefinitions(env) {
       company: "One Acre Fund",
       url: "https://boards-api.greenhouse.io/v1/boards/oneacrefund/jobs?content=true",
       allowedHosts: ["oneacrefund.org", "greenhouse.io"],
+      logoUrl: "https://oneacrefund.org/themes/custom/oaf/assets/favicon/apple-touch-icon.png",
     },
     {
       sourceId: "gh_givedirectly",
@@ -439,6 +499,7 @@ function buildSourceDefinitions(env) {
       company: "GiveDirectly",
       url: "https://boards-api.greenhouse.io/v1/boards/givedirectly/jobs?content=true",
       allowedHosts: ["givedirectly.org", "greenhouse.io"],
+      logoUrl: "https://s5-recruiting.cdn.greenhouse.io/external_greenhouse_job_boards/logos/400/328/900/original/HIRING_THUMBNAIL.jpg?1665164995",
     },
     {
       sourceId: "gh_educate",
@@ -446,6 +507,7 @@ function buildSourceDefinitions(env) {
       company: "Educate!",
       url: "https://boards-api.greenhouse.io/v1/boards/educate/jobs?content=true",
       allowedHosts: ["experienceeducate.org", "greenhouse.io"],
+      logoUrl: "https://recruiting.cdn.greenhouse.io/external_greenhouse_job_boards/logos/000/005/744/original/Educate-logo-horizontal-notag.jpg?1472492331",
     },
     {
       sourceId: "gh_wikimedia",
@@ -453,6 +515,7 @@ function buildSourceDefinitions(env) {
       company: "Wikimedia Foundation",
       url: "https://boards-api.greenhouse.io/v1/boards/wikimedia/jobs?content=true",
       allowedHosts: ["wikimedia.org", "wikimediafoundation.org", "greenhouse.io"],
+      logoUrl: "https://recruiting.cdn.greenhouse.io/external_greenhouse_job_boards/logos/000/000/342/original/200px-Wikimedia_Foundation_logo_-_vertical.svg.png?1654716141",
     },
     {
       sourceId: "gh_canonical",
@@ -460,6 +523,7 @@ function buildSourceDefinitions(env) {
       company: "Canonical",
       url: "https://boards-api.greenhouse.io/v1/boards/canonical/jobs?content=true",
       allowedHosts: ["canonical.com", "greenhouse.io"],
+      logoUrl: "https://recruiting.cdn.greenhouse.io/external_greenhouse_job_boards/logos/000/010/182/original/_Canonical.png?1689184570",
       maxItems: 18,
     },
     {
@@ -468,6 +532,7 @@ function buildSourceDefinitions(env) {
       company: "GitLab",
       url: "https://boards-api.greenhouse.io/v1/boards/gitlab/jobs?content=true",
       allowedHosts: ["gitlab.com", "greenhouse.io"],
+      logoUrl: "https://s2-recruiting.cdn.greenhouse.io/external_greenhouse_job_boards/logos/400/254/300/original/Tanuki_white_square.png?1651072661",
       maxItems: 18,
     },
   ];
@@ -479,6 +544,7 @@ function buildSourceDefinitions(env) {
       company: "M-KOPA",
       url: "https://api.ashbyhq.com/posting-api/job-board/m-kopa",
       allowedHosts: ["ashbyhq.com", "m-kopa.com"],
+      logoUrl: "https://app.ashbyhq.com/api/images/org-theme-logo/1d985516-2a99-43c0-b591-957f5adaceb9/7eca1d67-6c52-4aca-97b3-406e353d7990/c762f190-003f-430f-b54d-7bb3120ace22.png",
     },
   ];
 
@@ -489,6 +555,7 @@ function buildSourceDefinitions(env) {
       company: "Tugende",
       url: "https://apply.workable.com/api/v1/widget/accounts/tugende?details=true",
       allowedHosts: ["workable.com", "gotugende.com"],
+      logoUrl: "https://workablehr.s3.amazonaws.com/uploads/account/open_graph_logo/162738/social?1719413516000",
     },
     {
       sourceId: "workable_livinggoods",
@@ -496,6 +563,7 @@ function buildSourceDefinitions(env) {
       company: "Living Goods",
       url: "https://apply.workable.com/api/v1/widget/accounts/livinggoods?details=true",
       allowedHosts: ["workable.com", "livinggoods.org"],
+      logoUrl: "https://livinggoods.org/wp-content/uploads/2024/11/cropped-LG-Logo-blue-favicon-192x192.png",
     },
     {
       sourceId: "workable_villageenterprise",
@@ -503,6 +571,7 @@ function buildSourceDefinitions(env) {
       company: "Village Enterprise",
       url: "https://apply.workable.com/api/v1/widget/accounts/village-enterprise?details=true",
       allowedHosts: ["workable.com", "villageenterprise.org"],
+      logoUrl: "https://villageenterprise.org/wp-content/uploads/2021/03/cropped-logo-16-173x173.png",
     },
   ];
 
@@ -555,9 +624,10 @@ function buildSourceDefinitions(env) {
     configured: true,
     async fetchJobs() {
       const data = await fetchJson(
-        "https://www.freelancer.com/api/projects/0.1/projects/active/?limit=40&compact=true&project_details=true&job_details=true"
+        "https://www.freelancer.com/api/projects/0.1/projects/active/?limit=40&compact=true&project_details=true&job_details=true&user_details=true&user_avatar=true"
       );
       const list = Array.isArray(data?.result?.projects) ? data.result.projects : [];
+      const users = data?.result?.users && typeof data.result.users === "object" ? data.result.users : {};
       return list
         .map((p) => {
           if (!p || p.deleted || p.nonpublic) return null;
@@ -600,6 +670,10 @@ function buildSourceDefinitions(env) {
           const desc = cleanField(p.preview_description || "", 4000);
           const empType = p.type === "hourly" ? "Hourly contract" : "Fixed-price project";
           const loc = cleanField(p.location?.city ? `${p.location.city}, ${p.location.country?.name || ""}` : (p.location?.country?.name || "Remote"), 100);
+          const owner = (p.owner_id != null ? users[String(p.owner_id)] : null) || p.owner_info || null;
+          const ownerLogo = normalizeLogoUrl(
+            owner?.avatar_large_cdn || owner?.avatar_cdn || owner?.avatar || owner?.logo_url || ""
+          );
 
           return {
             source_id: "freelancer_api",
@@ -623,6 +697,7 @@ function buildSourceDefinitions(env) {
             is_freelance: 1,
             skills: skillNames,
             budget: budgetStr,
+            company_logo: ownerLogo,
           };
         })
         .filter(Boolean);
@@ -671,6 +746,7 @@ function buildSourceDefinitions(env) {
             is_freelance: isContract ? 1 : 0,
             skills,
             budget,
+            company_logo: normalizeLogoUrl(j.company_logo_url || j.company_logo || ""),
           };
         })
         .filter(Boolean);
@@ -728,6 +804,7 @@ function buildSourceDefinitions(env) {
             is_freelance: isContract ? 1 : 0,
             skills: cat,
             budget,
+            company_logo: normalizeLogoUrl(j.companyLogo || j.company_logo || ""),
           };
         })
         .filter(Boolean);
@@ -779,6 +856,7 @@ function buildSourceDefinitions(env) {
             is_freelance: isContract ? 1 : 0,
             skills,
             budget: "",
+            company_logo: normalizeLogoUrl(j.companyLogo || j.company_logo || ""),
           };
         })
         .filter(Boolean);
@@ -826,10 +904,38 @@ function buildSourceDefinitions(env) {
           is_freelance: isContract ? 1 : 0,
           skills,
           budget: "",
+          company_logo: normalizeLogoUrl(j.company_logo || j.companyLogo || ""),
         });
       }
-      mapped.sort((a, b) => (b.region_priority - a.region_priority) || (b.published_ts - a.published_ts));
-      return mapped.slice(0, 30);
+      mapped.sort((a, b) => (b.is_freelance - a.is_freelance) || (b.region_priority - a.region_priority) || (b.published_ts - a.published_ts));
+      const selected = mapped.slice(0, 30);
+
+      // Arbeitnow's list API omits company_logo; reuse stored employer logos first, then fetch up to 8 new companies' JSON-LD
+      const companyUrls = new Map();
+      for (const item of selected) {
+        const ck = normKeyPart(item.company);
+        if (!item.company_logo && ck && cachedArbeitnowLogos.has(ck)) {
+          item.company_logo = cachedArbeitnowLogos.get(ck);
+        }
+        if (item.company_logo) continue;
+        if (ck && !companyUrls.has(ck) && companyUrls.size < 8) {
+          companyUrls.set(ck, item.apply_url);
+        }
+      }
+      const companyLogos = new Map();
+      await Promise.allSettled(
+        [...companyUrls.entries()].map(async ([ck, pageUrl]) => {
+          const logo = await extractArbeitnowCompanyLogo(pageUrl);
+          if (logo) companyLogos.set(ck, logo);
+        })
+      );
+      for (const item of selected) {
+        if (!item.company_logo) {
+          const ck = normKeyPart(item.company);
+          if (ck && companyLogos.has(ck)) item.company_logo = companyLogos.get(ck);
+        }
+      }
+      return selected;
     },
   });
 
@@ -910,6 +1016,7 @@ function buildSourceDefinitions(env) {
             is_freelance: isContract ? 1 : 0,
             skills: "",
             budget: "",
+            company_logo: normalizeLogoUrl(f.source?.[0]?.logo?.url || ""),
           };
         })
         .filter(Boolean);
@@ -965,6 +1072,7 @@ function buildSourceDefinitions(env) {
             is_freelance: isContract ? 1 : 0,
             skills: cleanField(j.category?.label || "", 80),
             budget: "",
+            company_logo: normalizeLogoUrl(j.company?.logo_url || ""),
           };
         })
         .filter(Boolean);
@@ -1034,7 +1142,23 @@ export async function syncJobs(env, { force = false, verify = true } = {}) {
 
   _syncPromise = (async () => {
     const startedAt = Date.now();
-    const sources = buildSourceDefinitions(env);
+    const includeLogoCol = await hasCompanyLogoColumn(env);
+    const cachedArbeitnowLogos = new Map();
+    if (includeLogoCol) {
+      try {
+        const cachedRows = await env.DB.prepare(
+          "SELECT company, company_logo FROM external_jobs WHERE source_id='arbeitnow' AND status='active' AND company_logo != ''"
+        ).all();
+        for (const r of cachedRows.results || []) {
+          const ck = normKeyPart(r.company);
+          const safeLogo = normalizeLogoUrl(r.company_logo);
+          if (ck && safeLogo && !cachedArbeitnowLogos.has(ck)) {
+            cachedArbeitnowLogos.set(ck, safeLogo);
+          }
+        }
+      } catch {}
+    }
+    const sources = buildSourceDefinitions(env, { cachedArbeitnowLogos });
     const deduped = new Map();
     const succeededSources = [];
 
@@ -1100,6 +1224,27 @@ export async function syncJobs(env, { force = false, verify = true } = {}) {
       }
     }
 
+    // Validate logo URLs and ensure consistent employer logo across all listings from the same employer
+    const canonicalLogos = new Map(); // normKeyPart(company) -> { logo, rank, ts }
+    for (const job of deduped.values()) {
+      const validLogo = normalizeLogoUrl(job.company_logo);
+      job.company_logo = validLogo;
+      if (!validLogo) continue;
+      const compPart = normKeyPart(job.company);
+      if (!compPart || compPart === "client" || compPart === "client project" || compPart === "freelancer com client") continue;
+      const rank = SOURCE_RANK[job.source_type] || 0;
+      const prev = canonicalLogos.get(compPart);
+      if (!prev || rank > prev.rank || (rank === prev.rank && (job.published_ts || 0) > prev.ts)) {
+        canonicalLogos.set(compPart, { logo: validLogo, rank, ts: job.published_ts || 0 });
+      }
+    }
+    for (const job of deduped.values()) {
+      const compPart = normKeyPart(job.company);
+      if (compPart && canonicalLogos.has(compPart)) {
+        job.company_logo = canonicalLogos.get(compPart).logo;
+      }
+    }
+
     // Expire jobs from sources that succeeded this round if they are no longer listed in the live feed
     const seenKeysBySource = new Map();
     for (const job of deduped.values()) {
@@ -1127,20 +1272,55 @@ export async function syncJobs(env, { force = false, verify = true } = {}) {
       .bind(checkNow, checkNow, checkNow - STALE_SOURCE_TTL_MS)
       .run();
 
-    // Upsert active deduplicated jobs
+    // Upsert active deduplicated jobs (omit company_logo if migration 0008 has not been applied yet)
     const batch = [];
     for (const job of deduped.values()) {
       const id = job.dedupeKey.slice(0, 24);
       const trustedHost = isRecognizedApplyHost(job.apply_url, job.allowed_hosts || []);
-      // Keep prior verified_at if still recent; never fabricate verified=1 without a live HTTP check
+      const baseBinds = [
+        id,
+        job.dedupeKey,
+        job.source_id,
+        job.source_name,
+        job.source_type,
+        job.external_id,
+        job.title,
+        job.company,
+        job.description,
+        job.location,
+        job.region_priority,
+        job.employment_type,
+        job.experience,
+        job.application_deadline,
+        job.published_at,
+        job.published_ts,
+        job.apply_url,
+        job.source_url,
+        "active",
+        0,
+        0,
+        checkNow,
+        checkNow,
+        job.expires_ts || 0,
+        checkNow,
+        job.is_freelance ? 1 : 0,
+        job.skills || "",
+        job.budget || "",
+      ];
+      const logoSqlCol = includeLogoCol ? ",company_logo" : "";
+      const logoSqlVal = includeLogoCol ? ",?" : "";
+      const logoSqlUpdate = includeLogoCol ? ",company_logo=excluded.company_logo" : "";
+      if (includeLogoCol) baseBinds.push(job.company_logo || "");
+      baseBinds.push(trustedHost ? 1 : 0, checkNow - VERIFY_STALE_MS);
+
       batch.push(
         env.DB.prepare(
           "INSERT INTO external_jobs (" +
             "id,dedupe_key,source_id,source_name,source_type,external_id,title,company,description,location," +
             "region_priority,employment_type,experience,application_deadline,published_at,published_ts," +
             "apply_url,source_url,status,is_verified,verified_at,first_seen_at,last_seen_at,expires_ts,updated_at," +
-            "is_freelance,skills,budget" +
-          ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
+            "is_freelance,skills,budget" + logoSqlCol +
+          ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?" + logoSqlVal + ") " +
           "ON CONFLICT(dedupe_key) DO UPDATE SET " +
             "source_id=excluded.source_id," +
             "source_name=excluded.source_name," +
@@ -1165,39 +1345,9 @@ export async function syncJobs(env, { force = false, verify = true } = {}) {
             "updated_at=excluded.updated_at," +
             "is_freelance=excluded.is_freelance," +
             "skills=excluded.skills," +
-            "budget=excluded.budget"
-        ).bind(
-          id,
-          job.dedupeKey,
-          job.source_id,
-          job.source_name,
-          job.source_type,
-          job.external_id,
-          job.title,
-          job.company,
-          job.description,
-          job.location,
-          job.region_priority,
-          job.employment_type,
-          job.experience,
-          job.application_deadline,
-          job.published_at,
-          job.published_ts,
-          job.apply_url,
-          job.source_url,
-          "active",
-          0,
-          0,
-          checkNow,
-          checkNow,
-          job.expires_ts || 0,
-          checkNow,
-          job.is_freelance ? 1 : 0,
-          job.skills || "",
-          job.budget || "",
-          trustedHost ? 1 : 0,
-          checkNow - VERIFY_STALE_MS
-        )
+            "budget=excluded.budget" +
+            logoSqlUpdate
+        ).bind(...baseBinds)
       );
     }
 
@@ -1206,12 +1356,12 @@ export async function syncJobs(env, { force = false, verify = true } = {}) {
       await env.DB.batch(batch.slice(i, i + 40));
     }
 
-    // Live-verify top prioritized listings that haven't been checked recently
+    // Live-verify top prioritized listings that haven't been checked recently (capped to fit Free-tier Worker subrequest limits)
     if (verify) {
       const toVerify = await env.DB.prepare(
         "SELECT id, apply_url, source_id FROM external_jobs " +
           "WHERE status='active' AND verified_at < ? " +
-          "ORDER BY region_priority DESC, published_ts DESC LIMIT 18"
+          "ORDER BY region_priority DESC, published_ts DESC LIMIT 10"
       )
         .bind(checkNow - VERIFY_STALE_MS)
         .all();
@@ -1285,6 +1435,7 @@ export async function getPublicJobs(env, { region = "all", q = "", limit = 100, 
   }
 
   const safeLimit = Math.max(1, Math.min(300, Number(limit) || 250));
+  const includeLogoCol = await hasCompanyLogoColumn(env);
   const orderBy =
     region === "latest"
       ? " ORDER BY published_ts DESC, CASE source_type WHEN 'employer_career_page' THEN 4 WHEN 'freelance_marketplace' THEN 3 WHEN 'recruitment_platform' THEN 2 ELSE 1 END DESC, region_priority DESC, last_seen_at DESC LIMIT ?"
@@ -1292,7 +1443,7 @@ export async function getPublicJobs(env, { region = "all", q = "", limit = 100, 
   const sql =
     "SELECT id,source_id,source_name,source_type,title,company,description,location,region_priority," +
     "employment_type,experience,application_deadline,published_at,published_ts,apply_url,source_url," +
-    "is_verified,verified_at,last_seen_at,is_freelance,skills,budget " +
+    "is_verified,verified_at,last_seen_at,is_freelance,skills,budget" + (includeLogoCol ? ",company_logo" : "") + " " +
     "FROM external_jobs WHERE " +
     where.join(" AND ") +
     orderBy;
@@ -1340,8 +1491,22 @@ export async function getPublicJobs(env, { region = "all", q = "", limit = 100, 
       is_freelance: Number(r.is_freelance || 0),
       skills: r.skills || "",
       budget: r.budget || "",
+      company_logo: normalizeLogoUrl(r.company_logo || ""),
     };
   }).filter(Boolean);
+
+  // Ensure consistent employer logo across all returned listings for the same employer
+  const logoByEmployer = new Map();
+  for (const j of jobs) {
+    if (!j.company_logo) continue;
+    const ck = normKeyPart(j.company);
+    if (!ck || ck === "client" || ck === "client project" || ck === "freelancer com client") continue;
+    if (!logoByEmployer.has(ck)) logoByEmployer.set(ck, j.company_logo);
+  }
+  for (const j of jobs) {
+    const ck = normKeyPart(j.company);
+    if (ck && logoByEmployer.has(ck)) j.company_logo = logoByEmployer.get(ck);
+  }
 
   return {
     jobs,
