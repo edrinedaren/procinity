@@ -38,11 +38,15 @@ export async function ensureJobsTables(env) {
         "first_seen_at INTEGER NOT NULL," +
         "last_seen_at INTEGER NOT NULL," +
         "expires_ts INTEGER NOT NULL DEFAULT 0," +
-        "updated_at INTEGER NOT NULL" +
+        "updated_at INTEGER NOT NULL," +
+        "is_freelance INTEGER NOT NULL DEFAULT 0," +
+        "skills TEXT NOT NULL DEFAULT ''," +
+        "budget TEXT NOT NULL DEFAULT ''" +
       ")"
     ),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_external_jobs_active_sort ON external_jobs(status, region_priority DESC, published_ts DESC)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_external_jobs_source ON external_jobs(source_id, status)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_external_jobs_freelance ON external_jobs(is_freelance, status, region_priority DESC, published_ts DESC)"),
     env.DB.prepare(
       "CREATE TABLE IF NOT EXISTS job_sync_state (" +
         "source_id TEXT PRIMARY KEY," +
@@ -55,6 +59,22 @@ export async function ensureJobsTables(env) {
       ")"
     ),
   ]);
+
+  // Defensively ensure columns exist for pre-existing databases
+  const extraCols = [
+    "is_freelance INTEGER NOT NULL DEFAULT 0",
+    "skills TEXT NOT NULL DEFAULT ''",
+    "budget TEXT NOT NULL DEFAULT ''",
+  ];
+  for (const c of extraCols) {
+    try {
+      await env.DB.prepare(`ALTER TABLE external_jobs ADD COLUMN ${c}`).run();
+    } catch (_) {}
+  }
+  try {
+    await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_external_jobs_freelance ON external_jobs(is_freelance, status, region_priority DESC, published_ts DESC)").run();
+  } catch (_) {}
+
   _readyDbs.add(env.DB);
 }
 
@@ -280,6 +300,7 @@ function normalizeGreenhouseJobs(data, cfg) {
     const pub = parseDateValue(j.first_published || j.updated_at);
     const dl = parseDateValue(j.application_deadline);
     const region = classifyRegionPriority(loc, title, false);
+    const isContract = /contract|consult|freelance|fellow|temporary/i.test(empType + " " + title);
     mapped.push({
       source_id: cfg.sourceId,
       source_name: cfg.sourceName,
@@ -299,6 +320,9 @@ function normalizeGreenhouseJobs(data, cfg) {
       expires_ts: dl.ts,
       apply_url: applyUrl,
       source_url: applyUrl,
+      is_freelance: isContract ? 1 : 0,
+      skills: "",
+      budget: "",
     });
   }
   if (cfg.maxItems && mapped.length > cfg.maxItems) {
@@ -329,6 +353,8 @@ function normalizeAshbyJobs(data, cfg) {
     if (!loc && j.isRemote) loc = "Remote";
     const pub = parseDateValue(j.publishedAt);
     const region = classifyRegionPriority(loc, title, !!j.isRemote);
+    const empType = normalizeEmploymentType(j.employmentType);
+    const isContract = /contract|consult|freelance|fellow|temporary/i.test(empType + " " + title);
     out.push({
       source_id: cfg.sourceId,
       source_name: cfg.sourceName,
@@ -340,7 +366,7 @@ function normalizeAshbyJobs(data, cfg) {
       description: j.descriptionPlain ? htmlToPlainText(j.descriptionPlain, 4000) : htmlToPlainText(j.descriptionHtml || "", 4000),
       location: loc,
       region_priority: region,
-      employment_type: normalizeEmploymentType(j.employmentType),
+      employment_type: empType,
       experience: "",
       application_deadline: "",
       published_at: pub.iso,
@@ -348,6 +374,9 @@ function normalizeAshbyJobs(data, cfg) {
       expires_ts: 0,
       apply_url: applyUrl,
       source_url: sourceUrl,
+      is_freelance: isContract ? 1 : 0,
+      skills: "",
+      budget: "",
     });
   }
   return out;
@@ -366,6 +395,8 @@ function normalizeWorkableJobs(data, cfg) {
     if (!loc && j.telecommuting) loc = "Remote";
     const pub = parseDateValue(j.published_on || j.created_at);
     const region = classifyRegionPriority(loc, title, !!j.telecommuting);
+    const empType = normalizeEmploymentType(j.employment_type);
+    const isContract = /contract|consult|freelance|fellow|temporary/i.test(empType + " " + title);
     out.push({
       source_id: cfg.sourceId,
       source_name: cfg.sourceName,
@@ -377,7 +408,7 @@ function normalizeWorkableJobs(data, cfg) {
       description: htmlToPlainText(j.description || "", 4000),
       location: loc,
       region_priority: region,
-      employment_type: normalizeEmploymentType(j.employment_type),
+      employment_type: empType,
       experience: cleanField(j.experience || "", 80),
       application_deadline: "",
       published_at: pub.iso,
@@ -385,6 +416,9 @@ function normalizeWorkableJobs(data, cfg) {
       expires_ts: 0,
       apply_url: applyUrl,
       source_url: sourceUrl,
+      is_freelance: isContract ? 1 : 0,
+      skills: "",
+      budget: "",
     });
   }
   return out;
@@ -513,14 +547,95 @@ function buildSourceDefinitions(env) {
     });
   }
 
-  // Permitted Public Job Boards
+  // Freelance Marketplaces & Permitted Public Boards
+  sources.push({
+    id: "freelancer_api",
+    name: "Freelancer.com",
+    type: "freelance_marketplace",
+    configured: true,
+    async fetchJobs() {
+      const data = await fetchJson(
+        "https://www.freelancer.com/api/projects/0.1/projects/active/?limit=40&compact=true&project_details=true&job_details=true"
+      );
+      const list = Array.isArray(data?.result?.projects) ? data.result.projects : [];
+      return list
+        .map((p) => {
+          if (!p || p.deleted || p.nonpublic) return null;
+          const title = cleanField(p.title, 180);
+          if (!title) return null;
+          const seoUrl = cleanField(p.seo_url, 300);
+          const applyUrl = seoUrl ? normalizeHttpUrl(`https://www.freelancer.com/projects/${seoUrl}`) : "";
+          if (!applyUrl) return null;
+
+          // Format client budget accurately ONLY when explicitly disclosed with numbers
+          let budgetStr = "";
+          if (p.budget && (p.budget.minimum || p.budget.maximum)) {
+            const curSign = cleanField(p.currency?.sign || (p.currency?.code ? p.currency.code + " " : "$"), 10);
+            const curCode = cleanField(p.currency?.code || "", 10);
+            const min = p.budget.minimum;
+            const max = p.budget.maximum;
+            if (min && max && min !== max) {
+              budgetStr = `${curSign}${min} – ${curSign}${max}${curCode ? " " + curCode : ""}`;
+            } else if (min) {
+              budgetStr = `From ${curSign}${min}${curCode ? " " + curCode : ""}`;
+            } else if (max) {
+              budgetStr = `Up to ${curSign}${max}${curCode ? " " + curCode : ""}`;
+            }
+            if (budgetStr) {
+              if (p.type === "hourly") budgetStr += " / hr";
+              else if (p.type === "fixed") budgetStr += " (fixed)";
+            }
+          }
+
+          // Required skills
+          const skillNames = Array.isArray(p.jobs)
+            ? p.jobs.map((j) => cleanField(j?.name || "", 40)).filter(Boolean).slice(0, 8).join(", ")
+            : "";
+
+          const submitTs = p.time_submitted || p.submitdate;
+          const pub = parseDateValue(submitTs);
+          const expireTs = p.time_free_bids_expire ? Number(p.time_free_bids_expire) * 1000 : 0;
+          const dl = expireTs ? parseDateValue(expireTs) : { iso: "", ts: 0 };
+
+          const desc = cleanField(p.preview_description || "", 4000);
+          const empType = p.type === "hourly" ? "Hourly contract" : "Fixed-price project";
+          const loc = cleanField(p.location?.city ? `${p.location.city}, ${p.location.country?.name || ""}` : (p.location?.country?.name || "Remote"), 100);
+
+          return {
+            source_id: "freelancer_api",
+            source_name: "Freelancer.com",
+            source_type: "freelance_marketplace",
+            allowed_hosts: ["freelancer.com"],
+            external_id: String(p.id || applyUrl),
+            title,
+            company: "Client Project",
+            description: desc,
+            location: loc,
+            region_priority: classifyRegionPriority(loc, title, true),
+            employment_type: empType,
+            experience: "",
+            application_deadline: dl.iso,
+            published_at: pub.iso,
+            published_ts: pub.ts,
+            expires_ts: dl.ts,
+            apply_url: applyUrl,
+            source_url: applyUrl,
+            is_freelance: 1,
+            skills: skillNames,
+            budget: budgetStr,
+          };
+        })
+        .filter(Boolean);
+    },
+  });
+
   sources.push({
     id: "remotive",
     name: "Remotive",
     type: "job_board_api",
     configured: true,
     async fetchJobs() {
-      const data = await fetchJson("https://remotive.com/api/remote-jobs?limit=30");
+      const data = await fetchJson("https://remotive.com/api/remote-jobs?limit=40");
       const list = Array.isArray(data?.jobs) ? data.jobs : [];
       return list
         .map((j) => {
@@ -530,6 +645,10 @@ function buildSourceDefinitions(env) {
           if (!title || !company || !applyUrl) return null;
           const loc = cleanField(j.candidate_required_location || "Remote", 160);
           const pub = parseDateValue(j.publication_date);
+          const empType = normalizeEmploymentType(j.job_type);
+          const isContract = /contract|freelance|consult/i.test(empType + " " + title);
+          const skills = cleanField(j.category || (Array.isArray(j.tags) ? j.tags.join(", ") : ""), 80);
+          const budget = cleanField(j.salary || "", 80);
           return {
             source_id: "remotive",
             source_name: "Remotive",
@@ -541,7 +660,7 @@ function buildSourceDefinitions(env) {
             description: htmlToPlainText(j.description || "", 4000),
             location: loc,
             region_priority: classifyRegionPriority(loc, title, true),
-            employment_type: normalizeEmploymentType(j.job_type),
+            employment_type: empType,
             experience: "",
             application_deadline: "",
             published_at: pub.iso,
@@ -549,6 +668,9 @@ function buildSourceDefinitions(env) {
             expires_ts: 0,
             apply_url: applyUrl,
             source_url: applyUrl,
+            is_freelance: isContract ? 1 : 0,
+            skills,
+            budget,
           };
         })
         .filter(Boolean);
@@ -561,7 +683,7 @@ function buildSourceDefinitions(env) {
     type: "job_board_api",
     configured: true,
     async fetchJobs() {
-      const data = await fetchJson("https://jobicy.com/api/v2/remote-jobs?count=30");
+      const data = await fetchJson("https://jobicy.com/api/v2/remote-jobs?count=40");
       const list = Array.isArray(data?.jobs) ? data.jobs : [];
       return list
         .map((j) => {
@@ -573,6 +695,17 @@ function buildSourceDefinitions(env) {
           const loc = geo ? (/remote|anywhere/i.test(geo) ? geo : `Remote (${geo})`) : "Remote";
           const pub = parseDateValue(j.pubDate);
           const exp = cleanField(j.jobLevel && j.jobLevel !== "Any" ? j.jobLevel : "", 60);
+          const empTypeRaw = Array.isArray(j.jobType) ? j.jobType.join(", ") : String(j.jobType || "");
+          const isContract = /contract|freelance|consult|temporary/i.test(empTypeRaw + " " + title);
+
+          let budget = "";
+          if (j.annualSalaryMin && j.annualSalaryMax && Number(j.annualSalaryMin) > 0) {
+            const cur = cleanField(j.salaryCurrency || "$", 10);
+            budget = `${cur}${Number(j.annualSalaryMin).toLocaleString()} – ${cur}${Number(j.annualSalaryMax).toLocaleString()}`;
+          }
+
+          const cat = cleanField(Array.isArray(j.jobCategory) ? j.jobCategory.join(", ") : (j.jobCategory || ""), 100);
+
           return {
             source_id: "jobicy",
             source_name: "Jobicy",
@@ -584,7 +717,7 @@ function buildSourceDefinitions(env) {
             description: htmlToPlainText(j.jobDescription || j.jobExcerpt || "", 4000),
             location: loc,
             region_priority: classifyRegionPriority(loc, title, true),
-            employment_type: normalizeEmploymentType(j.jobType),
+            employment_type: normalizeEmploymentType(empTypeRaw),
             experience: exp,
             application_deadline: "",
             published_at: pub.iso,
@@ -592,6 +725,9 @@ function buildSourceDefinitions(env) {
             expires_ts: 0,
             apply_url: applyUrl,
             source_url: applyUrl,
+            is_freelance: isContract ? 1 : 0,
+            skills: cat,
+            budget,
           };
         })
         .filter(Boolean);
@@ -604,7 +740,7 @@ function buildSourceDefinitions(env) {
     type: "job_board_api",
     configured: true,
     async fetchJobs() {
-      const data = await fetchJson("https://himalayas.app/jobs/api?limit=25");
+      const data = await fetchJson("https://himalayas.app/jobs/api?limit=30");
       const list = Array.isArray(data?.jobs) ? data.jobs : [];
       return list
         .map((j) => {
@@ -618,6 +754,9 @@ function buildSourceDefinitions(env) {
           const pub = parseDateValue(j.pubDate);
           const expDate = parseDateValue(j.expiryDate);
           const sen = Array.isArray(j.seniority) ? j.seniority.filter(Boolean).join(", ") : j.seniority;
+          const empType = normalizeEmploymentType(j.employmentType);
+          const isContract = /contract|freelance|consult/i.test(empType + " " + title);
+          const skills = cleanField(Array.isArray(j.categories) ? j.categories.join(", ") : (j.categories || ""), 80);
           return {
             source_id: "himalayas",
             source_name: "Himalayas",
@@ -629,7 +768,7 @@ function buildSourceDefinitions(env) {
             description: htmlToPlainText(j.description || j.excerpt || "", 4000),
             location: loc,
             region_priority: classifyRegionPriority(loc, title, true),
-            employment_type: normalizeEmploymentType(j.employmentType),
+            employment_type: empType,
             experience: cleanField(sen || "", 80),
             application_deadline: expDate.iso,
             published_at: pub.iso,
@@ -637,6 +776,9 @@ function buildSourceDefinitions(env) {
             expires_ts: expDate.ts,
             apply_url: applyUrl,
             source_url: applyUrl,
+            is_freelance: isContract ? 1 : 0,
+            skills,
+            budget: "",
           };
         })
         .filter(Boolean);
@@ -660,6 +802,8 @@ function buildSourceDefinitions(env) {
         const loc = cleanField(j.location || (j.remote ? "Remote" : ""), 140);
         const pub = parseDateValue(j.created_at);
         const jobTypes = Array.isArray(j.job_types) ? j.job_types.filter(Boolean).join(", ") : "";
+        const isContract = /contract|freelance|consult|temporary/i.test(jobTypes + " " + title);
+        const skills = Array.isArray(j.tags) ? j.tags.filter(Boolean).slice(0, 6).join(", ") : "";
         mapped.push({
           source_id: "arbeitnow",
           source_name: "Arbeitnow",
@@ -679,15 +823,41 @@ function buildSourceDefinitions(env) {
           expires_ts: 0,
           apply_url: applyUrl,
           source_url: applyUrl,
+          is_freelance: isContract ? 1 : 0,
+          skills,
+          budget: "",
         });
       }
-      // Prioritize remote & international opportunities, capped for balance
       mapped.sort((a, b) => (b.region_priority - a.region_priority) || (b.published_ts - a.published_ts));
-      return mapped.slice(0, 20);
+      return mapped.slice(0, 30);
     },
   });
 
   // Credential-gated official API integrations (only active when credentials/app approval are provided)
+  const upworkToken = String(env?.UPWORK_ACCESS_TOKEN || "").trim();
+  sources.push({
+    id: "upwork",
+    name: "Upwork API",
+    type: "freelance_marketplace",
+    configured: !!upworkToken,
+    configDetail: "Requires UPWORK_ACCESS_TOKEN via an approved Upwork Developer account. Automated scraping without official API credentials is strictly prohibited.",
+    async fetchJobs() {
+      return [];
+    },
+  });
+
+  const fiverrKey = String(env?.FIVERR_API_KEY || "").trim();
+  sources.push({
+    id: "fiverr",
+    name: "Fiverr Business API",
+    type: "freelance_marketplace",
+    configured: !!fiverrKey,
+    configDetail: "Requires FIVERR_API_KEY with approved access to Fiverr Pro / Enterprise API.",
+    async fetchJobs() {
+      return [];
+    },
+  });
+
   const reliefWebApp = String(env?.RELIEFWEB_APPNAME || "").trim();
   sources.push({
     id: "reliefweb",
@@ -716,6 +886,7 @@ function buildSourceDefinitions(env) {
           const pub = parseDateValue(f.date?.created);
           const dl = parseDateValue(f.date?.closing);
           const empType = normalizeEmploymentType((f.type || []).map((t) => t.name).filter(Boolean).join(", "));
+          const isContract = /contract|consult/i.test(empType + " " + title);
           const exp = cleanField((f.experience || []).map((e) => e.name).filter(Boolean).join(", "), 80);
           return {
             source_id: "reliefweb",
@@ -736,6 +907,9 @@ function buildSourceDefinitions(env) {
             expires_ts: dl.ts,
             apply_url: applyUrl,
             source_url: applyUrl,
+            is_freelance: isContract ? 1 : 0,
+            skills: "",
+            budget: "",
           };
         })
         .filter(Boolean);
@@ -767,6 +941,8 @@ function buildSourceDefinitions(env) {
           if (!title || !company || !applyUrl) return null;
           const loc = cleanField(j.location?.display_name || "", 140);
           const pub = parseDateValue(j.created);
+          const empType = normalizeEmploymentType(j.contract_time || j.contract_type || "");
+          const isContract = /contract|freelance/i.test(empType + " " + title);
           return {
             source_id: "adzuna",
             source_name: "Adzuna",
@@ -778,7 +954,7 @@ function buildSourceDefinitions(env) {
             description: htmlToPlainText(j.description || "", 4000),
             location: loc,
             region_priority: classifyRegionPriority(loc, title, /remote/i.test(title + " " + loc)),
-            employment_type: normalizeEmploymentType(j.contract_time || j.contract_type || ""),
+            employment_type: empType,
             experience: "",
             application_deadline: "",
             published_at: pub.iso,
@@ -786,6 +962,9 @@ function buildSourceDefinitions(env) {
             expires_ts: 0,
             apply_url: applyUrl,
             source_url: applyUrl,
+            is_freelance: isContract ? 1 : 0,
+            skills: cleanField(j.category?.label || "", 80),
+            budget: "",
           };
         })
         .filter(Boolean);
@@ -832,7 +1011,8 @@ async function verifyUrlLive(url) {
 }
 
 const SOURCE_RANK = {
-  employer_career_page: 3,
+  employer_career_page: 4,
+  freelance_marketplace: 3,
   recruitment_platform: 2,
   job_board_api: 1,
 };
@@ -901,7 +1081,11 @@ export async function syncJobs(env, { force = false, verify = true } = {}) {
         if (!job.expires_ts && job.published_ts && checkNow - job.published_ts > MAX_JOB_AGE_MS && src.type !== "employer_career_page") {
           continue;
         }
-        const dkRaw = `${normKeyPart(job.title)}|${normKeyPart(job.company)}`;
+        const compPart = normKeyPart(job.company);
+        const isGenericClient = !compPart || compPart === "client" || compPart === "client project" || compPart === "freelancer com client";
+        const dkRaw = isGenericClient
+          ? `${job.source_id}|${job.external_id}|${normKeyPart(job.title)}`
+          : `${normKeyPart(job.title)}|${compPart}`;
         const dedupeKey = await sha256Hex(dkRaw || job.apply_url);
         const existing = deduped.get(dedupeKey);
         if (existing) {
@@ -954,8 +1138,9 @@ export async function syncJobs(env, { force = false, verify = true } = {}) {
           "INSERT INTO external_jobs (" +
             "id,dedupe_key,source_id,source_name,source_type,external_id,title,company,description,location," +
             "region_priority,employment_type,experience,application_deadline,published_at,published_ts," +
-            "apply_url,source_url,status,is_verified,verified_at,first_seen_at,last_seen_at,expires_ts,updated_at" +
-          ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
+            "apply_url,source_url,status,is_verified,verified_at,first_seen_at,last_seen_at,expires_ts,updated_at," +
+            "is_freelance,skills,budget" +
+          ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
           "ON CONFLICT(dedupe_key) DO UPDATE SET " +
             "source_id=excluded.source_id," +
             "source_name=excluded.source_name," +
@@ -977,7 +1162,10 @@ export async function syncJobs(env, { force = false, verify = true } = {}) {
             "is_verified=CASE WHEN ? = 1 AND external_jobs.verified_at > ? THEN external_jobs.is_verified ELSE 0 END," +
             "last_seen_at=excluded.last_seen_at," +
             "expires_ts=excluded.expires_ts," +
-            "updated_at=excluded.updated_at"
+            "updated_at=excluded.updated_at," +
+            "is_freelance=excluded.is_freelance," +
+            "skills=excluded.skills," +
+            "budget=excluded.budget"
         ).bind(
           id,
           job.dedupeKey,
@@ -1004,6 +1192,9 @@ export async function syncJobs(env, { force = false, verify = true } = {}) {
           checkNow,
           job.expires_ts || 0,
           checkNow,
+          job.is_freelance ? 1 : 0,
+          job.skills || "",
+          job.budget || "",
           trustedHost ? 1 : 0,
           checkNow - VERIFY_STALE_MS
         )
@@ -1064,11 +1255,17 @@ export async function syncJobs(env, { force = false, verify = true } = {}) {
   }
 }
 
-export async function getPublicJobs(env, { region = "all", q = "", limit = 100 } = {}) {
+export async function getPublicJobs(env, { region = "all", q = "", limit = 100, type = "job" } = {}) {
   await ensureJobsTables(env);
   const now = Date.now();
   const where = ["status='active'", "(expires_ts = 0 OR expires_ts > ?)"];
   const binds = [now];
+
+  if (type === "freelance") {
+    where.push("is_freelance = 1");
+  } else if (type === "job") {
+    where.push("is_freelance = 0");
+  }
 
   if (region === "uganda") {
     where.push("region_priority = 3");
@@ -1082,20 +1279,20 @@ export async function getPublicJobs(env, { region = "all", q = "", limit = 100 }
   if (query) {
     const pat = "%" + query.replace(/[!%_]/g, "!$&") + "%";
     where.push(
-      "(LOWER(title) LIKE ? ESCAPE '!' OR LOWER(company) LIKE ? ESCAPE '!' OR LOWER(location) LIKE ? ESCAPE '!' OR LOWER(source_name) LIKE ? ESCAPE '!' OR LOWER(description) LIKE ? ESCAPE '!')"
+      "(LOWER(title) LIKE ? ESCAPE '!' OR LOWER(company) LIKE ? ESCAPE '!' OR LOWER(location) LIKE ? ESCAPE '!' OR LOWER(source_name) LIKE ? ESCAPE '!' OR LOWER(description) LIKE ? ESCAPE '!' OR LOWER(skills) LIKE ? ESCAPE '!')"
     );
-    binds.push(pat, pat, pat, pat, pat);
+    binds.push(pat, pat, pat, pat, pat, pat);
   }
 
   const safeLimit = Math.max(1, Math.min(300, Number(limit) || 250));
   const orderBy =
     region === "latest"
-      ? " ORDER BY published_ts DESC, CASE source_type WHEN 'employer_career_page' THEN 3 WHEN 'recruitment_platform' THEN 2 ELSE 1 END DESC, region_priority DESC, last_seen_at DESC LIMIT ?"
-      : " ORDER BY region_priority DESC, CASE source_type WHEN 'employer_career_page' THEN 3 WHEN 'recruitment_platform' THEN 2 ELSE 1 END DESC, published_ts DESC, last_seen_at DESC LIMIT ?";
+      ? " ORDER BY published_ts DESC, CASE source_type WHEN 'employer_career_page' THEN 4 WHEN 'freelance_marketplace' THEN 3 WHEN 'recruitment_platform' THEN 2 ELSE 1 END DESC, region_priority DESC, last_seen_at DESC LIMIT ?"
+      : " ORDER BY region_priority DESC, CASE source_type WHEN 'employer_career_page' THEN 4 WHEN 'freelance_marketplace' THEN 3 WHEN 'recruitment_platform' THEN 2 ELSE 1 END DESC, published_ts DESC, last_seen_at DESC LIMIT ?";
   const sql =
     "SELECT id,source_id,source_name,source_type,title,company,description,location,region_priority," +
     "employment_type,experience,application_deadline,published_at,published_ts,apply_url,source_url," +
-    "is_verified,verified_at,last_seen_at " +
+    "is_verified,verified_at,last_seen_at,is_freelance,skills,budget " +
     "FROM external_jobs WHERE " +
     where.join(" AND ") +
     orderBy;
@@ -1104,7 +1301,7 @@ export async function getPublicJobs(env, { region = "all", q = "", limit = 100 }
 
   const rows = await env.DB.prepare(sql).bind(...binds).all();
   const srcRows = await env.DB.prepare(
-    "SELECT source_id,source_name,source_type,status,detail,last_sync_at,jobs_count FROM job_sync_state ORDER BY CASE source_type WHEN 'employer_career_page' THEN 1 WHEN 'recruitment_platform' THEN 2 ELSE 3 END, source_name"
+    "SELECT source_id,source_name,source_type,status,detail,last_sync_at,jobs_count FROM job_sync_state ORDER BY CASE source_type WHEN 'employer_career_page' THEN 1 WHEN 'freelance_marketplace' THEN 2 WHEN 'recruitment_platform' THEN 3 ELSE 4 END, source_name"
   ).all();
 
   let lastSyncAt = 0;
@@ -1140,6 +1337,9 @@ export async function getPublicJobs(env, { region = "all", q = "", limit = 100 }
       source_url: safeSourceUrl,
       is_verified: !!r.is_verified,
       verified_at: Number(r.verified_at || 0),
+      is_freelance: Number(r.is_freelance || 0),
+      skills: r.skills || "",
+      budget: r.budget || "",
     };
   }).filter(Boolean);
 

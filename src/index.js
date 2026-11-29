@@ -996,17 +996,19 @@ async function handle(request, env, url) {
 
   // --- public real external job listings (no session needed) ---
   if (path === "jobs" && method === "GET") {
+    const typeRaw = String(url.searchParams.get("type") || "job").trim().toLowerCase();
+    const type = ["job", "freelance", "all"].includes(typeRaw) ? typeRaw : "job";
     const regionRaw = String(url.searchParams.get("region") || "all").trim().toLowerCase();
     const region = ["all", "latest", "uganda", "east_africa", "remote"].includes(regionRaw) ? regionRaw : "all";
     const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
     const limitParam = Number(url.searchParams.get("limit") || 250);
     const allowAutoRefresh = url.searchParams.get("refresh") !== "0";
 
-    let data = await getPublicJobs(env, { region, q, limit: limitParam });
+    let data = await getPublicJobs(env, { region, q, limit: limitParam, type });
     const isStale = !data.last_sync_at || Date.now() - data.last_sync_at >= SYNC_INTERVAL_MS;
     if (allowAutoRefresh && (data.jobs.length === 0 || isStale)) {
       await syncJobs(env, { force: data.jobs.length === 0, verify: true });
-      data = await getPublicJobs(env, { region, q, limit: limitParam });
+      data = await getPublicJobs(env, { region, q, limit: limitParam, type });
     }
     return json({
       jobs: data.jobs,
@@ -1018,11 +1020,13 @@ async function handle(request, env, url) {
 
   if (path === "jobs/refresh" && method === "POST") {
     await limit(env, "jobs_refresh:" + ip, 10, 600);
+    const typeRaw = String(url.searchParams.get("type") || "job").trim().toLowerCase();
+    const type = ["job", "freelance", "all"].includes(typeRaw) ? typeRaw : "job";
     const regionRaw = String(url.searchParams.get("region") || "all").trim().toLowerCase();
     const region = ["all", "latest", "uganda", "east_africa", "remote"].includes(regionRaw) ? regionRaw : "all";
     const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
     const result = await syncJobs(env, { force: true, verify: true });
-    const data = await getPublicJobs(env, { region, q, limit: 250 });
+    const data = await getPublicJobs(env, { region, q, limit: 250, type });
     return json({
       jobs: data.jobs,
       sources: data.sources,
