@@ -214,6 +214,8 @@ const env = {
   ADZUNA_APP_ID: process.env.ADZUNA_APP_ID || '',
   ADZUNA_APP_KEY: process.env.ADZUNA_APP_KEY || '',
   LINKEDIN_ACCESS_TOKEN: process.env.LINKEDIN_ACCESS_TOKEN || '',
+  UPWORK_ACCESS_TOKEN: process.env.UPWORK_ACCESS_TOKEN || '',
+  FIVERR_API_KEY: process.env.FIVERR_API_KEY || '',
 };
 
 const app = express();
