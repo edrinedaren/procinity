@@ -1914,312 +1914,1116 @@ b.onclick=function(e){e.stopPropagation();sel.selectedIndex=i;sel.dispatchEvent(
 o.appendChild(sh);o.onclick=function(e){if(e.target===o)close()};document.body.appendChild(o);ov=o;requestAnimationFrame(function(){o.style.background='rgba(0,0,0,.55)';sh.style.transform='none';sh.style.opacity='1'})}
 document.addEventListener('mousedown',function(e){if(e.target.tagName==='SELECT')e.preventDefault()},true);
 document.addEventListener('click',function(e){if(e.target.tagName==='SELECT'){e.preventDefault();e.stopPropagation();e.target.blur();open(e.target)}},true)})();
-window.PRO_RESTAURANTS = [
+window.resSug = function() {
+  var rs = window.S.resSearch || {};
+  var list = BIZ.filter(function(b) {
+    if (b.c !== "Restaurants") return false;
+    if (rs.q) {
+      var q = rs.q.toLowerCase();
+      if (b.n.toLowerCase().indexOf(q) === -1 && b.loc.toLowerCase().indexOf(q) === -1 && b.t.toLowerCase().indexOf(q) === -1) return false;
+    }
+    return true;
+  });
+  if (list.length === 0) list = BIZ.filter(function(b){ return b.c === "Restaurants"; });
+  return '<div class="rSug" style="margin-top:18px"><div style="font-weight:650;font-size:18px;margin:0 2px 10px">Suggested restaurants</div><div id="restCardsWrap" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">' +
+    list.map(function(b, i) {
+      var idx = BIZ.indexOf(b);
+      return '<div class="card" style="cursor:pointer" onclick="openProfile('+idx+')"><div style="aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;font-size:84px;background:'+COLORS[idx%6]+'">'+b.e+'</div><div class="pad"><div class="row"><span class="name">'+esc(b.n)+'</span><span style="white-space:nowrap;color:var(--ac)">★ '+b.r+' <span class="mu">('+b.rc+')</span></span></div><div class="mu" style="display:flex;align-items:center;gap:4px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>'+esc(b.loc)+' · '+b.d+'</span></div><div class="mu" style="margin-top:2px">'+esc(b.t)+'</div><div style="margin-top:6px;font-weight:600">'+esc(fmtTextPrice(b.p))+'</div></div></div>';
+    }).join('') +
+  '</div></div>';
+};
+window.refreshRestaurantCards = function() {
+  var wrap = document.getElementById("restCardsWrap");
+  if (wrap) wrap.innerHTML = window.resSug();
+};
+window.PRO_SERVICES = [
   {
-    id: "rest_1",
-    name: "Atrium Brunch House",
-    type: "Brunch & American",
-    destination: "New York, NY",
-    region: "North America",
+    id: "srv_1",
+    name: "LinusTats Tattoo Studio",
+    provider: "Linus & Certified Tattoo Artists",
+    type: "Custom Tattoos & Body Piercing",
+    category: "Tattoos & Piercing",
+    destination: "Plot 1 Bukoto St, Kampala, Uganda",
+    price: 60,
+    rating: 4.9,
+    reviews: 312,
+    icon: "🖋️",
+    desc: "Sterile custom tattoo art, fine-line ink, cover-up designs, and professional body piercings using single-use needles and implant-grade jewelry.",
+    amenities: ["Custom Designs", "Body Piercing", "Sterile Equipment", "Cover-Up Art", "Consultation Included"],
+    images: ["https://images.unsplash.com/photo-1598371839696-5c5bb00bdc28?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Studio Portfolio",
+    bookingUrl: "https://www.linustats.com",
+    verified: true,
+    source: "Verified Tattoo & Piercing Studio"
+  },
+  {
+    id: "srv_2",
+    name: "Rentokil Uganda",
+    provider: "Certified Pest & Rodent Technicians",
+    type: "Rat Extermination & Fumigation",
+    category: "Pest Control",
+    destination: "Kampala & Nationwide, Uganda",
     price: 55,
+    rating: 4.9,
+    reviews: 278,
+    icon: "🐀",
+    desc: "Targeted rat and mouse extermination, tamper-proof bait stations, entry proofing, termite barriers, and bedbug fumigation.",
+    amenities: ["Rat & Mice Control", "Entry Proofing", "Safe for Pets", "Bedbugs & Termites", "Follow-Up Visits"],
+    images: ["https://images.unsplash.com/photo-1628177142898-93e36e4e3a50?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Pest Control Operations",
+    bookingUrl: "https://www.rentokil.com/ug",
+    verified: true,
+    source: "Verified Licensed Pest Control"
+  },
+  {
+    id: "srv_3",
+    name: "Auto Key Services",
+    provider: "Mobile Locksmith Technicians",
+    type: "24/7 Locksmith & Smart Key Coding",
+    category: "Locksmiths & Keys",
+    destination: "Kampala, Uganda",
+    price: 35,
     rating: 4.8,
-    reviews: 342,
-    desc: "Vibrant sunlit atrium offering artisanal brunch classics, specialty coffees, and farm-fresh pastries in the heart of Manhattan.",
-    amenities: ["Outdoor Seating", "Full Bar", "Valet Parking", "Reservations Accepted", "Gluten-Free Options", "Wi-Fi"],
-    images: ["https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1200&q=80"],
-    imageAttribution: "Official Restaurant Photograph",
-    bookingUrl: "https://www.opentable.com/",
-    isDirect: true,
+    reviews: 188,
+    icon: "🔑",
+    desc: "On-site car and door unlocking without damage, lost key replacement, transponder chip programming, and deadbolt rekeying.",
+    amenities: ["24/7 Emergency", "Smart Key Coding", "Non-Destructive Entry", "Mobile Van Dispatch", "All Key Types"],
+    images: ["https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Locksmith Service",
+    bookingUrl: "https://autokeyservices.com",
     verified: true,
-    source: "Verified Partner Feed (OpenTable)"
+    source: "Verified Mobile Locksmith"
   },
   {
-    id: "rest_2",
-    name: "Sakura Dining Room",
-    type: "Japanese · Fine Dining",
-    destination: "Dubai, UAE",
-    region: "International",
-    price: 85,
-    rating: 4.7,
-    reviews: 218,
-    desc: "Exquisite omakase and contemporary Japanese robata grill featuring freshest seafood flown in daily from Tokyo markets.",
-    amenities: ["Omakase Counter", "Private Dining Rooms", "Wine Pairing", "Valet Parking", "Reservations Required"],
-    images: ["https://images.unsplash.com/photo-1550966871-3ed3cdb5ed0c?auto=format&fit=crop&w=1200&q=80"],
-    imageAttribution: "Official Restaurant Photograph",
-    bookingUrl: "https://www.resy.com/",
-    isDirect: true,
+    id: "srv_4",
+    name: "VetPal Animal Clinic & Pet Travels",
+    provider: "Licensed Veterinarians & Groomers",
+    type: "Home-Visit Vet, Dog Grooming & Boarding",
+    category: "Pet Care & Vet",
+    destination: "Kamwokya, Kampala, Uganda",
+    price: 30,
+    rating: 4.9,
+    reviews: 215,
+    icon: "🐾",
+    desc: "Mobile home veterinary checkups, dog and cat grooming, tick care, pet taxi transport, boarding, and vaccinations.",
+    amenities: ["Home Vet Visits", "Dog Bath & Trim", "Pet Taxi", "Vaccinations", "Pet Boarding"],
+    images: ["https://images.unsplash.com/photo-1516734212186-a967f81ad0d7?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Veterinary Clinic",
+    bookingUrl: "https://vetpal.ug",
     verified: true,
-    source: "Verified Partner Feed (Resy)"
+    source: "Verified Veterinary & Pet Care"
   },
   {
-    id: "rest_3",
-    name: "Garden Grill Kampala",
-    type: "East African · Grill",
-    destination: "Kololo, Kampala, Uganda",
-    region: "Uganda",
-    price: 25,
-    rating: 4.8,
-    reviews: 412,
-    desc: "Lush garden restaurant offering succulent flame-grilled meats, whole tilapia, fresh local sides, and chilled tropical cocktails.",
-    amenities: ["Lush Garden", "Live Acoustic Music", "Family Friendly", "Ample Parking", "Reservations Accepted"],
-    images: ["https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=1200&q=80"],
-    imageAttribution: "Official Restaurant Photograph",
-    bookingUrl: "https://gardengrill.kampala.ug",
-    isDirect: true,
-    verified: true,
-    source: "Official Property Direct Reservation"
-  },
-  {
-    id: "rest_4",
-    name: "Sunset Terrace",
-    type: "Mediterranean · Seafood",
-    destination: "Cannes, France",
-    region: "International",
-    price: 70,
-    rating: 4.8,
-    reviews: 196,
-    desc: "Breathtaking rooftop dining overlooking the French Riviera, specializing in catches of the day, handmade pasta, and local wines.",
-    amenities: ["Sea View", "Rooftop Terrace", "Cocktail Bar", "Valet Parking", "Reservations Accepted"],
-    images: ["https://images.unsplash.com/photo-1537047902294-62a40c20a6ae?auto=format&fit=crop&w=1200&q=80"],
-    imageAttribution: "Official Restaurant Photograph",
-    bookingUrl: "https://www.opentable.com/",
-    isDirect: true,
-    verified: true,
-    source: "Verified Partner Feed (OpenTable)"
-  },
-  {
-    id: "rest_5",
-    name: "Le Salon Doré",
-    type: "French · Bakery & Café",
-    destination: "Paris, France",
-    region: "International",
+    id: "srv_5",
+    name: "Easy Ride Uganda",
+    provider: "24/7 Motor Rescue & Recovery Crew",
+    type: "24/7 Towing, Battery Jump & Tire Change",
+    category: "Auto Repair & Towing",
+    destination: "Kampala & Highways, Uganda",
     price: 45,
-    rating: 4.9,
-    reviews: 287,
-    desc: "Classic Parisian salon serving delicate pastries, afternoon tea, gourmet sandwiches, and champagne in a historic Belle Époque setting.",
-    amenities: ["Historic Setting", "Patisserie Counter", "Afternoon Tea", "Outdoor Terrace", "Reservations Accepted"],
-    images: ["https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=1200&q=80"],
-    imageAttribution: "Official Restaurant Photograph",
-    bookingUrl: "https://www.resy.com/",
-    isDirect: true,
+    rating: 4.8,
+    reviews: 240,
+    icon: "🚛",
+    desc: "Rapid 24/7 roadside assistance including flatbed breakdown towing, dead battery jump-starts, flat tire replacement, and fuel delivery.",
+    amenities: ["24/7 Towing", "Battery Jump-Start", "Flat Tire Swap", "Fuel Delivery", "GPS Dispatch"],
+    images: ["https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Roadside Rescue",
+    bookingUrl: "https://easyride-africa.com",
     verified: true,
-    source: "Verified Partner Feed (Resy)"
+    source: "Verified Roadside Assistance"
   },
   {
-    id: "rest_6",
-    name: "Acacia Grill House",
-    type: "Steakhouse · Grill",
-    destination: "Kololo, Kampala, Uganda",
-    region: "Uganda",
-    price: 55,
-    rating: 4.9,
-    reviews: 380,
-    desc: "Premier upscale steakhouse in Kololo serving dry-aged prime cuts, gourmet burgers, wood-fired pizza, and craft cocktails.",
-    amenities: ["Steakhouse", "Wood-Fired Pizza", "Full Bar", "VIP Lounge", "Reservations Accepted"],
-    images: ["https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=1200&q=80"],
-    imageAttribution: "Official Restaurant Photograph",
-    bookingUrl: "https://acaciagrill.ug",
-    isDirect: true,
-    verified: true,
-    source: "Official Property Direct Reservation"
-  },
-  {
-    id: "rest_7",
-    name: "Savanah Plates",
-    type: "East African · Continental",
-    destination: "Bugolobi, Kampala, Uganda",
-    region: "Uganda",
+    id: "srv_6",
+    name: "SOGO Uganda",
+    provider: "Verified Mobile Mechanics",
+    type: "Mobile Car Mechanic & Diagnostics",
+    category: "Auto Repair & Towing",
+    destination: "Kampala, Uganda",
     price: 35,
     rating: 4.7,
-    reviews: 240,
-    desc: "Charming neighborhood bistro featuring chargrilled skewers, artisan pizzas, fresh salads, and relaxed outdoor courtyard dining.",
-    amenities: ["Outdoor Courtyard", "Craft Beers", "Family Friendly", "Reservations Accepted", "Free Wi-Fi"],
-    images: ["https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1200&q=80"],
-    imageAttribution: "Official Restaurant Photograph",
-    bookingUrl: "https://savanahplates.ug",
-    isDirect: true,
+    reviews: 175,
+    icon: "🔧",
+    desc: "On-location car mechanics for OBD-II engine fault scanning, brake pad replacement, oil servicing, and starter repairs.",
+    amenities: ["OBD-II Diagnostics", "At-Home Oil Change", "Brake & Belt Fix", "Verified Mechanics", "Upfront Quote"],
+    images: ["https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Auto Dispatch",
+    bookingUrl: "https://www.sogo.co.ug",
     verified: true,
-    source: "Official Property Direct Reservation"
+    source: "Verified Mobile Mechanic Platform"
   },
   {
-    id: "rest_8",
-    name: "Nakasero Home Pot",
-    type: "Local Gourmet · Traditional",
-    destination: "Nakasero, Kampala, Uganda",
-    region: "Uganda",
-    price: 22,
+    id: "srv_7",
+    name: "Washdoctors",
+    provider: "Mobile Auto Valeting Technicians",
+    type: "Mobile Car Detailing & Valeting",
+    category: "Auto Repair & Towing",
+    destination: "London & UK",
+    price: 65,
     rating: 4.8,
-    reviews: 310,
-    desc: "Authentic gourmet Ugandan and East African cuisine prepared with traditional recipes, organic produce, and exceptional hospitality.",
-    amenities: ["Traditional Cuisine", "Organic Ingredients", "Air-Conditioned Dining", "Takeaway", "Reservations Accepted"],
-    images: ["https://images.unsplash.com/photo-1543339308-43e59d6b73a6?auto=format&fit=crop&w=1200&q=80"],
-    imageAttribution: "Official Restaurant Photograph",
-    bookingUrl: "https://nakaserohomepot.ug",
-    isDirect: true,
+    reviews: 430,
+    icon: "🚗",
+    desc: "Mobile car valeting and deep interior steam cleaning, waxing, and exterior detailing brought directly to your driveway or office.",
+    amenities: ["At-Home Valeting", "Interior Steam Clean", "Wax & Polish", "Pet Hair Removal", "Waterless Eco Option"],
+    images: ["https://images.unsplash.com/photo-1520340356584-f9917d1eea6f?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Detailing Service",
+    bookingUrl: "https://www.washdoctors.co.uk",
     verified: true,
-    source: "Official Property Direct Reservation"
+    source: "Verified Mobile Valeting Service"
+  },
+  {
+    id: "srv_8",
+    name: "iPhone Doctor UG",
+    provider: "Smartphone Repair Technicians",
+    type: "Phone Screen & Battery Repair",
+    category: "Phone & Laptop Repair",
+    destination: "New Pioneer Mall, Kampala, Uganda",
+    price: 35,
+    rating: 4.9,
+    reviews: 295,
+    icon: "📱",
+    desc: "Express cracked smartphone screen replacement, genuine battery swaps, charging port repair, and water-damage recovery.",
+    amenities: ["Same-Hour Screen Fix", "Genuine Batteries", "Charging Port Fix", "Water Damage", "Repair Warranty"],
+    images: ["https://images.unsplash.com/photo-1597740985671-2a8a3b80502e?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Device Repair Lab",
+    bookingUrl: "https://iphonedoctorug.com",
+    verified: true,
+    source: "Verified Smartphone Repair Specialist"
+  },
+  {
+    id: "srv_9",
+    name: "Tech Market UG",
+    provider: "Laptop Hardware Specialists",
+    type: "Laptop Screen, Keyboard & SSD Upgrade",
+    category: "Phone & Laptop Repair",
+    destination: "Kampala, Uganda",
+    price: 45,
+    rating: 4.8,
+    reviews: 168,
+    icon: "💻",
+    desc: "Dedicated laptop LCD screen replacements, hinge repair, keyboard swaps, RAM & NVMe SSD speed upgrades, and OS recovery.",
+    amenities: ["Laptop Screens", "SSD & RAM Upgrades", "Hinge & Body Fix", "OS Recovery", "Warranty Included"],
+    images: ["https://images.unsplash.com/photo-1588702547919-26089e690ecc?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Laptop Service Center",
+    bookingUrl: "https://techmarketug.com",
+    verified: true,
+    source: "Verified Computer Repair Shop"
+  },
+  {
+    id: "srv_10",
+    name: "BKS Engineering Services",
+    provider: "Certified Security & Solar Engineers",
+    type: "4K CCTV Cameras & Hybrid Solar Install",
+    category: "CCTV & Solar",
+    destination: "Kampala, Uganda",
+    price: 220,
+    rating: 4.9,
+    reviews: 154,
+    icon: "📹",
+    desc: "Complete 4K IP CCTV camera installation with phone viewing, hybrid solar inverter & lithium battery backups, and electric fencing.",
+    amenities: ["4K Night-Vision CCTV", "Phone Remote View", "Solar Hybrid Backup", "Clean Cabling", "1-Year Warranty"],
+    images: ["https://images.unsplash.com/photo-1557597774-9d273605dfa9?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Engineering Team",
+    bookingUrl: "https://bksengineeringservices.com",
+    verified: true,
+    source: "Verified CCTV & Solar Installer"
+  },
+  {
+    id: "srv_11",
+    name: "The Looks Bespoke",
+    provider: "Master Tailors & Pattern Cutters",
+    type: "Bespoke Suits & Clothing Alterations",
+    category: "Tailoring & Shoe Repair",
+    destination: "Nsambya, Kampala, Uganda",
+    price: 30,
+    rating: 4.9,
+    reviews: 205,
+    icon: "🪡",
+    desc: "Custom-fitted suits, wedding tuxedos, kanzus, trouser hemming, jacket tapering, and dress alterations with precision measurements.",
+    amenities: ["Custom Measurements", "Suit Tapering", "Zipper & Hem Fix", "Wedding Suits", "Express Fitting"],
+    images: ["https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Tailoring Atelier",
+    bookingUrl: "https://thelooksbespoke.com",
+    verified: true,
+    source: "Verified Bespoke Tailor"
+  },
+  {
+    id: "srv_12",
+    name: "Clean Steps UG",
+    provider: "Cobblers & Sneaker Care Specialists",
+    type: "Shoe Repair, Sole Fix & Sneaker Wash",
+    category: "Tailoring & Shoe Repair",
+    destination: "Kampala, Uganda",
+    price: 12,
+    rating: 4.8,
+    reviews: 224,
+    icon: "👞",
+    desc: "Professional sole regluing, heel tip replacement, suede and leather conditioning, handbag stitching, and deep sneaker restoration.",
+    amenities: ["Sole & Heel Fix", "Suede Conditioning", "Deep Sneaker Clean", "Bag Repair", "Pickup & Drop-Off"],
+    images: ["https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Footwear Care",
+    bookingUrl: "https://cleanstepsug.com",
+    verified: true,
+    source: "Verified Shoe Care Specialist"
+  },
+  {
+    id: "srv_13",
+    name: "Orathens Décor Limited",
+    provider: "Interior Painters & Gypsum Artisans",
+    type: "Interior Painting & Ceiling Finishing",
+    category: "Painting & Pool Care",
+    destination: "Kampala, Uganda",
+    price: 120,
+    rating: 4.8,
+    reviews: 149,
+    icon: "🎨",
+    desc: "Clean interior and exterior house painting, accent texture walls, gypsum ceiling boards, skimming, and move-out repainting.",
+    amenities: ["Interior & Exterior", "Gypsum Ceilings", "Furniture Masking", "Color Consultation", "Clean Finish"],
+    images: ["https://images.unsplash.com/photo-1589939705384-5185137a7f0f?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Painting Project",
+    bookingUrl: "https://orathensdecor.com",
+    verified: true,
+    source: "Verified Painting Contractor"
+  },
+  {
+    id: "srv_14",
+    name: "FloorCraft Uganda",
+    provider: "Structural Waterproofing Technicians",
+    type: "Roof, Bathroom & Basement Waterproofing",
+    category: "Painting & Pool Care",
+    destination: "Kampala, Uganda",
+    price: 150,
+    rating: 4.8,
+    reviews: 126,
+    icon: "💧",
+    desc: "Stop roof leaks, damp walls, leaking balconies, and basement seepage using elastomeric membranes and crystalline waterproofing.",
+    amenities: ["Leak Detection", "Roof Membranes", "Damp Wall Cure", "Balcony Sealing", "Warranty Backed"],
+    images: ["https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Waterproofing Crew",
+    bookingUrl: "https://floorcraftuganda.com",
+    verified: true,
+    source: "Verified Waterproofing Specialist"
+  },
+  {
+    id: "srv_15",
+    name: "Pool Doctors Uganda",
+    provider: "Certified Pool Maintenance Techs",
+    type: "Swimming Pool Cleaning & Chemical Balance",
+    category: "Painting & Pool Care",
+    destination: "Kampala & Entebbe, Uganda",
+    price: 55,
+    rating: 4.9,
+    reviews: 134,
+    icon: "🏊",
+    desc: "Weekly swimming pool vacuuming, green-pool algae shock recovery, pH & chlorine balancing, pump repair, and tile regrouting.",
+    amenities: ["Algae Recovery", "pH & Chlorine Test", "Pump & Filter Fix", "Vacuum Service", "Weekly Plans"],
+    images: ["https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Pool Care",
+    bookingUrl: "https://pooldoctors.ug",
+    verified: true,
+    source: "Verified Pool Care Firm"
+  },
+  {
+    id: "srv_16",
+    name: "Septic Emptiers Uganda",
+    provider: "24/7 Vacuum Tanker & Drain Crew",
+    type: "Septic Tank Emptying & Drain Unblocking",
+    category: "Septic & Drain",
+    destination: "Kampala & Wakiso, Uganda",
+    price: 65,
+    rating: 4.8,
+    reviews: 218,
+    icon: "🚚",
+    desc: "Fast, hygienic septic tank, cesspool, and soak-pit emptying plus high-pressure drain unblocking with 24/7 emergency dispatch.",
+    amenities: ["24/7 Emergency", "Long Suction Hose", "Blocked Drain Clear", "Licensed Disposal", "Upfront Truck Rate"],
+    images: ["https://images.unsplash.com/photo-1585704032915-c3400ca199e7?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Sanitation Fleet",
+    bookingUrl: "https://septicemptiers.com",
+    verified: true,
+    source: "Verified Sanitation Provider"
+  },
+  {
+    id: "srv_17",
+    name: "HANDYUG",
+    provider: "Certified Plumbers & Electricians",
+    type: "Plumbing Leaks, Wiring & Socket Fix",
+    category: "Plumbing & Electrical",
+    destination: "Kampala, Uganda",
+    price: 25,
+    rating: 4.8,
+    reviews: 230,
+    icon: "🔌",
+    desc: "Licensed plumbers and electricians for burst pipes, toilet & tap replacement, circuit breaker tripping, inverter wiring, and water heaters.",
+    amenities: ["Burst Pipe Repair", "Breaker & Wiring", "Water Heater Fix", "Emergency Dispatch", "Work Warranty"],
+    images: ["https://images.unsplash.com/photo-1581244277943-fe4a9c777189?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Maintenance Team",
+    bookingUrl: "https://handyug.com",
+    verified: true,
+    source: "Verified Plumbing & Electrical"
+  },
+  {
+    id: "srv_18",
+    name: "KolaNow On-Demand Pros",
+    provider: "ID-Checked AC & Appliance Technicians",
+    type: "AC Servicing, Fridge & Washer Repair",
+    category: "Appliance & AC Repair",
+    destination: "Kampala & Wakiso, Uganda",
+    price: 28,
+    rating: 4.7,
+    reviews: 318,
+    icon: "❄️",
+    desc: "Air conditioner gas refilling and deep coil cleaning, refrigerator compressor repair, washing machine drum fixes, and oven servicing.",
+    amenities: ["AC Gas & Cleaning", "Fridge & Freezer Fix", "Washer Repair", "Transparent Rates", "Mobile Money Accepted"],
+    images: ["https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Service Platform",
+    bookingUrl: "https://kolanow.com",
+    verified: true,
+    source: "Verified Appliance Repair"
+  },
+  {
+    id: "srv_19",
+    name: "Clean Plug UG",
+    provider: "Vetted Cleaning & Laundry Crew",
+    type: "Deep House Cleaning, Sofa & Laundry",
+    category: "Cleaning & Laundry",
+    destination: "Kampala, Uganda",
+    price: 30,
+    rating: 4.8,
+    reviews: 228,
+    icon: "🧹",
+    desc: "Top-to-bottom home and office deep cleaning, sofa and mattress steam shampooing, carpet wash, and pickup-and-delivery laundry.",
+    amenities: ["Deep House Clean", "Sofa & Mattress Wash", "Laundry Pickup", "Eco-Safe Supplies", "Trained Crew"],
+    images: ["https://images.unsplash.com/photo-1581578731548-c6464c695dd2?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Cleaning Service",
+    bookingUrl: "https://cleanplugug.com",
+    verified: true,
+    source: "Verified Cleaning Provider"
+  },
+  {
+    id: "srv_20",
+    name: "AG Cleaning Facilities",
+    provider: "AG Moving & Relocation Crew",
+    type: "House Moving, Packing & Relocation",
+    category: "Moving & Junk Removal",
+    destination: "Wandegeya & Kampala, Uganda",
+    price: 85,
+    rating: 4.7,
+    reviews: 156,
+    icon: "📦",
+    desc: "Careful apartment and office moving trucks, bubble-wrap packing, furniture disassembly, and post-move setup across Kampala.",
+    amenities: ["Box & Bubble Packing", "Covered Moving Truck", "Furniture Reassembly", "Move-Out Clean", "Insured Crew"],
+    images: ["https://images.unsplash.com/photo-1600518464441-9154a4dea21b?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Relocation Service",
+    bookingUrl: "https://agcleaningfacilities.com",
+    verified: true,
+    source: "Verified Moving Firm"
+  },
+  {
+    id: "srv_21",
+    name: "De Waste (U) Limited",
+    provider: "Bulk Hauling & Clearance Crew",
+    type: "Junk Removal, Debris & Estate Clearance",
+    category: "Moving & Junk Removal",
+    destination: "Kampala, Uganda",
+    price: 45,
+    rating: 4.7,
+    reviews: 129,
+    icon: "♻️",
+    desc: "On-demand hauling for old furniture, construction rubble, yard waste, e-waste, and full garage or office clear-outs.",
+    amenities: ["Bulk Junk Pickup", "Construction Rubble", "Skip Hire", "Responsible Disposal", "Same-Week Slot"],
+    images: ["https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Clearance Fleet",
+    bookingUrl: "https://dewasteug.com",
+    verified: true,
+    source: "Verified Waste & Junk Removal"
+  },
+  {
+    id: "srv_22",
+    name: "Ever Rosy Services",
+    provider: "Horticulture & Grounds Specialists",
+    type: "Lawn Mowing & Compound Landscaping",
+    category: "Landscaping & Tree Care",
+    destination: "Kyanja & Kampala, Uganda",
+    price: 50,
+    rating: 4.7,
+    reviews: 118,
+    icon: "🌿",
+    desc: "Compound lawn mowing, hedge trimming, ornamental garden design, compound paver pressure-washing, and irrigation upkeep.",
+    amenities: ["Lawn & Garden Care", "Hedge Trimming", "Paver Pressure Wash", "Planting", "Weekly Visits"],
+    images: ["https://images.unsplash.com/photo-1558904541-efa843a96f01?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Landscaping Portfolio",
+    bookingUrl: "https://www.everrosycleaningservices.com",
+    verified: true,
+    source: "Verified Landscaping Provider"
+  },
+  {
+    id: "srv_23",
+    name: "Terra Creations Ltd",
+    provider: "Arborists & Tree Care Crew",
+    type: "Tree Felling, Pruning & Stump Clearing",
+    category: "Landscaping & Tree Care",
+    destination: "Kampala, Uganda",
+    price: 65,
+    rating: 4.8,
+    reviews: 94,
+    icon: "🌳",
+    desc: "Safe residential tree cutting, tall branch pruning away from roofs and power lines, stump clearing, and garden debris haul-away.",
+    amenities: ["Safe Tree Felling", "Canopy Pruning", "Stump Removal", "Debris Haul-Away", "Safety Rigging"],
+    images: ["https://images.unsplash.com/photo-1416879595882-3373a0480b5b?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Tree & Garden Care",
+    bookingUrl: "https://terracreations.ug",
+    verified: true,
+    source: "Verified Tree & Garden Firm"
+  },
+  {
+    id: "srv_24",
+    name: "Teamwork Homecare",
+    provider: "Licensed Nurses & Physiotherapists",
+    type: "24/7 Home Nursing & Mobile Physiotherapy",
+    category: "Physio & Home Nurse",
+    destination: "Kampala & Wakiso, Uganda",
+    price: 35,
+    rating: 4.9,
+    reviews: 190,
+    icon: "🏥",
+    desc: "Registered nurses for post-surgery wound care, IV therapy, elderly bedside monitoring, and licensed physiotherapists visiting your home.",
+    amenities: ["Registered Nurses", "Home Physiotherapy", "Post-Op Recovery", "Elderly Care", "24/7 Shifts"],
+    images: ["https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Medical Homecare",
+    bookingUrl: "https://teamworkhomecare.com",
+    verified: true,
+    source: "Verified Home Medical Provider"
+  },
+  {
+    id: "srv_25",
+    name: "Ntinda Medical",
+    provider: "Chiropractors & Ortho Physios",
+    type: "Chiropractic Adjustment & Back Rehab",
+    category: "Physio & Home Nurse",
+    destination: "Ntinda, Kampala, Uganda",
+    price: 40,
+    rating: 4.8,
+    reviews: 162,
+    icon: "🦴",
+    desc: "Spinal alignment, sciatica and neck pain chiropractic adjustments, sports injury physiotherapy, and posture rehabilitation.",
+    amenities: ["Spinal Adjustment", "Sports Rehab", "Sciatica Relief", "Posture Screening", "Home Visit Option"],
+    images: ["https://images.unsplash.com/photo-1579154204601-01588f351e67?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Clinic Care",
+    bookingUrl: "https://www.ntindamedic.com",
+    verified: true,
+    source: "Verified Chiropractic Clinic"
+  },
+  {
+    id: "srv_26",
+    name: "Grace Laboratories",
+    provider: "Mobile Phlebotomy & Lab Scientists",
+    type: "Home Blood Draw & Diagnostic Lab Tests",
+    category: "Dental & Home Lab",
+    destination: "Kampala, Uganda",
+    price: 20,
+    rating: 4.9,
+    reviews: 210,
+    icon: "🩸",
+    desc: "Mobile phlebotomists come to your home or office for blood draws, wellness panels, and diagnostic tests with fast digital results.",
+    amenities: ["Home Sample Draw", "Same-Day Results", "Full Blood Panels", "Digital Reports", "Certified Lab"],
+    images: ["https://images.unsplash.com/photo-1579154204601-01588f351e67?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Diagnostic Lab",
+    bookingUrl: "https://gracelaboratories.co.ug",
+    verified: true,
+    source: "Verified Diagnostic Lab"
+  },
+  {
+    id: "srv_27",
+    name: "Jubilee Dental Clinic",
+    provider: "Licensed Dentists & Orthodontists",
+    type: "Teeth Cleaning, Fillings & Braces",
+    category: "Dental & Home Lab",
+    destination: "Wampewo Ave, Kampala, Uganda",
+    price: 45,
+    rating: 4.9,
+    reviews: 340,
+    icon: "🦷",
+    desc: "Comprehensive teeth scaling and polishing, painless fillings, root canals, teeth whitening, braces, and dental implants.",
+    amenities: ["Scaling & Whitening", "Braces & Aligners", "Dental Implants", "Emergency Toothache", "Modern X-Ray"],
+    images: ["https://images.unsplash.com/photo-1606811841689-23dfddce3e95?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Dental Clinic",
+    bookingUrl: "https://jubileedentalclinic.com",
+    verified: true,
+    source: "Verified Dental Practice"
+  },
+  {
+    id: "srv_28",
+    name: "Babysits Kampala",
+    provider: "ID-Verified Babysitters & Nannies",
+    type: "On-Demand Babysitting & Home Nanny",
+    category: "Childcare & Elder Care",
+    destination: "Kampala, Uganda",
+    price: 18,
+    rating: 4.8,
+    reviews: 175,
+    icon: "👶",
+    desc: "Vetted daytime nannies, evening babysitters, and weekend childcare helpers screened with ID verification and parent references.",
+    amenities: ["ID-Verified Sitters", "Evening & Weekend", "Homework Help", "Parent Reviews", "Direct Messaging"],
+    images: ["https://images.unsplash.com/photo-1544776193-352d25ca82cd?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Childcare Network",
+    bookingUrl: "https://www.babysits.ug",
+    verified: true,
+    source: "Verified Childcare Platform"
+  },
+  {
+    id: "srv_29",
+    name: "Cake Paradise",
+    provider: "Custom Cake Artists & Bakers",
+    type: "Custom Wedding, Kwanjula & Birthday Cakes",
+    category: "Bakers & Florists",
+    destination: "Kampala, Uganda",
+    price: 65,
+    rating: 4.9,
+    reviews: 310,
+    icon: "🎂",
+    desc: "Multi-tier wedding cakes, traditional Kwanjula fruit cakes, custom sculpted birthday cakes, and doorstep event delivery.",
+    amenities: ["Custom Tiers", "Flavor Tastings", "On-Time Delivery", "Fondant & Buttercream", "Direct Order"],
+    images: ["https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Bakery Gallery",
+    bookingUrl: "https://cakeparadiseug.com",
+    verified: true,
+    source: "Verified Specialty Bakery"
+  },
+  {
+    id: "srv_30",
+    name: "Image Eleganta",
+    provider: "Master Florists & Bouquet Designers",
+    type: "Same-Day Fresh Bouquets & Bridal Florals",
+    category: "Bakers & Florists",
+    destination: "Acacia Mall & Entebbe, Uganda",
+    price: 35,
+    rating: 4.9,
+    reviews: 242,
+    icon: "🌹",
+    desc: "Hand-tied luxury rose bouquets, anniversary surprises, sympathy wreaths, and bridal florals with same-day delivery across Kampala.",
+    amenities: ["Same-Day Delivery", "Fresh Imported Roses", "Custom Gift Note", "Bridal Bouquets", "Indoor Plants"],
+    images: ["https://images.unsplash.com/photo-1487530811176-3780de880c2d?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Florist Studio",
+    bookingUrl: "https://imageeleganta.com",
+    verified: true,
+    source: "Verified Florist"
+  },
+  {
+    id: "srv_31",
+    name: "Kampala Personal Chef",
+    provider: "Private Chef & Culinary Team",
+    type: "Private Chef & In-Home Fine Dining",
+    category: "Private Chefs & Catering",
+    destination: "Kololo & Greater Kampala, Uganda",
+    price: 95,
+    rating: 5.0,
+    reviews: 210,
+    icon: "👨‍🍳",
+    desc: "Intimate luxury private dining, weekly meal prep, vacation rental cooking, and bespoke small event or bridal shower chef services.",
+    amenities: ["Custom Menus", "Grocery Sourcing", "Dietary Customization", "Kitchen Cleanup", "Direct Booking"],
+    images: ["https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Chef Portfolio",
+    bookingUrl: "https://kampalapersonalchef.com",
+    verified: true,
+    source: "Verified Professional Chef"
+  },
+  {
+    id: "srv_32",
+    name: "Nuli-Nuli Eatery Catering",
+    provider: "Nuli-Nuli Culinary & Banquet Team",
+    type: "Event Catering & Banquet Waitstaff",
+    category: "Private Chefs & Catering",
+    destination: "Bukoto & Kisasi, Kampala",
+    price: 45,
+    rating: 4.8,
+    reviews: 280,
+    icon: "🍽️",
+    desc: "Refined catering solutions serving authentic Ugandan, East African fusion, and international menus for weddings, introductions, and corporate events.",
+    amenities: ["Buffet Setup", "Waitstaff Included", "Custom Menus", "Cutlery & Crockery", "Direct Booking"],
+    images: ["https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Catering Gallery",
+    bookingUrl: "https://nulinulieatery.com",
+    verified: true,
+    source: "Verified Catering Service"
+  },
+  {
+    id: "srv_33",
+    name: "Plush Kneads Mobile Spa",
+    provider: "Certified Mobile Massage Therapists",
+    type: "In-Home Massage & Aromatherapy",
+    category: "Massage & Spa",
+    destination: "Kampala, Uganda",
+    price: 45,
+    rating: 4.9,
+    reviews: 184,
+    icon: "💆",
+    desc: "Luxury mobile spa experiences bringing massage tables, hot stones, sanitized linens, and aromatherapy oils directly to your home or hotel.",
+    amenities: ["Certified Therapist", "Portable Table", "Aromatherapy Oils", "Deep Tissue", "Same-Day Available"],
+    images: ["https://images.unsplash.com/photo-1544161515-4ab6ce6db874?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Service Photograph",
+    bookingUrl: "https://plushkneadsmobilespa.com",
+    verified: true,
+    source: "Verified Direct Service Provider"
+  },
+  {
+    id: "srv_34",
+    name: "Click Glam",
+    provider: "Certified Mobile Beauty & Grooming Pros",
+    type: "Mobile Braids, Makeup & Barber Cuts",
+    category: "Beauty, Hair & Barber",
+    destination: "Kampala, Uganda",
+    price: 35,
+    rating: 4.8,
+    reviews: 265,
+    icon: "💄",
+    desc: "On-demand doorstep beauty and grooming brought to your home or hotel—bridal glam makeup, knotless braids, gel nails, and mobile barber cuts.",
+    amenities: ["Doorstep Service", "Bridal Makeup", "Knotless Braids", "Mobile Barber", "Gel Nails"],
+    images: ["https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Beauty Service",
+    bookingUrl: "https://www.clickglams.com",
+    verified: true,
+    source: "Verified Beauty Platform"
+  },
+  {
+    id: "srv_35",
+    name: "Focus Motion Studio",
+    provider: "Ethan Brooks, Lead Photographer",
+    type: "Event Photography, Drone & Video",
+    category: "Photography & Video",
+    destination: "New York & International",
+    price: 250,
+    rating: 4.9,
+    reviews: 310,
+    icon: "📸",
+    desc: "Cinematic wedding videography and high-fashion portraiture capturing candid moments, drone coverage, and professionally edited galleries.",
+    amenities: ["Drone Coverage", "Same-Day Highlights", "High-Res Gallery", "Second Shooter", "Direct Booking"],
+    images: ["https://images.unsplash.com/photo-1537633552985-df8429e8048b?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Photographer Portfolio",
+    bookingUrl: "https://focusmotion.photo",
+    verified: true,
+    source: "Verified Professional Photographer"
+  },
+  {
+    id: "srv_36",
+    name: "Hana Events Ug",
+    provider: "Amina & Floral Styling Team",
+    type: "Wedding Stage Decor & Floral Styling",
+    category: "DJs, Sound & Decor",
+    destination: "Kampala & Entebbe, Uganda",
+    price: 350,
+    rating: 4.9,
+    reviews: 320,
+    icon: "💐",
+    desc: "Comprehensive wedding planning, stage decor, floral installations, marquees, lighting, and luxury hospitality styling for celebrations.",
+    amenities: ["Floral Styling", "Stage & Lighting", "Ushers & Hospitality", "Setup & Breakdown", "Consultation Included"],
+    images: ["https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Event Portfolio",
+    bookingUrl: "https://hanaeventsug.com",
+    verified: true,
+    source: "Verified Event Styling Firm"
+  },
+  {
+    id: "srv_37",
+    name: "Sauti Audio Crew",
+    provider: "Sound Engineers & Event DJs",
+    type: "Event DJ, PA Sound & Lighting Hire",
+    category: "DJs, Sound & Decor",
+    destination: "Nsambya & Kampala, Uganda",
+    price: 180,
+    rating: 4.9,
+    reviews: 204,
+    icon: "🎧",
+    desc: "Professional event sound systems, line-array PA hire, live sound engineering, stage lighting, and verified DJs for weddings and concerts.",
+    amenities: ["Line-Array Sound", "Event DJs", "Stage Lighting", "Wireless Mics", "On-Site Engineer"],
+    images: ["https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Sound Production",
+    bookingUrl: "https://sautiaudiocrew.com",
+    verified: true,
+    source: "Verified Audio Production Crew"
+  },
+  {
+    id: "srv_38",
+    name: "Executive Protection Services Int'l",
+    provider: "Licensed Close Protection Specialists",
+    type: "Bodyguards & VIP Event Security",
+    category: "Bodyguards & Security",
+    destination: "Kololo, Kampala, Uganda",
+    price: 200,
+    rating: 4.8,
+    reviews: 145,
+    icon: "🛡️",
+    desc: "Licensed, discrete VIP bodyguards, secure transit escort drivers, and event security personnel trained in executive protection.",
+    amenities: ["Licensed Guards", "Discrete Transit", "VIP Escort", "Risk Assessment", "24/7 Availability"],
+    images: ["https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Security Operations",
+    bookingUrl: "https://executiveprotectionservicesintl.com",
+    verified: true,
+    source: "Verified Licensed Security Provider"
+  },
+  {
+    id: "srv_39",
+    name: "Paradise Fitness City",
+    provider: "Certified Personal Trainers",
+    type: "1-on-1 Personal Training & Coaching",
+    category: "Personal Training",
+    destination: "Acacia Mall, Kololo, Kampala",
+    price: 30,
+    rating: 4.8,
+    reviews: 274,
+    icon: "🏋️",
+    desc: "One-on-one strength conditioning, weight-loss coaching, athletic mobility, and tailored nutrition guidance with certified fitness coaches.",
+    amenities: ["1-on-1 Coaching", "Custom Workout Plan", "Nutrition Guidance", "Body Composition", "Flexible Schedule"],
+    images: ["https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Fitness Center",
+    bookingUrl: "https://www.yellow.ug",
+    verified: true,
+    source: "Verified Fitness Facility"
+  },
+  {
+    id: "srv_40",
+    name: "Weenja Verified Tutors",
+    provider: "Qualified Academic & Exam Tutors",
+    type: "Private Home Tutoring & Exam Prep",
+    category: "Tutoring & Music",
+    destination: "Kampala & Online",
+    price: 20,
+    rating: 4.7,
+    reviews: 162,
+    icon: "📚",
+    desc: "Vetted private tutors for mathematics, sciences, English, coding, and Cambridge/UNEB exam preparation in-person or online.",
+    amenities: ["Home or Online", "Math & Sciences", "Exam Prep", "Progress Reports", "Vetted Educators"],
+    images: ["https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Tutoring Service",
+    bookingUrl: "https://weenja.com",
+    verified: true,
+    source: "Verified Tutoring Marketplace"
+  },
+  {
+    id: "srv_41",
+    name: "Kampala Music School",
+    provider: "Conservatory Instrument Teachers",
+    type: "Private Piano, Guitar & Voice Lessons",
+    category: "Tutoring & Music",
+    destination: "Kampala, Uganda",
+    price: 25,
+    rating: 4.9,
+    reviews: 198,
+    icon: "🎹",
+    desc: "One-on-one piano, acoustic/electric guitar, violin, saxophone, and vocal coaching for kids and adults from beginner to ABRSM grades.",
+    amenities: ["1-on-1 Tuition", "Piano & Guitar", "Vocal Coaching", "ABRSM Prep", "All Ages"],
+    images: ["https://images.unsplash.com/photo-1511379938547-c1f69419868d?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Music Academy",
+    bookingUrl: "https://kampalamusicschool.com",
+    verified: true,
+    source: "Verified Music School"
+  },
+  {
+    id: "srv_42",
+    name: "Prestige Driving School",
+    provider: "Ministry-Licensed Driving Instructors",
+    type: "Manual & Automatic Driving Lessons",
+    category: "Driving Schools",
+    destination: "Kampala, Uganda",
+    price: 35,
+    rating: 4.8,
+    reviews: 284,
+    icon: "🚦",
+    desc: "Structured beginner, refresher, and defensive driving lessons in dual-control automatic and manual cars plus driver permit test prep.",
+    amenities: ["Dual-Control Cars", "Auto & Manual", "Highway Confidence", "Permit Test Prep", "Licensed Instructors"],
+    images: ["https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Driving Academy",
+    bookingUrl: "https://prestigedrivingschool.co.ug",
+    verified: true,
+    source: "Verified Licensed Driving School"
+  },
+  {
+    id: "srv_43",
+    name: "Direct Drop",
+    provider: "Express Urban Rider Dispatch",
+    type: "Same-Day Parcel Courier & Errands",
+    category: "Courier & Delivery",
+    destination: "Kampala & Entebbe, Uganda",
+    price: 8,
+    rating: 4.8,
+    reviews: 390,
+    icon: "🛵",
+    desc: "Fast door-to-door parcel pickup, signed document delivery, pharmacy or store errands, and live rider dispatch across Greater Kampala.",
+    amenities: ["Express Pickup", "Proof of Delivery", "Document Courier", "Business Dispatch", "Same-Hour Urban"],
+    images: ["https://images.unsplash.com/photo-1566576912321-d58ddd7a6088?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Courier Fleet",
+    bookingUrl: "https://usedirectdrop.com",
+    verified: true,
+    source: "Verified Express Courier"
+  },
+  {
+    id: "srv_44",
+    name: "Traveling Notary New York",
+    provider: "Commissioned NYS Mobile Notaries",
+    type: "24/7 Mobile Notary Public & Apostille",
+    category: "Mobile Notary & Legal",
+    destination: "Manhattan, Brooklyn & Queens, NY",
+    price: 85,
+    rating: 4.9,
+    reviews: 268,
+    icon: "📜",
+    desc: "Licensed mobile notary coming to your home, office, or hospital for real estate closings, power of attorney, affidavits, and apostille filings.",
+    amenities: ["Same-Day Travel", "Hospital & Home", "Real Estate Loans", "Power of Attorney", "NYS Commissioned"],
+    images: ["https://images.unsplash.com/photo-1450101499163-c8848c66ca85?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Legal Signing Service",
+    bookingUrl: "https://travelingnotarynewyork.com",
+    verified: true,
+    source: "Verified NYS Mobile Notary"
   }
 ];
 
-window.restaurantHasVerifiedPhoto = function(r) {
-  return Boolean(r && r.verified && Array.isArray(r.images) && r.images.length > 0 && r.bookingUrl);
+window.SRV_CATS = [
+  "All",
+  "Tattoos & Piercing",
+  "Pest Control",
+  "Plumbing & Electrical",
+  "Cleaning & Laundry",
+  "Locksmiths & Keys",
+  "Auto Repair & Towing",
+  "Phone & Laptop Repair",
+  "CCTV & Solar",
+  "Moving & Junk Removal",
+  "Appliance & AC Repair",
+  "Painting & Pool Care",
+  "Landscaping & Tree Care",
+  "Septic & Drain",
+  "Pet Care & Vet",
+  "Tailoring & Shoe Repair",
+  "Private Chefs & Catering",
+  "Bakers & Florists",
+  "Massage & Spa",
+  "Beauty, Hair & Barber",
+  "Physio & Home Nurse",
+  "Dental & Home Lab",
+  "Childcare & Elder Care",
+  "Photography & Video",
+  "DJs, Sound & Decor",
+  "Bodyguards & Security",
+  "Personal Training",
+  "Tutoring & Music",
+  "Driving Schools",
+  "Courier & Delivery",
+  "Mobile Notary & Legal"
+];
+
+window.onServiceImgError = function(img, id, isDetail) {
+  var s = window.PRO_SERVICES.find(function(x){return x.id === id});
+  var icon = (s && s.icon) || "🛠️";
+  if (!img) return;
+  img.outerHTML = '<div style="width:100%;height:100%;min-height:'+(isDetail?'180px':'0')+';aspect-ratio:16/9;background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--mu)"><div style="font-size:44px;margin-bottom:4px">'+icon+'</div><div style="font-size:12px;font-weight:600;color:var(--tx)">'+esc((s&&s.type)||"Verified Service")+'</div></div>';
 };
 
-window.restaurantRegionRank = function(region) {
-  if (region === "Uganda") return 3;
-  if (region === "East Africa") return 2;
-  return 1;
-};
+window.openServiceDetail = function(id) {
+  var s = window.PRO_SERVICES.find(function(x){return x.id === id});
+  if (!s) return;
+  var md = document.getElementById('modal');
+  if (md) md.classList.remove('show');
+  var old = document.getElementById('servicePage');
+  if (old) old.remove();
 
-window.sortRestaurantsPrioritized = function(list) {
-  return list.slice().sort(function(a, b) {
-    var aReady = window.restaurantHasVerifiedPhoto(a) ? 1 : 0;
-    var bReady = window.restaurantHasVerifiedPhoto(b) ? 1 : 0;
-    if (bReady !== aReady) return bReady - aReady;
-    return window.restaurantRegionRank(b.region) - window.restaurantRegionRank(a.region);
-  });
-};
+  var o = document.createElement('div');
+  o.id = 'servicePage';
+  o.style.cssText = 'position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto;padding:0 0 calc(28px + env(safe-area-inset-bottom,0px))';
 
-window.getRestaurantBookingUrl = function(r, search) {
-  return r.bookingUrl;
-};
+  var backSvg = '<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill="currentColor" stroke="none"/></svg>';
+  var backBtn = '<button id="spBack" aria-label="Back" style="position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 12px);left:12px;width:42px;height:42px;border:0;border-radius:50%;background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer">'+backSvg+'</button>';
 
-window.onRestaurantImgError = function(img, id, isDetail) {
-  var p = img && img.closest ? img.closest(isDetail ? '.rest-img-wrap' : '.rest-card-media') : null;
-  if (!p) return;
-  p.outerHTML = '<div style="background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:16/9;padding:16px;text-align:center;color:var(--mu);cursor:pointer" onclick="openRestaurantDetail(\''+esc(id)+'\')"><div style="font-size:28px;margin-bottom:4px">🍽️</div><div style="font-size:12px;font-weight:600;color:var(--tx)">Photograph Unavailable</div></div>';
-};
+  var hasImg = Array.isArray(s.images) && s.images.length > 0;
+  var heroHtml = '<div style="position:relative;aspect-ratio:16/9;overflow:hidden;background:#141416">' +
+    (hasImg
+      ? '<img src="'+esc(s.images[0])+'" alt="'+esc(s.type)+'" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block" onerror="onServiceImgError(this,\''+esc(s.id)+'\',true)">'
+      : '<div style="width:100%;height:100%;background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--mu)"><div style="font-size:44px;margin-bottom:4px">'+(s.icon||"🛠️")+'</div><div style="font-size:12px;font-weight:600;color:var(--tx)">'+esc(s.type)+'</div></div>') +
+    backBtn +
+    '<div style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);right:12px;background:rgba(0,0,0,.75);color:#fff;padding:4px 12px;border-radius:99px;font-weight:600;font-size:13px">★ '+s.rating+' ('+s.reviews+')</div>' +
+    '<div style="position:absolute;bottom:12px;right:12px;background:rgba(0,0,0,.78);color:var(--ac);padding:4px 12px;border-radius:99px;font-size:14px;font-weight:700;white-space:nowrap">$' + s.price + '<span style="color:#d4d4d8;font-weight:400;font-size:11px"> avg</span></div>' +
+  '</div>';
 
-window.openRestaurantDetail = function(id) {
-  var r = window.PRO_RESTAURANTS.find(function(x){return x.id === id});
-  if (!r) return;
-  var hasRating = r.rating != null && r.reviews != null;
-  var hasImg = Array.isArray(r.images) && r.images.length > 0;
-  var imageHtml = hasImg ?
-    '<div class="rest-img-wrap" style="position:relative;border-radius:12px;overflow:hidden;margin-bottom:6px">' +
-      '<img src="'+esc(r.images[0])+'" alt="'+esc(r.name)+'" referrerpolicy="no-referrer" style="width:100%;aspect-ratio:16/9;object-fit:cover;display:block" onerror="onRestaurantImgError(this,\''+esc(r.id)+'\',true)">' +
-      (hasRating ? '<div style="position:absolute;top:10px;right:10px;background:rgba(0,0,0,.75);color:#2effb9;padding:4px 12px;border-radius:99px;font-weight:600;font-size:13px">★ '+r.rating+' ('+r.reviews+')</div>' : '') +
+  var bodyHtml = '<div style="padding:16px 14px 10px">' +
+    '<div style="font-size:22px;font-weight:700;line-height:1.25;margin-bottom:6px">'+esc(s.type)+'</div>' +
+    '<div class="mu" style="font-size:14px;color:var(--ac);margin-bottom:6px">Provider: '+esc(s.provider)+'</div>' +
+    '<div class="mu" style="display:flex;align-items:flex-start;gap:5px;margin-bottom:5px">' +
+      '<span style="display:inline-flex;align-items:center;height:1.4em;flex:none"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>' +
+      '<span>'+esc(s.destination)+'</span>' +
     '</div>' +
-    (r.imageAttribution ? '<div class="mu" style="font-size:11px;margin-bottom:10px;text-align:right">'+esc(r.imageAttribution)+'</div>' : '<div style="margin-bottom:10px"></div>') :
-    '<div style="background:var(--bd);border-radius:12px;padding:24px;text-align:center;margin-bottom:12px"><div style="font-size:36px;margin-bottom:6px">🍽️</div><div style="font-weight:600;font-size:15px">Photograph Unavailable</div></div>';
-
-  var rs = window.S && window.S.resSearch || {};
-  var html = imageHtml +
-    '<div style="font-size:20px;font-weight:700;margin-bottom:4px">'+esc(r.name)+'</div>' +
-    '<div class="mu" style="margin-bottom:10px">'+esc(r.destination)+' · '+esc(r.type)+'</div>' +
-    '<p style="line-height:1.5;margin:0 0 14px">'+esc(r.desc)+'</p>' +
-    '<div style="font-weight:600;margin-bottom:8px">Features & Amenities</div>' +
-    '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">'+r.amenities.map(function(a){return '<span class="chip" style="cursor:default">'+esc(a)+'</span>'}).join('')+'</div>' +
-    '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Average Price</div><div style="font-size:17px;font-weight:700;color:var(--pc)">$' + r.price + ' <span class="mu" style="font-weight:400;font-size:12px">per person</span></div></div><div class="mu" style="text-align:right;max-width:55%;font-size:11px">'+esc(r.source)+'</div></div>' +
-    '<div style="background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:14px">' +
-      '<div style="font-weight:600;margin-bottom:8px">Book a Table</div>' +
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
-        '<div><div class="mu" style="font-size:11px;margin-bottom:2px">Date</div><input type="date" id="bkResDate" value="'+esc(rs.date||new Date().toISOString().slice(0,10))+'"></div>' +
-        '<div><div class="mu" style="font-size:11px;margin-bottom:2px">Time</div><input type="text" id="bkResTime" value="'+esc(rs.time||"7:00 PM")+'"></div>' +
+    '<div style="font-size:16px;font-weight:600;color:#fff;margin-top:5px;margin-bottom:12px">'+esc(s.name)+'</div>' +
+    '<p style="line-height:1.55;margin:0 0 16px;color:var(--tx)">'+esc(s.desc)+'</p>' +
+    '<div style="font-weight:600;margin-bottom:8px">Included Amenities & Features</div>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">'+s.amenities.map(function(a){return '<span class="chip" style="cursor:default">'+esc(a)+'</span>'}).join('')+'</div>' +
+    '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Rate / Price</div><div style="font-size:17px;font-weight:700;color:var(--pc)">$' + s.price + ' <span class="mu" style="font-weight:400;font-size:12px">per session / job</span></div></div><div class="mu" style="text-align:right;max-width:55%;font-size:11px">'+esc(s.source)+'</div></div>' +
+    '<div style="background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:16px">' +
+      '<div style="font-weight:600;margin-bottom:10px">Book This Service</div>' +
+      '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px">' +
+        '<div style="min-width:0;position:relative;overflow:hidden"><div class="mu" style="font-size:11px;margin-bottom:4px">Date</div><input type="date" id="bkSrvDate" value="'+esc(new Date().toISOString().slice(0,10))+'" style="width:100%;box-sizing:border-box"><svg viewBox="0 0 24 24" style="position:absolute;right:14px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>' +
+        '<div style="min-width:0"><div class="mu" style="font-size:11px;margin-bottom:4px">Time</div><input type="text" id="bkSrvTime" value="10:00 AM" style="width:100%;height:43px;box-sizing:border-box"></div>' +
       '</div>' +
-      '<div><div class="mu" style="font-size:11px;margin-bottom:2px">Guests</div><input type="number" id="bkResGuests" value="'+esc(rs.guests||"2")+'" min="1" max="20"></div>' +
+      '<div><div class="mu" style="font-size:11px;margin-bottom:4px">Special Instructions</div><input type="text" id="bkSrvNotes" placeholder="Location details, preferences..." style="width:100%;box-sizing:border-box"></div>' +
     '</div>' +
-    '<div style="display:flex;gap:10px"><button class="pri" onclick="confirmTableBooking(\''+r.id+'\')" style="flex:1">Confirm Table Booking</button><a class="sec" href="'+esc(r.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;padding:8px 14px">Official Site</a><button class="sec" onclick="document.getElementById(\'modal\').classList.remove(\'show\')">Close</button></div>';
-  document.getElementById('sheet').innerHTML = html;
-  document.getElementById('modal').classList.add('show');
+    '<div style="display:flex;gap:10px">' +
+      '<button class="pri" onclick="confirmServiceBooking(\''+s.id+'\')" style="flex:1 1 0;min-width:0;padding:12px 10px;font-size:15px;white-space:nowrap">Confirm Booking</button>' +
+      '<a class="sec" href="'+esc(s.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:1 1 0;min-width:0;padding:12px 10px;font-size:15px;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Official Site</a>' +
+    '</div>' +
+  '</div>';
+
+  o.innerHTML = '<div style="max-width:720px;margin:0 auto">' + heroHtml + bodyHtml + '</div>';
+  document.body.appendChild(o);
+  var bk = document.getElementById('spBack');
+  if (bk) bk.onclick = function() { o.remove(); };
 };
 
-window.confirmTableBooking = function(id) {
-  var r = window.PRO_RESTAURANTS.find(function(x){return x.id === id});
-  if (!r) return;
-  var dInp = document.getElementById('bkResDate');
-  var tInp = document.getElementById('bkResTime');
-  var gInp = document.getElementById('bkResGuests');
+window.confirmServiceBooking = function(id) {
+  var s = window.PRO_SERVICES.find(function(x){return x.id === id});
+  if (!s) return;
+  var dInp = document.getElementById('bkSrvDate');
+  var tInp = document.getElementById('bkSrvTime');
+  var nInp = document.getElementById('bkSrvNotes');
   var dateVal = dInp ? dInp.value : (new Date().toISOString().slice(0,10));
-  var timeVal = tInp ? tInp.value : "7:00 PM";
-  var guestsVal = gInp ? gInp.value : "2";
+  var timeVal = tInp ? tInp.value : "10:00 AM";
+  var notesVal = nInp && nInp.value ? (" ("+nInp.value+")") : "";
 
-  window.S.myTableBookings = window.S.myTableBookings || [];
-  window.S.myTableBookings.unshift({
-    id: "tb_" + Date.now(),
-    name: r.name,
-    subtitle: "Table for " + guestsVal + " · " + r.type,
+  window.S.myServiceBookings = window.S.myServiceBookings || [];
+  window.S.myServiceBookings.unshift({
+    id: "sb_" + Date.now(),
+    name: s.type + " · " + s.name,
+    subtitle: s.provider + notesVal,
     timeText: dateVal + " · " + timeVal,
     status: "Confirmed",
     timestamp: Date.now()
   });
 
-  document.getElementById('modal').classList.remove('show');
-  toast("Table successfully booked at " + r.name + "!");
+  var sp = document.getElementById('servicePage');
+  if (sp) sp.remove();
+  var md = document.getElementById('modal');
+  if (md) md.classList.remove('show');
+  toast("Service booked successfully with " + s.name + "!");
   if (window.S.bko) render();
 };
 
-window.restaurantCardHTML = function(r, rs) {
-  rs = rs || {};
-  var bUrl = window.getRestaurantBookingUrl(r, rs);
-  var hasRating = r.rating != null && r.reviews != null;
-  var hasImg = Array.isArray(r.images) && r.images.length > 0;
-  var topRightBadge = hasRating
-    ? '<div style="position:absolute;top:10px;right:10px;background:rgba(0,0,0,.72);color:#fff;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600">★ '+r.rating+' ('+r.reviews+')</div>'
-    : '';
-
-  var imageCardHtml = hasImg ?
-    '<div class="rest-card-media" style="position:relative;aspect-ratio:16/9;cursor:pointer;background:#141416" onclick="openRestaurantDetail(\''+r.id+'\')">' +
-      '<img src="'+esc(r.images[0])+'" alt="'+esc(r.name)+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block" onerror="onRestaurantImgError(this,\''+esc(r.id)+'\',false)">' +
-      topRightBadge +
-    '</div>' :
-    '<div style="background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:16/9;padding:16px;text-align:center;color:var(--mu);cursor:pointer" onclick="openRestaurantDetail(\''+r.id+'\')">' +
-      '<div style="font-size:28px;margin-bottom:4px">🍽️</div>' +
-      '<div style="font-size:12px;font-weight:600;color:var(--tx)">Photograph Unavailable</div>' +
+window.openServiceContact = function(id) {
+  var s = window.PRO_SERVICES.find(function(x){return x.id === id});
+  if (!s) return;
+  var html = '<div style="font-size:20px;font-weight:700;margin-bottom:4px">Contact '+esc(s.name)+'</div>' +
+    '<div class="mu" style="font-size:14px;color:var(--ac);margin-bottom:4px">Provider: '+esc(s.provider)+'</div>' +
+    '<div class="mu" style="margin-bottom:14px">'+esc(s.destination)+' · '+esc(s.type)+'</div>' +
+    '<div style="background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:14px">' +
+      '<div style="font-weight:600;margin-bottom:8px">Send a Message</div>' +
+      '<textarea id="srvContactMsg" rows="3" placeholder="Ask about availability, pricing, or custom requests..." style="font-size:15px"></textarea>' +
+    '</div>' +
+    '<div style="display:flex;gap:10px">' +
+      '<button class="pri" onclick="sendServiceMessage(\''+s.id+'\')" style="flex:1">Send Message</button>' +
+      '<a class="sec" href="'+esc(s.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;padding:8px 14px">Official Site</a>' +
+      '<button class="sec" onclick="document.getElementById(\'modal\').classList.remove(\'show\')">Close</button>' +
     '</div>';
+  document.getElementById('sheet').innerHTML = html;
+  document.getElementById('modal').classList.add('show');
+};
 
-  var priceHtml = r.price != null
-    ? ('<span style="font-weight:700;color:var(--pc);white-space:nowrap">$' + r.price + '<span class="mu" style="font-weight:400;font-size:12px"> avg</span></span>')
-    : '';
+window.sendServiceMessage = function(id) {
+  var s = window.PRO_SERVICES.find(function(x){return x.id === id});
+  if (!s) return;
+  var mInp = document.getElementById('srvContactMsg');
+  var msg = mInp ? mInp.value.trim() : "";
+  authRun("Sign in to message " + s.name + ".", function() {
+    if (!msg) {
+      toast("Enter a message first");
+      return;
+    }
+    document.getElementById('modal').classList.remove('show');
+    toast("Message sent to " + s.name + "!");
+  });
+};
 
+window.serviceCardHTML = function(s) {
   return '<div class="card">' +
-    imageCardHtml +
+    '<div style="position:relative;aspect-ratio:16/9;cursor:pointer;background:#141416" onclick="openServiceDetail(\''+s.id+'\')">' +
+      '<img src="'+esc(s.images[0])+'" alt="'+esc(s.type)+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block" onerror="onServiceImgError(this,\''+esc(s.id)+'\',false)">' +
+      '<div style="position:absolute;top:10px;right:10px;background:rgba(0,0,0,.72);color:#fff;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600">★ '+s.rating+' ('+s.reviews+')</div>' +
+      '<div style="position:absolute;bottom:10px;right:10px;background:rgba(0,0,0,.78);color:var(--ac);padding:3px 10px;border-radius:99px;font-size:13px;font-weight:700;white-space:nowrap">$' + s.price + '<span style="color:#d4d4d8;font-weight:400;font-size:11px"> avg</span></div>' +
+    '</div>' +
     '<div class="pad">' +
-      '<div class="row" style="gap:8px;align-items:baseline"><span class="name" style="cursor:pointer" onclick="openRestaurantDetail(\''+r.id+'\')">'+esc(r.name)+'</span>'+priceHtml+'</div>' +
-      '<div class="mu" style="display:flex;align-items:center;gap:4px;margin-top:2px">' +
-        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>' +
-        '<span>'+esc(r.destination)+' · '+esc(r.type)+'</span>' +
+      '<div style="cursor:pointer" onclick="openServiceDetail(\''+s.id+'\')">' +
+        '<div class="name">'+esc(s.type)+'</div>' +
+        '<div class="mu" style="font-size:13px;color:var(--ac);margin-top:4px">Provider: '+esc(s.provider)+'</div>' +
+        '<div class="mu" style="display:flex;align-items:flex-start;gap:4px;margin-top:4px">' +
+          '<span style="display:inline-flex;align-items:center;height:1.4em;flex:none"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>' +
+          '<span>'+esc(s.destination)+'</span>' +
+        '</div>' +
+        '<div style="font-size:15px;font-weight:600;color:#fff;margin-top:5px">'+esc(s.name)+'</div>' +
+        '<div class="mu" style="font-size:13px;line-height:1.4;margin-top:5px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(s.desc)+'</div>' +
       '</div>' +
-      '<div class="mu" style="font-size:12px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(r.desc)+'</div>' +
       '<div style="display:flex;gap:8px;margin-top:10px">' +
-        '<button class="pri" style="flex:1;padding:6px 12px;font-size:13px" onclick="openRestaurantDetail(\''+r.id+'\')">Book a Table</button>' +
-        '<button class="sec" style="padding:6px 12px;font-size:13px" onclick="openRestaurantDetail(\''+r.id+'\')">Details</button>' +
+        '<button class="sec" style="flex:1;padding:6px 16px;font-size:13px" onclick="openServiceContact(\''+s.id+'\')">Contact</button>' +
+        '<button class="pri" style="flex:1;padding:6px 16px;font-size:13px" onclick="openServiceDetail(\''+s.id+'\')">Book Service</button>' +
       '</div>' +
     '</div>' +
   '</div>';
 };
 
-window.restaurantResultsHTML = function() {
-  var rs = window.S.resSearch || {};
-  var filtered = window.PRO_RESTAURANTS.filter(function(r){
-    if (!window.restaurantHasVerifiedPhoto(r)) return false;
-    if (rs.q) {
-      var q = rs.q.toLowerCase();
-      if (r.name.toLowerCase().indexOf(q) === -1 && r.destination.toLowerCase().indexOf(q) === -1 && r.type.toLowerCase().indexOf(q) === -1 && r.desc.toLowerCase().indexOf(q) === -1) return false;
+window.serviceResultsHTML = function() {
+  var ss = (window.S && window.S.srvSearch) || {};
+  var cat = ss.cat || "All";
+  var q = (ss.q || "").toLowerCase().trim();
+  var loc = (ss.location || "").toLowerCase().trim();
+  var minR = 0;
+  if (ss.minRating === "4 ★ minimum") minR = 4;
+  else if (ss.minRating === "4.5 ★ minimum") minR = 4.5;
+  else if (ss.minRating === "5 ★ only") minR = 5;
+
+  var filtered = window.PRO_SERVICES.filter(function(s) {
+    if (cat !== "All" && s.category !== cat) return false;
+    if (minR && s.rating < minR) return false;
+    if (q) {
+      var hay = (s.type + " " + s.name + " " + s.provider + " " + s.category + " " + s.desc + " " + (s.amenities || []).join(" ")).toLowerCase();
+      if (hay.indexOf(q) === -1) return false;
     }
+    if (loc && s.destination.toLowerCase().indexOf(loc) === -1) return false;
     return true;
   });
-  var list = window.sortRestaurantsPrioritized(filtered);
-  if (list.length === 0) {
-    return '<div class="card pad" style="text-align:center;padding:30px"><div class="mu">No matching restaurants found.</div></div>';
+
+  if (filtered.length === 0) {
+    return '<div class="card pad" style="text-align:center;padding:30px"><div class="mu">No matching verified services found.</div></div>';
   }
   return '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">' +
-    list.map(function(r){ return window.restaurantCardHTML(r, rs); }).join('') +
-    '</div>';
+    filtered.map(function(s){ return window.serviceCardHTML(s); }).join('') +
+  '</div>';
 };
 
-window.refreshRestaurantCards = function() {
-  var wrap = document.getElementById("restCardsWrap");
-  if (wrap) wrap.innerHTML = window.restaurantResultsHTML();
+window.refreshServiceCards = function() {
+  var wrap = document.getElementById("srvCardsWrap");
+  if (wrap) wrap.innerHTML = window.serviceResultsHTML();
 };
 
-window.resSug = function() {
-  return '<div class="rSug" style="margin-top:18px">' +
-    '<div style="font-weight:650;font-size:18px;margin:0 2px 10px">Verified Restaurants & Table Booking</div>' +
-    '<div id="restCardsWrap">' + window.restaurantResultsHTML() + '</div>' +
-    '</div>';
+window.setServiceCategory = function(cat) {
+  window.S = window.S || {};
+  window.S.srvSearch = window.S.srvSearch || { q: "", location: "", minRating: "Any rating", cat: "All" };
+  window.S.srvSearch.cat = cat;
+  var bar = document.getElementById("srvCatChips");
+  if (bar) {
+    Array.prototype.forEach.call(bar.children, function(b){
+      b.classList.toggle("on", b.dataset.cat === cat);
+    });
+  }
+  window.refreshServiceCards();
 };
-window.SVC_L=[["Threadline Tailoring", "Manhattan, NY", "Tailoring & alterations", "✂️", "from $25", 4.8, 126], ["Volt Electric", "Brooklyn, NY", "Licensed electrician", "⚡", "$60/hr", 4.9, 212], ["Gomba Catering", "Kampala, Uganda", "Catering & events", "🍽️", "from $15/person", 4.7, 168], ["Sparkle Home Cleaning", "Queens, NY", "Home & office cleaning", "🧹", "$35/hr", 4.6, 94], ["PixelCraft Studio", "Kampala, Uganda", "Photography & video", "📸", "from $80/session", 4.9, 141], ["Quick Fix Plumbing", "Bronx, NY", "Plumbing & repairs", "🔧", "$55/hr", 4.5, 77], ["Glow Beauty Lounge", "Manhattan, NY", "Hair, nails & makeup", "💇", "from $30", 4.8, 259], ["Bright Minds Tutoring", "Online", "Maths & science tutoring", "📚", "$20/hr", 4.7, 113]];window.svcSug=function(){return '<div class="hSug" style="margin-top:18px"><div style="font-weight:650;font-size:18px;margin:0 2px 10px">Suggested for you</div><div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">'+window.SVC_L.map(function(x,i){return '<div class="card"><div style="aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;font-size:84px;background:'+COLORS[i%6]+'">'+x[3]+'</div><div class="pad"><div class="row"><span class="name">'+x[0]+'</span><span style="white-space:nowrap;color:var(--ac)">\u2605 '+x[5]+' <span class="mu">('+x[6]+')</span></span></div><div class="mu" style="display:flex;align-items:center;gap:4px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>'+x[1]+'</span></div><div class="mu" style="margin-top:2px">'+x[2]+'</div><div style="margin-top:6px;font-weight:600">'+(window.fmtTextPrice?fmtTextPrice(x[4]):x[4])+'</div></div></div>'}).join('')+'</div></div>'};
+
+window.svcSug = function() {
+  var ss = (window.S && window.S.srvSearch) || {};
+  var activeCat = ss.cat || "All";
+  var chipsHtml = '<div id="srvCatChips" class="chips" style="padding:0 0 12px;margin:0 -14px;padding-left:14px;padding-right:14px">' +
+    window.SRV_CATS.map(function(c) {
+      var on = activeCat === c;
+      return '<button type="button" data-cat="'+esc(c)+'" class="chip'+(on?' on':'')+'" onclick="setServiceCategory(\''+esc(c)+'\')">'+esc(c)+'</button>';
+    }).join('') +
+  '</div>';
+
+  return '<div class="hSug" style="margin-top:18px">' +
+    '<div style="font-weight:650;font-size:18px;margin:0 2px 10px">Verified Direct Services & Professionals</div>' +
+    chipsHtml +
+    '<div id="srvCardsWrap">' + window.serviceResultsHTML() + '</div>' +
+  '</div>';
+};
 (function(){function go(){var b=document.getElementById('tmBox');if(b&&!b._c&&window.tmCenter){b._c=1;window.tmCenter()}}new MutationObserver(go).observe(document.documentElement,{childList:true,subtree:true})})();
 window.tmZoom=function(d){var s=document.getElementById('tmSvg');if(!s)return;z=Math.max(1,Math.min(5,z+d));s.style.width=(z*100)+'%';window.tmCenter()};window.tmCenter=function(){var b=document.getElementById('tmBox'),s=document.getElementById('tmSvg');if(!b||!s)return;var sc=s.getBoundingClientRect().width/400;b.scrollLeft=206.6*sc-b.clientWidth/2;b.scrollTop=107.8*sc-b.clientHeight/2};
 (function(){var st=null;function sv(){return document.getElementById('tmSvg')}function dist(t){var dx=t[0].clientX-t[1].clientX,dy=t[0].clientY-t[1].clientY;return Math.sqrt(dx*dx+dy*dy)}
@@ -2253,26 +3057,26 @@ function snapR(im){var r=im.naturalWidth/im.naturalHeight,c=[[1,"1/1"],[1.25,"5/
 var COLORS=["#c8ffe8","#d9efe7","#e8e1f7","#fff0c2","#dbeaf8","#f9dce6"];
 var CATS=["Shops","Boutiques","Bakeries","Restaurants","Resorts","Supermarkets","Butchers","Services"];
 var BIZ=[
-{n:"Mama Rosa’s Kitchen",c:"Restaurants",e:"🍝",r:4.8,d:"0.12 km",loc:"Kampala",p:"UGX 50,000",t:"Lunch special 2 for 1 today."},
-{n:"Green Basket Market",c:"Supermarkets",e:"🛒",r:4.5,d:"0.28 km",loc:"Nansana",p:"UGX 90,000",t:"Local produce weekly drop. Free delivery over $40."},
-{n:"Prime Cut Butchers",c:"Butchers",e:"🥩",r:4.9,d:"0.38 km",loc:"Wakaliga",p:"UGX 65,000",t:"Dry-aged ribeye back in stock."},
-{n:"Golden Crust Bakery",c:"Bakeries",e:"🥐",r:4.7,d:"0.20 km",loc:"Kyotera",p:"UGX 25,000",t:"Sourdough out of the oven at 7am."},
-{n:"Threadline Boutique",c:"Boutiques",e:"👗",r:4.3,d:"0.64 km",loc:"Bwaise",p:"UGX 175,000",t:"Autumn collection just landed."},
-{n:"Spark Electric Repairs",c:"Services",e:"🔧",r:4.6,d:"1.00 km",loc:"Wakiso",p:"UGX 145,000",t:"Same-day appliance repair."},
-{n:"Lumen Accessories",c:"Shops",e:"💎",r:4.8,d:"0.26 km",loc:"Bulenga",p:"UGX 55,000",t:"New chains, rings and watches in store."},
-{n:"Michael's Restaurant and Takeaway",c:"Restaurants",e:"🍗",r:4.7,d:"0.58 km",loc:"Muyenga",p:"UGX 35,000",t:"Hot lunch served daily. Takeaway orders welcome."},
-{n:"Frosty Bite Ice Cream",c:"Shops",e:"🍦",r:4.6,d:"0.36 km",loc:"Kampala",p:"UGX 8,000",t:"Ice-cream tubs and bars, chilled daily."},
-{n:"Cocktail Corner",c:"Shops",e:"🍹",r:4.5,d:"0.52 km",loc:"Kampala",p:"UGX 15,000",t:"Ready-to-drink mojito and cosmopolitan bottles."},
-{n:"Mariam Sharia Store",c:"Boutiques",e:"👗",r:4.8,d:"0.34 km",loc:"Kampala",p:"UGX 140,000",t:"Elegant embroidered sharias and modest wear in new seasonal shades."},
-{n:"Jack Fashions",c:"Boutiques",e:"🛍️",r:4.7,d:"0.44 km",loc:"Kampala",p:"UGX 120,000",t:"Fresh boutique arrivals for every occasion. Walk in or order your size."},
-{n:"Kampala Kit Hub",c:"Shops",e:"⚽",r:4.8,d:"0.55 km",loc:"Nakawa",p:"UGX 60,000",t:"Latest club and national team jerseys in all sizes. Quality prints available."},
-{n:"Westside Outfitters",c:"Boutiques",e:"👖",r:4.5,d:"0.62 km",loc:"Ntinda",p:"UGX 85,000",t:"Quality denim, everyday casuals and outerwear restocked weekly."},
-{n:"Kikuubo Trade Mart",c:"Shops",e:"📦",r:4.6,d:"0.71 km",loc:"Kampala",p:"UGX 450,000",t:"Bulk wholesale bales ready for pickup and countrywide dispatch."},
-{n:"Acacia Grill House",c:"Restaurants",e:"🍔",r:4.9,d:"0.41 km",loc:"Kololo",p:"UGX 55,000",t:"Flame-grilled platters, stacked burgers and chilled drinks served fresh."},
-{n:"Savanah Plates",c:"Restaurants",e:"🍽️",r:4.7,d:"0.54 km",loc:"Bugolobi",p:"UGX 40,000",t:"Chargrilled skewers, crispy chips and hot plates made to order."},
-{n:"Urban Oven",c:"Restaurants",e:"🍕",r:4.6,d:"0.46 km",loc:"Kabalagala",p:"UGX 42,000",t:"Stone-baked pizzas and group party boxes hot from the oven."},
-{n:"Nakasero Home Pot",c:"Restaurants",e:"🍲",r:4.8,d:"0.30 km",loc:"Nakasero",p:"UGX 22,000",t:"Freshly prepared local dishes, chapatis and hearty home-style meals."},
-{n:"Volt Electronics",c:"Shops",e:"⚡",r:4.9,d:"0.32 km",loc:"Kampala",p:"UGX 45,000",t:"Original MacBooks, AirPods, fast chargers and accessories in stock."}];
+  {n:"Rosa’s Home Kitchen",c:"Restaurants",e:"🍝",r:4.8,d:"0.12 km",loc:"Kampala",p:"UGX 50,000",t:"Lunch special 2 for 1 today."},
+  {n:"Verdant Basket Market",c:"Supermarkets",e:"🛒",r:4.5,d:"0.28 km",loc:"Nansana",p:"UGX 90,000",t:"Local produce weekly drop. Free delivery over $40."},
+  {n:"Lutaaya Butchers",c:"Butchers",e:"🥩",r:4.9,d:"0.38 km",loc:"Wakaliga",p:"UGX 65,000",t:"Dry-aged ribeye back in stock."},
+  {n:"Golden Grain Bakery",c:"Bakeries",e:"🥐",r:4.7,d:"0.20 km",loc:"Kyotera",p:"UGX 25,000",t:"Sourdough out of the oven at 7am."},
+  {n:"Thread & Style Boutique",c:"Boutiques",e:"👗",r:4.3,d:"0.64 km",loc:"Bwaise",p:"UGX 175,000",t:"Autumn collection just landed."},
+  {n:"Sparkline Appliance Repairs",c:"Services",e:"🔧",r:4.6,d:"1.00 km",loc:"Wakiso",p:"UGX 145,000",t:"Same-day appliance repair."},
+  {n:"Prime Jewelry and Accessories",c:"Shops",e:"💎",r:4.8,d:"0.26 km",loc:"Bulenga",p:"UGX 55,000",t:"New chains, rings and watches in store."},
+  {n:"Mike's Bistro & Takeaway",c:"Restaurants",e:"🍗",r:4.7,d:"0.58 km",loc:"Muyenga",p:"UGX 35,000",t:"Hot lunch served daily. Takeaway orders welcome."},
+  {n:"Frosty Scoops Ice Cream",c:"Shops",e:"🍦",r:4.6,d:"0.36 km",loc:"Kampala",p:"UGX 8,000",t:"Ice-cream tubs and bars, chilled daily."},
+  {n:"Cocktail corner",c:"Shops",e:"🍹",r:4.5,d:"0.52 km",loc:"Kampala",p:"UGX 15,000",t:"Ready-to-drink mojito and cosmopolitan bottles."},
+  {n:"Mariam Sharia Centre",c:"Boutiques",e:"👗",r:4.8,d:"0.34 km",loc:"Kampala",p:"UGX 140,000",t:"Elegant embroidered modest wear in new seasonal shades."},
+  {n:"Wasswa Ladies wear",c:"Boutiques",e:"🛍️",r:4.7,d:"0.44 km",loc:"Kampala",p:"UGX 120,000",t:"Fresh boutique arrivals for every occasion. Walk in or order your size."},
+  {n:"Metro Sports Hub",c:"Shops",e:"⚽",r:4.8,d:"0.55 km",loc:"Nakawa",p:"UGX 60,000",t:"Latest club and national team jerseys in all sizes. Quality prints available."},
+  {n:"Westend Apparel & Denim",c:"Boutiques",e:"👖",r:4.5,d:"0.62 km",loc:"Ntinda",p:"UGX 85,000",t:"Quality denim, everyday casuals and outerwear restocked weekly."},
+  {n:"Central Wholesale Mart",c:"Shops",e:"📦",r:4.6,d:"0.71 km",loc:"Kampala",p:"UGX 450,000",t:"Bulk wholesale bales ready for pickup and countrywide dispatch."},
+  {n:"Nateete Restaurant and Takeaway",c:"Restaurants",e:"🍔",r:4.9,d:"0.41 km",loc:"Kololo",p:"UGX 55,000",t:"Flame-grilled platters, stacked burgers and chilled drinks served fresh."},
+  {n:"Savanah Hearth Grill",c:"Restaurants",e:"🍽️",r:4.7,d:"0.54 km",loc:"Bugolobi",p:"UGX 40,000",t:"Chargrilled skewers, crispy chips and hot plates made to order."},
+  {n:"Urban Crust Pizzeria",c:"Restaurants",e:"🍕",r:4.6,d:"0.46 km",loc:"Kabalagala",p:"UGX 42,000",t:"Stone-baked pizzas and group party boxes hot from the oven."},
+  {n:"Hilltop Home Pot",c:"Restaurants",e:"🍲",r:4.8,d:"0.30 km",loc:"Nakasero",p:"UGX 22,000",t:"Freshly prepared local dishes, chapatis and hearty home-style meals."},
+  {n:"Volt Tech & Gadgets",c:"Shops",e:"⚡",r:4.9,d:"0.32 km",loc:"Kampala",p:"UGX 45,000",t:"Original laptops, audio accessories, fast chargers and gadgets in stock."}];
 var AVS=["/assets/aistudio/file_00000000007082118ea42c5f33942052_d7feb587.png","/assets/aistudio/1795955973441_e43cee66.jpg","/assets/aistudio/1795957581794_96adfc56.jpg","/assets/aistudio/1795954689380_4b8ed054.jpg","/assets/aistudio/IMG_20261129_143736_53e0168c.png","/assets/aistudio/1795955620669_46ebd304.jpg","/assets/aistudio/IMG_20261129_143716_a23e6a37.png"];
 var AVS_POS={};
 var PEOPLE=[
@@ -2921,8 +3725,8 @@ function dirList(){
 }
 window.bkMenu=function(btn){var old=document.getElementById("bkPop");if(old){old.remove();return}var r=btn.getBoundingClientRect(),m=document.createElement("div");m.id="bkPop";m.style.cssText="position:fixed;z-index:40;top:"+(r.bottom+4)+"px;right:14px;min-width:190px;background:#141416;border:1px solid #2b2b2e;border-radius:12px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.6)";m.innerHTML='<div style="padding:14px 16px;font-size:16px;cursor:pointer">'+(S.bko?"Hide my bookings":"My bookings")+'</div>';m.onclick=function(){m.remove();S.bko=!S.bko;render()};document.body.appendChild(m);setTimeout(function(){document.addEventListener("click",function f(){var p=document.getElementById("bkPop");if(p)p.remove();document.removeEventListener("click",f)})},0)};
 window.toggleRentalTab=function(which,btn){S.rentalTab=which;var p=btn&&btn.parentNode&&btn.parentNode.children,c=btn&&btn.closest&&btn.closest('.card');if(p&&p.length>=2){p[0].classList.toggle('on',which==='A');p[1].classList.toggle('on',which==='V')}if(c){var ra=c.querySelector('.rA'),rv=c.querySelector('.rV');if(ra)ra.hidden=(which!=='A');if(rv)rv.hidden=(which!=='V')}var rs=document.querySelector('.rSug'),rvs=document.querySelector('.rVSug');if(rs)rs.hidden=(which!=='A');if(rvs)rvs.hidden=(which!=='V')};
-window.handleBkSearch=function(btn,i){var T=["flights","hotels","rentals","trips","services","restaurants"];var card=btn&&btn.closest&&btn.closest(".card");if(i===0){var fr=document.getElementById("flFrom"),to=document.getElementById("flTo");S.flightSearch=S.flightSearch||{};var fv=fr?fr.value.trim():"",tv=to?to.value.trim():"";var mh=window.matchFlightHub?matchFlightHub(fv):null;S.flightSearch.from=fv;S.flightSearch.to=tv;S.flightSearch.fromHub=mh?mh.code:(fv?"":S.flightSearch.fromHub);S.flightSearch.searched=true;var dates=card?card.querySelectorAll('input[type="date"]'):[];S.flightSearch.depart=dates[0]?dates[0].value:"";S.flightSearch.ret=dates[1]?dates[1].value:"";var flWrap=document.getElementById("flightSugWrap"),dsWrap=document.getElementById("destSugWrap");if(flWrap&&window.flightSug)flWrap.outerHTML=flightSug();if(dsWrap&&window.destSug)dsWrap.outerHTML=destSug();var nFl=document.getElementById("flightSugWrap");if(nFl&&nFl.scrollIntoView)nFl.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===3){var trInp=document.getElementById("trDest");var trDates=card?card.querySelectorAll('input[type="date"]'):[];var trNum=card?card.querySelector('input[type="number"]'):null;S.tripSearch={q:trInp?trInp.value.trim():"",start:trDates[0]?trDates[0].value:"",end:trDates[1]?trDates[1].value:"",travelers:trNum&&trNum.value?trNum.value:"1"};if(window.refreshTripCards)refreshTripCards();var tw=document.getElementById("tripSugWrap");if(tw&&tw.scrollIntoView)tw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===5){var inputs=card?card.querySelectorAll('input'):[];S.resSearch=S.resSearch||{q:"",location:"",date:"",time:"7:00 PM",guests:"2"};if(inputs[0])S.resSearch.q=inputs[0].value.trim();if(inputs[1])S.resSearch.location=inputs[1].value.trim();if(inputs[2])S.resSearch.date=inputs[2].value;if(inputs[3])S.resSearch.time=inputs[3].value.trim();if(inputs[4])S.resSearch.guests=inputs[4].value;refreshRestaurantCards();var rw=document.getElementById("restCardsWrap");if(rw&&rw.scrollIntoView)rw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i!==1&&i!==2){toast("Searching "+T[i]);return}if(!card){toast("Searching "+T[i]);return}if(i===2){var rv=card.querySelector(".rV");if(rv&&!rv.hidden){var vqEl=card.querySelector('input[type="text"]');var vDates=rv.querySelectorAll('input[type="date"]');var vtEl=rv.querySelector('input[type="text"]');S.vehSearch={q:vqEl?vqEl.value.trim():"",pickup:vDates[0]?vDates[0].value:"",ret:vDates[1]?vDates[1].value:"",vtype:vtEl?vtEl.value.trim():""};if(window.refreshVehCards)refreshVehCards();var vw=document.getElementById("vehCardsWrap");if(vw&&vw.scrollIntoView)vw.scrollIntoView({behavior:"smooth",block:"start"});return}}var qEl=card.querySelector('input[type="text"]');var scope=i===2?(card.querySelector(".rA")||card):card;var dates=scope.querySelectorAll('input[type="date"]');var num=scope.querySelector('input[type="number"]');S.staySearch=S.staySearch||{q:"",checkin:"",checkout:"",guests:"2"};if(qEl)S.staySearch.q=qEl.value.trim();if(dates[0])S.staySearch.checkin=dates[0].value;if(dates[1])S.staySearch.checkout=dates[1].value;if(num&&num.value)S.staySearch.guests=num.value;refreshStayCards(i===2?"rentals":"hotels");var wrap=document.getElementById("stayCardsWrap");if(wrap&&wrap.scrollIntoView)wrap.scrollIntoView({behavior:"smooth",block:"start"})};
-function bkForm(i){if(i===undefined||i<0||i>5)return '';var f=function(l,t,ph,val,id,extra){return '<div style="margin-bottom:10px;position:relative">'+(l?'<div class="mu" style="margin-bottom:4px">'+l+'</div>':'')+'<input'+(id?' id="'+id+'"':'')+' type="'+(t||'text')+'" placeholder="'+(ph||'')+'"'+(val!==undefined?' value="'+esc(String(val))+'"':'')+(extra?' '+extra:'')+'>'+(t==="date"?'<svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>':'')+'</div>'},two=function(a,b){return '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">'+a+b+'</div>'};var ss=S.staySearch||{};var vs=S.vehSearch||{};var fs=S.flightSearch||{};var ts=S.tripSearch||{};var rs=S.resSearch||{};var hub=window.detectFlightOrigin?detectFlightOrigin():{code:"EBB",city:"Entebbe"};var fromVal=fs.from!==undefined&&fs.from!==""?fs.from:(hub.city+" ("+hub.code+")");var isV=S.rentalTab==="V";var fromField='<div style="margin-bottom:10px;position:relative"><input id="flFrom" type="text" placeholder="City or airport" value="'+esc(fromVal)+'" style="padding-right:42px"><button type="button" onclick="ensureFlightLocation(true)" aria-label="Use current location" title="Use current location" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;border-radius:50%;background:none;color:'+(S._userCoords?'var(--ac)':'var(--mu)')+';display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button></div>';var T=["flights","hotels","rentals","trips","services","restaurants"],F=[fromField+f("To","text","City or airport",fs.to||"","flTo")+'<div style="display:flex;gap:8px;margin:15px 0 14px">'+["Round Trip","Multi City","One way"].map(function(b,n){var on=(S.ft||0)===n;return '<button class="chip'+(on?' on':'')+'" style="flex:1;padding:3px 4px;font-size:13px" onclick="S.ft='+n+';render()">'+b+'</button>'}).join("")+'</div>'+((S.ft||0)===2?f("Depart","date","",fs.depart||""):two(f("Depart","date","",fs.depart||""),f("Return","date","",fs.ret||"")))+two(f("Travelers","number","1"),'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Class</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px"><option>Economy</option><option>Premium</option><option>Business</option><option>First class</option></select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>'),f("","text","City or hotel name",ss.q||"")+two(f("Check-in","date","",ss.checkin||""),f("Check-out","date","",ss.checkout||""))+f("Guests","number","2",ss.guests||"2"),f("","text","City or area",(isV?(vs.q||""):(ss.q||"")))+'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px"><button type="button" class="chip'+(isV?'':' on')+'" onclick="toggleRentalTab(\'A\',this)">Accommodation</button><button type="button" class="chip'+(isV?' on':'')+'" onclick="toggleRentalTab(\'V\',this)">Vehicles</button></div><div class="rA"'+(isV?' hidden':'')+'>'+two(f("Check-in","date","",ss.checkin||""),f("Check-out","date","",ss.checkout||""))+two(f("Guests","number","2",ss.guests||"2"),f("Bedrooms","number","1"))+'</div><div class="rV"'+(isV?'':' hidden')+'>'+two(f("Pick-up","date","",vs.pickup||"","","onchange=\"syncVehPeriod(this)\""),f("Return","date","",vs.ret||"","","onchange=\"syncVehPeriod(this)\""))+f("Vehicle type","text","SUV, Prado, van, bus",vs.vtype||"","","oninput=\"syncVehPeriod(this)\"")+'</div>',f("","text","Where to?",ts.q||"","trDest","oninput=\"S.tripSearch=S.tripSearch||{};S.tripSearch.q=this.value.trim();if(window.refreshTripCards)refreshTripCards()\"")+two(f("Start","date","",ts.start||""),f("End","date","",ts.end||""))+f("Travelers","number","1",ts.travelers||"1"),f("","text","What do you need?")+f("Location","text","City or area")+'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Rating</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px"><option>Any rating</option><option>4 ★ minimum</option><option>4.5 ★ minimum</option><option>5 ★ only</option></select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>',f("","text","Restaurant or cuisine",rs.q||"")+f("Location","text","City or area",rs.location||"")+two(f("Date","date","",rs.date||""),f("Time","text","7:00 PM",rs.time||"7:00 PM"))+f("Guests","number","2",rs.guests||"2")];return '<div class="card pad" style="margin-top:8px"><div class="row" style="margin-bottom:10px"><span class="mu">'+["From","Destination","Location","Destination","Service","Restaurant"][i]+'</span><span class="name" style="margin-right:4px">Search '+T[i]+'</span></div>'+F[i]+'<button class="pri" style="width:100%" onclick="handleBkSearch(this,'+i+')">Search</button></div>'+(i===3&&window.tripMapHTML?window.tripMapHTML():'')}
+window.handleBkSearch=function(btn,i){var T=["flights","hotels","rentals","trips","services","restaurants"];var card=btn&&btn.closest&&btn.closest(".card");if(i===0){var fr=document.getElementById("flFrom"),to=document.getElementById("flTo");S.flightSearch=S.flightSearch||{};var fv=fr?fr.value.trim():"",tv=to?to.value.trim():"";var mh=window.matchFlightHub?matchFlightHub(fv):null;S.flightSearch.from=fv;S.flightSearch.to=tv;S.flightSearch.fromHub=mh?mh.code:(fv?"":S.flightSearch.fromHub);S.flightSearch.searched=true;var dates=card?card.querySelectorAll('input[type="date"]'):[];S.flightSearch.depart=dates[0]?dates[0].value:"";S.flightSearch.ret=dates[1]?dates[1].value:"";var flWrap=document.getElementById("flightSugWrap"),dsWrap=document.getElementById("destSugWrap");if(flWrap&&window.flightSug)flWrap.outerHTML=flightSug();if(dsWrap&&window.destSug)dsWrap.outerHTML=destSug();var nFl=document.getElementById("flightSugWrap");if(nFl&&nFl.scrollIntoView)nFl.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===3){var trInp=document.getElementById("trDest");var trDates=card?card.querySelectorAll('input[type="date"]'):[];var trNum=card?card.querySelector('input[type="number"]'):null;S.tripSearch={q:trInp?trInp.value.trim():"",start:trDates[0]?trDates[0].value:"",end:trDates[1]?trDates[1].value:"",travelers:trNum&&trNum.value?trNum.value:"1"};if(window.refreshTripCards)refreshTripCards();var tw=document.getElementById("tripSugWrap");if(tw&&tw.scrollIntoView)tw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===4){var sInputs=card?card.querySelectorAll('input'):[];var sSel=card?card.querySelector('select'):null;S.srvSearch=S.srvSearch||{q:"",location:"",minRating:"Any rating",cat:"All"};if(sInputs[0])S.srvSearch.q=sInputs[0].value.trim();if(sInputs[1])S.srvSearch.location=sInputs[1].value.trim();if(sSel)S.srvSearch.minRating=sSel.value;if(window.refreshServiceCards)refreshServiceCards();var sw=document.getElementById("srvCardsWrap");if(sw&&sw.scrollIntoView)sw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===5){var inputs=card?card.querySelectorAll('input'):[];S.resSearch=S.resSearch||{q:"",location:"",date:"",time:"7:00 PM",guests:"2"};if(inputs[0])S.resSearch.q=inputs[0].value.trim();if(inputs[1])S.resSearch.location=inputs[1].value.trim();if(inputs[2])S.resSearch.date=inputs[2].value;if(inputs[3])S.resSearch.time=inputs[3].value.trim();if(inputs[4])S.resSearch.guests=inputs[4].value;refreshRestaurantCards();var rw=document.getElementById("restCardsWrap");if(rw&&rw.scrollIntoView)rw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i!==1&&i!==2){toast("Searching "+T[i]);return}if(!card){toast("Searching "+T[i]);return}if(i===2){var rv=card.querySelector(".rV");if(rv&&!rv.hidden){var vqEl=card.querySelector('input[type="text"]');var vDates=rv.querySelectorAll('input[type="date"]');var vtEl=rv.querySelector('input[type="text"]');S.vehSearch={q:vqEl?vqEl.value.trim():"",pickup:vDates[0]?vDates[0].value:"",ret:vDates[1]?vDates[1].value:"",vtype:vtEl?vtEl.value.trim():""};if(window.refreshVehCards)refreshVehCards();var vw=document.getElementById("vehCardsWrap");if(vw&&vw.scrollIntoView)vw.scrollIntoView({behavior:"smooth",block:"start"});return}}var qEl=card.querySelector('input[type="text"]');var scope=i===2?(card.querySelector(".rA")||card):card;var dates=scope.querySelectorAll('input[type="date"]');var num=scope.querySelector('input[type="number"]');S.staySearch=S.staySearch||{q:"",checkin:"",checkout:"",guests:"2"};if(qEl)S.staySearch.q=qEl.value.trim();if(dates[0])S.staySearch.checkin=dates[0].value;if(dates[1])S.staySearch.checkout=dates[1].value;if(num&&num.value)S.staySearch.guests=num.value;refreshStayCards(i===2?"rentals":"hotels");var wrap=document.getElementById("stayCardsWrap");if(wrap&&wrap.scrollIntoView)wrap.scrollIntoView({behavior:"smooth",block:"start"})};
+function bkForm(i){if(i===undefined||i<0||i>5)return '';var f=function(l,t,ph,val,id,extra){return '<div style="margin-bottom:10px;position:relative">'+(l?'<div class="mu" style="margin-bottom:4px">'+l+'</div>':'')+'<input'+(id?' id="'+id+'"':'')+' type="'+(t||'text')+'" placeholder="'+(ph||'')+'"'+(val!==undefined?' value="'+esc(String(val))+'"':'')+(extra?' '+extra:'')+'>'+(t==="date"?'<svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>':'')+'</div>'},two=function(a,b){return '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">'+a+b+'</div>'};var ss=S.staySearch||{};var vs=S.vehSearch||{};var fs=S.flightSearch||{};var ts=S.tripSearch||{};var rs=S.resSearch||{};var srvs=S.srvSearch||{};var hub=window.detectFlightOrigin?detectFlightOrigin():{code:"EBB",city:"Entebbe"};var fromVal=fs.from!==undefined&&fs.from!==""?fs.from:(hub.city+" ("+hub.code+")");var isV=S.rentalTab==="V";var fromField='<div style="margin-bottom:10px;position:relative"><input id="flFrom" type="text" placeholder="City or airport" value="'+esc(fromVal)+'" style="padding-right:42px"><button type="button" onclick="ensureFlightLocation(true)" aria-label="Use current location" title="Use current location" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;border-radius:50%;background:none;color:'+(S._userCoords?'var(--ac)':'var(--mu)')+';display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button></div>';var T=["flights","hotels","rentals","trips","services","restaurants"],F=[fromField+f("To","text","City or airport",fs.to||"","flTo")+'<div style="display:flex;gap:8px;margin:15px 0 14px">'+["Round Trip","Multi City","One way"].map(function(b,n){var on=(S.ft||0)===n;return '<button class="chip'+(on?' on':'')+'" style="flex:1;padding:3px 4px;font-size:13px" onclick="S.ft='+n+';render()">'+b+'</button>'}).join("")+'</div>'+((S.ft||0)===2?f("Depart","date","",fs.depart||""):two(f("Depart","date","",fs.depart||""),f("Return","date","",fs.ret||"")))+two(f("Travelers","number","1"),'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Class</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px"><option>Economy</option><option>Premium</option><option>Business</option><option>First class</option></select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>'),f("","text","City or hotel name",ss.q||"")+two(f("Check-in","date","",ss.checkin||""),f("Check-out","date","",ss.checkout||""))+f("Guests","number","2",ss.guests||"2"),f("","text","City or area",(isV?(vs.q||""):(ss.q||"")))+'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px"><button type="button" class="chip'+(isV?'':' on')+'" onclick="toggleRentalTab(\'A\',this)">Accommodation</button><button type="button" class="chip'+(isV?' on':'')+'" onclick="toggleRentalTab(\'V\',this)">Vehicles</button></div><div class="rA"'+(isV?' hidden':'')+'>'+two(f("Check-in","date","",ss.checkin||""),f("Check-out","date","",ss.checkout||""))+two(f("Guests","number","2",ss.guests||"2"),f("Bedrooms","number","1"))+'</div><div class="rV"'+(isV?'':' hidden')+'>'+two(f("Pick-up","date","",vs.pickup||"","","onchange=\"syncVehPeriod(this)\""),f("Return","date","",vs.ret||"","","onchange=\"syncVehPeriod(this)\""))+f("Vehicle type","text","SUV, Prado, van, bus",vs.vtype||"","","oninput=\"syncVehPeriod(this)\"")+'</div>',f("","text","Where to?",ts.q||"","trDest","oninput=\"S.tripSearch=S.tripSearch||{};S.tripSearch.q=this.value.trim();if(window.refreshTripCards)refreshTripCards()\"")+two(f("Start","date","",ts.start||""),f("End","date","",ts.end||""))+f("Travelers","number","1",ts.travelers||"1"),f("","text","What do you need? (e.g. tattoo, rat exterminator, locksmith, plumber)",srvs.q||"")+f("Location","text","City or area",srvs.location||"")+'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Rating</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px">'+["Any rating","4 ★ minimum","4.5 ★ minimum","5 ★ only"].map(function(opt){return '<option'+((srvs.minRating||"Any rating")===opt?' selected':'')+'>'+opt+'</option>'}).join("")+'</select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>',f("","text","Restaurant or cuisine",rs.q||"")+f("Location","text","City or area",rs.location||"")+two(f("Date","date","",rs.date||""),f("Time","text","7:00 PM",rs.time||"7:00 PM"))+f("Guests","number","2",rs.guests||"2")];return '<div class="card pad" style="margin-top:8px"><div class="row" style="margin-bottom:10px"><span class="mu">'+["From","Destination","Location","Destination","Service","Restaurant"][i]+'</span><span class="name" style="margin-right:4px">Search '+T[i]+'</span></div>'+F[i]+'<button class="pri" style="width:100%" onclick="handleBkSearch(this,'+i+')">Search</button></div>'+(i===3&&window.tripMapHTML?window.tripMapHTML():'')}
 function flightSug(){
   if(window.ensureFlightLocation)ensureFlightLocation(false);
   var hub=window.detectFlightOrigin?detectFlightOrigin():window.FLIGHT_HUBS[0];
@@ -2957,7 +3761,10 @@ function bookingsView(){
   var tableB=(window.S&&Array.isArray(window.S.myTableBookings)?window.S.myTableBookings:[]).map(function(tb){
     return [tb.name, tb.subtitle, tb.timeText, tb.status, 0];
   });
-  var B=tableB.concat(defaultB);
+  var serviceB=(window.S&&Array.isArray(window.S.myServiceBookings)?window.S.myServiceBookings:[]).map(function(sb){
+    return [sb.name, sb.subtitle, sb.timeText, sb.status, 0];
+  });
+  var B=serviceB.concat(tableB).concat(defaultB);
   if(S.bkc===undefined)S.bkc=1;var p=S.bkp?1:0,o=S.bko?1:0;return (o?'':'<div class="chips bkrow" style="margin:-6px -14px 0;padding:0 0 4px 8px">'+[1,5,0,2,3,4].map(function(i){var c=["Flights","Hotels","Rentals","Trips","Services","Restaurants"][i];return '<button class="chip '+(S.bkc===i?'on':'')+'" style="padding:4px 12px;font-size:14px;min-width:76px;border-color:var(--ac)" onclick="bkClick('+i+',this)">'+c+'</button>'}).join("")+'</div>'+bkForm(S.bkc)+(S.bkc===0?flightSug()+destSug():"")+(S.bkc===1?hotSug():'')+(S.bkc===5?resSug():'')+(S.bkc===4?svcSug():'')+(S.bkc===2?accSug()+vehSug():'')+(S.bkc===3?(window.tripSug?tripSug():'')+(window.tripDestSug?tripDestSug():''):''))+(!o?'':'<div class="chips" style="padding:12px 0 4px"><button class="chip '+(p?'':'on')+'" onclick="S.bkp=0;render()">Upcoming</button><button class="chip '+(p?'on':'')+'" onclick="S.bkp=1;render()">Past</button></div><div style="display:grid;gap:12px;padding-top:8px">'+B.filter(function(b){return b[4]===p}).map(function(b){return '<div class="card pad"><div class="row"><div class="name">'+esc(b[0])+'</div><span class="tag">'+b[3]+'</span></div><div class="mu" style="margin-top:4px">'+esc(b[1])+'</div><div style="margin-top:6px;font-size:14px">'+b[2]+'</div></div>'}).join("")+'</div>')}
 function notifView(){var N=[["Jake Miller sent you a message","2m"],["Mama Rosa's Kitchen viewed your profile","1h"],["Your application for Line Cook was received","3h"],["Ryan Carter accepted your connection request","5h"],["New job near you: Apprentice Butcher","1d"]];return '<div style="padding-top:8px">'+N.map(function(n){return '<div style="display:flex;gap:12px;align-items:flex-start;padding:16px 2px;border-bottom:1px solid #2b2b2e"><div style="flex:1;font-size:16px">'+n[0]+'</div><div class="mu" style="font-size:13px">'+n[1]+'</div></div>'}).join("")+'</div>'}
 function curFilteredList(q){
