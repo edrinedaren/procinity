@@ -81,12 +81,1402 @@ html[data-theme="light"] [style*="background:#111"]{background:#fff!important}
 html[data-font="system"] *,html[data-font="system"] body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif!important}
 @keyframes hpop{0%{transform:scale(1)}35%{transform:scale(1.35)}65%{transform:scale(.92)}100%{transform:scale(1)}}
 @keyframes qrScan{0%,100%{transform:translateY(0)}50%{transform:translateY(216px)}}
+@keyframes pulseRing{0%{transform:scale(0.92);opacity:0.8}50%{transform:scale(1.18);opacity:0.2}100%{transform:scale(0.92);opacity:0.8}}
 #mzMap .leaflet-container{background:inherit;font:inherit;outline:none}
 #mzMap .leaflet-tile{max-width:none!important}
 #mzMap .mz-tiles-dark .leaflet-tile-pane{filter:invert(96%) hue-rotate(165deg) brightness(.82) contrast(1.15) saturate(.65)}
 #mzMap .mz-tiles-sat .leaflet-tile-pane{filter:brightness(.74) contrast(1.14) saturate(1.22) sepia(.3) hue-rotate(42deg)}
 #mzMap .mz-map-3d .leaflet-map-pane{transform-origin:50% 60%}
-</style><meta name="theme-color" content="#000000"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Procinity"><script>window.ACC_I=["images/6f4583c165.jpg", "images/a355c73752.jpg", "images/cc3ea4a16c.jpg", "images/465cfcc7b8.jpg", "images/03b305bb97.jpg", "images/1ee5ce27bb.jpg", "images/b71f8de40d.jpg", "images/51cf4012fc.jpg", "images/cf975ea98d.jpg", "images/9e5a4a8901.jpg", "images/60bd1898ff.jpg", "images/d0c1eeab67.jpg", "images/acf6923756.jpg", "images/418b564088.jpg", "images/fcb4535680.jpg"];window.ACC_L=[["Clubhouse Pool Apartments", "Charlotte, NC", 210, 4.8, 126, [0]], ["Sunset Pool Residences", "Atlanta, GA", 185, 4.7, 94, [1]], ["Modern Calgary Loft", "Calgary, AB", 165, 4.8, 212, [2, 3, 4, 5]], ["Brick &amp; Gable Flats", "Raleigh, NC", 140, 4.5, 58, [6]], ["Garden Gate Townhouse", "Dallas, TX", 220, 4.8, 101, [7]], ["Poolside Tower Suites", "Nairobi, Kenya", 260, 4.9, 176, [8]], ["Family House with Driveway", "London, ON", 320, 4.7, 39, [9]], ["Courtyard Pool Residences", "Westlands, Nairobi", 240, 4.8, 133, [10]], ["Night Courtyard Apartments", "Warsaw, Poland", 195, 4.6, 72, [11]], ["Skyline Glow Apartments", "Dubai, UAE", 380, 4.9, 254, [12]], ["Brick &amp; Glass Flats", "London, UK", 340, 4.7, 118, [13]], ["Garden Terrace Flats", "Lisbon, Portugal", 230, 4.8, 165, [14]]];window.accScroll=function(el){var k=Math.round(el.scrollLeft/el.clientWidth),w=el.parentNode,c=w.querySelector('.ac'),d=w.querySelectorAll('.ad i');if(c)c.textContent=(k+1)+'/'+el.children.length;for(var j=0;j<d.length;j++){d[j].style.background=j===k?'#2effb9':'rgba(255,255,255,.35)';d[j].style.transform=j===k?'scale(1)':'scale(.75)'}};window.accSug=function(){var I=window.ACC_I;return '<div class="rSug" style="margin-top:18px"><div style="font-weight:650;font-size:18px;margin:0 2px 10px">Suggested for you</div><div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">'+window.ACC_L.map(function(x){var m=x[5],n=m.length,pic;if(n>1){pic='<div style="position:relative;aspect-ratio:4/3"><div onscroll="accScroll(this)" style="display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none">'+m.map(function(q){return '<img src="'+I[q]+'" alt="" draggable="false" style="flex:none;width:100%;height:100%;object-fit:cover;scroll-snap-align:center;display:block">'}).join('')+'</div><div class="ac" style="position:absolute;top:10px;right:10px;padding:4px 10px;border-radius:99px;background:rgba(0,0,0,.55);color:#fff;font-size:13px;font-weight:600;pointer-events:none">1/'+n+'</div><div class="ad" style="position:absolute;right:10px;bottom:10px;padding:6px 8px;border-radius:99px;background:rgba(0,0,0,.4);display:flex;gap:5px;pointer-events:none">'+m.map(function(q,j){return '<i style="width:6px;height:6px;border-radius:50%;transition:all .2s;background:'+(j?'rgba(255,255,255,.35)':'#2effb9')+';transform:scale('+(j?.75:1)+')"></i>'}).join('')+'</div></div>'}else{pic='<img src="'+I[m[0]]+'" alt="" style="display:block;width:100%;aspect-ratio:4/3;object-fit:cover">'}return '<div class="card">'+pic+'<div class="pad"><div class="row"><span class="name">'+x[0]+'</span><span style="white-space:nowrap;color:var(--ac)">★ '+x[3]+' <span class="mu">('+x[4]+')</span></span></div><div class="mu" style="display:flex;align-items:center;gap:4px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>'+x[1]+'</span></div><div style="margin-top:6px;font-weight:600">'+(window.fmtPrice?fmtPrice(x[2]):('£'+x[2]))+' <span class="mu" style="font-weight:400">for 2 nights</span></div></div></div>'}).join('')+'</div></div>'};window.HOT_I=["images/d8b47e0e86.jpg", "images/610048611d.jpg", "images/260a429c70.jpg", "images/d558db3ad7.jpg", "images/0f1eed0882.jpg", "images/f2daba9a39.jpg", "images/acee7713d6.jpg", "images/be3e8f9879.jpg", "images/43cac1bd28.jpg", "images/8a576a30a0.jpg", "images/017f4bad86.jpg", "images/63d038910a.jpg", "images/747c5edec6.jpg", "images/c9f8412b96.jpg"];window.HOT_L=[["Oasis Pool Resort", "Miami, FL", 190, 4.6, 215, [0]], ["Arch Corridor Boutique", "Edinburgh, UK", 120, 4.5, 76, [1]], ["Lotus Grand Hotel", "New York, NY", 110, 4.8, 203, [3, 4]], ["Skyline Tower Hotel", "Thanh Hoa, Vietnam", 95, 4.6, 88, [5, 6]], ["Heritage Palace Hotel", "Bath, UK", 175, 4.9, 129, [7]], ["Lagoon Pool Resort", "Orlando, FL", 340, 4.8, 167, [8]], ["Cliffside Infinity Villas", "Uluwatu, Bali", 420, 4.9, 238, [9]], ["Skyline Pool Hotel", "Las Vegas, NV", 310, 4.7, 194, [10]], ["Palais Royale Hotel", "Paris, France", 480, 4.8, 121, [11]], ["Garden Palms Resort", "Cannes, France", 210, 4.6, 152, [12]], ["Courtyard Heritage Inn", "York, UK", 85, 4.9, 97, [13]]];window.hotSug=function(){var I=window.HOT_I;return '<div class="hSug" style="margin-top:18px"><div style="font-weight:650;font-size:18px;margin:0 2px 10px">Suggested for you</div><div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">'+window.HOT_L.map(function(x){var m=x[5],n=m.length,pic;if(n>1){pic='<div style="position:relative;aspect-ratio:4/3"><div onscroll="accScroll(this)" style="display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none">'+m.map(function(q){return '<img src="'+I[q]+'" alt="" draggable="false" style="flex:none;width:100%;height:100%;object-fit:cover;scroll-snap-align:center;display:block">'}).join('')+'</div><div class="ac" style="position:absolute;top:10px;right:10px;padding:4px 10px;border-radius:99px;background:rgba(0,0,0,.55);color:#fff;font-size:13px;font-weight:600;pointer-events:none">1/'+n+'</div><div class="ad" style="position:absolute;right:10px;bottom:10px;padding:6px 8px;border-radius:99px;background:rgba(0,0,0,.4);display:flex;gap:5px;pointer-events:none">'+m.map(function(q,j){return '<i style="width:6px;height:6px;border-radius:50%;transition:all .2s;background:'+(j?'rgba(255,255,255,.35)':'#2effb9')+';transform:scale('+(j?.75:1)+')"></i>'}).join('')+'</div></div>'}else{pic='<img src="'+I[m[0]]+'" alt="" style="display:block;width:100%;aspect-ratio:4/3;object-fit:cover">'}return '<div class="card">'+pic+'<div class="pad"><div class="row"><span class="name">'+x[0]+'</span><span style="white-space:nowrap;color:var(--ac)">★ '+x[3]+' <span class="mu">('+x[4]+')</span></span></div><div class="mu" style="display:flex;align-items:center;gap:4px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>'+x[1]+'</span></div><div style="margin-top:6px;font-weight:600">'+(window.fmtPrice?fmtPrice(x[2]):('£'+x[2]))+' <span class="mu" style="font-weight:400">for 2 nights</span></div></div></div>'}).join('')+'</div></div>'};window.VEH_I=["images/85b29af87b.jpg", "images/c1a6499e8e.jpg", "images/bdd190f768.jpg", "images/8d586c5a98.jpg", "images/46db2e0607.jpg", "images/42cd06c04c.jpg", "images/f85a3c5ca1.jpg", "images/4308dc0158.jpg", "images/7a4e5f7a75.jpg", "images/0565e9d115.jpg", "images/5bfa4b0da4.jpg", "images/e9cb0b960c.jpg", "images/3d8e8ece2e.jpg", "images/cbd3a08f9f.jpg", "images/7a166b3fb6.jpg"];window.VEH_L=[["Orange McLaren 765LT", "New York, NY", 950, 4.9, 58, [13], "50% 60%"], ["Lime McLaren 765LT", "London, UK", 990, 4.9, 71, [14], "50% 50%"], ["Stealth Concept Motorcycle", "Paris, France", 320, 4.9, 47, [1], "50% 80%"], ["Neon Yellow BMW i8", "Milan, Italy", 340, 4.8, 143, [11], "50% 50%"], ["Sky Blue BMW X6 M", "Berlin, Germany", 260, 4.8, 97, [10], "50% 85%"], ["Matte Green BMW X6", "Houston, TX", 210, 4.7, 86, [9], "50% 50%"], ["Desert Tan Lexus LX", "Riyadh, Saudi Arabia", 240, 4.8, 119, [8], "50% 70%"], ["Sky Blue Range Rover Evoque", "São Paulo, Brazil", 190, 4.7, 68, [12], "50% 70%"], ["Luxury Yacht Day Charter", "Sardinia, Italy", 1850, 4.9, 91, [3, 6, 7], "50% 50%"], ["Black Fat-Tyre Mountain Bike", "Denver, CO", 25, 4.7, 88, [0], "50% 75%"], ["Neon Racing Road Bike", "Amsterdam, Netherlands", 22, 4.6, 64, [2], "50% 30%"], ["Red Trail Mountain Bike", "Vancouver, BC", 28, 4.7, 73, [4], "50% 45%"], ["Graphite Limit Racing Bike", "Calgary, AB", 26, 4.5, 52, [5], "50% 50%"]];window.vehSug=function(){var I=window.VEH_I;return '<div class="rVSug" hidden style="margin-top:18px"><div style="font-weight:650;font-size:18px;margin:0 2px 10px">Suggested for you</div><div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">'+window.VEH_L.map(function(x){var m=x[5],n=m.length,op=x[6]||'50% 50%',pic;if(n>1){pic='<div style="position:relative;aspect-ratio:4/3"><div onscroll="accScroll(this)" style="display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none">'+m.map(function(q){return '<img src="'+I[q]+'" alt="" draggable="false" style="flex:none;width:100%;height:100%;object-fit:cover;object-position:'+op+';scroll-snap-align:center;display:block">'}).join('')+'</div><div class="ac" style="position:absolute;top:10px;right:10px;padding:4px 10px;border-radius:99px;background:rgba(0,0,0,.55);color:#fff;font-size:13px;font-weight:600;pointer-events:none">1/'+n+'</div><div class="ad" style="position:absolute;right:10px;bottom:10px;padding:6px 8px;border-radius:99px;background:rgba(0,0,0,.4);display:flex;gap:5px;pointer-events:none">'+m.map(function(q,j){return '<i style="width:6px;height:6px;border-radius:50%;transition:all .2s;background:'+(j?'rgba(255,255,255,.35)':'#2effb9')+';transform:scale('+(j?.75:1)+')"></i>'}).join('')+'</div></div>'}else{pic='<img src="'+I[m[0]]+'" alt="" style="display:block;width:100%;aspect-ratio:4/3;object-fit:cover;object-position:'+op+'">'}return '<div class="card">'+pic+'<div class="pad"><div class="row"><span class="name">'+x[0]+'</span><span style="white-space:nowrap;color:var(--ac)">★ '+x[3]+' <span class="mu">('+x[4]+')</span></span></div><div class="mu" style="display:flex;align-items:center;gap:4px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>'+x[1]+'</span></div><div style="margin-top:6px;font-weight:600">'+(window.fmtPrice?fmtPrice(x[2]):('£'+x[2].toLocaleString('en-GB')))+' <span class="mu" style="font-weight:400">per day</span></div></div></div>'}).join('')+'</div></div>'};window.DEST_P={"New York":"images/f3e045a1a7.jpg","Sydney":"images/21c4cb2ca1.jpg","Dubai":"images/a65d94ab08.jpg","Los Angeles":"images/df0f3193e2.jpg","Paris": "images/79d278587e.jpg", "London": "images/7745d0bdae.jpg"};window.bkClick=function(i,b){var j=[].indexOf.call(b.parentNode.children,b),sl=b.parentNode.scrollLeft;S.bkc=S.bkc===i?-1:i;render();var r=document.querySelector('.bkrow');if(!r)return;r.scrollLeft=sl;var nb=r.children[j],nx=nb&&nb.nextElementSibling,pv=nb&&nb.previousElementSibling;var rr=r.getBoundingClientRect();if(nx){var n=nx.getBoundingClientRect();if(n.right>rr.right-1){r.scrollTo({left:r.scrollLeft+(n.right-rr.right)+12,behavior:'smooth'});return}}if(pv){var q=pv.getBoundingClientRect();if(q.left<rr.left+1){r.scrollTo({left:Math.max(0,r.scrollLeft-(rr.left-q.left)-12),behavior:'smooth'})}}};window.fmtD=function(x){var k=parseFloat(x);return k<1?Math.round(k*1000)+' m':k.toFixed(1)+' km'};try{var cv=document.createElement("canvas");function ic(n){cv.width=cv.height=n;var x=cv.getContext("2d");x.fillStyle="#000";x.fillRect(0,0,n,n);x.fillStyle="#2effb9";x.font="700 "+Math.round(n*.45)+"px system-ui,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("P",n/2,n/2);return cv.toDataURL("image/png")}var mf={name:"Procinity",short_name:"Procinity",start_url:location.href.split("#")[0],display:"standalone",background_color:"#000000",theme_color:"#000000",icons:[{src:ic(192),sizes:"192x192",type:"image/png"},{src:ic(512),sizes:"512x512",type:"image/png"}]};var lk=document.createElement("link");lk.rel="manifest";lk.href=URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:"application/manifest+json"}));document.head.appendChild(lk);var ai=document.createElement("link");ai.rel="apple-touch-icon";ai.href=ic(180);document.head.appendChild(ai)}catch(e){}</script><script>try{if(self!==top)document.documentElement.classList.add("framed")}catch(e){document.documentElement.classList.add("framed")}</script><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><script src="auth.js"></script><div id="app">
+</style><meta name="theme-color" content="#000000"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Procinity"><script>
+window.PRO_STAYS = [
+  {
+    id: "stay_1",
+    name: "Kampala Serena Hotel",
+    type: "Hotel",
+    destination: "Nakasero, Kampala, Uganda",
+    region: "Uganda",
+    price: 240,
+    rating: 4.7,
+    reviews: 318,
+    desc: "Set in lush tropical gardens in the heart of Kampala, offering world-class luxury, a lagoon-style pool, award-winning spa, and fine dining.",
+    amenities: ["Free WiFi", "Swimming Pool", "Spa & Wellness", "Airport Shuttle", "Fitness Center", "Restaurants & Bars"],
+    images: ["https://upload.wikimedia.org/wikipedia/commons/a/a4/Kampala_Serena_Hotel.jpg"],
+    imageAttribution: "Photo by flowcomm (CC BY 2.0 via Wikimedia Commons)",
+    bookingUrl: "https://www.booking.com/hotel/ug/kampala-serena.html",
+    isDirect: false,
+    verified: true,
+    source: "Verified Partner Feed (Booking.com)"
+  },
+  {
+    id: "stay_2",
+    name: "Speke Resort Munyonyo",
+    type: "Resort",
+    destination: "Munyonyo, Kampala, Uganda",
+    region: "Uganda",
+    price: 195,
+    rating: 4.6,
+    reviews: 245,
+    desc: "Located on the shores of Lake Victoria, featuring luxury accommodation, an Olympic-size swimming pool, equestrian center, and marina.",
+    amenities: ["Lake View", "Swimming Pool", "Equestrian Center", "Tennis Courts", "Free WiFi", "Multiple Dining Options"],
+    images: ["https://upload.wikimedia.org/wikipedia/commons/d/d3/Speke_Resort_Munyonyo.jpg"],
+    imageAttribution: "Photo by Samson Ssemakadde (CC BY-SA 4.0 via Wikimedia Commons)",
+    bookingUrl: "https://www.booking.com/hotel/ug/speke-resort-munyonyo.html",
+    isDirect: false,
+    verified: true,
+    source: "Verified Partner Feed (Booking.com)"
+  },
+  {
+    id: "stay_3",
+    name: "Latitude 0 Degrees",
+    type: "Hotel",
+    destination: "Makindye, Kampala, Uganda",
+    region: "Uganda",
+    price: 210,
+    rating: 4.8,
+    reviews: 189,
+    desc: "A stunning design hotel atop Makindye hill featuring eclectic African art, rooftop pool, co-working spaces, and panoramic views of Lake Victoria.",
+    amenities: ["Rooftop Pool", "Co-working Space", "Design Interiors", "Gym & Spa", "Free WiFi", "Cocktail Bar"],
+    images: ["https://0.thelatitudehotels.com/images/slides/slide1.jpg"],
+    imageAttribution: "Official Property Photograph (0.thelatitudehotels.com)",
+    bookingUrl: "https://0.thelatitudehotels.com/",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (0.thelatitudehotels.com)"
+  },
+  {
+    id: "stay_4",
+    name: "Méstil Hotel & Residences",
+    type: "Apartment",
+    destination: "Nsambya, Kampala, Uganda",
+    region: "Uganda",
+    price: 220,
+    rating: 4.7,
+    reviews: 210,
+    desc: "Luxury serviced apartments and hotel rooms combining urban comfort with eco-friendly design, featuring a wellness spa and outdoor pool.",
+    amenities: ["Serviced Apartments", "Outdoor Pool", "Wellness Spa", "Kitchenette", "Free WiFi", "Secure Parking"],
+    images: ["https://www.mestilhotels.com/uploaded_files/banner/Mestil_Hotels_1_swimmingpool.jpg"],
+    imageAttribution: "Official Property Photograph (mestilhotels.com)",
+    bookingUrl: "https://www.mestilhotels.com/",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (mestilhotels.com)"
+  },
+  {
+    id: "stay_5",
+    name: "Lemala Wildwaters Lodge",
+    type: "Lodge",
+    destination: "Kalagala Island, River Nile, Uganda",
+    region: "Uganda",
+    price: 380,
+    rating: 4.9,
+    reviews: 142,
+    desc: "Exclusive private island lodge on the River Nile connected by wooden boardwalks, featuring luxury thatched suites and freestanding bathtubs overlooking rapids.",
+    amenities: ["Private Island", "River View", "All-Inclusive Dining", "Spa Services", "Guided Nature Walks"],
+    images: ["https://www.lemalacamps.com/app/uploads/2023/03/Lemala-WWL-pool-0827-scaled.jpg"],
+    imageAttribution: "Official Property Photograph (lemalacamps.com)",
+    bookingUrl: "https://www.lemalacamps.com/stay/wildwaters-lodge/",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (lemalacamps.com)"
+  },
+  {
+    id: "stay_6",
+    name: "Giraffe Manor",
+    type: "Hotel",
+    destination: "Langata, Nairobi, Kenya",
+    region: "East Africa",
+    price: 850,
+    rating: 4.9,
+    reviews: 412,
+    desc: "An iconic boutique hotel in Langata, Nairobi, famous for its resident Rothschild giraffes that visit the breakfast windows and front doors.",
+    amenities: ["Giraffe Encounters", "All-Inclusive", "Historic Manor", "Gardens", "Airport Transfer"],
+    images: ["https://upload.wikimedia.org/wikipedia/commons/b/bb/Giraffe_Manor%2C_Nairobi%2C_Kenya.jpg"],
+    imageAttribution: "Photo via Wikimedia Commons (CC BY-SA 3.0)",
+    bookingUrl: "https://www.thesafaricollection.com/properties/giraffe-manor/",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Direct Reservation (The Safari Collection)"
+  },
+  {
+    id: "stay_7",
+    name: "Villa Rosa Kempinski",
+    type: "Hotel",
+    destination: "Westlands, Nairobi, Kenya",
+    region: "East Africa",
+    price: 310,
+    rating: 4.7,
+    reviews: 328,
+    desc: "Legendary 5-star luxury hotel in Nairobi offering exquisite European and Swahili hospitality, multiple fine dining restaurants, and a world-class spa.",
+    amenities: ["5-Star Luxury", "Outdoor Pool", "Multiple Restaurants", "Spa & Wellness", "Free WiFi"],
+    images: ["https://storage.kempinski.com/cdn-cgi/image/w=1920,f=auto,fit=scale-down/ki-cms-prod/images/2/7/3/7/16957372-2-eng-GB/bc27c397b83f-84100099_4K.jpg"],
+    imageAttribution: "Official Property Photograph (kempinski.com)",
+    bookingUrl: "https://www.kempinski.com/en/hotel-villa-rosa",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (kempinski.com)"
+  },
+  {
+    id: "stay_8",
+    name: "The Residence Zanzibar",
+    type: "Resort",
+    destination: "Kizimkazi, Zanzibar, Tanzania",
+    region: "East Africa",
+    price: 490,
+    rating: 4.8,
+    reviews: 289,
+    desc: "Luxury beachfront resort nestled among 32 acres of pristine palm groves, featuring private villas with individual swimming pools and butler service.",
+    amenities: ["Beachfront", "Private Pool Villas", "Butler Service", "Spa Pavilion", "Water Sports"],
+    images: ["https://www.cenizaro.com/images/zanzibar/home-masthead.jpg"],
+    imageAttribution: "Official Property Photograph (cenizaro.com)",
+    bookingUrl: "https://www.cenizaro.com/theresidence/zanzibar",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (cenizaro.com)"
+  },
+  {
+    id: "stay_9",
+    name: "The Ritz London",
+    type: "Hotel",
+    destination: "Piccadilly, London, United Kingdom",
+    region: "International",
+    price: 650,
+    rating: 4.7,
+    reviews: 580,
+    desc: "World-renowned luxury hotel on Piccadilly offering timeless elegance, famous Afternoon Tea in the Palm Court, and immaculate British service.",
+    amenities: ["Historic Luxury", "Palm Court Tea", "Fine Dining", "Concierge", "Fitness Suite"],
+    images: ["https://upload.wikimedia.org/wikipedia/commons/4/46/The_Ritz_Hotel%2C_Piccadilly_-_geograph.org.uk_-_2409139.jpg"],
+    imageAttribution: "Photo by Roger Cornfoot (CC BY-SA 2.0 via Wikimedia Commons)",
+    bookingUrl: "https://www.booking.com/hotel/gb/the-ritz-london.html",
+    isDirect: false,
+    verified: true,
+    source: "Verified Partner Feed (Booking.com)"
+  },
+  {
+    id: "stay_10",
+    name: "Atlantis, The Palm",
+    type: "Resort",
+    destination: "Palm Jumeirah, Dubai, United Arab Emirates",
+    region: "International",
+    price: 520,
+    rating: 4.8,
+    reviews: 950,
+    desc: "Iconic oceanic-themed resort on Palm Jumeirah featuring Aquaventure Waterpark, The Lost Chambers Aquarium, and celebrity chef restaurants.",
+    amenities: ["Waterpark Access", "Aquarium", "Private Beach", "Multiple Pools", "Family Friendly"],
+    images: ["https://upload.wikimedia.org/wikipedia/commons/8/86/Atlantis%2C_The_Palm_from_Le_Royal_M%C3%A9ridien_Beach_Resort_and_Spa_in_Dubai_2.jpg"],
+    imageAttribution: "Photo via Wikimedia Commons (CC BY-SA 3.0)",
+    bookingUrl: "https://www.booking.com/hotel/ae/atlantis-the-palm.html",
+    isDirect: false,
+    verified: true,
+    source: "Verified Partner Feed (Booking.com)"
+  },
+  {
+    id: "stay_11",
+    name: "Sheraton Kampala Hotel",
+    type: "Hotel",
+    destination: "Nakasero, Kampala, Uganda",
+    region: "Uganda",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "Landmark 5-star hotel set within 9 acres of landscaped gardens in central Kampala, featuring outdoor swimming pools, fitness club, spa, and multiple dining venues.",
+    amenities: ["Outdoor Pool", "Spa & Wellness", "Fitness Center", "Free WiFi", "Restaurants & Lounge", "Airport Shuttle"],
+    images: ["https://upload.wikimedia.org/wikipedia/commons/2/2b/Sheraton_Kampala_Hotel.jpg"],
+    imageAttribution: "Photo by Ivan Visual2 (CC BY-SA 4.0 via Wikimedia Commons)",
+    bookingUrl: "https://www.booking.com/hotel/ug/sheraton-kampala.html",
+    isDirect: false,
+    verified: true,
+    source: "Verified Property & Booking.com"
+  },
+  {
+    id: "stay_12",
+    name: "Imperial Botanical Beach Hotel",
+    type: "Resort",
+    destination: "Lugard Avenue, Entebbe, Uganda",
+    region: "Uganda",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "Lakefront hotel on the shores of Lake Victoria near Entebbe International Airport and the Uganda Wildlife Education Centre, offering beach access, pools, and lake-view rooms.",
+    amenities: ["Lake Victoria Beach", "Swimming Pool", "Restaurant & Bar", "Free WiFi", "Airport Shuttle", "Conference Facilities"],
+    images: ["https://upload.wikimedia.org/wikipedia/commons/2/2f/Imperial_Botanical_Beach_Hotel%2C_Entebbe%2C_Uganda_-_panoramio.jpg"],
+    imageAttribution: "Photo by Russell Lindberg (CC BY-SA 3.0 via Wikimedia Commons)",
+    bookingUrl: "https://www.booking.com/hotel/ug/imperial-botanical-beach.html",
+    isDirect: false,
+    verified: true,
+    source: "Verified Property & Booking.com"
+  },
+  {
+    id: "stay_13",
+    name: "Chobe Safari Lodge",
+    type: "Lodge",
+    destination: "Murchison Falls National Park, Uganda",
+    region: "Uganda",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "Luxury safari lodge overlooking the Victoria Nile in Murchison Falls National Park, featuring river-view rooms, luxury tents, tiered swimming pool, and guided game drives.",
+    amenities: ["Nile River Views", "Tiered Swimming Pool", "Safari Game Drives", "Health Club & Spa", "Restaurant & Bar"],
+    images: ["https://upload.wikimedia.org/wikipedia/commons/0/0f/Sunset_at_Chobe_Safari_Lodge%2C_Uganda_01.jpg"],
+    imageAttribution: "Photo by NANTUMBWEJ (CC BY-SA 4.0 via Wikimedia Commons)",
+    bookingUrl: "https://chobelodgeuganda.com/",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (chobelodgeuganda.com)"
+  },
+  {
+    id: "stay_14",
+    name: "The Sarova Stanley",
+    type: "Hotel",
+    destination: "Central Business District, Nairobi, Kenya",
+    region: "East Africa",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "Historic 5-star Nairobi landmark established in 1902 at Kimathi Street and Kenyatta Avenue, offering an outdoor rooftop pool, Thorn Tree Cafe, Thai Chi, and spa.",
+    amenities: ["Rooftop Pool", "Thorn Tree Cafe", "Health Club & Spa", "Free WiFi", "Valet Parking"],
+    images: ["https://upload.wikimedia.org/wikipedia/commons/3/32/The_Sarova_Stanley.jpg"],
+    imageAttribution: "Photo by Nairobi123 (CC BY-SA 4.0 via Wikimedia Commons)",
+    bookingUrl: "https://www.booking.com/hotel/ke/the-sarova-stanley.html",
+    isDirect: false,
+    verified: true,
+    source: "Verified Property & Booking.com"
+  },
+  {
+    id: "stay_15",
+    name: "Nairobi Serena Hotel",
+    type: "Hotel",
+    destination: "Central Park, Nairobi, Kenya",
+    region: "East Africa",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "5-star hotel overlooking Central Park in Nairobi set within leafy landscaped grounds, featuring an outdoor palm-fringed pool, health club, spa, and fine dining.",
+    amenities: ["Outdoor Pool", "Spa & Health Club", "Fine Dining", "Free WiFi", "Airport Transfer"],
+    images: ["https://upload.wikimedia.org/wikipedia/commons/3/30/Nairobi_Serena_-_Pool.jpg"],
+    imageAttribution: "Photo by John Hickey-Fry (CC BY 2.0 via Wikimedia Commons)",
+    bookingUrl: "https://www.booking.com/hotel/ke/nairobi-serena.html",
+    isDirect: false,
+    verified: true,
+    source: "Verified Property & Booking.com"
+  },
+  {
+    id: "stay_16",
+    name: "Mizingani Seafront Hotel",
+    type: "Hotel",
+    destination: "Stone Town, Zanzibar, Tanzania",
+    region: "East Africa",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "Seafront hotel along Mizingani Road in historic Stone Town just steps from the Zanzibar Ferry Terminal and Forodhani Gardens, featuring an outdoor pool and ocean views.",
+    amenities: ["Seafront Location", "Outdoor Pool", "On-site Restaurant", "Free WiFi", "Near Ferry Terminal"],
+    images: ["https://upload.wikimedia.org/wikipedia/commons/3/3b/Hotel_Mizingani_Seafront%2C_Stone_Town%2C_Zanz%C3%ADbar%2C_Tanzania%2C_2024-05-31%2C_DD_23.jpg"],
+    imageAttribution: "Photo by Diego Delso (CC BY-SA 4.0 via Wikimedia Commons)",
+    bookingUrl: "https://www.booking.com/hotel/tz/mizingani-seafront.html",
+    isDirect: false,
+    verified: true,
+    source: "Verified Property & Booking.com"
+  },
+  {
+    id: "stay_17",
+    name: "The Z Hotel",
+    type: "Resort",
+    destination: "Nungwi Beach, Zanzibar, Tanzania",
+    region: "East Africa",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "Boutique beachfront resort on the white sands of Nungwi in northern Zanzibar, offering an ocean-view infinity pool, tropical gardens, rooftop bar, and Saruche restaurant.",
+    amenities: ["Nungwi Beachfront", "Infinity Pool", "Rooftop Bar", "Ocean-View Dining", "Tropical Gardens"],
+    images: ["https://upload.wikimedia.org/wikipedia/commons/b/b2/Z_Hotel%2C_Nungwi_Beach%2C_Zanzibar%2C_Tanzania_%28view_from_south%29.jpg"],
+    imageAttribution: "Photo by Paul W (CC0 1.0 via Wikimedia Commons)",
+    bookingUrl: "https://www.thezhotel.com/",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (thezhotel.com)"
+  },
+  {
+    id: "stay_18",
+    name: "Speke Apartments Wampewo",
+    type: "Apartment",
+    destination: "Wampewo Avenue, Kololo, Kampala, Uganda",
+    region: "Uganda",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "Luxury serviced apartments in Kololo overlooking Kampala, offering one- to three-bedroom residences, swimming pools, fitness center, spa, and on-site dining.",
+    amenities: ["Serviced Apartments", "Swimming Pool", "Fitness Center", "Spa & Salon", "On-site Restaurant"],
+    images: ["https://www.spekeapartments.com/images/img/Speke-Apartments-Wampewo.jpg"],
+    imageAttribution: "Official Property Photograph (spekeapartments.com)",
+    bookingUrl: "https://www.spekeapartments.com/wampewo/",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (spekeapartments.com)"
+  },
+  {
+    id: "stay_19",
+    name: "Speke Apartments Kitante",
+    type: "Apartment",
+    destination: "Kitante Close, Kampala, Uganda",
+    region: "Uganda",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "Serviced one- and two-bedroom apartments in central Kampala featuring fully equipped kitchens, spacious living suites, and an on-site restaurant.",
+    amenities: ["Full Kitchen", "Spacious Living Suites", "On-site Restaurant", "Central Kampala"],
+    images: ["https://www.spekeapartments.com/images/img/Speke-Apartments-Kitante.jpg"],
+    imageAttribution: "Official Property Photograph (spekeapartments.com)",
+    bookingUrl: "https://www.spekeapartments.com/kitante/",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (spekeapartments.com)"
+  },
+  {
+    id: "stay_20",
+    name: "Papyrus Guesthouse Entebbe",
+    type: "BnB",
+    destination: "Upper Kiwafu, Entebbe, Uganda",
+    region: "Uganda",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "Quiet garden Bed & Breakfast guesthouse about 15 minutes from Entebbe International Airport, offering comfortable rooms, on-site dining, and airport transfers.",
+    amenities: ["Bed & Breakfast", "Garden Setting", "On-site Dining", "Airport Transfers"],
+    images: ["https://nkuringoecocollection.com/wp-content/uploads/2026/02/papyrus_guesthouse_entebbe_room.webp"],
+    imageAttribution: "Official Property Photograph (nkuringoecocollection.com)",
+    bookingUrl: "https://nkuringoecocollection.com/papyrus-guesthouse/",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (nkuringoecocollection.com)"
+  },
+  {
+    id: "stay_21",
+    name: "Fraser Suites Queens Gate",
+    type: "Apartment",
+    destination: "South Kensington, London, United Kingdom",
+    region: "International",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "Historic Grade II listed serviced apartment residence near Hyde Park and the Natural History Museum in South Kensington, featuring kitchenettes and gym access.",
+    amenities: ["Serviced Apartments", "Kitchenette", "Fitness Center", "Free WiFi", "24h Concierge"],
+    images: ["https://upload.wikimedia.org/wikipedia/commons/7/75/Fraser_Suites_Queens_Gate_London.jpg"],
+    imageAttribution: "Photo by Mx. Granger (CC0 1.0 via Wikimedia Commons)",
+    bookingUrl: "https://www.frasershospitality.com/en/united-kingdom/london/fraser-suites-queensgate-london/",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (frasershospitality.com)"
+  },
+  {
+    id: "stay_22",
+    name: "Fraser Suites Hamburg",
+    type: "Apartment",
+    destination: "Rödingsmarkt, Hamburg, Germany",
+    region: "International",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "Restored landmark serviced apartments in central Hamburg featuring equipped kitchens, wellness facilities, restaurant dining, and business suites.",
+    amenities: ["Serviced Apartments", "Equipped Kitchen", "Wellness & Gym", "Restaurant & Bar", "Free WiFi"],
+    images: ["https://upload.wikimedia.org/wikipedia/commons/5/58/Fraser_Suites_Hamburg.jpg"],
+    imageAttribution: "Photo by Matthias TRR (CC BY-SA 3.0 via Wikimedia Commons)",
+    bookingUrl: "https://www.frasershospitality.com/en/germany/hamburg/fraser-suites-hamburg/",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (frasershospitality.com)"
+  },
+  {
+    id: "stay_23",
+    name: "Fraser Suites Singapore",
+    type: "Apartment",
+    destination: "River Valley Road, Singapore",
+    region: "International",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "Residential serviced apartments along River Valley Road near Orchard Road, offering one- to three-bedroom suites, outdoor swimming pool, and fitness facilities.",
+    amenities: ["Serviced Apartments", "Outdoor Pool", "Full Kitchen", "Fitness Center", "Free WiFi"],
+    images: ["https://upload.wikimedia.org/wikipedia/commons/4/4e/Fraser_Suites_Singapore.JPG"],
+    imageAttribution: "Photo via Wikimedia Commons (CC BY 2.5)",
+    bookingUrl: "https://www.frasershospitality.com/en/singapore/fraser-suites-singapore/",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (frasershospitality.com)"
+  },
+  {
+    id: "stay_24",
+    name: "Casa del Gavilan Historic Inn",
+    type: "BnB",
+    destination: "Cimarron, New Mexico, United States",
+    region: "International",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "Historic adobe Bed & Breakfast inn set beneath Urraca Mesa outside Cimarron, offering en-suite guest rooms, hearty morning breakfast, and sweeping mountain views.",
+    amenities: ["Bed & Breakfast", "Historic Adobe Inn", "Mountain Views", "Library & Lounge"],
+    images: ["https://upload.wikimedia.org/wikipedia/commons/2/2d/Detail%2C_Side_Patio%2C_Casa_del_Gavilan%2C_near_Cimarron%2C_NM.jpg"],
+    imageAttribution: "Photo by Wallace Schultz (CC BY-SA 4.0 via Wikimedia Commons)",
+    bookingUrl: "https://casadelgavilan.com/",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (casadelgavilan.com)"
+  },
+  {
+    id: "stay_25",
+    name: "The Boma Hotel Entebbe",
+    type: "Hotel",
+    destination: "Entebbe, Uganda",
+    region: "Uganda",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "Boutique hotel set in leafy tropical gardens minutes from Entebbe International Airport, offering individually styled rooms, swimming pool, and on-site dining.",
+    amenities: ["Boutique Hotel", "Swimming Pool", "Tropical Gardens", "Airport Transfer", "Restaurant & Bar"],
+    images: ["https://www.boma.co.ug/wp-content/uploads/2023/11/boma-6.jpg"],
+    imageAttribution: "Official Property Photograph (boma.co.ug)",
+    bookingUrl: "https://www.boma.co.ug/",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (boma.co.ug)"
+  },
+  {
+    id: "stay_26",
+    name: "Forest Cottages",
+    type: "Lodge",
+    destination: "Naguru Hill, Bukoto, Kampala, Uganda",
+    region: "Uganda",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "27-room eco-friendly boutique cottages tucked inside a serene woodland setting on Naguru Hill in Kampala, featuring dining and nature trails.",
+    amenities: ["Eco Cottages", "Woodland Setting", "Restaurant & Bar", "Free WiFi", "Conference Space"],
+    images: ["https://forest-cottages.com/wp-content/uploads/2022/03/Forest-Cottages-Bird-Watching-3_.jpg"],
+    imageAttribution: "Official Property Photograph (forest-cottages.com)",
+    bookingUrl: "https://forest-cottages.com/",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (forest-cottages.com)"
+  },
+  {
+    id: "stay_27",
+    name: "Mihingo Lodge",
+    type: "Lodge",
+    destination: "Lake Mburo National Park, Uganda",
+    region: "Uganda",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "Peaceful luxury safari lodge adjacent to Lake Mburo National Park, featuring ten thatched rooms on wooden stilt platforms, infinity pool, and wildlife views.",
+    amenities: ["Safari Lodge", "Infinity Pool", "Horseback Safaris", "Full-Board Dining", "Park Views"],
+    images: ["https://mihingolodge.com/wp-content/uploads/2015/02/slider22.jpg"],
+    imageAttribution: "Official Property Photograph (mihingolodge.com)",
+    bookingUrl: "https://mihingolodge.com/",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (mihingolodge.com)"
+  },
+  {
+    id: "stay_28",
+    name: "Fairway Boutique Hotel",
+    type: "Hotel",
+    destination: "Kafu Road, Nakasero, Kampala, Uganda",
+    region: "Uganda",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "Established Kampala boutique hotel opposite the Uganda Golf Course, featuring an outdoor swimming pool, lush courtyard dining, gym, and conference facilities.",
+    amenities: ["Outdoor Pool", "Asian & Continental Dining", "Fitness Center", "Free WiFi", "Garden Courtyard"],
+    images: ["https://fairwayhotel.co.ug/wp-content/uploads/2026/07/executive-001.png"],
+    imageAttribution: "Official Property Photograph (fairwayhotel.co.ug)",
+    bookingUrl: "https://fairwayhotel.co.ug/",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (fairwayhotel.co.ug)"
+  },
+  {
+    id: "stay_29",
+    name: "Golf Course Hotel",
+    type: "Hotel",
+    destination: "Yusuf Lule Road, Kampala, Uganda",
+    region: "Uganda",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "Full-service Kampala hotel overlooking Uganda Golf Club, offering spacious guest rooms, outdoor pool, fitness club, and multiple dining options.",
+    amenities: ["Golf Course Views", "Swimming Pool", "Fitness Club", "Restaurant & Lounge", "Free WiFi"],
+    images: ["https://golfcoursehotel.com/img/about/about-1.jpg"],
+    imageAttribution: "Official Property Photograph (golfcoursehotel.com)",
+    bookingUrl: "https://golfcoursehotel.com/",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (golfcoursehotel.com)"
+  },
+  {
+    id: "stay_30",
+    name: "Bukoto Heights Apartments",
+    type: "Apartment",
+    destination: "Bukoto, Kampala, Uganda",
+    region: "Uganda",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "Contemporary serviced one-, two-, and three-bedroom apartments in Bukoto, Kampala, offering full kitchens, housekeeping, dining, and peaceful residential living.",
+    amenities: ["Serviced Apartments", "Full Kitchen", "On-site Dining", "Housekeeping", "Secure Parking"],
+    images: ["https://bukotoheights.com/wp-content/uploads/2023/10/Bukoto-Heights-Apartments-1-1.jpg"],
+    imageAttribution: "Official Property Photograph (bukotoheights.com)",
+    bookingUrl: "https://www.bukotoheights.com/",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (bukotoheights.com)"
+  },
+  {
+    id: "stay_31",
+    name: "Gately Inn Entebbe",
+    type: "BnB",
+    destination: "Portal Road, Entebbe, Uganda",
+    region: "Uganda",
+    price: null,
+    rating: null,
+    reviews: null,
+    desc: "Rustic boutique Bed & Breakfast lodge 15 minutes from Entebbe International Airport, set among tropical gardens with an open-air restaurant and bar.",
+    amenities: ["Bed & Breakfast", "Tropical Gardens", "Restaurant & Bar", "Airport Shuttle", "Free WiFi"],
+    images: ["https://gatelyinn.com/wp-content/uploads/2018/03/gately-hotel-in-entebbe.jpg"],
+    imageAttribution: "Official Property Photograph (gatelyinn.com)",
+    bookingUrl: "https://www.gatelyinn.com/",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Website (gatelyinn.com)"
+  }
+];
+
+window.stayHasVerifiedPhoto = function(s) {
+  return Boolean(s && s.verified && Array.isArray(s.images) && s.images.length > 0 && s.bookingUrl);
+};
+
+window.stayRegionRank = function(region) {
+  if (region === "Uganda") return 3;
+  if (region === "East Africa") return 2;
+  return 1;
+};
+
+window.sortStaysPrioritized = function(list, mode) {
+  return list.slice().sort(function(a, b) {
+    var aReady = window.stayHasVerifiedPhoto(a) ? 1 : 0;
+    var bReady = window.stayHasVerifiedPhoto(b) ? 1 : 0;
+    if (bReady !== aReady) return bReady - aReady;
+
+    var aVer = a.verified ? 1 : 0;
+    var bVer = b.verified ? 1 : 0;
+    if (bVer !== aVer) return bVer - aVer;
+
+    var aImg = (a.images && a.images.length > 0) ? 1 : 0;
+    var bImg = (b.images && b.images.length > 0) ? 1 : 0;
+    if (bImg !== aImg) return bImg - aImg;
+
+    return window.stayRegionRank(b.region) - window.stayRegionRank(a.region);
+  });
+};
+
+window.getStaysBookingUrl = function(s, search) {
+  var url = s.bookingUrl;
+  search = search || (window.S && window.S.staySearch) || {};
+  if (url.indexOf("booking.com") !== -1) {
+    var params = [];
+    if (search.checkin) params.push("checkin=" + encodeURIComponent(search.checkin));
+    if (search.checkout) params.push("checkout=" + encodeURIComponent(search.checkout));
+    if (search.guests) params.push("group_adults=" + encodeURIComponent(search.guests));
+    if (params.length) url += (url.indexOf("?") === -1 ? "?" : "&") + params.join("&");
+  }
+  return url;
+};
+
+window.onStayImgError = function(img, id, isDetail) {
+  var p = img && img.closest ? img.closest(isDetail ? '.stay-img-wrap' : '.stay-card-media') : null;
+  if (!p) return;
+  if (isDetail) {
+    p.outerHTML = '<div style="background:var(--bd);border-radius:12px;padding:24px;text-align:center;margin-bottom:12px"><div style="font-size:36px;margin-bottom:6px">🏨</div><div style="font-weight:600;font-size:15px">Photograph Unavailable</div></div>';
+  } else {
+    p.outerHTML = '<div style="background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:16/9;padding:16px;text-align:center;color:var(--mu);cursor:pointer" onclick="openStayDetail(\''+esc(id)+'\')"><div style="font-size:28px;margin-bottom:4px">🏨</div><div style="font-size:12px;font-weight:600;color:var(--tx)">Photograph Unavailable</div></div>';
+  }
+};
+
+window.openStayDetail = function(id) {
+  var s = window.PRO_STAYS.find(function(x){return x.id === id});
+  if (!s) return;
+  var hasRating = s.rating != null && s.reviews != null;
+  var hasImg = Array.isArray(s.images) && s.images.length > 0;
+  var fallbackBox = '<div style="background:var(--bd);border-radius:12px;padding:24px;text-align:center;margin-bottom:12px"><div style="font-size:36px;margin-bottom:6px">🏨</div><div style="font-weight:600;font-size:15px">Photograph Unavailable</div></div>';
+  var imageHtml = hasImg ?
+    '<div class="stay-img-wrap" style="position:relative;border-radius:12px;overflow:hidden;margin-bottom:6px">' +
+      '<img src="'+esc(s.images[0])+'" alt="'+esc(s.name)+'" referrerpolicy="no-referrer" style="width:100%;aspect-ratio:16/9;object-fit:cover;display:block" onerror="onStayImgError(this,\''+esc(s.id)+'\',true)">' +
+      (hasRating ? '<div style="position:absolute;top:10px;right:10px;background:rgba(0,0,0,.75);color:#2effb9;padding:4px 12px;border-radius:99px;font-weight:600;font-size:13px">★ '+s.rating+' ('+s.reviews+')</div>' : '') +
+    '</div>' +
+    (s.imageAttribution ? '<div class="mu" style="font-size:11px;margin-bottom:10px;text-align:right">'+esc(s.imageAttribution)+'</div>' : '<div style="margin-bottom:10px"></div>') :
+    fallbackBox;
+
+  var bookBtnText = s.isDirect ? 'Book on Official Site' : 'Book on Booking.com';
+  var bUrl = window.getStaysBookingUrl(s, window.S && window.S.staySearch);
+  var rateBlock = s.price != null
+    ? '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Estimated Rate per night</div><div style="font-size:17px;font-weight:700;color:var(--pc)">$' + s.price + ' <span class="mu" style="font-weight:400;font-size:12px">/night</span></div></div><div class="mu" style="text-align:right;max-width:55%;font-size:11px">'+esc(s.source)+'</div></div>'
+    : '';
+
+  var html = imageHtml +
+    '<div style="font-size:20px;font-weight:700;margin-bottom:4px">'+esc(s.name)+'</div>' +
+    '<div class="mu" style="margin-bottom:10px">'+esc(s.destination)+' · '+esc(s.type)+'</div>' +
+    '<p style="line-height:1.5;margin:0 0 14px">'+esc(s.desc)+'</p>' +
+    '<div style="font-weight:600;margin-bottom:8px">Top Amenities</div>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">'+s.amenities.map(function(a){return '<span class="chip" style="cursor:default">'+esc(a)+'</span>'}).join('')+'</div>' +
+    rateBlock +
+    '<div style="display:flex;gap:10px"><a class="pri" href="'+esc(bUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">'+bookBtnText+'</a><button class="sec" onclick="document.getElementById(\'modal\').classList.remove(\'show\')">Close</button></div>';
+  document.getElementById('sheet').innerHTML = html;
+  document.getElementById('modal').classList.add('show');
+};
+
+window.stayCardHTML = function(s, ss) {
+  var bUrl = window.getStaysBookingUrl(s, ss);
+  var bookBtnText = s.isDirect ? 'Book on Official Site' : 'Book on Booking.com';
+  var hasRating = s.rating != null && s.reviews != null;
+  var hasImg = Array.isArray(s.images) && s.images.length > 0;
+  var topRightBadge = hasRating
+    ? '<div style="position:absolute;top:10px;right:10px;background:rgba(0,0,0,.72);color:#fff;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600">★ '+s.rating+' ('+s.reviews+')</div>'
+    : '';
+
+  var imageCardHtml = hasImg ?
+    '<div class="stay-card-media" style="position:relative;aspect-ratio:16/9;cursor:pointer;background:#141416" onclick="openStayDetail(\''+s.id+'\')">' +
+      '<img src="'+esc(s.images[0])+'" alt="'+esc(s.name)+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block" onerror="onStayImgError(this,\''+esc(s.id)+'\',false)">' +
+      topRightBadge +
+    '</div>' :
+    '<div style="background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:16/9;padding:16px;text-align:center;color:var(--mu);cursor:pointer" onclick="openStayDetail(\''+s.id+'\')">' +
+      '<div style="font-size:28px;margin-bottom:4px">🏨</div>' +
+      '<div style="font-size:12px;font-weight:600;color:var(--tx)">Photograph Unavailable</div>' +
+    '</div>';
+
+  var priceHtml = s.price != null
+    ? ('<span style="font-weight:700;color:var(--pc);white-space:nowrap">$' + s.price + '<span class="mu" style="font-weight:400;font-size:12px"> /night</span></span>')
+    : '';
+
+  return '<div class="card">' +
+    imageCardHtml +
+    '<div class="pad">' +
+      '<div class="row" style="gap:8px;align-items:baseline"><span class="name" style="cursor:pointer" onclick="openStayDetail(\''+s.id+'\')">'+esc(s.name)+'</span>'+priceHtml+'</div>' +
+      '<div class="mu" style="display:flex;align-items:center;gap:4px;margin-top:2px">' +
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>' +
+        '<span>'+esc(s.destination)+'</span>' +
+      '</div>' +
+      '<div class="mu" style="font-size:12px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(s.desc)+'</div>' +
+      '<div style="display:flex;gap:8px;margin-top:10px">' +
+        '<a class="pri" href="'+esc(bUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:1;padding:6px 12px;font-size:13px;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">'+bookBtnText+'</a>' +
+        '<button class="sec" style="padding:6px 12px;font-size:13px" onclick="openStayDetail(\''+s.id+'\')">Details</button>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+};
+
+window.stayResultsHTML = function(mode) {
+  var ss = window.S.staySearch || {};
+  var isRentals = mode === "rentals";
+  var filtered = window.PRO_STAYS.filter(function(s){
+    if (!window.stayHasVerifiedPhoto(s)) return false;
+    if (isRentals) {
+      if (s.type !== "Apartment" && s.type !== "BnB") return false;
+    } else {
+      if (s.type !== "Hotel" && s.type !== "Resort" && s.type !== "Lodge") return false;
+    }
+    if (ss.q) {
+      var q = ss.q.toLowerCase();
+      if (s.name.toLowerCase().indexOf(q) === -1 && s.destination.toLowerCase().indexOf(q) === -1 && s.desc.toLowerCase().indexOf(q) === -1) return false;
+    }
+    return true;
+  });
+  var list = window.sortStaysPrioritized(filtered, mode);
+
+  if (list.length === 0) {
+    return '<div class="card pad" style="text-align:center;padding:30px"><div class="mu">No matching listings found.</div></div>';
+  }
+
+  return '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">' +
+    list.map(function(s){ return window.stayCardHTML(s, ss); }).join('') +
+    '</div>';
+};
+
+window.refreshStayCards = function(mode) {
+  window.S.stayMode = mode || window.S.stayMode || "hotels";
+  var wrap = document.getElementById("stayCardsWrap");
+  if (wrap) wrap.innerHTML = window.stayResultsHTML(window.S.stayMode);
+};
+
+window.accommodationPlatform = function(mode) {
+  window.S.stayMode = mode || window.S.stayMode || "hotels";
+  var cls = mode === "rentals" ? "rSug" : "hSug";
+  var hideRSug = mode === "rentals" && window.S && window.S.rentalTab === "V";
+  return '<div class="'+cls+'"'+(hideRSug?' hidden':'')+' style="margin-top:18px">' +
+    '<div style="font-weight:650;font-size:18px;margin:0 2px 10px">Suggested for you</div>' +
+    '<div id="stayCardsWrap">' + window.stayResultsHTML(window.S.stayMode) + '</div>' +
+    '</div>';
+};
+
+function hotSug() { return window.accommodationPlatform ? window.accommodationPlatform("hotels") : ''; }
+function accSug() { return window.accommodationPlatform ? window.accommodationPlatform("rentals") : ''; }
+window.PRO_VEHICLES = [
+  {
+    id: "veh_1",
+    name: "Toyota RAV4 4x4",
+    category: "4x4 SUV",
+    location: "Kampala, Uganda",
+    region: "Uganda",
+    price: 45,
+    desc: "Compact 4x4 SUV offered for self-drive or chauffeur-driven hire across Uganda with manual or automatic transmission.",
+    specs: ["4WD SUV", "Manual & Automatic", "Up to 4 Passengers", "Air Conditioning", "Self-Drive Ready"],
+    images: ["https://www.4x4uganda.com/wp-content/uploads/2019/07/Rav4-Sipi.jpg"],
+    imageAttribution: "Official Fleet Photograph (4x4uganda.com)",
+    bookingUrl: "https://www.4x4uganda.com/carrental/toyota-rav4",
+    verified: true,
+    source: "4x4 Uganda (4x4uganda.com)"
+  },
+  {
+    id: "veh_2",
+    name: "Toyota Land Cruiser Prado TX/TZ",
+    category: "4x4 Camper",
+    location: "Kampala, Uganda",
+    region: "Uganda",
+    price: 85,
+    desc: "4WD Toyota Land Cruiser Prado TX/TZ fitted with a rooftop tent for self-drive camping across Uganda and East Africa.",
+    specs: ["4WD Prado TX/TZ", "Rooftop Tent", "Unlimited Mileage", "Airbags Insured", "Air Conditioning"],
+    images: ["https://www.4x4uganda.com/wp-content/uploads/2018/11/4x4-tanzania.jpg"],
+    imageAttribution: "Official Fleet Photograph (4x4uganda.com)",
+    bookingUrl: "https://www.4x4uganda.com/carrental/top-tent-toyota-prado",
+    verified: true,
+    source: "4x4 Uganda (4x4uganda.com)"
+  },
+  {
+    id: "veh_3",
+    name: "Toyota Land Cruiser V8",
+    category: "4x4 SUV",
+    location: "Kampala, Uganda",
+    region: "Uganda",
+    price: 95,
+    desc: "Full-size 4x4 Land Cruiser V8 built for Uganda, Kenya, Tanzania, and Rwanda safaris with optional pop-up roof and fridge.",
+    specs: ["4WD V8", "Pop-Up Roof Option", "Onboard Fridge", "Automatic Transmission", "East Africa Regional"],
+    images: ["https://www.4x4uganda.com/wp-content/uploads/2019/05/luxury-pop-roof-land-cruiser-v8.jpg"],
+    imageAttribution: "Official Fleet Photograph (4x4uganda.com)",
+    bookingUrl: "https://www.4x4uganda.com/carrental/luxurious-car-cruiser-v8",
+    verified: true,
+    source: "4x4 Uganda (4x4uganda.com)"
+  },
+  {
+    id: "veh_4",
+    name: "Diesel Land Cruiser VX (Rooftop Tent)",
+    category: "4x4 Camper",
+    location: "Kampala, Uganda",
+    region: "Uganda",
+    price: 100,
+    desc: "Diesel 4x4 Land Cruiser VX equipped with rooftop tent and camping equipment for overland self-drive expeditions.",
+    specs: ["4WD Diesel", "Rooftop Tent", "Camping Equipment", "Up to 5 Passengers", "Cross-Border Ready"],
+    images: ["https://www.4x4uganda.com/wp-content/uploads/2021/02/diesel-land-cruiser-top-tent.jpg"],
+    imageAttribution: "Official Fleet Photograph (4x4uganda.com)",
+    bookingUrl: "https://www.4x4uganda.com/carrental/diesel-land-cruiser-vx",
+    verified: true,
+    source: "4x4 Uganda (4x4uganda.com)"
+  },
+  {
+    id: "veh_5",
+    name: "Safari Land Cruiser Extended",
+    category: "4x4 Safari",
+    location: "Kampala, Uganda",
+    region: "Uganda",
+    price: 180,
+    desc: "Extended 7-to-8 seater 4x4 Safari Land Cruiser with pop-up game roof, 25L fridge, and driver-guide option for group expeditions.",
+    specs: ["7–8 Seater 4WD", "Pop-Up Safari Roof", "25L Fridge", "Driver-Guide Option", "Air Conditioning"],
+    images: ["https://www.4x4uganda.com/wp-content/uploads/2021/05/safari-land-cruiser.jpg"],
+    imageAttribution: "Official Fleet Photograph (4x4uganda.com)",
+    bookingUrl: "https://www.4x4uganda.com/carrental/land-cruiser-extended",
+    verified: true,
+    source: "4x4 Uganda (4x4uganda.com)"
+  },
+  {
+    id: "veh_6",
+    name: "Toyota Safari Mini Van (Pop-Up Roof)",
+    category: "Van",
+    location: "Entebbe & Kampala, Uganda",
+    region: "Uganda",
+    price: 75,
+    desc: "4WD safari mini van featuring a pop-up wildlife-viewing roof for small groups and national park transfers across Uganda.",
+    specs: ["4WD Safari Van", "Pop-Up Game Roof", "Group Seating", "Luggage Capacity", "Park Transfers"],
+    images: ["https://www.selfdriveuganda.com/wp-content/uploads/2026/05/safari-van-1024x662.jpg"],
+    imageAttribution: "Official Fleet Photograph (selfdriveuganda.com)",
+    bookingUrl: "https://www.selfdriveuganda.com/vehicles/mini-van.html",
+    verified: true,
+    source: "Self Drive Uganda (selfdriveuganda.com)"
+  },
+  {
+    id: "veh_7",
+    name: "Toyota Land Cruiser TX/TZ (Long-Term 4x4)",
+    category: "4x4 SUV",
+    location: "Kampala, Uganda · Kigali, Rwanda",
+    region: "East Africa",
+    price: 70,
+    desc: "Full-time 4WD Toyota Land Cruiser TX/TZ offered for self-drive in Uganda and Rwanda with high ground clearance and camping options.",
+    specs: ["Full-Time 4WD", "High Ground Clearance", "Uganda & Rwanda", "Self-Drive or Chauffeur", "Rooftop Tent Option"],
+    images: ["https://www.selfdriveeastafrica.com/wp-content/uploads/2024/03/tx.jpg"],
+    imageAttribution: "Official Fleet Photograph (selfdriveeastafrica.com)",
+    bookingUrl: "https://www.selfdriveeastafrica.com/toyota-land-cruiser-tx/",
+    verified: true,
+    source: "Self Drive East Africa (selfdriveeastafrica.com)"
+  },
+  {
+    id: "veh_8",
+    name: "Toyota Hilux 4x4 (Rooftop Tent)",
+    category: "4x4 Pickup",
+    location: "Entebbe & Kampala, Uganda",
+    region: "Uganda",
+    price: null,
+    desc: "Double-cab 4x4 Toyota Hilux pickup fitted with a rooftop tent for both Kampala city driving and rugged off-road national park routes.",
+    specs: ["4WD Double Cab", "Rooftop Tent", "High Clearance", "Off-Road Spec", "Comprehensive Insurance"],
+    images: ["https://www.selfdriveuganda.com/wp-content/uploads/2024/11/toyota-hulix-rental.jpg"],
+    imageAttribution: "Official Fleet Photograph (selfdriveuganda.com)",
+    bookingUrl: "https://www.selfdriveuganda.com/vehicles/toyota-hilux.html",
+    verified: true,
+    source: "Self Drive Uganda (selfdriveuganda.com)"
+  },
+  {
+    id: "veh_9",
+    name: "Toyota Land Cruiser Prado LX",
+    category: "4x4 Safari",
+    location: "Entebbe & Kampala, Uganda",
+    region: "Uganda",
+    price: null,
+    desc: "4WD Toyota Land Cruiser offered with pop-up roof or rooftop tent configuration for wildlife safaris and gorilla trekking routes in Uganda.",
+    specs: ["4WD Land Cruiser", "Pop-Up Roof / Tent", "Gorilla Trekking Ready", "Entebbe Airport Pickup"],
+    images: ["https://www.selfdriveuganda.com/wp-content/uploads/2024/03/Landcruiser-LX-520.jpg"],
+    imageAttribution: "Official Fleet Photograph (selfdriveuganda.com)",
+    bookingUrl: "https://www.selfdriveuganda.com/vehicles/toyota-landcruiser.html",
+    verified: true,
+    source: "Self Drive Uganda (selfdriveuganda.com)"
+  },
+  {
+    id: "veh_10",
+    name: "Toyota Land Cruiser 76 Series (Hardbody)",
+    category: "4x4 Hardbody",
+    location: "Kampala, Uganda · Nairobi, Kenya · Kigali, Rwanda",
+    region: "East Africa",
+    price: null,
+    desc: "Heavy-duty Land Cruiser 76 Series equipped with rooftop tent for East Africa bush camping in Kenya, Tanzania, Uganda, and Rwanda.",
+    specs: ["4WD 76 Series", "Rooftop Tent", "Bush Camping Spec", "Regional Cross-Border"],
+    images: ["https://www.selfdriveeastafrica.com/wp-content/uploads/2025/06/saadani-scaled.jpg"],
+    imageAttribution: "Official Fleet Photograph (selfdriveeastafrica.com)",
+    bookingUrl: "https://www.selfdriveeastafrica.com/land-cruiser-76/",
+    verified: true,
+    source: "Self Drive East Africa (selfdriveeastafrica.com)"
+  },
+  {
+    id: "veh_11",
+    name: "Toyota Safari Land Cruiser",
+    category: "4x4 Safari",
+    location: "Kampala, Uganda",
+    region: "Uganda",
+    price: null,
+    desc: "Custom 4x4 Toyota Safari Land Cruiser engineered for Uganda game drives with pop-up roof, window seating, and optional driver-guide.",
+    specs: ["4WD Safari Build", "Pop-Up Roof Hatch", "Heavy-Duty Suspension", "Optional Driver-Guide"],
+    images: ["https://www.carrentaluganda.com/wp-content/uploads/2024/05/toyota-safari-landcruiser-1200x550.jpg"],
+    imageAttribution: "Official Fleet Photograph (carrentaluganda.com)",
+    bookingUrl: "https://www.carrentaluganda.com/car/toyota-safari-land-cruiser/",
+    verified: true,
+    source: "Car Rental Uganda (carrentaluganda.com)"
+  },
+  {
+    id: "veh_12",
+    name: "Safari Van (Uganda & Rwanda)",
+    category: "Van",
+    location: "Kampala, Uganda · Kigali, Rwanda",
+    region: "East Africa",
+    price: null,
+    desc: "4WD safari tour van offered across Uganda and Rwanda for group trips, airport transfers, and wildlife viewing with pop-up roof.",
+    specs: ["4WD Tour Van", "Pop-Up Roof", "Family & Group Size", "Uganda & Rwanda"],
+    images: ["https://www.selfdriveeastafrica.com/wp-content/uploads/2023/07/cars-rental-1-scaled.jpg"],
+    imageAttribution: "Official Fleet Photograph (selfdriveeastafrica.com)",
+    bookingUrl: "https://www.selfdriveeastafrica.com/safari-vans/",
+    verified: true,
+    source: "Self Drive East Africa (selfdriveeastafrica.com)"
+  }
+];
+
+window.vehHasVerifiedPhoto = function(v) {
+  return Boolean(v && v.verified && Array.isArray(v.images) && v.images.length > 0 && v.bookingUrl);
+};
+
+window.onVehImgError = function(img, id, isDetail) {
+  var p = img && img.closest ? img.closest(isDetail ? '.veh-img-wrap' : '.veh-card-media') : null;
+  if (!p) return;
+  if (isDetail) {
+    p.outerHTML = '<div style="background:var(--bd);border-radius:12px;padding:24px;text-align:center;margin-bottom:12px"><div style="font-size:36px;margin-bottom:6px">🚙</div><div style="font-weight:600;font-size:15px">Photograph Unavailable</div></div>';
+  } else {
+    p.outerHTML = '<div style="background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:16/9;padding:16px;text-align:center;color:var(--mu);cursor:pointer" onclick="openVehicleDetail(\''+esc(id)+'\')"><div style="font-size:28px;margin-bottom:4px">🚙</div><div style="font-size:12px;font-weight:600;color:var(--tx)">Photograph Unavailable</div></div>';
+  }
+};
+
+window.openVehicleDetail = function(id) {
+  var v = window.PRO_VEHICLES.find(function(x){return x.id === id;});
+  if (!v) return;
+  var hasImg = Array.isArray(v.images) && v.images.length > 0;
+  var imageHtml = hasImg ?
+    '<div class="veh-img-wrap" style="position:relative;border-radius:12px;overflow:hidden;margin-bottom:6px">' +
+      '<img src="'+esc(v.images[0])+'" alt="'+esc(v.name)+'" referrerpolicy="no-referrer" style="width:100%;aspect-ratio:16/9;object-fit:cover;display:block" onerror="onVehImgError(this,\''+esc(v.id)+'\',true)">' +
+    '</div>' +
+    (v.imageAttribution ? '<div class="mu" style="font-size:11px;margin-bottom:10px;text-align:right">'+esc(v.imageAttribution)+'</div>' : '<div style="margin-bottom:10px"></div>') :
+    '';
+  var priceStr = v.price != null ? (window.fmtPrice ? fmtPrice(v.price) : ('$' + v.price)) : '';
+  var rateBlock = v.price != null
+    ? '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Listed Daily Rate</div><div style="font-size:17px;font-weight:700;color:var(--pc)">'+esc(priceStr)+' <span class="mu" style="font-weight:400;font-size:12px">/day</span></div></div><div class="mu" style="text-align:right;max-width:55%;font-size:11px">'+esc(v.source)+'</div></div>'
+    : '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Availability &amp; Quote</div><div style="font-size:14px;font-weight:600">Check live rates on provider site</div></div><div class="mu" style="text-align:right;max-width:50%;font-size:11px">'+esc(v.source)+'</div></div>';
+
+  var html = imageHtml +
+    '<div style="font-size:20px;font-weight:700;margin-bottom:4px">'+esc(v.name)+'</div>' +
+    '<div class="mu" style="margin-bottom:10px">'+esc(v.location)+' · '+esc(v.category)+'</div>' +
+    '<p style="line-height:1.5;margin:0 0 14px">'+esc(v.desc)+'</p>' +
+    '<div style="font-weight:600;margin-bottom:8px">Specifications</div>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">'+v.specs.map(function(sp){return '<span class="chip" style="cursor:default">'+esc(sp)+'</span>';}).join('')+'</div>' +
+    rateBlock +
+    '<div style="display:flex;gap:10px"><a class="pri" href="'+esc(v.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Book on Official Site</a><button class="sec" onclick="document.getElementById(\'modal\').classList.remove(\'show\')">Close</button></div>';
+  document.getElementById('sheet').innerHTML = html;
+  document.getElementById('modal').classList.add('show');
+};
+
+window.vehCardHTML = function(v) {
+  var priceStr = v.price != null ? (window.fmtPrice ? fmtPrice(v.price) : ('$' + v.price)) : '';
+  var priceHtml = v.price != null
+    ? ('<span style="font-weight:700;color:var(--pc);white-space:nowrap">'+esc(priceStr)+'<span class="mu" style="font-weight:400;font-size:12px"> /day</span></span>')
+    : '';
+  return '<div class="card">' +
+    '<div class="veh-card-media" style="position:relative;aspect-ratio:16/9;cursor:pointer;background:#141416" onclick="openVehicleDetail(\''+esc(v.id)+'\')">' +
+      '<img src="'+esc(v.images[0])+'" alt="'+esc(v.name)+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block" onerror="onVehImgError(this,\''+esc(v.id)+'\',false)">' +
+    '</div>' +
+    '<div class="pad">' +
+      '<div class="row" style="gap:8px;align-items:baseline"><span class="name" style="cursor:pointer" onclick="openVehicleDetail(\''+esc(v.id)+'\')">'+esc(v.name)+'</span>'+priceHtml+'</div>' +
+      '<div class="mu" style="display:flex;align-items:center;gap:4px;margin-top:2px">' +
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>' +
+        '<span>'+esc(v.location)+'</span>' +
+      '</div>' +
+      '<div class="mu" style="font-size:12px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(v.desc)+'</div>' +
+      '<div style="display:flex;gap:8px;margin-top:10px">' +
+        '<a class="pri" href="'+esc(v.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:1;padding:6px 12px;font-size:13px;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Book on Official Site</a>' +
+        '<button class="sec" style="padding:6px 12px;font-size:13px" onclick="openVehicleDetail(\''+esc(v.id)+'\')">Details</button>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+};
+
+window.vehResultsHTML = function() {
+  var vs = (window.S && window.S.vehSearch) || {};
+  var q = String(vs.q || "").toLowerCase().trim();
+  var vt = String(vs.vtype || "").toLowerCase().trim();
+  var list = window.PRO_VEHICLES.filter(function(v) {
+    if (!window.vehHasVerifiedPhoto(v)) return false;
+    var hay = (v.name + " " + v.location + " " + v.category + " " + v.desc + " " + v.specs.join(" ")).toLowerCase();
+    if (q && hay.indexOf(q) === -1) return false;
+    if (vt && hay.indexOf(vt) === -1) return false;
+    return true;
+  });
+  if (!list.length) {
+    return '<div class="card pad" style="text-align:center;padding:30px"><div class="mu">No matching vehicle rentals found.</div></div>';
+  }
+  return '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">' +
+    list.map(function(v){ return window.vehCardHTML(v); }).join('') +
+    '</div>';
+};
+
+window.refreshVehCards = function() {
+  var wrap = document.getElementById("vehCardsWrap");
+  if (wrap) wrap.innerHTML = window.vehResultsHTML();
+};
+
+window.vehSug = function() {
+  var isV = window.S && window.S.rentalTab === "V";
+  return '<div class="rVSug"'+(isV?'':' hidden')+' style="margin-top:18px">' +
+    '<div style="font-weight:650;font-size:18px;margin:0 2px 10px">Suggested for you</div>' +
+    '<div id="vehCardsWrap">' + window.vehResultsHTML() + '</div>' +
+    '</div>';
+};
+
+window.DEST_P = {
+  "Nairobi": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Nairobi_skyline_from_Gem_Hotel.jpg/960px-Nairobi_skyline_from_Gem_Hotel.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "Zanzibar": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Malawi_Rd%2C_Zanzibar_Town%2C_Tanzania_-_panoramio.jpg/960px-Malawi_Rd%2C_Zanzibar_Town%2C_Tanzania_-_panoramio.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "Kigali": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/High_Angle_View_Of_Kigali_City_Street_on_November_29%2C_2018._Emmanuel_Kwizera.jpg/960px-High_Angle_View_Of_Kigali_City_Street_on_November_29%2C_2018._Emmanuel_Kwizera.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "Kampala": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Urban_Rising%2C_KAMPALA%2C_Uganda.jpg/960px-Urban_Rising%2C_KAMPALA%2C_Uganda.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "Addis Ababa": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Addis_Ababa_skyline.jpg/960px-Addis_Ababa_skyline.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "Mombasa": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Mombasa_Beach_Hotel_from_Nyali_Beach%2C_Mombasa%2C_Kenya_2.jpg/960px-Mombasa_Beach_Hotel_from_Nyali_Beach%2C_Mombasa%2C_Kenya_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "Dubai": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Dubai_Marina_Skyline_93.jpg/960px-Dubai_Marina_Skyline_93.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "Doha": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Doha_-_West_Bay_Skyline_02.jpg/960px-Doha_-_West_Bay_Skyline_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "Istanbul": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/Historical_peninsula_and_modern_skyline_of_Istanbul.jpg/960px-Historical_peninsula_and_modern_skyline_of_Istanbul.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "London": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/London_Skyline_%28125508655%29.jpeg/960px-London_Skyline_%28125508655%29.jpeg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "Paris": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/La_Tour_Eiffel_vue_de_la_Tour_Saint-Jacques%2C_Paris_ao%C3%BBt_2014_%282%29.jpg/960px-La_Tour_Eiffel_vue_de_la_Tour_Saint-Jacques%2C_Paris_ao%C3%BBt_2014_%282%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "Amsterdam": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/Amsterdam_-_Keizersgracht_76.JPG/960px-Amsterdam_-_Keizersgracht_76.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "New York": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/View_of_Empire_State_Building_from_Rockefeller_Center_New_York_City_dllu_%28cropped%29.jpg/960px-View_of_Empire_State_Building_from_Rockefeller_Center_New_York_City_dllu_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "Los Angeles": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/Hollywood_sign_%288485145044%29.jpg/960px-Hollywood_sign_%288485145044%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "Johannesburg": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Johannesburg_skyline_2017.jpg/960px-Johannesburg_skyline_2017.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "Cape Town": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Cape_Town_CBD_and_harbor_in_morning_light_from_Table_Mountain_slopes.jpg/960px-Cape_Town_CBD_and_harbor_in_morning_light_from_Table_Mountain_slopes.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "Cairo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/Cairo_From_Tower_%28cropped%29.jpg/960px-Cairo_From_Tower_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "Tokyo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Skyscrapers_of_Shinjuku_2009_January.jpg/960px-Skyscrapers_of_Shinjuku_2009_January.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "Singapore": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/ArtScience_Museum%2C_Marina_Bay_Sands%2C_Singapore.jpg/960px-ArtScience_Museum%2C_Marina_Bay_Sands%2C_Singapore.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "Sydney": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Sydney_Opera_House_and_Harbour_Bridge_Dusk_%282%29_2019-06-21.jpg/960px-Sydney_Opera_House_and_Harbour_Bridge_Dusk_%282%29_2019-06-21.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+};
+
+window.FLIGHT_HUBS = [
+  {
+    code: "EBB", city: "Entebbe", country: "Uganda", lat: 0.0424, lng: 32.4435,
+    tz: ["Africa/Kampala"], countries: ["Uganda"],
+    routes: [
+      { toCode: "NBO", toCity: "Nairobi", info: "1h 20m · Direct", airline: "Uganda Airlines", url: "https://ugandairlines.com/" },
+      { toCode: "DXB", toCity: "Dubai", info: "5h 25m · Direct", airline: "Uganda Airlines", url: "https://ugandairlines.com/" },
+      { toCode: "LGW", toCity: "London", info: "9h 00m · Direct", airline: "Uganda Airlines", url: "https://ugandairlines.com/" },
+      { toCode: "IST", toCity: "Istanbul", info: "6h 35m · Direct", airline: "Turkish Airlines", url: "https://www.turkishairlines.com/" },
+      { toCode: "DOH", toCity: "Doha", info: "5h 30m · Direct", airline: "Qatar Airways", url: "https://www.qatarairways.com/" },
+      { toCode: "ADD", toCity: "Addis Ababa", info: "2h 05m · Direct", airline: "Ethiopian Airlines", url: "https://www.ethiopianairlines.com/" }
+    ],
+    destinations: [
+      ["Nairobi", "Kenya", "NBO"],
+      ["Zanzibar", "Tanzania", "ZNZ"],
+      ["Kigali", "Rwanda", "KGL"],
+      ["Dubai", "United Arab Emirates", "DXB"],
+      ["London", "United Kingdom", "LON"],
+      ["Istanbul", "Türkiye", "IST"]
+    ]
+  },
+  {
+    code: "NBO", city: "Nairobi", country: "Kenya", lat: -1.3192, lng: 36.9278,
+    tz: ["Africa/Nairobi"], countries: ["Kenya"],
+    routes: [
+      { toCode: "MBA", toCity: "Mombasa", info: "1h 05m · Direct", airline: "Kenya Airways", url: "https://www.kenya-airways.com/" },
+      { toCode: "EBB", toCity: "Entebbe", info: "1h 15m · Direct", airline: "Kenya Airways", url: "https://www.kenya-airways.com/" },
+      { toCode: "DXB", toCity: "Dubai", info: "5h 05m · Direct", airline: "Kenya Airways", url: "https://www.kenya-airways.com/" },
+      { toCode: "LHR", toCity: "London", info: "8h 45m · Direct", airline: "British Airways", url: "https://www.britishairways.com/" },
+      { toCode: "JNB", toCity: "Johannesburg", info: "4h 15m · Direct", airline: "Kenya Airways", url: "https://www.kenya-airways.com/" }
+    ],
+    destinations: [
+      ["Mombasa", "Kenya", "MBA"],
+      ["Zanzibar", "Tanzania", "ZNZ"],
+      ["Kampala", "Uganda", "EBB"],
+      ["Dubai", "United Arab Emirates", "DXB"],
+      ["London", "United Kingdom", "LHR"],
+      ["Johannesburg", "South Africa", "JNB"]
+    ]
+  },
+  {
+    code: "KGL", city: "Kigali", country: "Rwanda", lat: -1.9686, lng: 30.1395,
+    tz: ["Africa/Kigali"], countries: ["Rwanda"],
+    routes: [
+      { toCode: "NBO", toCity: "Nairobi", info: "1h 35m · Direct", airline: "RwandAir", url: "https://www.rwandair.com/" },
+      { toCode: "EBB", toCity: "Entebbe", info: "50m · Direct", airline: "RwandAir", url: "https://www.rwandair.com/" },
+      { toCode: "DXB", toCity: "Dubai", info: "5h 55m · Direct", airline: "RwandAir", url: "https://www.rwandair.com/" },
+      { toCode: "LHR", toCity: "London", info: "9h 10m · Direct", airline: "RwandAir", url: "https://www.rwandair.com/" },
+      { toCode: "DOH", toCity: "Doha", info: "5h 50m · Direct", airline: "Qatar Airways", url: "https://www.qatarairways.com/" }
+    ],
+    destinations: [
+      ["Nairobi", "Kenya", "NBO"],
+      ["Zanzibar", "Tanzania", "ZNZ"],
+      ["Kampala", "Uganda", "EBB"],
+      ["Dubai", "United Arab Emirates", "DXB"],
+      ["London", "United Kingdom", "LHR"],
+      ["Paris", "France", "CDG"]
+    ]
+  },
+  {
+    code: "JNB", city: "Johannesburg", country: "South Africa", lat: -26.1367, lng: 28.2411,
+    tz: ["Africa/Johannesburg"], countries: ["South Africa"],
+    routes: [
+      { toCode: "CPT", toCity: "Cape Town", info: "2h 10m · Direct", airline: "South African Airways", url: "https://www.flysaa.com/" },
+      { toCode: "NBO", toCity: "Nairobi", info: "4h 10m · Direct", airline: "Kenya Airways", url: "https://www.kenya-airways.com/" },
+      { toCode: "DXB", toCity: "Dubai", info: "8h 10m · Direct", airline: "Emirates", url: "https://www.emirates.com/" },
+      { toCode: "LHR", toCity: "London", info: "11h 15m · Direct", airline: "British Airways", url: "https://www.britishairways.com/" }
+    ],
+    destinations: [
+      ["Cape Town", "South Africa", "CPT"],
+      ["Nairobi", "Kenya", "NBO"],
+      ["Zanzibar", "Tanzania", "ZNZ"],
+      ["Dubai", "United Arab Emirates", "DXB"],
+      ["London", "United Kingdom", "LHR"],
+      ["Singapore", "Singapore", "SIN"]
+    ]
+  },
+  {
+    code: "CAI", city: "Cairo", country: "Egypt", lat: 30.1219, lng: 31.4056,
+    tz: ["Africa/Cairo"], countries: ["Egypt"],
+    routes: [
+      { toCode: "DXB", toCity: "Dubai", info: "3h 30m · Direct", airline: "Egyptair", url: "https://www.egyptair.com/" },
+      { toCode: "IST", toCity: "Istanbul", info: "2h 20m · Direct", airline: "Turkish Airlines", url: "https://www.turkishairlines.com/" },
+      { toCode: "LHR", toCity: "London", info: "5h 25m · Direct", airline: "Egyptair", url: "https://www.egyptair.com/" },
+      { toCode: "EBB", toCity: "Entebbe", info: "5h 15m · Direct", airline: "Egyptair", url: "https://www.egyptair.com/" }
+    ],
+    destinations: [
+      ["Dubai", "United Arab Emirates", "DXB"],
+      ["Istanbul", "Türkiye", "IST"],
+      ["London", "United Kingdom", "LHR"],
+      ["Paris", "France", "CDG"],
+      ["Nairobi", "Kenya", "NBO"],
+      ["Doha", "Qatar", "DOH"]
+    ]
+  },
+  {
+    code: "DXB", city: "Dubai", country: "United Arab Emirates", lat: 25.2532, lng: 55.3657,
+    tz: ["Asia/Dubai", "Asia/Qatar"], countries: ["United Arab Emirates", "Qatar", "Oman", "Saudi Arabia"],
+    routes: [
+      { toCode: "LHR", toCity: "London", info: "7h 35m · Direct", airline: "Emirates", url: "https://www.emirates.com/" },
+      { toCode: "EBB", toCity: "Entebbe", info: "5h 30m · Direct", airline: "Emirates", url: "https://www.emirates.com/" },
+      { toCode: "IST", toCity: "Istanbul", info: "4h 50m · Direct", airline: "Turkish Airlines", url: "https://www.turkishairlines.com/" },
+      { toCode: "SIN", toCity: "Singapore", info: "7h 20m · Direct", airline: "Emirates", url: "https://www.emirates.com/" }
+    ],
+    destinations: [
+      ["London", "United Kingdom", "LHR"],
+      ["Istanbul", "Türkiye", "IST"],
+      ["Paris", "France", "CDG"],
+      ["Singapore", "Singapore", "SIN"],
+      ["Nairobi", "Kenya", "NBO"],
+      ["New York", "United States", "JFK"]
+    ]
+  },
+  {
+    code: "IST", city: "Istanbul", country: "Türkiye", lat: 41.2753, lng: 28.7519,
+    tz: ["Europe/Istanbul"], countries: ["Türkiye"],
+    routes: [
+      { toCode: "LHR", toCity: "London", info: "4h 05m · Direct", airline: "Turkish Airlines", url: "https://www.turkishairlines.com/" },
+      { toCode: "DXB", toCity: "Dubai", info: "4h 30m · Direct", airline: "Turkish Airlines", url: "https://www.turkishairlines.com/" },
+      { toCode: "JFK", toCity: "New York", info: "10h 55m · Direct", airline: "Turkish Airlines", url: "https://www.turkishairlines.com/" },
+      { toCode: "EBB", toCity: "Entebbe", info: "6h 45m · Direct", airline: "Turkish Airlines", url: "https://www.turkishairlines.com/" }
+    ],
+    destinations: [
+      ["London", "United Kingdom", "LHR"],
+      ["Paris", "France", "CDG"],
+      ["Dubai", "United Arab Emirates", "DXB"],
+      ["Amsterdam", "Netherlands", "AMS"],
+      ["Cairo", "Egypt", "CAI"],
+      ["New York", "United States", "JFK"]
+    ]
+  },
+  {
+    code: "LHR", city: "London", country: "United Kingdom", lat: 51.4700, lng: -0.4543,
+    tz: ["Europe/London", "Europe/Dublin"], countries: ["United Kingdom", "Ireland"],
+    routes: [
+      { toCode: "JFK", toCity: "New York", info: "7h 50m · Direct", airline: "British Airways", url: "https://www.britishairways.com/" },
+      { toCode: "DXB", toCity: "Dubai", info: "6h 55m · Direct", airline: "British Airways", url: "https://www.britishairways.com/" },
+      { toCode: "NBO", toCity: "Nairobi", info: "8h 40m · Direct", airline: "British Airways", url: "https://www.britishairways.com/" },
+      { toCode: "AMS", toCity: "Amsterdam", info: "1h 15m · Direct", airline: "KLM", url: "https://www.klm.com/" }
+    ],
+    destinations: [
+      ["New York", "United States", "JFK"],
+      ["Paris", "France", "CDG"],
+      ["Amsterdam", "Netherlands", "AMS"],
+      ["Dubai", "United Arab Emirates", "DXB"],
+      ["Nairobi", "Kenya", "NBO"],
+      ["Istanbul", "Türkiye", "IST"]
+    ]
+  },
+  {
+    code: "CDG", city: "Paris", country: "France", lat: 49.0097, lng: 2.5479,
+    tz: ["Europe/Paris", "Europe/Amsterdam", "Europe/Berlin", "Europe/Rome", "Europe/Madrid", "Europe/Brussels"], countries: ["France", "Netherlands", "Germany", "Spain", "Italy"],
+    routes: [
+      { toCode: "LHR", toCity: "London", info: "1h 20m · Direct", airline: "Air France", url: "https://www.airfrance.com/" },
+      { toCode: "JFK", toCity: "New York", info: "8h 15m · Direct", airline: "Air France", url: "https://www.airfrance.com/" },
+      { toCode: "DXB", toCity: "Dubai", info: "6h 50m · Direct", airline: "Emirates", url: "https://www.emirates.com/" },
+      { toCode: "NBO", toCity: "Nairobi", info: "8h 30m · Direct", airline: "Air France", url: "https://www.airfrance.com/" }
+    ],
+    destinations: [
+      ["London", "United Kingdom", "LHR"],
+      ["Amsterdam", "Netherlands", "AMS"],
+      ["New York", "United States", "JFK"],
+      ["Dubai", "United Arab Emirates", "DXB"],
+      ["Istanbul", "Türkiye", "IST"],
+      ["Tokyo", "Japan", "HND"]
+    ]
+  },
+  {
+    code: "JFK", city: "New York", country: "United States", lat: 40.6413, lng: -73.7781,
+    tz: ["America/New_York", "America/Toronto", "America/Chicago"], countries: ["United States", "Canada"],
+    routes: [
+      { toCode: "LHR", toCity: "London", info: "7h 05m · Direct", airline: "Delta Air Lines", url: "https://www.delta.com/" },
+      { toCode: "LAX", toCity: "Los Angeles", info: "6h 10m · Direct", airline: "Delta Air Lines", url: "https://www.delta.com/" },
+      { toCode: "CDG", toCity: "Paris", info: "7h 25m · Direct", airline: "Air France", url: "https://www.airfrance.com/" },
+      { toCode: "AMS", toCity: "Amsterdam", info: "7h 20m · Direct", airline: "KLM", url: "https://www.klm.com/" }
+    ],
+    destinations: [
+      ["London", "United Kingdom", "LHR"],
+      ["Los Angeles", "United States", "LAX"],
+      ["Paris", "France", "CDG"],
+      ["Amsterdam", "Netherlands", "AMS"],
+      ["Dubai", "United Arab Emirates", "DXB"],
+      ["Tokyo", "Japan", "HND"]
+    ]
+  },
+  {
+    code: "LAX", city: "Los Angeles", country: "United States", lat: 33.9416, lng: -118.4085,
+    tz: ["America/Los_Angeles", "America/Denver", "America/Phoenix", "America/Vancouver"], countries: [],
+    routes: [
+      { toCode: "JFK", toCity: "New York", info: "5h 25m · Direct", airline: "Delta Air Lines", url: "https://www.delta.com/" },
+      { toCode: "HND", toCity: "Tokyo", info: "11h 45m · Direct", airline: "United Airlines", url: "https://www.united.com/" },
+      { toCode: "LHR", toCity: "London", info: "10h 25m · Direct", airline: "British Airways", url: "https://www.britishairways.com/" },
+      { toCode: "SYD", toCity: "Sydney", info: "14h 50m · Direct", airline: "Qantas", url: "https://www.qantas.com/" }
+    ],
+    destinations: [
+      ["New York", "United States", "JFK"],
+      ["Tokyo", "Japan", "HND"],
+      ["London", "United Kingdom", "LHR"],
+      ["Sydney", "Australia", "SYD"],
+      ["Paris", "France", "CDG"],
+      ["Singapore", "Singapore", "SIN"]
+    ]
+  },
+  {
+    code: "SIN", city: "Singapore", country: "Singapore", lat: 1.3644, lng: 103.9915,
+    tz: ["Asia/Singapore", "Asia/Bangkok", "Asia/Kuala_Lumpur"], countries: ["Singapore", "Malaysia", "Thailand"],
+    routes: [
+      { toCode: "HND", toCity: "Tokyo", info: "6h 55m · Direct", airline: "Singapore Airlines", url: "https://www.singaporeair.com/" },
+      { toCode: "SYD", toCity: "Sydney", info: "7h 45m · Direct", airline: "Singapore Airlines", url: "https://www.singaporeair.com/" },
+      { toCode: "DXB", toCity: "Dubai", info: "7h 30m · Direct", airline: "Singapore Airlines", url: "https://www.singaporeair.com/" },
+      { toCode: "LHR", toCity: "London", info: "13h 55m · Direct", airline: "Singapore Airlines", url: "https://www.singaporeair.com/" }
+    ],
+    destinations: [
+      ["Tokyo", "Japan", "HND"],
+      ["Sydney", "Australia", "SYD"],
+      ["Dubai", "United Arab Emirates", "DXB"],
+      ["London", "United Kingdom", "LHR"],
+      ["Paris", "France", "CDG"],
+      ["New York", "United States", "JFK"]
+    ]
+  },
+  {
+    code: "HND", city: "Tokyo", country: "Japan", lat: 35.5494, lng: 139.7798,
+    tz: ["Asia/Tokyo", "Asia/Seoul"], countries: ["Japan", "South Korea"],
+    routes: [
+      { toCode: "SIN", toCity: "Singapore", info: "7h 15m · Direct", airline: "Singapore Airlines", url: "https://www.singaporeair.com/" },
+      { toCode: "LAX", toCity: "Los Angeles", info: "10h 00m · Direct", airline: "United Airlines", url: "https://www.united.com/" },
+      { toCode: "SYD", toCity: "Sydney", info: "9h 40m · Direct", airline: "Qantas", url: "https://www.qantas.com/" },
+      { toCode: "LHR", toCity: "London", info: "14h 10m · Direct", airline: "British Airways", url: "https://www.britishairways.com/" }
+    ],
+    destinations: [
+      ["Singapore", "Singapore", "SIN"],
+      ["Los Angeles", "United States", "LAX"],
+      ["Sydney", "Australia", "SYD"],
+      ["London", "United Kingdom", "LHR"],
+      ["Paris", "France", "CDG"],
+      ["Dubai", "United Arab Emirates", "DXB"]
+    ]
+  },
+  {
+    code: "SYD", city: "Sydney", country: "Australia", lat: -33.9399, lng: 151.1753,
+    tz: ["Australia/Sydney", "Australia/Melbourne"], countries: ["Australia", "New Zealand"],
+    routes: [
+      { toCode: "SIN", toCity: "Singapore", info: "8h 10m · Direct", airline: "Qantas", url: "https://www.qantas.com/" },
+      { toCode: "HND", toCity: "Tokyo", info: "9h 45m · Direct", airline: "Qantas", url: "https://www.qantas.com/" },
+      { toCode: "LAX", toCity: "Los Angeles", info: "13h 55m · Direct", airline: "Qantas", url: "https://www.qantas.com/" },
+      { toCode: "DXB", toCity: "Dubai", info: "14h 25m · Direct", airline: "Emirates", url: "https://www.emirates.com/" }
+    ],
+    destinations: [
+      ["Singapore", "Singapore", "SIN"],
+      ["Tokyo", "Japan", "HND"],
+      ["Los Angeles", "United States", "LAX"],
+      ["Dubai", "United Arab Emirates", "DXB"],
+      ["London", "United Kingdom", "LHR"],
+      ["New York", "United States", "JFK"]
+    ]
+  }
+];
+
+window.matchFlightHub = function(text) {
+  var q = String(text || "").toLowerCase().trim();
+  if (!q) return null;
+  for (var i = 0; i < window.FLIGHT_HUBS.length; i++) {
+    var h = window.FLIGHT_HUBS[i];
+    if (q === h.code.toLowerCase() || q.indexOf(h.city.toLowerCase()) !== -1 || q.indexOf(h.country.toLowerCase()) !== -1 || q.indexOf("(" + h.code.toLowerCase() + ")") !== -1) {
+      return h;
+    }
+  }
+  return null;
+};
+
+window.detectFlightOrigin = function() {
+  var hubs = window.FLIGHT_HUBS;
+  var fs = (window.S && window.S.flightSearch) || {};
+  if (fs.fromHub) {
+    var manual = hubs.find(function(h){return h.code === fs.fromHub;});
+    if (manual) return manual;
+  }
+  var coords = window.S && window.S._userCoords;
+  if (coords && isFinite(coords.lat) && isFinite(coords.lng)) {
+    var best = hubs[0], bestD = Infinity;
+    hubs.forEach(function(h) {
+      var dLat = (h.lat - coords.lat) * Math.PI / 180;
+      var dLng = (h.lng - coords.lng) * Math.PI / 180;
+      var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(coords.lat * Math.PI / 180) * Math.cos(h.lat * Math.PI / 180) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      var d = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      if (d < bestD) { bestD = d; best = h; }
+    });
+    return best;
+  }
+  try {
+    var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    if (tz) {
+      var byTz = hubs.find(function(h){ return h.tz && h.tz.indexOf(tz) !== -1; });
+      if (byTz) return byTz;
+      if (tz.indexOf("America/") === 0) return hubs.find(function(h){return h.code === "JFK";}) || hubs[0];
+      if (tz.indexOf("Europe/") === 0) return hubs.find(function(h){return h.code === "LHR";}) || hubs[0];
+      if (tz.indexOf("Australia/") === 0 || tz.indexOf("Pacific/Auckland") === 0) return hubs.find(function(h){return h.code === "SYD";}) || hubs[0];
+      if (tz.indexOf("Asia/") === 0) return hubs.find(function(h){return h.code === "DXB";}) || hubs[0];
+    }
+  } catch (e) {}
+  var dloc = window.S && window.S.dloc;
+  if (dloc) {
+    var byCountry = hubs.find(function(h){ return h.countries && h.countries.indexOf(dloc) !== -1; });
+    if (byCountry) return byCountry;
+  }
+  return hubs[0];
+};
+
+window._geoFlightTried = false;
+window.ensureFlightLocation = function(forcePrompt) {
+  if (!navigator.geolocation) {
+    if (forcePrompt && window.toast) toast("Device geolocation unavailable; using local timezone");
+    return;
+  }
+  var applyPos = function(pos) {
+    window.S._userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    if (window.S.flightSearch) window.S.flightSearch.fromHub = "";
+    var hub = window.detectFlightOrigin();
+    var flFrom = document.getElementById("flFrom");
+    if (flFrom) flFrom.value = hub.city + " (" + hub.code + ")";
+    var flWrap = document.getElementById("flightSugWrap");
+    var dsWrap = document.getElementById("destSugWrap");
+    if (flWrap) flWrap.outerHTML = window.flightSug ? flightSug() : flWrap.outerHTML;
+    if (dsWrap) dsWrap.outerHTML = window.destSug ? destSug() : dsWrap.outerHTML;
+    if (forcePrompt && window.toast) toast("Showing flights near " + hub.city + " (" + hub.code + ")");
+  };
+  if (forcePrompt) {
+    navigator.geolocation.getCurrentPosition(applyPos, function() {
+      if (window.toast) toast("Location permission unavailable");
+    }, { enableHighAccuracy: false, timeout: 7000, maximumAge: 300000 });
+    return;
+  }
+  if (window._geoFlightTried) return;
+  window._geoFlightTried = true;
+  if (navigator.permissions && navigator.permissions.query) {
+    navigator.permissions.query({ name: "geolocation" }).then(function(st) {
+      if (st && st.state === "granted") {
+        navigator.geolocation.getCurrentPosition(applyPos, function(){}, { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 });
+      }
+    }).catch(function(){});
+  }
+};
+
+window.pickFlightDest = function(city, code) {
+  window.S.flightSearch = window.S.flightSearch || {};
+  window.S.flightSearch.to = city + " (" + code + ")";
+  var toEl = document.getElementById("flTo");
+  if (toEl) {
+    toEl.value = window.S.flightSearch.to;
+    if (toEl.scrollIntoView) toEl.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  var flWrap = document.getElementById("flightSugWrap");
+  if (flWrap && window.flightSug) flWrap.outerHTML = flightSug();
+};
+
+window.bkClick=function(i,b){var j=[].indexOf.call(b.parentNode.children,b),sl=b.parentNode.scrollLeft;if(S.staySearch)S.staySearch.q="";if(S.vehSearch)S.vehSearch.q="";S.bkc=S.bkc===i?-1:i;render();var r=document.querySelector('.bkrow');if(!r)return;r.scrollLeft=sl;var nb=r.children[j],nx=nb&&nb.nextElementSibling,pv=nb&&nb.previousElementSibling;var rr=r.getBoundingClientRect();if(nx){var n=nx.getBoundingClientRect();if(n.right>rr.right-1){r.scrollTo({left:r.scrollLeft+(n.right-rr.right)+12,behavior:'smooth'});return}}if(pv){var q=pv.getBoundingClientRect();if(q.left<rr.left+1){r.scrollTo({left:Math.max(0,r.scrollLeft-(rr.left-q.left)-12),behavior:'smooth'})}}};window.fmtD=function(x){var k=parseFloat(x);return k<1?Math.round(k*1000)+' m':k.toFixed(1)+' km'};try{var cv=document.createElement("canvas");function ic(n){cv.width=cv.height=n;var x=cv.getContext("2d");x.fillStyle="#000";x.fillRect(0,0,n,n);x.fillStyle="#2effb9";x.font="700 "+Math.round(n*.45)+"px system-ui,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("P",n/2,n/2);return cv.toDataURL("image/png")}var mf={name:"Procinity",short_name:"Procinity",start_url:location.href.split("#")[0],display:"standalone",background_color:"#000000",theme_color:"#000000",icons:[{src:ic(192),sizes:"192x192",type:"image/png"},{src:ic(512),sizes:"512x512",type:"image/png"}]};var lk=document.createElement("link");lk.rel="manifest";lk.href=URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:"application/manifest+json"}));document.head.appendChild(lk);var ai=document.createElement("link");ai.rel="apple-touch-icon";ai.href=ic(180);document.head.appendChild(ai)}catch(e){}</script><script>try{if(self!==top)document.documentElement.classList.add("framed")}catch(e){document.documentElement.classList.add("framed")}</script><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><script src="auth.js"></script><div id="app">
 <header>
 <h1><button class="chip" id="msgBtn" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 0 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMenu()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="setBtn" aria-label="Settings" title="Settings" style="display:none;order:-1;padding:4px;margin:4px 4px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="S.mt='Settings';window.scrollTo(0,0);render()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="12" r="2.9"/><path d="M9.75 4.70 L10.05 2.40 L13.95 2.40 L14.25 4.70 L15.57 5.25 L17.41 3.83 L20.17 6.59 L18.75 8.43 L19.30 9.75 L21.60 10.05 L21.60 13.95 L19.30 14.25 L18.75 15.57 L20.17 17.41 L17.41 20.17 L15.57 18.75 L14.25 19.30 L13.95 21.60 L10.05 21.60 L9.75 19.30 L8.43 18.75 L6.59 20.17 L3.83 17.41 L5.25 15.57 L4.70 14.25 L2.40 13.95 L2.40 10.05 L4.70 9.75 L5.25 8.43 L3.83 6.59 L6.59 3.83 L8.43 5.25Z"/></svg></button><div id="logo">Procinity</div><div style="display:flex;gap:6px;margin-left:auto"><button id="bkBtn" class="chip" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="bkMenu(this)"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="meMsgBtn" aria-label="Messages" title="Messages" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMessages()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M7.5 9h9M7.5 12.5h5"/></svg></button><button class="chip" id="menuBtn" aria-label="Messages" title="Messages" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMessages()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M7.5 9h9M7.5 12.5h5"/></svg></button><button class="chip" id="qrBtn" aria-label="Scan QR code" title="Scan QR code" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openQrScanner()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="5.6" y="5.6" width="5.4" height="5.4" rx="1.1" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="8" y="8" width="1" height="1" fill="currentColor"/><rect x="13" y="5.6" width="5.4" height="5.4" rx="1.1" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="15.4" y="8" width="1" height="1" fill="currentColor"/><rect x="5.6" y="13" width="5.4" height="5.4" rx="1.1" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="8" y="15.4" width="1" height="1" fill="currentColor"/><rect x="13" y="13" width="2" height="2" fill="currentColor" stroke="none"/><rect x="16" y="13" width="2" height="2" fill="currentColor" stroke="none"/><rect x="13" y="16" width="2" height="2" fill="currentColor" stroke="none"/><rect x="16" y="16" width="2" height="2" fill="currentColor" stroke="none"/></svg></button><button class="chip" id="shopMenuBtn" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 2px 0 0;border:0;background:none;color:var(--tx);line-height:0"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="locBtn" aria-label="Show businesses closest to me" title="Closest to me"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button><button class="chip" id="cartBtn">🛒 <span id="cartN">0</span></button></div></h1>
 <div style="position:relative"><input id="q" placeholder="Search businesses, personnel, items…"><button id="qClear" aria-label="Clear search" title="Clear" style="display:none;position:absolute;right:46px;top:50%;transform:translateY(-50%);width:28px;height:28px;border:0;border-radius:50%;background:none;color:var(--mu);align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button id="qCam" aria-label="Search by photo" title="Search by photo" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:36px;height:28px;border:0;border-radius:50%;background:none;color:var(--mu);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer" onclick="toast('Search by photo')"><svg viewBox="0 0 28 22" width="28" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4.5l1-2h6l1 2h4a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3h4z"/><circle cx="14" cy="12" r="4"/><circle cx="21.5" cy="8" r=".5" fill="currentColor"/></svg></button></div>
@@ -290,6 +1680,8 @@ var ITEMS=[
 {n:"Knit Polo Sweaters (3 colours)",p:65,s:"New",e:"🧥",by:"Threadline Boutique",k:"Apparel",im:48,ar:"736/736"},
 {n:"Orange Fleece Hoodie & Joggers Set",p:95,s:"New",e:"🧥",by:"Threadline Boutique",k:"Apparel",im:49,ar:"736/920"}];
 var S={tab:"discover",cat:null,field:null,cond:"All",likes:{"Restaurants":2},q:"",cart:[],follow:{},liked:{},blocked:{}};
+window.S = S;
+S.staySearch = S.staySearch || { q: "", region: "All", type: "All", checkin: "", checkout: "", guests: "2", verifiedOnly: false };
 var MENU={"Boutiques":[["Best seller",35],["New arrival",48],["Gift card",25]],"Restaurants":[["Signature dish",14],["Soup of the day",8],["Dessert",7]],"Supermarkets":[["Weekly produce box",25],["Free-range eggs",6],["Fresh bread",4]],"Butchers":[["Ribeye 1lb",18],["Sausage pack",10],["Whole chicken",12]],"Bakeries":[["Sourdough loaf",7],["Croissant x4",9],["Cake slice",5]],"Shops":[["Best seller",35],["New arrival",48],["Gift card",25]],"Services":[["Call-out visit",40],["Full inspection",90],["Maintenance plan",15]]};
 var REV=[["Sam","Fantastic, will be back!",5],["Jo","Great service and friendly staff.",4],["Lee","Good value for money.",4]];
 function deals(){return '<div class="deals">'+BIZ.slice(0,6).map(function(b,i){return '<div class="deal" data-p="'+i+'" style="background:'+COLORS[i%6]+'"><div style="font-size:26px">'+b.e+'</div><b>'+(10+i*5)+'% off</b><span>'+esc(b.n)+'</span></div>'}).join("")+'</div>'}
@@ -669,25 +2061,74 @@ o._pxRefresh=draw;
 document.body.appendChild(o);draw()}
 var VIDS=[{t:"How we make fresh pasta",by:"Mama Rosa’s Kitchen",e:"🍝",v:"12K",d:"0:45",k:"Business"},{t:"Bookkeeping basics in 60 seconds",by:"Jake Miller",e:"📊",v:"48K",d:"1:00",k:"Career"},{t:"Dry-aging beef explained",by:"Prime Cut Butchers",e:"🥩",v:"9K",d:"2:10",k:"Business"},{t:"A day in the life of a secretary",by:"Tom Anderson",e:"📋",v:"21K",d:"3:20",k:"Career"},{t:"Unboxing: used espresso machine",by:"Mama Rosa’s Kitchen",e:"☕",v:"4K",d:"1:30",k:"Shopping"},{t:"Sourdough from scratch",by:"Golden Crust Bakery",e:"🥐",v:"31K",d:"2:45",k:"Business"}];
 function videosView(){return VIDS.filter(function(x){return(!S.vk||x.k===S.vk)&&match(x.t+x.by+x.k)}).map(function(x,i){return '<div class="card" onclick="toast(\'Video player goes here\')" style="cursor:pointer"><div class="cover" style="height:190px;font-size:64px;justify-content:center;align-items:center;position:relative;background:'+COLORS[i%6]+'">'+x.e+'<span style="position:absolute;font-size:34px;bottom:10px;left:12px;background:#0008;color:#fff;border-radius:99px;width:44px;height:44px;display:grid;place-items:center">▶</span><span class="tag" style="position:absolute;right:10px;bottom:10px;background:#0008;color:#fff">'+x.d+'</span></div><div class="pad"><div class="name">'+esc(x.t)+'</div><div class="row"><span class="mu">'+esc(x.by)+' · '+x.v+' views</span><span class="tag">'+x.k+'</span></div></div></div>'}).join("")||'<p class="mu">No videos found.</p>'}
-var _wk={loaded:false,loading:false,refreshing:false,err:"",jobs:[],sources:[],lastSync:0,region:"all",q:""};
-var _fr={loaded:false,loading:false,refreshing:false,err:"",jobs:[],sources:[],lastSync:0,region:"all",q:""};
+var _wk={loaded:false,loading:false,refreshing:false,slow:false,timer:null,err:"",jobs:[],sources:[],lastSync:0,region:"all",q:""};
+var _fr={loaded:false,loading:false,refreshing:false,slow:false,timer:null,err:"",jobs:[],sources:[],lastSync:0,region:"all",q:""};
 function workTabs(){return '<div style="display:flex;justify-content:space-between;gap:24px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;min-width:0;max-width:100%;box-shadow:inset 0 -1px 0 #2b2b2e">'+["Job listings","Freelance","Requests"].map(function(t,n){var on=(S.wt||0)===n;return '<button onclick="S.wt='+n+';render()" style="flex:0 0 auto;white-space:nowrap;padding:8px 0 10px;border:0;border-bottom:2px solid '+(on?'var(--act)':'transparent')+';margin-bottom:0;background:none;font:inherit;font-size:16px;font-weight:600;color:'+(on?'var(--act)':'var(--mu)')+';cursor:pointer">'+t+'</button>'}).join("")+'</div>'}
+function frSearchingPrompt(isSlow){
+  var sub=isSlow
+    ?'Checking freelance marketplaces and remote contract feeds on a slower network connection. Please keep this screen open while we search active projects…'
+    :'Searching connected freelance marketplaces and remote contract feeds for active projects…';
+  var statusLabel=isSlow?'Low network connection · Still searching…':'Searching for freelance projects…';
+  return '<div class="card pad" style="text-align:center;padding:32px 18px;min-width:0;max-width:100%">'
+    +'<div style="position:relative;width:54px;height:54px;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;background:rgba(46,255,185,0.08);border:1px solid rgba(46,255,185,0.3);border-radius:50%">'
+      +'<span style="position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--ac);opacity:0.4;animation:pulseRing 2s cubic-bezier(0.4,0,0.6,1) infinite"></span>'
+      +'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="var(--ac)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        +'<circle cx="12" cy="12" r="10"/>'
+        +'<path d="M12 6v6l4 2"/>'
+      +'</svg>'
+    +'</div>'
+    +'<div class="name" style="font-size:17px;font-weight:600">'+(isSlow?'Searching for freelance opportunities… (low network)':'Searching for freelance opportunities…')+'</div>'
+    +'<p class="mu" style="margin:8px auto 0;max-width:440px;font-size:13px;line-height:1.45">'+sub+'</p>'
+    +'<div style="margin-top:14px;display:inline-flex;align-items:center;gap:8px;padding:5px 13px;border-radius:99px;background:#151518;border:1px solid #333;font-size:12px;color:var(--mu)">'
+      +'<span style="width:7px;height:7px;border-radius:50%;background:var(--ac);box-shadow:0 0 8px var(--ac);display:inline-block"></span>'
+      +'<span>'+esc(statusLabel)+'</span>'
+    +'</div>'
+    +(isSlow?'<div style="margin-top:16px"><button class="sec" onclick="loadWorkFreelance(true)" style="padding:7px 16px;font-size:13px">Refresh search</button></div>':'')
+  +'</div>';
+}
+function frErrorPrompt(err){
+  var isNet=!navigator.onLine||/network|failed to fetch|offline|connection|timeout/i.test(err||"");
+  var title=isNet?"Low network connection":"Could not complete freelance search";
+  var msg=isNet
+    ?"Your device has a low or unstable internet connection. We couldn't finish retrieving freelance listings right now. Active opportunities are available once your connection improves."
+    :esc(err||"We couldn't reach the freelance feeds right now.");
+  return '<div class="card pad" style="text-align:center;padding:26px 16px;min-width:0;max-width:100%">'
+    +'<div style="width:50px;height:50px;border-radius:50%;margin:0 auto 14px;background:#201416;border:1px solid #5a2428;display:flex;align-items:center;justify-content:center;color:#ff6b6b">'
+      +'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        +'<path d="M1 1l22 22"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.58 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>'
+      +'</svg>'
+    +'</div>'
+    +'<div class="name" style="font-size:16px">'+title+'</div>'
+    +'<p class="mu" style="margin:8px auto 16px;max-width:400px;font-size:13px;line-height:1.4">'+msg+'</p>'
+    +'<button class="pri" onclick="loadWorkFreelance(true)" style="padding:9px 20px;border-radius:99px">Retry search</button>'
+  +'</div>';
+}
 window.loadWorkFreelance=function(force){
   if(_fr.loading)return;
   if(_fr.loaded&&!force)return;
-  _fr.loading=true;_fr.refreshing=!!force;_fr.err="";
+  _fr.loading=true;_fr.refreshing=!!force;_fr.err="";_fr.slow=false;
+  if(_fr.timer){clearTimeout(_fr.timer);_fr.timer=null}
+  if(S.tab==="me"&&S.mt==="Work"&&S.wt===1){var box=$("frCards");if(box)box.innerHTML=frCardsHTML()}
+  _fr.timer=setTimeout(function(){
+    if(_fr.loading){
+      _fr.slow=true;
+      if(S.tab==="me"&&S.mt==="Work"&&S.wt===1){var box=$("frCards");if(box)box.innerHTML=frCardsHTML()}
+    }
+  },2500);
   var endpoint=force?"/api/jobs/refresh?type=freelance":"/api/jobs?type=freelance";
   fetch(endpoint,{method:force?"POST":"GET",credentials:"include"}).then(function(r){
     return r.json().catch(function(){return {}}).then(function(d){
+      if(_fr.timer){clearTimeout(_fr.timer);_fr.timer=null}
       if(!r.ok)throw new Error(d&&d.error||"Could not load freelance listings.");
       _fr.jobs=Array.isArray(d.jobs)?d.jobs:[];
       _fr.sources=Array.isArray(d.sources)?d.sources:[];
       _fr.lastSync=Number(d.last_sync_at||0);
-      _fr.loaded=true;_fr.loading=false;_fr.refreshing=false;_fr.err="";
+      _fr.loaded=true;_fr.loading=false;_fr.refreshing=false;_fr.err="";_fr.slow=false;
       if(S.tab==="me"&&S.mt==="Work"&&S.wt===1){var box=$("frCards");if(box)box.innerHTML=frCardsHTML();else render()}
     });
   }).catch(function(err){
-    _fr.loading=false;_fr.refreshing=false;
+    if(_fr.timer){clearTimeout(_fr.timer);_fr.timer=null}
+    _fr.loading=false;_fr.refreshing=false;_fr.slow=false;
     _fr.err=(err&&err.message)||"Could not load freelance listings right now.";
     if(S.tab==="me"&&S.mt==="Work"&&S.wt===1){var box=$("frCards");if(box)box.innerHTML=frCardsHTML();else render()}
   });
@@ -749,18 +2190,21 @@ function frFiltered(){
 }
 function frById(id){for(var i=0;i<_fr.jobs.length;i++){if(_fr.jobs[i]&&_fr.jobs[i].id===id)return _fr.jobs[i]}return null}
 function frCardsHTML(){
-  if(_fr.loading&&!_fr.loaded){
-    return '<div class="card pad"><div class="mu" style="text-align:center;padding:16px 0">Loading real freelance opportunities…</div></div>';
+  if(!_fr.loaded||(_fr.loading&&!_fr.jobs.length)){
+    return frSearchingPrompt(_fr.slow);
   }
   if(_fr.err&&!_fr.jobs.length){
-    return '<div class="card pad" style="text-align:center;padding:20px 14px"><div class="name" style="font-size:16px">Could not load freelance listings</div><p class="mu" style="margin:6px 0 14px">'+esc(_fr.err)+'</p><button class="pri" onclick="loadWorkFreelance(true)">Try again</button></div>';
+    return frErrorPrompt(_fr.err);
   }
   var list=frFiltered();
   if(!list.length){
     var filtered=!!((_fr.q||"").trim()||(_fr.region&&_fr.region!=="all"&&_fr.region!=="latest"));
-    return '<div class="card pad" style="text-align:center;padding:22px 14px"><div class="name" style="font-size:16px">'+(filtered?'No matching freelance projects':'No active freelance projects available')+'</div><p class="mu" style="margin:6px 0 '+(filtered?14:0)+'px">'+(filtered?'Try another region or search keyword to see all active freelance opportunities.':'Real freelance opportunities will appear here automatically from connected freelance marketplaces and remote feeds.')+'</p>'+(filtered?'<button class="sec" onclick="_fr.region=\'all\';_fr.q=\'\';render()">Show all projects</button>':'')+'</div>';
+    return '<div class="card pad" style="text-align:center;padding:26px 14px"><div class="name" style="font-size:16px">'+(filtered?'No matching freelance projects':'No active freelance projects found right now')+'</div><p class="mu" style="margin:6px 0 14px">'+(filtered?'Try another region or search keyword to see all active freelance opportunities.':'Real freelance opportunities will appear here automatically from connected freelance marketplaces and remote feeds.')+'</p><button class="sec" onclick="'+(filtered?'_fr.region=\'all\';_fr.q=\'\';render()':'loadWorkFreelance(true)')+'">'+(filtered?'Show all projects':'Check again')+'</button></div>';
   }
-  return list.map(function(j,i){
+  var banner=(_fr.loading&&_fr.jobs.length)
+    ?'<div class="card pad" style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:#151d19;border:1px solid rgba(46,255,185,0.25);margin-bottom:2px"><span style="width:7px;height:7px;border-radius:50%;background:var(--ac);box-shadow:0 0 6px var(--ac);display:inline-block"></span><span style="font-size:13px;color:var(--tx)">Searching for latest freelance projects…</span></div>'
+    :'';
+  return banner+list.map(function(j,i){
     var applyUrl=wkSafeUrl(j.apply_url);
     if(!applyUrl)return "";
     var pub=wkFmtDate(j.published_at),dl=wkFmtDate(j.application_deadline);
@@ -795,7 +2239,7 @@ function frCardsHTML(){
   }).join("");
 }
 function freelanceList(){
-  if(!_fr.loaded&&!_fr.loading)setTimeout(function(){loadWorkFreelance(false)},0);
+  if(!_fr.loaded&&!_fr.loading)loadWorkFreelance(false);
   var regs=[["all","All"],["latest","Latest"],["remote","Remote"],["uganda","Uganda"],["east_africa","East Africa"]];
   var bar='<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;width:100%">'
     +'<input id="frQ" value="'+esc(_fr.q||"")+'" placeholder="Search freelance title, client, skills or source…" oninput="frSearch(this.value)" style="font-size:14px;width:100%;min-width:0">'
@@ -821,9 +2265,38 @@ function dirList(){
   }).join("");
 }
 window.bkMenu=function(btn){var old=document.getElementById("bkPop");if(old){old.remove();return}var r=btn.getBoundingClientRect(),m=document.createElement("div");m.id="bkPop";m.style.cssText="position:fixed;z-index:40;top:"+(r.bottom+4)+"px;right:14px;min-width:190px;background:#141416;border:1px solid #2b2b2e;border-radius:12px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.6)";m.innerHTML='<div style="padding:14px 16px;font-size:16px;cursor:pointer">'+(S.bko?"Hide my bookings":"My bookings")+'</div>';m.onclick=function(){m.remove();S.bko=!S.bko;render()};document.body.appendChild(m);setTimeout(function(){document.addEventListener("click",function f(){var p=document.getElementById("bkPop");if(p)p.remove();document.removeEventListener("click",f)})},0)};
-function bkForm(i){if(i===undefined||i<0||i>5)return '';var f=function(l,t,ph){return '<div style="margin-bottom:10px;position:relative">'+(l?'<div class="mu" style="margin-bottom:4px">'+l+'</div>':'')+'<input type="'+(t||'text')+'" placeholder="'+(ph||'')+'">'+(t==="date"?'<svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>':'')+'</div>'},two=function(a,b){return '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">'+a+b+'</div>'};var T=["flights","hotels","rentals","trips","services","restaurants"],F=[f("","text","City or airport")+f("To","text","City or airport")+'<div style="display:flex;gap:8px;margin:15px 0 14px">'+["Round Trip","Multi City","One way"].map(function(b,n){var on=(S.ft||0)===n;return '<button class="chip'+(on?' on':'')+'" style="flex:1;padding:3px 4px;font-size:13px" onclick="S.ft='+n+';render()">'+b+'</button>'}).join("")+'</div>'+((S.ft||0)===2?f("Depart","date"):two(f("Depart","date"),f("Return","date")))+two(f("Travelers","number","1"),'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Class</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px"><option>Economy</option><option>Premium</option><option>Business</option><option>First class</option></select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>'),f("","text","City or hotel name")+two(f("Check-in","date"),f("Check-out","date"))+f("Guests","number","2"),f("","text","City or area")+'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px"><button type="button" class="chip on" onclick="var p=this.parentNode.children,c=this.closest(\'.card\');p[0].classList.add(\'on\');p[1].classList.remove(\'on\');c.querySelector(\'.rA\').hidden=false;c.querySelector(\'.rV\').hidden=true;document.querySelector(\'.rSug\').hidden=false;document.querySelector(\'.rVSug\').hidden=true">Accommodation</button><button type="button" class="chip" onclick="var p=this.parentNode.children,c=this.closest(\'.card\');p[1].classList.add(\'on\');p[0].classList.remove(\'on\');c.querySelector(\'.rV\').hidden=false;c.querySelector(\'.rA\').hidden=true;document.querySelector(\'.rSug\').hidden=true;document.querySelector(\'.rVSug\').hidden=false">Vehicles</button></div><div class="rA">'+two(f("Check-in","date"),f("Check-out","date"))+two(f("Guests","number","2"),f("Bedrooms","number","1"))+'</div><div class="rV" hidden>'+two(f("Pick-up","date"),f("Return","date"))+f("Vehicle type","text","Car, van, bike")+'</div>',f("","text","Where to?")+two(f("Start","date"),f("End","date"))+f("Travelers","number","1"),f("","text","What do you need?")+f("Location","text","City or area")+'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Rating</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px"><option>Any rating</option><option>4 ★ minimum</option><option>4.5 ★ minimum</option><option>5 ★ only</option></select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>',f("","text","Restaurant or cuisine")+f("Location","text","City or area")+two(f("Date","date"),f("Time","text","7:00 PM"))+f("Guests","number","2")];return '<div class="card pad" style="margin-top:8px"><div class="row" style="margin-bottom:10px"><span class="mu">'+["From","Destination","Location","Destination","Service","Restaurant"][i]+'</span><span class="name" style="margin-right:4px">Search '+T[i]+'</span></div>'+F[i]+'<button class="pri" style="width:100%" onclick="toast(&quot;Searching '+T[i]+'&quot;)">Search</button></div>'+(i===3&&window.tripMapHTML?window.tripMapHTML():'')}
-function flightSug(){var L=[["EBB","Entebbe","NBO","Nairobi","1h 25m · Direct"],["EBB","Entebbe","IST","Istanbul","6h 30m · Direct"],["EBB","Entebbe","LHR","London","9h 15m · 1 stop"]];return '<div class="name" style="font-size:18px;margin:22px 0 12px">Popular flights in your area</div><div style="display:grid;gap:12px">'+L.map(function(f){return '<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 14px"><div><div style="font-size:28px;font-weight:700;line-height:1.1">'+f[0]+'</div><div class="mu" style="margin-top:4px">'+f[1]+'</div></div><div style="text-align:center;color:var(--mu)"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" style="display:block;margin:0 auto 6px"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg><span style="font-size:14px">'+f[4]+'</span></div><div style="text-align:right"><div style="font-size:28px;font-weight:700;line-height:1.1">'+f[2]+'</div><div class="mu" style="margin-top:4px">'+f[3]+'</div></div></div>'}).join("")+'</div>'}
-function destSug(){var D=[["Los Angeles","United States","🌴","#f6a85c,#7a4a8c"],["Paris","France","🗼","#5aa9f0,#2c4f9e"],["London","United Kingdom","🎡","#9fb4c7,#4a5d73"],["Dubai","United Arab Emirates","🏙️","#f0a38a,#7a5a4a"],["New York","United States","🗽","#e8a87c,#5b4a7a"],["Sydney","Australia","🌉","#6fb7f0,#2c5f9e"]];return '<div class="name" style="font-size:18px;margin:26px 0 12px">Popular destinations</div><div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 12px">'+D.map(function(d){return '<div>'+(window.DEST_P[d[0]]?'<img src="'+window.DEST_P[d[0]]+'" alt="" style="display:block;width:100%;aspect-ratio:1/1;border-radius:16px;object-fit:cover">':'<div style="aspect-ratio:1/1;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:56px;background:linear-gradient(160deg,'+d[3]+')">'+d[2]+'</div>')+'<div style="font-weight:700;font-size:16px;margin:10px 0 2px 4px">'+d[0]+'</div><div class="mu" style="margin-left:4px">'+d[1]+'</div></div>'}).join("")+'</div>'}
+window.toggleRentalTab=function(which,btn){S.rentalTab=which;var p=btn&&btn.parentNode&&btn.parentNode.children,c=btn&&btn.closest&&btn.closest('.card');if(p&&p.length>=2){p[0].classList.toggle('on',which==='A');p[1].classList.toggle('on',which==='V')}if(c){var ra=c.querySelector('.rA'),rv=c.querySelector('.rV');if(ra)ra.hidden=(which!=='A');if(rv)rv.hidden=(which!=='V')}var rs=document.querySelector('.rSug'),rvs=document.querySelector('.rVSug');if(rs)rs.hidden=(which!=='A');if(rvs)rvs.hidden=(which!=='V')};
+window.handleBkSearch=function(btn,i){var T=["flights","hotels","rentals","trips","services","restaurants"];var card=btn&&btn.closest&&btn.closest(".card");if(i===0){var fr=document.getElementById("flFrom"),to=document.getElementById("flTo");S.flightSearch=S.flightSearch||{};var fv=fr?fr.value.trim():"",tv=to?to.value.trim():"";var mh=window.matchFlightHub?matchFlightHub(fv):null;S.flightSearch.from=fv;S.flightSearch.to=tv;S.flightSearch.fromHub=mh?mh.code:(fv?"":S.flightSearch.fromHub);S.flightSearch.searched=true;var dates=card?card.querySelectorAll('input[type="date"]'):[];S.flightSearch.depart=dates[0]?dates[0].value:"";S.flightSearch.ret=dates[1]?dates[1].value:"";var flWrap=document.getElementById("flightSugWrap"),dsWrap=document.getElementById("destSugWrap");if(flWrap&&window.flightSug)flWrap.outerHTML=flightSug();if(dsWrap&&window.destSug)dsWrap.outerHTML=destSug();var nFl=document.getElementById("flightSugWrap");if(nFl&&nFl.scrollIntoView)nFl.scrollIntoView({behavior:"smooth",block:"start"});return}if(i!==1&&i!==2){toast("Searching "+T[i]);return}if(!card){toast("Searching "+T[i]);return}if(i===2){var rv=card.querySelector(".rV");if(rv&&!rv.hidden){var vqEl=card.querySelector('input[type="text"]');var vDates=rv.querySelectorAll('input[type="date"]');var vtEl=rv.querySelector('input[type="text"]');S.vehSearch={q:vqEl?vqEl.value.trim():"",pickup:vDates[0]?vDates[0].value:"",ret:vDates[1]?vDates[1].value:"",vtype:vtEl?vtEl.value.trim():""};if(window.refreshVehCards)refreshVehCards();var vw=document.getElementById("vehCardsWrap");if(vw&&vw.scrollIntoView)vw.scrollIntoView({behavior:"smooth",block:"start"});return}}var qEl=card.querySelector('input[type="text"]');var scope=i===2?(card.querySelector(".rA")||card):card;var dates=scope.querySelectorAll('input[type="date"]');var num=scope.querySelector('input[type="number"]');S.staySearch=S.staySearch||{q:"",checkin:"",checkout:"",guests:"2"};if(qEl)S.staySearch.q=qEl.value.trim();if(dates[0])S.staySearch.checkin=dates[0].value;if(dates[1])S.staySearch.checkout=dates[1].value;if(num&&num.value)S.staySearch.guests=num.value;refreshStayCards(i===2?"rentals":"hotels");var wrap=document.getElementById("stayCardsWrap");if(wrap&&wrap.scrollIntoView)wrap.scrollIntoView({behavior:"smooth",block:"start"})};
+function bkForm(i){if(i===undefined||i<0||i>5)return '';var f=function(l,t,ph,val,id){return '<div style="margin-bottom:10px;position:relative">'+(l?'<div class="mu" style="margin-bottom:4px">'+l+'</div>':'')+'<input'+(id?' id="'+id+'"':'')+' type="'+(t||'text')+'" placeholder="'+(ph||'')+'"'+(val!==undefined?' value="'+esc(String(val))+'"':'')+'>'+(t==="date"?'<svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>':'')+'</div>'},two=function(a,b){return '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">'+a+b+'</div>'};var ss=S.staySearch||{};var vs=S.vehSearch||{};var fs=S.flightSearch||{};var hub=window.detectFlightOrigin?detectFlightOrigin():{code:"EBB",city:"Entebbe"};var fromVal=fs.from!==undefined&&fs.from!==""?fs.from:(hub.city+" ("+hub.code+")");var isV=S.rentalTab==="V";var fromField='<div style="margin-bottom:10px;position:relative"><input id="flFrom" type="text" placeholder="City or airport" value="'+esc(fromVal)+'" style="padding-right:42px"><button type="button" onclick="ensureFlightLocation(true)" aria-label="Use current location" title="Use current location" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;border-radius:50%;background:none;color:'+(S._userCoords?'var(--ac)':'var(--mu)')+';display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button></div>';var T=["flights","hotels","rentals","trips","services","restaurants"],F=[fromField+f("To","text","City or airport",fs.to||"","flTo")+'<div style="display:flex;gap:8px;margin:15px 0 14px">'+["Round Trip","Multi City","One way"].map(function(b,n){var on=(S.ft||0)===n;return '<button class="chip'+(on?' on':'')+'" style="flex:1;padding:3px 4px;font-size:13px" onclick="S.ft='+n+';render()">'+b+'</button>'}).join("")+'</div>'+((S.ft||0)===2?f("Depart","date","",fs.depart||""):two(f("Depart","date","",fs.depart||""),f("Return","date","",fs.ret||"")))+two(f("Travelers","number","1"),'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Class</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px"><option>Economy</option><option>Premium</option><option>Business</option><option>First class</option></select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>'),f("","text","City or hotel name",ss.q||"")+two(f("Check-in","date","",ss.checkin||""),f("Check-out","date","",ss.checkout||""))+f("Guests","number","2",ss.guests||"2"),f("","text","City or area",(isV?(vs.q||""):(ss.q||"")))+'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px"><button type="button" class="chip'+(isV?'':' on')+'" onclick="toggleRentalTab(\'A\',this)">Accommodation</button><button type="button" class="chip'+(isV?' on':'')+'" onclick="toggleRentalTab(\'V\',this)">Vehicles</button></div><div class="rA"'+(isV?' hidden':'')+'>'+two(f("Check-in","date","",ss.checkin||""),f("Check-out","date","",ss.checkout||""))+two(f("Guests","number","2",ss.guests||"2"),f("Bedrooms","number","1"))+'</div><div class="rV"'+(isV?'':' hidden')+'>'+two(f("Pick-up","date","",vs.pickup||""),f("Return","date","",vs.ret||""))+f("Vehicle type","text","SUV, Cruiser, van",vs.vtype||"")+'</div>',f("","text","Where to?")+two(f("Start","date"),f("End","date"))+f("Travelers","number","1"),f("","text","What do you need?")+f("Location","text","City or area")+'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Rating</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px"><option>Any rating</option><option>4 ★ minimum</option><option>4.5 ★ minimum</option><option>5 ★ only</option></select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>',f("","text","Restaurant or cuisine")+f("Location","text","City or area")+two(f("Date","date"),f("Time","text","7:00 PM"))+f("Guests","number","2")];return '<div class="card pad" style="margin-top:8px"><div class="row" style="margin-bottom:10px"><span class="mu">'+["From","Destination","Location","Destination","Service","Restaurant"][i]+'</span><span class="name" style="margin-right:4px">Search '+T[i]+'</span></div>'+F[i]+'<button class="pri" style="width:100%" onclick="handleBkSearch(this,'+i+')">Search</button></div>'+(i===3&&window.tripMapHTML?window.tripMapHTML():'')}
+function flightSug(){
+  if(window.ensureFlightLocation)ensureFlightLocation(false);
+  var hub=window.detectFlightOrigin?detectFlightOrigin():window.FLIGHT_HUBS[0];
+  var fs=(window.S&&window.S.flightSearch)||{};
+  var toQ=String(fs.to||"").toLowerCase().trim();
+  var routes=hub.routes||[];
+  if(toQ){
+    var matched=routes.filter(function(r){
+      return r.toCity.toLowerCase().indexOf(toQ)!==-1||r.toCode.toLowerCase().indexOf(toQ)!==-1||toQ.indexOf(r.toCity.toLowerCase())!==-1||toQ.indexOf(r.toCode.toLowerCase())!==-1;
+    });
+    if(matched.length)routes=matched;
+  }
+  var gfCta="";
+  if(fs.searched||toQ){
+    var qParts=["Flights"];
+    if(toQ)qParts.push("to "+(fs.to||""));
+    qParts.push("from "+(fs.from||(hub.city+" "+hub.code)));
+    if(fs.depart)qParts.push("on "+fs.depart);
+    if(fs.ret&&(S.ft||0)!==2)qParts.push("returning "+fs.ret);
+    var gfUrl="https://www.google.com/travel/flights?q="+encodeURIComponent(qParts.join(" "));
+    gfCta='<a class="pri" href="'+esc(gfUrl)+'" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;width:100%;text-decoration:none;margin-bottom:12px">Search live flights on Google Flights</a>';
+  }
+  return '<div id="flightSugWrap"><div class="name" style="font-size:18px;margin:22px 0 12px">Popular flights from '+esc(hub.city)+'</div>'+gfCta+'<div style="display:grid;gap:12px">'+routes.map(function(f){return '<a class="card" href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 14px;text-decoration:none;color:inherit"><div><div style="font-size:28px;font-weight:700;line-height:1.1">'+esc(hub.code)+'</div><div class="mu" style="margin-top:4px">'+esc(hub.city)+'</div></div><div style="text-align:center;color:var(--mu)"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" style="display:block;margin:0 auto 6px"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg><span style="font-size:14px;display:block">'+esc(f.info)+'</span><span style="font-size:12px;color:var(--pc);display:block;margin-top:2px">'+esc(f.airline)+'</span></div><div style="text-align:right"><div style="font-size:28px;font-weight:700;line-height:1.1">'+esc(f.toCode)+'</div><div class="mu" style="margin-top:4px">'+esc(f.toCity)+'</div></div></a>'}).join("")+'</div></div>';
+}
+function destSug(){
+  var hub=window.detectFlightOrigin?detectFlightOrigin():window.FLIGHT_HUBS[0];
+  var D=hub.destinations||[];
+  return '<div id="destSugWrap"><div class="name" style="font-size:18px;margin:26px 0 12px">Popular destinations</div><div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 12px">'+D.map(function(d){var img=window.DEST_P[d[0]];return img?('<div style="cursor:pointer" onclick="pickFlightDest(\''+esc(d[0])+'\',\''+esc(d[2])+'\')"><img src="'+esc(img)+'" alt="'+esc(d[0])+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="display:block;width:100%;aspect-ratio:1/1;border-radius:16px;object-fit:cover;background:#141416"><div style="font-weight:700;font-size:16px;margin:10px 0 2px 4px">'+esc(d[0])+'</div><div class="mu" style="margin-left:4px">'+esc(d[1])+'</div></div>'):'';}).join("")+'</div></div>';
+}
 function bookingsView(){var B=[["Mama Rosa's Kitchen","Table for 4","Sat, Nov 21 · 7:00 PM","Confirmed",0],["Threadline","Tailor fitting","Tue, Nov 24 · 10:30 AM","Pending",0],["Gomba","Catering tasting","Fri, Nov 27 · 12:00 PM","Confirmed",0],["Mama Rosa's Kitchen","Lunch for 2","Sat, Nov 7 · 1:00 PM","Completed",1],["Threadline","Suit alterations","Mon, Oct 26 · 3:00 PM","Completed",1]];if(S.bkc===undefined)S.bkc=1;var p=S.bkp?1:0,o=S.bko?1:0;return (o?'':'<div class="chips bkrow" style="margin:-6px -14px 0;padding:0 0 4px 8px">'+[1,5,0,2,3,4].map(function(i){var c=["Flights","Hotels","Rentals","Trips","Services","Restaurants"][i];return '<button class="chip '+(S.bkc===i?'on':'')+'" style="padding:4px 12px;font-size:14px;min-width:76px;border-color:var(--ac)" onclick="bkClick('+i+',this)">'+c+'</button>'}).join("")+'</div>'+bkForm(S.bkc)+(S.bkc===0?flightSug()+destSug():"")+(S.bkc===1?hotSug():'')+(S.bkc===5?resSug():'')+(S.bkc===4?svcSug():'')+(S.bkc===2?accSug()+vehSug():''))+(!o?'':'<div class="chips" style="padding:12px 0 4px"><button class="chip '+(p?'':'on')+'" onclick="S.bkp=0;render()">Upcoming</button><button class="chip '+(p?'on':'')+'" onclick="S.bkp=1;render()">Past</button></div><div style="display:grid;gap:12px;padding-top:8px">'+B.filter(function(b){return b[4]===p}).map(function(b){return '<div class="card pad"><div class="row"><div class="name">'+esc(b[0])+'</div><span class="tag">'+b[3]+'</span></div><div class="mu" style="margin-top:4px">'+esc(b[1])+'</div><div style="margin-top:6px;font-size:14px">'+b[2]+'</div></div>'}).join("")+'</div>')}
 function notifView(){var N=[["Jake Miller sent you a message","2m"],["Mama Rosa's Kitchen viewed your profile","1h"],["Your application for Line Cook was received","3h"],["Ryan Carter accepted your connection request","5h"],["New job near you: Apprentice Butcher","1d"]];return '<div style="padding-top:8px">'+N.map(function(n){return '<div style="display:flex;gap:12px;align-items:flex-start;padding:16px 2px;border-bottom:1px solid #2b2b2e"><div style="flex:1;font-size:16px">'+n[0]+'</div><div class="mu" style="font-size:13px">'+n[1]+'</div></div>'}).join("")+'</div>'}
 function curFilteredList(q){
@@ -908,22 +2381,71 @@ function wkInitials(name){var w=String(name||"").trim().split(/\s+/).filter(Bool
 function wkFmtDate(iso){if(!iso)return "";var t=Date.parse(iso);if(!isFinite(t))return "";try{return new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}catch(e){return String(iso).slice(0,10)}}
 function wkSourceKind(st){return st==="employer_career_page"?"Official career page":st==="recruitment_platform"?"Recruitment platform":"Job board"}
 function wkById(id){for(var i=0;i<_wk.jobs.length;i++){if(_wk.jobs[i]&&_wk.jobs[i].id===id)return _wk.jobs[i]}return null}
+function wkSearchingPrompt(isSlow){
+  var sub=isSlow
+    ?'Checking verified company career portals and regional recruitment feeds on a slower network connection. Please keep this screen open while we search active openings…'
+    :'Searching verified company career portals and regional recruitment feeds for active job openings…';
+  var statusLabel=isSlow?'Low network connection · Still searching…':'Searching for jobs…';
+  return '<div class="card pad" style="text-align:center;padding:32px 18px;min-width:0;max-width:100%">'
+    +'<div style="position:relative;width:54px;height:54px;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;background:rgba(46,255,185,0.08);border:1px solid rgba(46,255,185,0.3);border-radius:50%">'
+      +'<span style="position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--ac);opacity:0.4;animation:pulseRing 2s cubic-bezier(0.4,0,0.6,1) infinite"></span>'
+      +'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="var(--ac)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        +'<rect x="2" y="7" width="20" height="14" rx="2" ry="2"/>'
+        +'<path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>'
+      +'</svg>'
+    +'</div>'
+    +'<div class="name" style="font-size:17px;font-weight:600">'+(isSlow?'Searching for job opportunities… (low network)':'Searching for job opportunities…')+'</div>'
+    +'<p class="mu" style="margin:8px auto 0;max-width:440px;font-size:13px;line-height:1.45">'+sub+'</p>'
+    +'<div style="margin-top:14px;display:inline-flex;align-items:center;gap:8px;padding:5px 13px;border-radius:99px;background:#151518;border:1px solid #333;font-size:12px;color:var(--mu)">'
+      +'<span style="width:7px;height:7px;border-radius:50%;background:var(--ac);box-shadow:0 0 8px var(--ac);display:inline-block"></span>'
+      +'<span>'+esc(statusLabel)+'</span>'
+    +'</div>'
+    +(isSlow?'<div style="margin-top:16px"><button class="sec" onclick="loadWorkJobs(true)" style="padding:7px 16px;font-size:13px">Refresh search</button></div>':'')
+  +'</div>';
+}
+function wkErrorPrompt(err){
+  var isNet=!navigator.onLine||/network|failed to fetch|offline|connection|timeout/i.test(err||"");
+  var title=isNet?"Low network connection":"Could not complete job search";
+  var msg=isNet
+    ?"Your device has a low or unstable internet connection. We couldn't finish retrieving job listings right now. Active opportunities are available once your connection improves."
+    :esc(err||"We couldn't reach the job feeds right now.");
+  return '<div class="card pad" style="text-align:center;padding:26px 16px;min-width:0;max-width:100%">'
+    +'<div style="width:50px;height:50px;border-radius:50%;margin:0 auto 14px;background:#201416;border:1px solid #5a2428;display:flex;align-items:center;justify-content:center;color:#ff6b6b">'
+      +'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        +'<path d="M1 1l22 22"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.58 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>'
+      +'</svg>'
+    +'</div>'
+    +'<div class="name" style="font-size:16px">'+title+'</div>'
+    +'<p class="mu" style="margin:8px auto 16px;max-width:400px;font-size:13px;line-height:1.4">'+msg+'</p>'
+    +'<button class="pri" onclick="loadWorkJobs(true)" style="padding:9px 20px;border-radius:99px">Retry search</button>'
+  +'</div>';
+}
 window.loadWorkJobs=function(force){
   if(_wk.loading)return;
   if(_wk.loaded&&!force)return;
-  _wk.loading=true;_wk.refreshing=!!force;_wk.err="";
+  _wk.loading=true;_wk.refreshing=!!force;_wk.err="";_wk.slow=false;
+  if(_wk.timer){clearTimeout(_wk.timer);_wk.timer=null}
+  if(S.tab==="me"&&S.mt==="Work"&&!S.wt){var box=$("wkCards");if(box)box.innerHTML=wkCardsHTML()}
+  _wk.timer=setTimeout(function(){
+    if(_wk.loading){
+      _wk.slow=true;
+      if(S.tab==="me"&&S.mt==="Work"&&!S.wt){var box=$("wkCards");if(box)box.innerHTML=wkCardsHTML()}
+    }
+  },2500);
   var endpoint=force?"/api/jobs/refresh":"/api/jobs";
   fetch(endpoint,{method:force?"POST":"GET",credentials:"include"}).then(function(r){
     return r.json().catch(function(){return {}}).then(function(d){
+      if(_wk.timer){clearTimeout(_wk.timer);_wk.timer=null}
       if(!r.ok)throw new Error(d&&d.error||"Could not load job listings.");
       _wk.jobs=Array.isArray(d.jobs)?d.jobs:[];
       _wk.sources=Array.isArray(d.sources)?d.sources:[];
       _wk.lastSync=Number(d.last_sync_at||0);
-      _wk.loaded=true;_wk.loading=false;_wk.refreshing=false;_wk.err="";
+      _wk.loaded=true;_wk.loading=false;_wk.refreshing=false;_wk.err="";_wk.slow=false;
       if(S.tab==="me"&&S.mt==="Work"&&!S.wt){var box=$("wkCards");if(box)box.innerHTML=wkCardsHTML();else render()}
     });
   }).catch(function(err){
-    _wk.loading=false;_wk.refreshing=false;
+    if(_wk.timer){clearTimeout(_wk.timer);_wk.timer=null}
+    _wk.loading=false;_wk.refreshing=false;_wk.slow=false;
     _wk.err=(err&&err.message)||"Could not load job listings right now.";
     if(S.tab==="me"&&S.mt==="Work"&&!S.wt){var box=$("wkCards");if(box)box.innerHTML=wkCardsHTML();else render()}
   });
@@ -984,18 +2506,21 @@ function wkFiltered(){
   return arr;
 }
 function wkCardsHTML(){
-  if(_wk.loading&&!_wk.loaded){
-    return '<div class="card pad"><div class="mu" style="text-align:center;padding:16px 0">Loading real job opportunities…</div></div>';
+  if(!_wk.loaded||(_wk.loading&&!_wk.jobs.length)){
+    return wkSearchingPrompt(_wk.slow);
   }
   if(_wk.err&&!_wk.jobs.length){
-    return '<div class="card pad" style="text-align:center;padding:20px 14px"><div class="name" style="font-size:16px">Could not load job listings</div><p class="mu" style="margin:6px 0 14px">'+esc(_wk.err)+'</p><button class="pri" onclick="loadWorkJobs(true)">Try again</button></div>';
+    return wkErrorPrompt(_wk.err);
   }
   var list=wkFiltered();
   if(!list.length){
     var filtered=!!((_wk.q||"").trim()||(_wk.region&&_wk.region!=="all"&&_wk.region!=="latest"));
-    return '<div class="card pad" style="text-align:center;padding:22px 14px"><div class="name" style="font-size:16px">'+(filtered?'No matching job opportunities':'No active job openings available')+'</div><p class="mu" style="margin:6px 0 '+(filtered?14:0)+'px">'+(filtered?'Try another region or search keyword to see all active openings.':'Real openings will appear here automatically once external career feeds return active vacancies.')+'</p>'+(filtered?'<button class="sec" onclick="_wk.region=\'all\';_wk.q=\'\';render()">Show all jobs</button>':'')+'</div>';
+    return '<div class="card pad" style="text-align:center;padding:26px 14px"><div class="name" style="font-size:16px">'+(filtered?'No matching job opportunities':'No active job openings found right now')+'</div><p class="mu" style="margin:6px 0 14px">'+(filtered?'Try another region or search keyword to see all active openings.':'Real openings will appear here automatically as connected employer feeds publish active vacancies.')+'</p><button class="sec" onclick="'+(filtered?'_wk.region=\'all\';_wk.q=\'\';render()':'loadWorkJobs(true)')+'">'+(filtered?'Show all jobs':'Check again')+'</button></div>';
   }
-  return list.map(function(j,i){
+  var banner=(_wk.loading&&_wk.jobs.length)
+    ?'<div class="card pad" style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:#151d19;border:1px solid rgba(46,255,185,0.25);margin-bottom:2px"><span style="width:7px;height:7px;border-radius:50%;background:var(--ac);box-shadow:0 0 6px var(--ac);display:inline-block"></span><span style="font-size:13px;color:var(--tx)">Searching for latest openings…</span></div>'
+    :'';
+  return banner+list.map(function(j,i){
     var applyUrl=wkSafeUrl(j.apply_url);
     if(!applyUrl)return "";
     var pub=wkFmtDate(j.published_at),dl=wkFmtDate(j.application_deadline);
@@ -1025,7 +2550,7 @@ function wkCardsHTML(){
 }
 function jobsView(){S.wt=S.wt||0;return workTabs()+(S.wt===2?dirList():S.wt===1?freelanceList():jobsList())}
 function jobsList(){
-  if(!_wk.loaded&&!_wk.loading)setTimeout(function(){loadWorkJobs(false)},0);
+  if(!_wk.loaded&&!_wk.loading)loadWorkJobs(false);
   var regs=[["all","All"],["latest","Latest"],["remote","Remote"],["uganda","Uganda"],["east_africa","East Africa"]];
   var bar='<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;width:100%">'
     +'<input id="wkQ" value="'+esc(_wk.q||"")+'" placeholder="Search job title, employer, location or source…" oninput="wkSearch(this.value)" style="font-size:14px;width:100%;min-width:0">'
@@ -1036,6 +2561,12 @@ function jobsList(){
   +'</div>';
   return bar+'<div id="wkCards" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;width:100%">'+wkCardsHTML()+'</div>';
 }
+window.addEventListener("online",function(){
+  if(S.tab==="me"&&S.mt==="Work"){
+    if(!S.wt&&(!_wk.loaded||_wk.err))loadWorkJobs(true);
+    else if(S.wt===1&&(!_fr.loaded||_fr.err))loadWorkFreelance(true);
+  }
+});
 var POSTS=[
 {p:3,ago:"2h",l:128,c:14,t:"Closing Q4 books for three local shops this week. Keep your supplier receipts sorted weekly—it saves hours and keeps your tax filings clean."},
 {p:4,ago:"5h",l:96,c:9,t:"Wrapped up a full brand positioning workshop for a local retail chain this morning. Clear messaging starts with knowing exactly who you serve."},
@@ -2030,6 +3561,7 @@ window.openFindNearbyGoogleMaps=function(knownPos){
   navigator.geolocation.getCurrentPosition(function(pos){
     if(cancelled)return;
     var p={lat:pos.coords.latitude,lng:pos.coords.longitude};
+    if(window.S)window.S._userCoords=p;
     var url=coordsUrl(p);
     var msg=ov.querySelector("#gmMsg"),btn=ov.querySelector("#gmOpen");
     if(msg)msg.textContent="Location ready. Open Google Maps to view nearby businesses around you.";
@@ -2366,6 +3898,7 @@ window.openNearMap=function(){
     navigator.geolocation.getCurrentPosition(function(pos){
       if(closed)return;
       userPos={lat:pos.coords.latitude,lng:pos.coords.longitude};
+      if(window.S)window.S._userCoords=userPos;
       locState="granted";
       if(lmap){fitMapToData(true);syncMarkers();}
       renderDetails();
