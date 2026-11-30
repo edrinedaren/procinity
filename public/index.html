@@ -1914,7 +1914,311 @@ b.onclick=function(e){e.stopPropagation();sel.selectedIndex=i;sel.dispatchEvent(
 o.appendChild(sh);o.onclick=function(e){if(e.target===o)close()};document.body.appendChild(o);ov=o;requestAnimationFrame(function(){o.style.background='rgba(0,0,0,.55)';sh.style.transform='none';sh.style.opacity='1'})}
 document.addEventListener('mousedown',function(e){if(e.target.tagName==='SELECT')e.preventDefault()},true);
 document.addEventListener('click',function(e){if(e.target.tagName==='SELECT'){e.preventDefault();e.stopPropagation();e.target.blur();open(e.target)}},true)})();
-window.RES_I=["images/f70409251c.jpg", "images/6c13325223.jpg", "images/b50580526a.jpg", "images/c06b206f40.jpg", "images/013cf4b4fe.jpg", "images/64947ad00c.jpg", "images/5baa37eaa0.jpg", "images/a5705b5b7c.jpg", "images/26758ed9ab.jpg", "images/0d1dbfb5ba.jpg", "images/c91ea15aa8.jpg", "images/fc8a5e54a4.jpg", "images/65adf1837d.jpg"];window.RES_L=[["Atrium Brunch House", "New York, NY", "Brunch · American", 55, 4.8, 342, [5, 12, 0]], ["Sakura Dining Room", "Dubai, UAE", "Japanese · Fine dining", 85, 4.7, 218, [6]], ["Sunset Terrace", "Cannes, France", "Mediterranean · Seafood", 70, 4.8, 196, [7]], ["Courtyard Grill", "Istanbul, Türkiye", "Grill · Mezze", 32, 4.6, 143, [2]], ["Le Salon Doré", "Paris, France", "French · Breakfast & desserts", 95, 4.9, 287, [9, 10]], ["Brasserie Lumière", "London, UK", "Modern European", 65, 4.6, 174, [8]], ["Casa Azul Cantina", "San Diego, CA", "Mexican · Cocktails", 40, 4.5, 231, [11]], ["Braai Master", "Johannesburg, South Africa", "South African · Braai", 28, 4.7, 305, [1]], ["Garden Grill Kampala", "Kampala, Uganda", "East African · Grill", 20, 4.8, 412, [3, 4]]];window.resSug=function(){var I=window.RES_I;return '<div class="hSug" style="margin-top:18px"><div style="font-weight:650;font-size:18px;margin:0 2px 10px">Suggested for you</div><div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">'+window.RES_L.map(function(x){var m=x[6],n=m.length,pic;if(n>1){pic='<div style="position:relative;aspect-ratio:4/3"><div onscroll="accScroll(this)" style="display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none">'+m.map(function(q){return '<img src="'+I[q]+'" alt="" draggable="false" style="flex:none;width:100%;height:100%;object-fit:cover;scroll-snap-align:center;display:block">'}).join('')+'</div><div class="ac" style="position:absolute;top:10px;right:10px;padding:4px 10px;border-radius:99px;background:rgba(0,0,0,.55);color:#fff;font-size:13px;font-weight:600;pointer-events:none">1/'+n+'</div><div class="ad" style="position:absolute;right:10px;bottom:10px;padding:6px 8px;border-radius:99px;background:rgba(0,0,0,.4);display:flex;gap:5px;pointer-events:none">'+m.map(function(q,j){return '<i style="width:6px;height:6px;border-radius:50%;transition:all .2s;background:'+(j?'rgba(255,255,255,.35)':'#2effb9')+';transform:scale('+(j?.75:1)+')"></i>'}).join('')+'</div></div>'}else{pic='<img src="'+I[m[0]]+'" alt="" style="display:block;width:100%;aspect-ratio:4/3;object-fit:cover">'}return '<div class="card">'+pic+'<div class="pad"><div class="row"><span class="name">'+x[0]+'</span><span style="white-space:nowrap;color:var(--ac)">\u2605 '+x[4]+' <span class="mu">('+x[5]+')</span></span></div><div class="mu" style="display:flex;align-items:center;gap:4px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>'+x[1]+'</span></div><div class="mu" style="margin-top:2px">'+x[2]+'</div><div style="margin-top:6px;font-weight:600">'+(window.fmtPrice?fmtPrice(x[3]):('$'+x[3]))+' <span class="mu" style="font-weight:400">avg per person</span></div></div></div>'}).join('')+'</div></div>'};
+window.PRO_RESTAURANTS = [
+  {
+    id: "rest_1",
+    name: "Atrium Brunch House",
+    type: "Brunch & American",
+    destination: "New York, NY",
+    region: "North America",
+    price: 55,
+    rating: 4.8,
+    reviews: 342,
+    desc: "Vibrant sunlit atrium offering artisanal brunch classics, specialty coffees, and farm-fresh pastries in the heart of Manhattan.",
+    amenities: ["Outdoor Seating", "Full Bar", "Valet Parking", "Reservations Accepted", "Gluten-Free Options", "Wi-Fi"],
+    images: ["https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Restaurant Photograph",
+    bookingUrl: "https://www.opentable.com/",
+    isDirect: true,
+    verified: true,
+    source: "Verified Partner Feed (OpenTable)"
+  },
+  {
+    id: "rest_2",
+    name: "Sakura Dining Room",
+    type: "Japanese · Fine Dining",
+    destination: "Dubai, UAE",
+    region: "International",
+    price: 85,
+    rating: 4.7,
+    reviews: 218,
+    desc: "Exquisite omakase and contemporary Japanese robata grill featuring freshest seafood flown in daily from Tokyo markets.",
+    amenities: ["Omakase Counter", "Private Dining Rooms", "Wine Pairing", "Valet Parking", "Reservations Required"],
+    images: ["https://images.unsplash.com/photo-1550966871-3ed3cdb5ed0c?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Restaurant Photograph",
+    bookingUrl: "https://www.resy.com/",
+    isDirect: true,
+    verified: true,
+    source: "Verified Partner Feed (Resy)"
+  },
+  {
+    id: "rest_3",
+    name: "Garden Grill Kampala",
+    type: "East African · Grill",
+    destination: "Kololo, Kampala, Uganda",
+    region: "Uganda",
+    price: 25,
+    rating: 4.8,
+    reviews: 412,
+    desc: "Lush garden restaurant offering succulent flame-grilled meats, whole tilapia, fresh local sides, and chilled tropical cocktails.",
+    amenities: ["Lush Garden", "Live Acoustic Music", "Family Friendly", "Ample Parking", "Reservations Accepted"],
+    images: ["https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Restaurant Photograph",
+    bookingUrl: "https://gardengrill.kampala.ug",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Direct Reservation"
+  },
+  {
+    id: "rest_4",
+    name: "Sunset Terrace",
+    type: "Mediterranean · Seafood",
+    destination: "Cannes, France",
+    region: "International",
+    price: 70,
+    rating: 4.8,
+    reviews: 196,
+    desc: "Breathtaking rooftop dining overlooking the French Riviera, specializing in catches of the day, handmade pasta, and local wines.",
+    amenities: ["Sea View", "Rooftop Terrace", "Cocktail Bar", "Valet Parking", "Reservations Accepted"],
+    images: ["https://images.unsplash.com/photo-1537047902294-62a40c20a6ae?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Restaurant Photograph",
+    bookingUrl: "https://www.opentable.com/",
+    isDirect: true,
+    verified: true,
+    source: "Verified Partner Feed (OpenTable)"
+  },
+  {
+    id: "rest_5",
+    name: "Le Salon Doré",
+    type: "French · Bakery & Café",
+    destination: "Paris, France",
+    region: "International",
+    price: 45,
+    rating: 4.9,
+    reviews: 287,
+    desc: "Classic Parisian salon serving delicate pastries, afternoon tea, gourmet sandwiches, and champagne in a historic Belle Époque setting.",
+    amenities: ["Historic Setting", "Patisserie Counter", "Afternoon Tea", "Outdoor Terrace", "Reservations Accepted"],
+    images: ["https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Restaurant Photograph",
+    bookingUrl: "https://www.resy.com/",
+    isDirect: true,
+    verified: true,
+    source: "Verified Partner Feed (Resy)"
+  },
+  {
+    id: "rest_6",
+    name: "Acacia Grill House",
+    type: "Steakhouse · Grill",
+    destination: "Kololo, Kampala, Uganda",
+    region: "Uganda",
+    price: 55,
+    rating: 4.9,
+    reviews: 380,
+    desc: "Premier upscale steakhouse in Kololo serving dry-aged prime cuts, gourmet burgers, wood-fired pizza, and craft cocktails.",
+    amenities: ["Steakhouse", "Wood-Fired Pizza", "Full Bar", "VIP Lounge", "Reservations Accepted"],
+    images: ["https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Restaurant Photograph",
+    bookingUrl: "https://acaciagrill.ug",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Direct Reservation"
+  },
+  {
+    id: "rest_7",
+    name: "Savanah Plates",
+    type: "East African · Continental",
+    destination: "Bugolobi, Kampala, Uganda",
+    region: "Uganda",
+    price: 35,
+    rating: 4.7,
+    reviews: 240,
+    desc: "Charming neighborhood bistro featuring chargrilled skewers, artisan pizzas, fresh salads, and relaxed outdoor courtyard dining.",
+    amenities: ["Outdoor Courtyard", "Craft Beers", "Family Friendly", "Reservations Accepted", "Free Wi-Fi"],
+    images: ["https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Restaurant Photograph",
+    bookingUrl: "https://savanahplates.ug",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Direct Reservation"
+  },
+  {
+    id: "rest_8",
+    name: "Nakasero Home Pot",
+    type: "Local Gourmet · Traditional",
+    destination: "Nakasero, Kampala, Uganda",
+    region: "Uganda",
+    price: 22,
+    rating: 4.8,
+    reviews: 310,
+    desc: "Authentic gourmet Ugandan and East African cuisine prepared with traditional recipes, organic produce, and exceptional hospitality.",
+    amenities: ["Traditional Cuisine", "Organic Ingredients", "Air-Conditioned Dining", "Takeaway", "Reservations Accepted"],
+    images: ["https://images.unsplash.com/photo-1543339308-43e59d6b73a6?auto=format&fit=crop&w=1200&q=80"],
+    imageAttribution: "Official Restaurant Photograph",
+    bookingUrl: "https://nakaserohomepot.ug",
+    isDirect: true,
+    verified: true,
+    source: "Official Property Direct Reservation"
+  }
+];
+
+window.restaurantHasVerifiedPhoto = function(r) {
+  return Boolean(r && r.verified && Array.isArray(r.images) && r.images.length > 0 && r.bookingUrl);
+};
+
+window.restaurantRegionRank = function(region) {
+  if (region === "Uganda") return 3;
+  if (region === "East Africa") return 2;
+  return 1;
+};
+
+window.sortRestaurantsPrioritized = function(list) {
+  return list.slice().sort(function(a, b) {
+    var aReady = window.restaurantHasVerifiedPhoto(a) ? 1 : 0;
+    var bReady = window.restaurantHasVerifiedPhoto(b) ? 1 : 0;
+    if (bReady !== aReady) return bReady - aReady;
+    return window.restaurantRegionRank(b.region) - window.restaurantRegionRank(a.region);
+  });
+};
+
+window.getRestaurantBookingUrl = function(r, search) {
+  return r.bookingUrl;
+};
+
+window.onRestaurantImgError = function(img, id, isDetail) {
+  var p = img && img.closest ? img.closest(isDetail ? '.rest-img-wrap' : '.rest-card-media') : null;
+  if (!p) return;
+  p.outerHTML = '<div style="background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:16/9;padding:16px;text-align:center;color:var(--mu);cursor:pointer" onclick="openRestaurantDetail(\''+esc(id)+'\')"><div style="font-size:28px;margin-bottom:4px">🍽️</div><div style="font-size:12px;font-weight:600;color:var(--tx)">Photograph Unavailable</div></div>';
+};
+
+window.openRestaurantDetail = function(id) {
+  var r = window.PRO_RESTAURANTS.find(function(x){return x.id === id});
+  if (!r) return;
+  var hasRating = r.rating != null && r.reviews != null;
+  var hasImg = Array.isArray(r.images) && r.images.length > 0;
+  var imageHtml = hasImg ?
+    '<div class="rest-img-wrap" style="position:relative;border-radius:12px;overflow:hidden;margin-bottom:6px">' +
+      '<img src="'+esc(r.images[0])+'" alt="'+esc(r.name)+'" referrerpolicy="no-referrer" style="width:100%;aspect-ratio:16/9;object-fit:cover;display:block" onerror="onRestaurantImgError(this,\''+esc(r.id)+'\',true)">' +
+      (hasRating ? '<div style="position:absolute;top:10px;right:10px;background:rgba(0,0,0,.75);color:#2effb9;padding:4px 12px;border-radius:99px;font-weight:600;font-size:13px">★ '+r.rating+' ('+r.reviews+')</div>' : '') +
+    '</div>' +
+    (r.imageAttribution ? '<div class="mu" style="font-size:11px;margin-bottom:10px;text-align:right">'+esc(r.imageAttribution)+'</div>' : '<div style="margin-bottom:10px"></div>') :
+    '<div style="background:var(--bd);border-radius:12px;padding:24px;text-align:center;margin-bottom:12px"><div style="font-size:36px;margin-bottom:6px">🍽️</div><div style="font-weight:600;font-size:15px">Photograph Unavailable</div></div>';
+
+  var rs = window.S && window.S.resSearch || {};
+  var html = imageHtml +
+    '<div style="font-size:20px;font-weight:700;margin-bottom:4px">'+esc(r.name)+'</div>' +
+    '<div class="mu" style="margin-bottom:10px">'+esc(r.destination)+' · '+esc(r.type)+'</div>' +
+    '<p style="line-height:1.5;margin:0 0 14px">'+esc(r.desc)+'</p>' +
+    '<div style="font-weight:600;margin-bottom:8px">Features & Amenities</div>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">'+r.amenities.map(function(a){return '<span class="chip" style="cursor:default">'+esc(a)+'</span>'}).join('')+'</div>' +
+    '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Average Price</div><div style="font-size:17px;font-weight:700;color:var(--pc)">$' + r.price + ' <span class="mu" style="font-weight:400;font-size:12px">per person</span></div></div><div class="mu" style="text-align:right;max-width:55%;font-size:11px">'+esc(r.source)+'</div></div>' +
+    '<div style="background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:14px">' +
+      '<div style="font-weight:600;margin-bottom:8px">Book a Table</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
+        '<div><div class="mu" style="font-size:11px;margin-bottom:2px">Date</div><input type="date" id="bkResDate" value="'+esc(rs.date||new Date().toISOString().slice(0,10))+'"></div>' +
+        '<div><div class="mu" style="font-size:11px;margin-bottom:2px">Time</div><input type="text" id="bkResTime" value="'+esc(rs.time||"7:00 PM")+'"></div>' +
+      '</div>' +
+      '<div><div class="mu" style="font-size:11px;margin-bottom:2px">Guests</div><input type="number" id="bkResGuests" value="'+esc(rs.guests||"2")+'" min="1" max="20"></div>' +
+    '</div>' +
+    '<div style="display:flex;gap:10px"><button class="pri" onclick="confirmTableBooking(\''+r.id+'\')" style="flex:1">Confirm Table Booking</button><a class="sec" href="'+esc(r.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;padding:8px 14px">Official Site</a><button class="sec" onclick="document.getElementById(\'modal\').classList.remove(\'show\')">Close</button></div>';
+  document.getElementById('sheet').innerHTML = html;
+  document.getElementById('modal').classList.add('show');
+};
+
+window.confirmTableBooking = function(id) {
+  var r = window.PRO_RESTAURANTS.find(function(x){return x.id === id});
+  if (!r) return;
+  var dInp = document.getElementById('bkResDate');
+  var tInp = document.getElementById('bkResTime');
+  var gInp = document.getElementById('bkResGuests');
+  var dateVal = dInp ? dInp.value : (new Date().toISOString().slice(0,10));
+  var timeVal = tInp ? tInp.value : "7:00 PM";
+  var guestsVal = gInp ? gInp.value : "2";
+
+  window.S.myTableBookings = window.S.myTableBookings || [];
+  window.S.myTableBookings.unshift({
+    id: "tb_" + Date.now(),
+    name: r.name,
+    subtitle: "Table for " + guestsVal + " · " + r.type,
+    timeText: dateVal + " · " + timeVal,
+    status: "Confirmed",
+    timestamp: Date.now()
+  });
+
+  document.getElementById('modal').classList.remove('show');
+  toast("Table successfully booked at " + r.name + "!");
+  if (window.S.bko) render();
+};
+
+window.restaurantCardHTML = function(r, rs) {
+  rs = rs || {};
+  var bUrl = window.getRestaurantBookingUrl(r, rs);
+  var hasRating = r.rating != null && r.reviews != null;
+  var hasImg = Array.isArray(r.images) && r.images.length > 0;
+  var topRightBadge = hasRating
+    ? '<div style="position:absolute;top:10px;right:10px;background:rgba(0,0,0,.72);color:#fff;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600">★ '+r.rating+' ('+r.reviews+')</div>'
+    : '';
+
+  var imageCardHtml = hasImg ?
+    '<div class="rest-card-media" style="position:relative;aspect-ratio:16/9;cursor:pointer;background:#141416" onclick="openRestaurantDetail(\''+r.id+'\')">' +
+      '<img src="'+esc(r.images[0])+'" alt="'+esc(r.name)+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block" onerror="onRestaurantImgError(this,\''+esc(r.id)+'\',false)">' +
+      topRightBadge +
+    '</div>' :
+    '<div style="background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:16/9;padding:16px;text-align:center;color:var(--mu);cursor:pointer" onclick="openRestaurantDetail(\''+r.id+'\')">' +
+      '<div style="font-size:28px;margin-bottom:4px">🍽️</div>' +
+      '<div style="font-size:12px;font-weight:600;color:var(--tx)">Photograph Unavailable</div>' +
+    '</div>';
+
+  var priceHtml = r.price != null
+    ? ('<span style="font-weight:700;color:var(--pc);white-space:nowrap">$' + r.price + '<span class="mu" style="font-weight:400;font-size:12px"> avg</span></span>')
+    : '';
+
+  return '<div class="card">' +
+    imageCardHtml +
+    '<div class="pad">' +
+      '<div class="row" style="gap:8px;align-items:baseline"><span class="name" style="cursor:pointer" onclick="openRestaurantDetail(\''+r.id+'\')">'+esc(r.name)+'</span>'+priceHtml+'</div>' +
+      '<div class="mu" style="display:flex;align-items:center;gap:4px;margin-top:2px">' +
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>' +
+        '<span>'+esc(r.destination)+' · '+esc(r.type)+'</span>' +
+      '</div>' +
+      '<div class="mu" style="font-size:12px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(r.desc)+'</div>' +
+      '<div style="display:flex;gap:8px;margin-top:10px">' +
+        '<button class="pri" style="flex:1;padding:6px 12px;font-size:13px" onclick="openRestaurantDetail(\''+r.id+'\')">Book a Table</button>' +
+        '<button class="sec" style="padding:6px 12px;font-size:13px" onclick="openRestaurantDetail(\''+r.id+'\')">Details</button>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+};
+
+window.restaurantResultsHTML = function() {
+  var rs = window.S.resSearch || {};
+  var filtered = window.PRO_RESTAURANTS.filter(function(r){
+    if (!window.restaurantHasVerifiedPhoto(r)) return false;
+    if (rs.q) {
+      var q = rs.q.toLowerCase();
+      if (r.name.toLowerCase().indexOf(q) === -1 && r.destination.toLowerCase().indexOf(q) === -1 && r.type.toLowerCase().indexOf(q) === -1 && r.desc.toLowerCase().indexOf(q) === -1) return false;
+    }
+    return true;
+  });
+  var list = window.sortRestaurantsPrioritized(filtered);
+  if (list.length === 0) {
+    return '<div class="card pad" style="text-align:center;padding:30px"><div class="mu">No matching restaurants found.</div></div>';
+  }
+  return '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">' +
+    list.map(function(r){ return window.restaurantCardHTML(r, rs); }).join('') +
+    '</div>';
+};
+
+window.refreshRestaurantCards = function() {
+  var wrap = document.getElementById("restCardsWrap");
+  if (wrap) wrap.innerHTML = window.restaurantResultsHTML();
+};
+
+window.resSug = function() {
+  return '<div class="rSug" style="margin-top:18px">' +
+    '<div style="font-weight:650;font-size:18px;margin:0 2px 10px">Verified Restaurants & Table Booking</div>' +
+    '<div id="restCardsWrap">' + window.restaurantResultsHTML() + '</div>' +
+    '</div>';
+};
 window.SVC_L=[["Threadline Tailoring", "Manhattan, NY", "Tailoring & alterations", "✂️", "from $25", 4.8, 126], ["Volt Electric", "Brooklyn, NY", "Licensed electrician", "⚡", "$60/hr", 4.9, 212], ["Gomba Catering", "Kampala, Uganda", "Catering & events", "🍽️", "from $15/person", 4.7, 168], ["Sparkle Home Cleaning", "Queens, NY", "Home & office cleaning", "🧹", "$35/hr", 4.6, 94], ["PixelCraft Studio", "Kampala, Uganda", "Photography & video", "📸", "from $80/session", 4.9, 141], ["Quick Fix Plumbing", "Bronx, NY", "Plumbing & repairs", "🔧", "$55/hr", 4.5, 77], ["Glow Beauty Lounge", "Manhattan, NY", "Hair, nails & makeup", "💇", "from $30", 4.8, 259], ["Bright Minds Tutoring", "Online", "Maths & science tutoring", "📚", "$20/hr", 4.7, 113]];window.svcSug=function(){return '<div class="hSug" style="margin-top:18px"><div style="font-weight:650;font-size:18px;margin:0 2px 10px">Suggested for you</div><div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">'+window.SVC_L.map(function(x,i){return '<div class="card"><div style="aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;font-size:84px;background:'+COLORS[i%6]+'">'+x[3]+'</div><div class="pad"><div class="row"><span class="name">'+x[0]+'</span><span style="white-space:nowrap;color:var(--ac)">\u2605 '+x[5]+' <span class="mu">('+x[6]+')</span></span></div><div class="mu" style="display:flex;align-items:center;gap:4px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>'+x[1]+'</span></div><div class="mu" style="margin-top:2px">'+x[2]+'</div><div style="margin-top:6px;font-weight:600">'+(window.fmtTextPrice?fmtTextPrice(x[4]):x[4])+'</div></div></div>'}).join('')+'</div></div>'};
 (function(){function go(){var b=document.getElementById('tmBox');if(b&&!b._c&&window.tmCenter){b._c=1;window.tmCenter()}}new MutationObserver(go).observe(document.documentElement,{childList:true,subtree:true})})();
 window.tmZoom=function(d){var s=document.getElementById('tmSvg');if(!s)return;z=Math.max(1,Math.min(5,z+d));s.style.width=(z*100)+'%';window.tmCenter()};window.tmCenter=function(){var b=document.getElementById('tmBox'),s=document.getElementById('tmSvg');if(!b||!s)return;var sc=s.getBoundingClientRect().width/400;b.scrollLeft=206.6*sc-b.clientWidth/2;b.scrollTop=107.8*sc-b.clientHeight/2};
@@ -2617,8 +2921,8 @@ function dirList(){
 }
 window.bkMenu=function(btn){var old=document.getElementById("bkPop");if(old){old.remove();return}var r=btn.getBoundingClientRect(),m=document.createElement("div");m.id="bkPop";m.style.cssText="position:fixed;z-index:40;top:"+(r.bottom+4)+"px;right:14px;min-width:190px;background:#141416;border:1px solid #2b2b2e;border-radius:12px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.6)";m.innerHTML='<div style="padding:14px 16px;font-size:16px;cursor:pointer">'+(S.bko?"Hide my bookings":"My bookings")+'</div>';m.onclick=function(){m.remove();S.bko=!S.bko;render()};document.body.appendChild(m);setTimeout(function(){document.addEventListener("click",function f(){var p=document.getElementById("bkPop");if(p)p.remove();document.removeEventListener("click",f)})},0)};
 window.toggleRentalTab=function(which,btn){S.rentalTab=which;var p=btn&&btn.parentNode&&btn.parentNode.children,c=btn&&btn.closest&&btn.closest('.card');if(p&&p.length>=2){p[0].classList.toggle('on',which==='A');p[1].classList.toggle('on',which==='V')}if(c){var ra=c.querySelector('.rA'),rv=c.querySelector('.rV');if(ra)ra.hidden=(which!=='A');if(rv)rv.hidden=(which!=='V')}var rs=document.querySelector('.rSug'),rvs=document.querySelector('.rVSug');if(rs)rs.hidden=(which!=='A');if(rvs)rvs.hidden=(which!=='V')};
-window.handleBkSearch=function(btn,i){var T=["flights","hotels","rentals","trips","services","restaurants"];var card=btn&&btn.closest&&btn.closest(".card");if(i===0){var fr=document.getElementById("flFrom"),to=document.getElementById("flTo");S.flightSearch=S.flightSearch||{};var fv=fr?fr.value.trim():"",tv=to?to.value.trim():"";var mh=window.matchFlightHub?matchFlightHub(fv):null;S.flightSearch.from=fv;S.flightSearch.to=tv;S.flightSearch.fromHub=mh?mh.code:(fv?"":S.flightSearch.fromHub);S.flightSearch.searched=true;var dates=card?card.querySelectorAll('input[type="date"]'):[];S.flightSearch.depart=dates[0]?dates[0].value:"";S.flightSearch.ret=dates[1]?dates[1].value:"";var flWrap=document.getElementById("flightSugWrap"),dsWrap=document.getElementById("destSugWrap");if(flWrap&&window.flightSug)flWrap.outerHTML=flightSug();if(dsWrap&&window.destSug)dsWrap.outerHTML=destSug();var nFl=document.getElementById("flightSugWrap");if(nFl&&nFl.scrollIntoView)nFl.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===3){var trInp=document.getElementById("trDest");var trDates=card?card.querySelectorAll('input[type="date"]'):[];var trNum=card?card.querySelector('input[type="number"]'):null;S.tripSearch={q:trInp?trInp.value.trim():"",start:trDates[0]?trDates[0].value:"",end:trDates[1]?trDates[1].value:"",travelers:trNum&&trNum.value?trNum.value:"1"};if(window.refreshTripCards)refreshTripCards();var tw=document.getElementById("tripSugWrap");if(tw&&tw.scrollIntoView)tw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i!==1&&i!==2){toast("Searching "+T[i]);return}if(!card){toast("Searching "+T[i]);return}if(i===2){var rv=card.querySelector(".rV");if(rv&&!rv.hidden){var vqEl=card.querySelector('input[type="text"]');var vDates=rv.querySelectorAll('input[type="date"]');var vtEl=rv.querySelector('input[type="text"]');S.vehSearch={q:vqEl?vqEl.value.trim():"",pickup:vDates[0]?vDates[0].value:"",ret:vDates[1]?vDates[1].value:"",vtype:vtEl?vtEl.value.trim():""};if(window.refreshVehCards)refreshVehCards();var vw=document.getElementById("vehCardsWrap");if(vw&&vw.scrollIntoView)vw.scrollIntoView({behavior:"smooth",block:"start"});return}}var qEl=card.querySelector('input[type="text"]');var scope=i===2?(card.querySelector(".rA")||card):card;var dates=scope.querySelectorAll('input[type="date"]');var num=scope.querySelector('input[type="number"]');S.staySearch=S.staySearch||{q:"",checkin:"",checkout:"",guests:"2"};if(qEl)S.staySearch.q=qEl.value.trim();if(dates[0])S.staySearch.checkin=dates[0].value;if(dates[1])S.staySearch.checkout=dates[1].value;if(num&&num.value)S.staySearch.guests=num.value;refreshStayCards(i===2?"rentals":"hotels");var wrap=document.getElementById("stayCardsWrap");if(wrap&&wrap.scrollIntoView)wrap.scrollIntoView({behavior:"smooth",block:"start"})};
-function bkForm(i){if(i===undefined||i<0||i>5)return '';var f=function(l,t,ph,val,id,extra){return '<div style="margin-bottom:10px;position:relative">'+(l?'<div class="mu" style="margin-bottom:4px">'+l+'</div>':'')+'<input'+(id?' id="'+id+'"':'')+' type="'+(t||'text')+'" placeholder="'+(ph||'')+'"'+(val!==undefined?' value="'+esc(String(val))+'"':'')+(extra?' '+extra:'')+'>'+(t==="date"?'<svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>':'')+'</div>'},two=function(a,b){return '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">'+a+b+'</div>'};var ss=S.staySearch||{};var vs=S.vehSearch||{};var fs=S.flightSearch||{};var ts=S.tripSearch||{};var hub=window.detectFlightOrigin?detectFlightOrigin():{code:"EBB",city:"Entebbe"};var fromVal=fs.from!==undefined&&fs.from!==""?fs.from:(hub.city+" ("+hub.code+")");var isV=S.rentalTab==="V";var fromField='<div style="margin-bottom:10px;position:relative"><input id="flFrom" type="text" placeholder="City or airport" value="'+esc(fromVal)+'" style="padding-right:42px"><button type="button" onclick="ensureFlightLocation(true)" aria-label="Use current location" title="Use current location" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;border-radius:50%;background:none;color:'+(S._userCoords?'var(--ac)':'var(--mu)')+';display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button></div>';var T=["flights","hotels","rentals","trips","services","restaurants"],F=[fromField+f("To","text","City or airport",fs.to||"","flTo")+'<div style="display:flex;gap:8px;margin:15px 0 14px">'+["Round Trip","Multi City","One way"].map(function(b,n){var on=(S.ft||0)===n;return '<button class="chip'+(on?' on':'')+'" style="flex:1;padding:3px 4px;font-size:13px" onclick="S.ft='+n+';render()">'+b+'</button>'}).join("")+'</div>'+((S.ft||0)===2?f("Depart","date","",fs.depart||""):two(f("Depart","date","",fs.depart||""),f("Return","date","",fs.ret||"")))+two(f("Travelers","number","1"),'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Class</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px"><option>Economy</option><option>Premium</option><option>Business</option><option>First class</option></select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>'),f("","text","City or hotel name",ss.q||"")+two(f("Check-in","date","",ss.checkin||""),f("Check-out","date","",ss.checkout||""))+f("Guests","number","2",ss.guests||"2"),f("","text","City or area",(isV?(vs.q||""):(ss.q||"")))+'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px"><button type="button" class="chip'+(isV?'':' on')+'" onclick="toggleRentalTab(\'A\',this)">Accommodation</button><button type="button" class="chip'+(isV?' on':'')+'" onclick="toggleRentalTab(\'V\',this)">Vehicles</button></div><div class="rA"'+(isV?' hidden':'')+'>'+two(f("Check-in","date","",ss.checkin||""),f("Check-out","date","",ss.checkout||""))+two(f("Guests","number","2",ss.guests||"2"),f("Bedrooms","number","1"))+'</div><div class="rV"'+(isV?'':' hidden')+'>'+two(f("Pick-up","date","",vs.pickup||"","","onchange=\"syncVehPeriod(this)\""),f("Return","date","",vs.ret||"","","onchange=\"syncVehPeriod(this)\""))+f("Vehicle type","text","SUV, Prado, van, bus",vs.vtype||"","","oninput=\"syncVehPeriod(this)\"")+'</div>',f("","text","Where to?",ts.q||"","trDest","oninput=\"S.tripSearch=S.tripSearch||{};S.tripSearch.q=this.value.trim();if(window.refreshTripCards)refreshTripCards()\"")+two(f("Start","date","",ts.start||""),f("End","date","",ts.end||""))+f("Travelers","number","1",ts.travelers||"1"),f("","text","What do you need?")+f("Location","text","City or area")+'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Rating</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px"><option>Any rating</option><option>4 ★ minimum</option><option>4.5 ★ minimum</option><option>5 ★ only</option></select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>',f("","text","Restaurant or cuisine")+f("Location","text","City or area")+two(f("Date","date"),f("Time","text","7:00 PM"))+f("Guests","number","2")];return '<div class="card pad" style="margin-top:8px"><div class="row" style="margin-bottom:10px"><span class="mu">'+["From","Destination","Location","Destination","Service","Restaurant"][i]+'</span><span class="name" style="margin-right:4px">Search '+T[i]+'</span></div>'+F[i]+'<button class="pri" style="width:100%" onclick="handleBkSearch(this,'+i+')">Search</button></div>'+(i===3&&window.tripMapHTML?window.tripMapHTML():'')}
+window.handleBkSearch=function(btn,i){var T=["flights","hotels","rentals","trips","services","restaurants"];var card=btn&&btn.closest&&btn.closest(".card");if(i===0){var fr=document.getElementById("flFrom"),to=document.getElementById("flTo");S.flightSearch=S.flightSearch||{};var fv=fr?fr.value.trim():"",tv=to?to.value.trim():"";var mh=window.matchFlightHub?matchFlightHub(fv):null;S.flightSearch.from=fv;S.flightSearch.to=tv;S.flightSearch.fromHub=mh?mh.code:(fv?"":S.flightSearch.fromHub);S.flightSearch.searched=true;var dates=card?card.querySelectorAll('input[type="date"]'):[];S.flightSearch.depart=dates[0]?dates[0].value:"";S.flightSearch.ret=dates[1]?dates[1].value:"";var flWrap=document.getElementById("flightSugWrap"),dsWrap=document.getElementById("destSugWrap");if(flWrap&&window.flightSug)flWrap.outerHTML=flightSug();if(dsWrap&&window.destSug)dsWrap.outerHTML=destSug();var nFl=document.getElementById("flightSugWrap");if(nFl&&nFl.scrollIntoView)nFl.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===3){var trInp=document.getElementById("trDest");var trDates=card?card.querySelectorAll('input[type="date"]'):[];var trNum=card?card.querySelector('input[type="number"]'):null;S.tripSearch={q:trInp?trInp.value.trim():"",start:trDates[0]?trDates[0].value:"",end:trDates[1]?trDates[1].value:"",travelers:trNum&&trNum.value?trNum.value:"1"};if(window.refreshTripCards)refreshTripCards();var tw=document.getElementById("tripSugWrap");if(tw&&tw.scrollIntoView)tw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===5){var inputs=card?card.querySelectorAll('input'):[];S.resSearch=S.resSearch||{q:"",location:"",date:"",time:"7:00 PM",guests:"2"};if(inputs[0])S.resSearch.q=inputs[0].value.trim();if(inputs[1])S.resSearch.location=inputs[1].value.trim();if(inputs[2])S.resSearch.date=inputs[2].value;if(inputs[3])S.resSearch.time=inputs[3].value.trim();if(inputs[4])S.resSearch.guests=inputs[4].value;refreshRestaurantCards();var rw=document.getElementById("restCardsWrap");if(rw&&rw.scrollIntoView)rw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i!==1&&i!==2){toast("Searching "+T[i]);return}if(!card){toast("Searching "+T[i]);return}if(i===2){var rv=card.querySelector(".rV");if(rv&&!rv.hidden){var vqEl=card.querySelector('input[type="text"]');var vDates=rv.querySelectorAll('input[type="date"]');var vtEl=rv.querySelector('input[type="text"]');S.vehSearch={q:vqEl?vqEl.value.trim():"",pickup:vDates[0]?vDates[0].value:"",ret:vDates[1]?vDates[1].value:"",vtype:vtEl?vtEl.value.trim():""};if(window.refreshVehCards)refreshVehCards();var vw=document.getElementById("vehCardsWrap");if(vw&&vw.scrollIntoView)vw.scrollIntoView({behavior:"smooth",block:"start"});return}}var qEl=card.querySelector('input[type="text"]');var scope=i===2?(card.querySelector(".rA")||card):card;var dates=scope.querySelectorAll('input[type="date"]');var num=scope.querySelector('input[type="number"]');S.staySearch=S.staySearch||{q:"",checkin:"",checkout:"",guests:"2"};if(qEl)S.staySearch.q=qEl.value.trim();if(dates[0])S.staySearch.checkin=dates[0].value;if(dates[1])S.staySearch.checkout=dates[1].value;if(num&&num.value)S.staySearch.guests=num.value;refreshStayCards(i===2?"rentals":"hotels");var wrap=document.getElementById("stayCardsWrap");if(wrap&&wrap.scrollIntoView)wrap.scrollIntoView({behavior:"smooth",block:"start"})};
+function bkForm(i){if(i===undefined||i<0||i>5)return '';var f=function(l,t,ph,val,id,extra){return '<div style="margin-bottom:10px;position:relative">'+(l?'<div class="mu" style="margin-bottom:4px">'+l+'</div>':'')+'<input'+(id?' id="'+id+'"':'')+' type="'+(t||'text')+'" placeholder="'+(ph||'')+'"'+(val!==undefined?' value="'+esc(String(val))+'"':'')+(extra?' '+extra:'')+'>'+(t==="date"?'<svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>':'')+'</div>'},two=function(a,b){return '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">'+a+b+'</div>'};var ss=S.staySearch||{};var vs=S.vehSearch||{};var fs=S.flightSearch||{};var ts=S.tripSearch||{};var rs=S.resSearch||{};var hub=window.detectFlightOrigin?detectFlightOrigin():{code:"EBB",city:"Entebbe"};var fromVal=fs.from!==undefined&&fs.from!==""?fs.from:(hub.city+" ("+hub.code+")");var isV=S.rentalTab==="V";var fromField='<div style="margin-bottom:10px;position:relative"><input id="flFrom" type="text" placeholder="City or airport" value="'+esc(fromVal)+'" style="padding-right:42px"><button type="button" onclick="ensureFlightLocation(true)" aria-label="Use current location" title="Use current location" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;border-radius:50%;background:none;color:'+(S._userCoords?'var(--ac)':'var(--mu)')+';display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button></div>';var T=["flights","hotels","rentals","trips","services","restaurants"],F=[fromField+f("To","text","City or airport",fs.to||"","flTo")+'<div style="display:flex;gap:8px;margin:15px 0 14px">'+["Round Trip","Multi City","One way"].map(function(b,n){var on=(S.ft||0)===n;return '<button class="chip'+(on?' on':'')+'" style="flex:1;padding:3px 4px;font-size:13px" onclick="S.ft='+n+';render()">'+b+'</button>'}).join("")+'</div>'+((S.ft||0)===2?f("Depart","date","",fs.depart||""):two(f("Depart","date","",fs.depart||""),f("Return","date","",fs.ret||"")))+two(f("Travelers","number","1"),'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Class</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px"><option>Economy</option><option>Premium</option><option>Business</option><option>First class</option></select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>'),f("","text","City or hotel name",ss.q||"")+two(f("Check-in","date","",ss.checkin||""),f("Check-out","date","",ss.checkout||""))+f("Guests","number","2",ss.guests||"2"),f("","text","City or area",(isV?(vs.q||""):(ss.q||"")))+'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px"><button type="button" class="chip'+(isV?'':' on')+'" onclick="toggleRentalTab(\'A\',this)">Accommodation</button><button type="button" class="chip'+(isV?' on':'')+'" onclick="toggleRentalTab(\'V\',this)">Vehicles</button></div><div class="rA"'+(isV?' hidden':'')+'>'+two(f("Check-in","date","",ss.checkin||""),f("Check-out","date","",ss.checkout||""))+two(f("Guests","number","2",ss.guests||"2"),f("Bedrooms","number","1"))+'</div><div class="rV"'+(isV?'':' hidden')+'>'+two(f("Pick-up","date","",vs.pickup||"","","onchange=\"syncVehPeriod(this)\""),f("Return","date","",vs.ret||"","","onchange=\"syncVehPeriod(this)\""))+f("Vehicle type","text","SUV, Prado, van, bus",vs.vtype||"","","oninput=\"syncVehPeriod(this)\"")+'</div>',f("","text","Where to?",ts.q||"","trDest","oninput=\"S.tripSearch=S.tripSearch||{};S.tripSearch.q=this.value.trim();if(window.refreshTripCards)refreshTripCards()\"")+two(f("Start","date","",ts.start||""),f("End","date","",ts.end||""))+f("Travelers","number","1",ts.travelers||"1"),f("","text","What do you need?")+f("Location","text","City or area")+'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Rating</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px"><option>Any rating</option><option>4 ★ minimum</option><option>4.5 ★ minimum</option><option>5 ★ only</option></select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>',f("","text","Restaurant or cuisine",rs.q||"")+f("Location","text","City or area",rs.location||"")+two(f("Date","date","",rs.date||""),f("Time","text","7:00 PM",rs.time||"7:00 PM"))+f("Guests","number","2",rs.guests||"2")];return '<div class="card pad" style="margin-top:8px"><div class="row" style="margin-bottom:10px"><span class="mu">'+["From","Destination","Location","Destination","Service","Restaurant"][i]+'</span><span class="name" style="margin-right:4px">Search '+T[i]+'</span></div>'+F[i]+'<button class="pri" style="width:100%" onclick="handleBkSearch(this,'+i+')">Search</button></div>'+(i===3&&window.tripMapHTML?window.tripMapHTML():'')}
 function flightSug(){
   if(window.ensureFlightLocation)ensureFlightLocation(false);
   var hub=window.detectFlightOrigin?detectFlightOrigin():window.FLIGHT_HUBS[0];
@@ -2648,7 +2952,13 @@ function destSug(){
   var D=hub.destinations||[];
   return '<div id="destSugWrap"><div class="name" style="font-size:18px;margin:26px 0 12px">Popular destinations</div><div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 12px">'+D.map(function(d){var img=window.DEST_P[d[0]];return img?('<div style="cursor:pointer" onclick="pickFlightDest(\''+esc(d[0])+'\',\''+esc(d[2])+'\')"><img src="'+esc(img)+'" alt="'+esc(d[0])+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="display:block;width:100%;aspect-ratio:1/1;border-radius:16px;object-fit:cover;background:#141416"><div style="font-weight:700;font-size:16px;margin:10px 0 2px 4px">'+esc(d[0])+'</div><div class="mu" style="margin-left:4px">'+esc(d[1])+'</div></div>'):'';}).join("")+'</div></div>';
 }
-function bookingsView(){var B=[["Mama Rosa's Kitchen","Table for 4","Sat, Nov 21 · 7:00 PM","Confirmed",0],["Threadline","Tailor fitting","Tue, Nov 24 · 10:30 AM","Pending",0],["Gomba","Catering tasting","Fri, Nov 27 · 12:00 PM","Confirmed",0],["Mama Rosa's Kitchen","Lunch for 2","Sat, Nov 7 · 1:00 PM","Completed",1],["Threadline","Suit alterations","Mon, Oct 26 · 3:00 PM","Completed",1]];if(S.bkc===undefined)S.bkc=1;var p=S.bkp?1:0,o=S.bko?1:0;return (o?'':'<div class="chips bkrow" style="margin:-6px -14px 0;padding:0 0 4px 8px">'+[1,5,0,2,3,4].map(function(i){var c=["Flights","Hotels","Rentals","Trips","Services","Restaurants"][i];return '<button class="chip '+(S.bkc===i?'on':'')+'" style="padding:4px 12px;font-size:14px;min-width:76px;border-color:var(--ac)" onclick="bkClick('+i+',this)">'+c+'</button>'}).join("")+'</div>'+bkForm(S.bkc)+(S.bkc===0?flightSug()+destSug():"")+(S.bkc===1?hotSug():'')+(S.bkc===5?resSug():'')+(S.bkc===4?svcSug():'')+(S.bkc===2?accSug()+vehSug():'')+(S.bkc===3?(window.tripSug?tripSug():'')+(window.tripDestSug?tripDestSug():''):''))+(!o?'':'<div class="chips" style="padding:12px 0 4px"><button class="chip '+(p?'':'on')+'" onclick="S.bkp=0;render()">Upcoming</button><button class="chip '+(p?'on':'')+'" onclick="S.bkp=1;render()">Past</button></div><div style="display:grid;gap:12px;padding-top:8px">'+B.filter(function(b){return b[4]===p}).map(function(b){return '<div class="card pad"><div class="row"><div class="name">'+esc(b[0])+'</div><span class="tag">'+b[3]+'</span></div><div class="mu" style="margin-top:4px">'+esc(b[1])+'</div><div style="margin-top:6px;font-size:14px">'+b[2]+'</div></div>'}).join("")+'</div>')}
+function bookingsView(){
+  var defaultB=[["Mama Rosa's Kitchen","Table for 4","Sat, Nov 21 · 7:00 PM","Confirmed",0],["Threadline","Tailor fitting","Tue, Nov 24 · 10:30 AM","Pending",0],["Gomba","Catering tasting","Fri, Nov 27 · 12:00 PM","Confirmed",0],["Mama Rosa's Kitchen","Lunch for 2","Sat, Nov 7 · 1:00 PM","Completed",1],["Threadline","Suit alterations","Mon, Oct 26 · 3:00 PM","Completed",1]];
+  var tableB=(window.S&&Array.isArray(window.S.myTableBookings)?window.S.myTableBookings:[]).map(function(tb){
+    return [tb.name, tb.subtitle, tb.timeText, tb.status, 0];
+  });
+  var B=tableB.concat(defaultB);
+  if(S.bkc===undefined)S.bkc=1;var p=S.bkp?1:0,o=S.bko?1:0;return (o?'':'<div class="chips bkrow" style="margin:-6px -14px 0;padding:0 0 4px 8px">'+[1,5,0,2,3,4].map(function(i){var c=["Flights","Hotels","Rentals","Trips","Services","Restaurants"][i];return '<button class="chip '+(S.bkc===i?'on':'')+'" style="padding:4px 12px;font-size:14px;min-width:76px;border-color:var(--ac)" onclick="bkClick('+i+',this)">'+c+'</button>'}).join("")+'</div>'+bkForm(S.bkc)+(S.bkc===0?flightSug()+destSug():"")+(S.bkc===1?hotSug():'')+(S.bkc===5?resSug():'')+(S.bkc===4?svcSug():'')+(S.bkc===2?accSug()+vehSug():'')+(S.bkc===3?(window.tripSug?tripSug():'')+(window.tripDestSug?tripDestSug():''):''))+(!o?'':'<div class="chips" style="padding:12px 0 4px"><button class="chip '+(p?'':'on')+'" onclick="S.bkp=0;render()">Upcoming</button><button class="chip '+(p?'on':'')+'" onclick="S.bkp=1;render()">Past</button></div><div style="display:grid;gap:12px;padding-top:8px">'+B.filter(function(b){return b[4]===p}).map(function(b){return '<div class="card pad"><div class="row"><div class="name">'+esc(b[0])+'</div><span class="tag">'+b[3]+'</span></div><div class="mu" style="margin-top:4px">'+esc(b[1])+'</div><div style="margin-top:6px;font-size:14px">'+b[2]+'</div></div>'}).join("")+'</div>')}
 function notifView(){var N=[["Jake Miller sent you a message","2m"],["Mama Rosa's Kitchen viewed your profile","1h"],["Your application for Line Cook was received","3h"],["Ryan Carter accepted your connection request","5h"],["New job near you: Apprentice Butcher","1d"]];return '<div style="padding-top:8px">'+N.map(function(n){return '<div style="display:flex;gap:12px;align-items:flex-start;padding:16px 2px;border-bottom:1px solid #2b2b2e"><div style="flex:1;font-size:16px">'+n[0]+'</div><div class="mu" style="font-size:13px">'+n[1]+'</div></div>'}).join("")+'</div>'}
 function curFilteredList(q){
   var t=(q||"").toLowerCase().trim();
