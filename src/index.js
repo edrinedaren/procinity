@@ -9,6 +9,7 @@
 //   MAIL_FROM         optional variable   (same place)
 
 import { syncJobs, getPublicJobs, isSyncInProgress, SYNC_INTERVAL_MS } from "./jobsSync.js";
+import { getRestaurantMenu, listRestaurantMenusMeta } from "./restaurantMenus.js";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -1128,6 +1129,23 @@ async function handle(request, env, url) {
       200,
       { "cache-control": "public, max-age=3600" }
     );
+  }
+
+  // --- public dynamic restaurant menus (live sync + verified cache, no session needed) ---
+  if (path === "restaurants" && method === "GET") {
+    return json({ ok: true, restaurants: listRestaurantMenusMeta() });
+  }
+
+  const restMenuMatch = path.match(/^restaurants\/([^/]+)\/menu$/);
+  if (restMenuMatch && method === "GET") {
+    const restId = decodeURIComponent(restMenuMatch[1]);
+    const refresh = url.searchParams.get("refresh") === "1";
+    if (refresh) {
+      await limit(env, "rest_menu_refresh:" + ip, 30, 600);
+    }
+    const menu = await getRestaurantMenu(env, restId, { refresh });
+    if (!menu) throw bad("Restaurant menu not found.", 404);
+    return json({ ok: true, menu });
   }
 
   // ===== everything below needs a session =====
