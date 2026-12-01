@@ -4793,42 +4793,140 @@ window.addEventListener("online",function(){
   }
 });
 var POSTS=[
-{p:3,ago:"2h",l:128,c:14,t:"Closing Q4 books for three local shops this week. Keep your supplier receipts sorted weekly—it saves hours and keeps your tax filings clean."},
-{p:4,ago:"5h",l:96,c:9,t:"Wrapped up a full brand positioning workshop for a local retail chain this morning. Clear messaging starts with knowing exactly who you serve."},
-{p:5,ago:"8h",l:211,c:27,t:"Just wrapped up a full café interior refresh in Brooklyn. Warm lighting and natural wood textures completely change how long guests stay."},
-{p:1,ago:"1d",l:174,c:21,t:"Shot a full product catalogue for a neighbourhood bakery this morning. Natural window light beats studio strobes for fresh pastries every time."},
-{p:2,ago:"1d",l:63,c:6,t:"Reminder for office teams: keep client schedules and meeting minutes shared in one calendar so nothing slips through the cracks."},
-{p:6,ago:"2d",l:240,c:32,t:"Short videos beat static posts for local businesses almost every time. Post consistently and show the people behind the counter."},
-{p:0,ago:"3d",l:152,c:18,t:"Reviewing commercial lease agreements for two new local cafés this week. Always check your renewal clauses before signing."},
-{p:1,ago:"4d",l:119,c:15,t:"Three tips for product photos that sell: clean your lens, shoot at eye level, and keep your background uncluttered so the item stands out."},
-{p:4,ago:"4d",l:88,c:11,t:"Quick brand tip for growing shops: keep your tone, colours, and packaging consistent everywhere customers see you."},
-{p:6,ago:"5d",l:132,c:17,t:"Three things I look for when hiring for a food brand: curiosity, reliability and a good eye for detail. Skills can be taught."},
-{p:3,ago:"5d",l:167,c:23,t:"Cash flow tip of the week: separate your business and personal accounts from day one so you always know your real margins."},
-{p:5,ago:"6d",l:74,c:8,t:"Hosting a free space-planning clinic for small boutique owners next month. Bring your floor plan and your questions."},
-{p:0,ago:"6d",l:109,c:13,t:"Quick tip for new business owners: register your business name and keep your partner agreements in writing from day one."},
-{p:2,ago:"1w",l:57,c:5,t:"Organisation tip: batch your inbox replies twice a day and file signed invoices right away so end-of-month admin takes minutes."},
-{p:1,ago:"1w",l:143,c:19,t:"Editing tip: keep skin tones natural and avoid heavy filters. True-to-life photos build trust faster with local buyers."}];
+{p:3,ago:"2h",l:128,c:2,t:"Closing Q4 books for three local shops this week. Keep your supplier receipts sorted weekly—it saves hours and keeps your tax filings clean."},
+{p:4,ago:"5h",l:96,c:0,t:"Wrapped up a full brand positioning workshop for a local retail chain this morning. Clear messaging starts with knowing exactly who you serve."},
+{p:5,ago:"8h",l:211,c:3,t:"Just wrapped up a full café interior refresh in Brooklyn. Warm lighting and natural wood textures completely change how long guests stay."},
+{p:1,ago:"1d",l:174,c:1,t:"Shot a full product catalogue for a neighbourhood bakery this morning. Natural window light beats studio strobes for fresh pastries every time."},
+{p:2,ago:"1d",l:63,c:0,t:"Reminder for office teams: keep client schedules and meeting minutes shared in one calendar so nothing slips through the cracks."},
+{p:6,ago:"2d",l:240,c:4,t:"Short videos beat static posts for local businesses almost every time. Post consistently and show the people behind the counter."},
+{p:0,ago:"3d",l:152,c:0,t:"Reviewing commercial lease agreements for two new local cafés this week. Always check your renewal clauses before signing."},
+{p:1,ago:"4d",l:119,c:2,t:"Three tips for product photos that sell: clean your lens, shoot at eye level, and keep your background uncluttered so the item stands out."},
+{p:4,ago:"4d",l:88,c:0,t:"Quick brand tip for growing shops: keep your tone, colours, and packaging consistent everywhere customers see you."},
+{p:6,ago:"5d",l:132,c:1,t:"Three things I look for when hiring for a food brand: curiosity, reliability and a good eye for detail. Skills can be taught."},
+{p:3,ago:"5d",l:167,c:2,t:"Cash flow tip of the week: separate your business and personal accounts from day one so you always know your real margins."},
+{p:5,ago:"6d",l:74,c:0,t:"Hosting a free space-planning clinic for small boutique owners next month. Bring your floor plan and your questions."},
+{p:0,ago:"6d",l:109,c:1,t:"Quick tip for new business owners: register your business name and keep your partner agreements in writing from day one."},
+{p:2,ago:"1w",l:57,c:0,t:"Organisation tip: batch your inbox replies twice a day and file signed invoices right away so end-of-month admin takes minutes."},
+{p:1,ago:"1w",l:143,c:2,t:"Editing tip: keep skin tones natural and avoid heavy filters. True-to-life photos build trust faster with local buyers."}];
+var POST_COMMENTS={
+  0:[
+    {name:"Sarah M.",role:"Boutique Owner",text:"Sorting receipts weekly saved us so much stress at year end.",ago:"1h"},
+    {name:"Brian Walker",role:"Lawyer",text:"Clean books make contract renewals and audits way smoother too.",ago:"45m"}
+  ],
+  2:[
+    {name:"Ethan Brooks",role:"Photographer",text:"Warm wood + window light is unbeatable. Would love to shoot the space.",ago:"5h"},
+    {name:"Grace N.",role:"Café Owner",text:"The seating layout makes such a big difference for afternoon regulars.",ago:"3h"},
+    {name:"Daniel T.",role:"Architect",text:"Clean palette. What pendant lights did you go with?",ago:"2h"}
+  ],
+  3:[
+    {name:"Golden Grain Bakery",role:"Bakery",text:"Thank you Ethan! The pastry photos came out super crisp.",ago:"18h"}
+  ],
+  5:[
+    {name:"Amina R.",role:"Shop Owner",text:"Started filming quick packing clips last month and orders picked right up.",ago:"1d"},
+    {name:"David K.",role:"Restaurant Manager",text:"Behind-the-scenes kitchen prep always gets the most saves for us.",ago:"1d"},
+    {name:"Thread & Style",role:"Boutique",text:"How short do you usually keep yours? Under 15 seconds?",ago:"20h"},
+    {name:"Kyle Thompson",role:"Social Media Manager",text:"Usually 12 to 20 seconds with a clear hook right at the start.",ago:"18h"}
+  ],
+  7:[
+    {name:"Lumen Accessories",role:"Shop",text:"Wiping the lens before every shoot is the simplest fix people skip.",ago:"3d"},
+    {name:"Nadia K.",role:"Maker",text:"Shooting near a bright window changed my whole storefront look.",ago:"2d"}
+  ],
+  9:[
+    {name:"Rosa's Home Kitchen",role:"Restaurant",text:"Couldn't agree more. Reliability during lunch rush matters most.",ago:"4d"}
+  ],
+  10:[
+    {name:"Samuel O.",role:"Retailer",text:"Best decision I made in year one. Made pricing way clearer.",ago:"4d"},
+    {name:"Fatima B.",role:"Caterer",text:"Weekly bank checks get ten times easier once accounts are split.",ago:"3d"}
+  ],
+  12:[
+    {name:"Kevin M.",role:"Founder",text:"Putting partner agreements in writing early saved our whole team later.",ago:"5d"}
+  ],
+  14:[
+    {name:"Tasha W.",role:"Stylist",text:"Heavy filters always throw off fabric colours too.",ago:"6d"},
+    {name:"Ben S.",role:"Event Planner",text:"Natural edits age so much better in client galleries.",ago:"5d"}
+  ],
+  201:[
+    {name:"Claire T.",role:"Local Customer",text:"The fresh greens basket was super crisp this week.",ago:"3h"}
+  ],
+  202:[
+    {name:"Hassan M.",role:"Chef",text:"Pick up two ribeyes every Friday—never misses.",ago:"2h"},
+    {name:"Denis R.",role:"Customer",text:"Do you hold cuts if I call ahead in the morning?",ago:"55m"}
+  ],
+  203:[
+    {name:"Miriam L.",role:"Local Customer",text:"Grabbed a loaf at 7:15 this morning, still warm!",ago:"40m"},
+    {name:"Paul K.",role:"Regular",text:"Best crust in town. Saving two for Saturday.",ago:"1h"}
+  ],
+  206:[
+    {name:"Zainab A.",role:"Shopper",text:"Saw the gold chain display yesterday, super clean pieces.",ago:"4h"}
+  ],
+  209:[
+    {name:"Joan N.",role:"Local Customer",text:"The mojito mix was great for our dinner party.",ago:"2h"}
+  ],
+  215:[
+    {name:"Tariq H.",role:"Foodie",text:"Those stacked burgers never disappoint.",ago:"4h"}
+  ],
+  300:[
+    {name:"Rita K.",role:"Regular",text:"Coming by with a friend for lunch today!",ago:"1h"}
+  ],
+  301:[
+    {name:"Moses A.",role:"Designer",text:"Do you have the 14-inch models in stock right now?",ago:"2h"},
+    {name:"Volt Tech",role:"Shop",text:"Yes, available in store and for same-day delivery.",ago:"1h"}
+  ],
+  303:[
+    {name:"Brenda N.",role:"Stylist",text:"Can't wait to see the new pieces on Friday.",ago:"3h"}
+  ],
+  305:[
+    {name:"Joan N.",role:"Local Customer",text:"Picked up the three-pack for dinner tonight!",ago:"5h"},
+    {name:"Alex P.",role:"Event Host",text:"Super convenient for weekend hosting.",ago:"2h"}
+  ],
+  307:[
+    {name:"Harriet M.",role:"Customer",text:"Always great service when we visit.",ago:"2d"}
+  ],
+  400:[
+    {name:"Chef Kato",role:"Kitchen Lead",text:"Check Ggaba landing site before 7am—two wholesalers deliver straight to Nakasero.",ago:"40m"},
+    {name:"Irene M.",role:"Catering",text:"Sent you our supplier contact in messages.",ago:"20m"}
+  ],
+  401:[
+    {name:"Moses T.",role:"Boutique Owner",text:"Would love to see the template! Status updates convert really well.",ago:"1h"},
+    {name:"Linda P.",role:"Bakery Owner",text:"Posting prices clearly on each slide made a huge difference for us.",ago:"50m"},
+    {name:"Grace K.",role:"Salon Owner",text:"Same here—two slides max with a quick order button works best.",ago:"25m"}
+  ],
+  403:[
+    {name:"Peter S.",role:"Shopkeeper",text:"Thanks for the heads up, heading there early tomorrow.",ago:"3h"}
+  ],
+  405:[
+    {name:"Marcus Johnson",role:"Interior Designer",text:"Warm earth tones would fit a roaster nicely—keep the icon simple for cup stamps.",ago:"8h"},
+    {name:"Tina V.",role:"Brand Designer",text:"Make sure it still reads clearly at 24px on packaging stickers.",ago:"6h"},
+    {name:"Lydia O.",role:"Illustrator",text:"Strong silhouette over thin lines every time for kraft bags.",ago:"4h"},
+    {name:"Sam D.",role:"Roaster",text:"Excited to see the final concepts!",ago:"2h"}
+  ],
+  407:[
+    {name:"Joseph B.",role:"Line Cook",text:"Just sent my experience details—available immediately.",ago:"15h"}
+  ],
+  409:[
+    {name:"Isaac W.",role:"Butcher",text:"Wholesale went up slightly since Monday depending on the cut.",ago:"1d"},
+    {name:"Ronald K.",role:"Supplier",text:"Holding steady for regular weekly orders so far.",ago:"18h"}
+  ]
+};
+function getPostComments(id){var base=POST_COMMENTS[id]||[];var added=(S.pc&&S.pc[id])?S.pc[id]:[];return added.concat(base)}
 function postLike(i){var wg=!(window.PX&&PX.u);authRun("Sign in to like posts.",function(){S.pl=S.pl||{};S.pl[i]=wg?true:!S.pl[i];render();if(window.bpRedraw)window.bpRedraw()})}
-function postCmt(){
-  var sampleComments = [
-    { name: "Sarah M.", role: "Local Customer", text: "Love this update! Keep up the great work.", ago: "1h" },
-    { name: "David K.", role: "Shop Owner", text: "Very helpful info, thanks for sharing.", ago: "3h" },
-    { name: "Amina R.", role: "Visitor", text: "Will definitely check this out.", ago: "5h" }
-  ];
+function postCmt(id){
+  var comments = getPostComments(id);
+  var countTxt = comments.length ? (comments.length === 1 ? "1 comment" : comments.length + " comments") : "No comments yet";
   openModal(
     '<div class="name" style="font-size:18px;margin-bottom:4px">Comments & replies</div>' +
-    '<p class="mu" style="margin:0 0 16px;font-size:13px">Discussion and feedback</p>' +
+    '<p class="mu" style="margin:0 0 16px;font-size:13px">' + countTxt + '</p>' +
     '<div style="max-height:300px;overflow-y:auto;display:grid;gap:12px;margin-bottom:16px">' +
-      sampleComments.map(function(c) {
-        return '<div style="background:#141416;border:1px solid #2b2b2e;border-radius:12px;padding:12px">' +
+      (comments.length ? comments.map(function(c) {
+        return '<div style="background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:12px">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">' +
             '<b>' + esc(c.name) + '</b>' +
-            '<span class="mu" style="font-size:12px">' + c.ago + '</span>' +
+            '<span class="mu" style="font-size:12px">' + esc(c.ago) + '</span>' +
           '</div>' +
           '<div class="mu" style="font-size:12px;margin-bottom:6px">' + esc(c.role) + '</div>' +
           '<div style="font-size:14px;line-height:1.4">' + esc(c.text) + '</div>' +
         '</div>';
-      }).join('') +
+      }).join('') : '<div class="mu" style="text-align:center;padding:24px 12px;font-size:14px">No comments yet. Be the first to comment.</div>') +
     '</div>' +
     '<div style="display:flex;gap:8px">' +
       '<input id="newCmtIn" placeholder="Write a comment..." style="flex:1;font-size:14px">' +
@@ -4838,14 +4936,21 @@ function postCmt(){
   setTimeout(function() {
     var btn = $("newCmtBtn");
     var inp = $("newCmtIn");
+    function submitCmt() {
+      if (!inp) return;
+      var val = inp.value.trim();
+      if (!val) { toast("Write a comment first"); return; }
+      S.pc = S.pc || {};
+      S.pc[id] = S.pc[id] || [];
+      S.pc[id].unshift({ name: (window.PX && PX.u && PX.u.name) || "You", role: "Procinity Member", text: val, ago: "Just now" });
+      toast("Comment posted");
+      render();
+      if (window.bpRedraw) window.bpRedraw();
+      postCmt(id);
+    }
     if (btn && inp) {
-      btn.onclick = function() {
-        var val = inp.value.trim();
-        if (!val) { toast("Write a comment first"); return; }
-        sampleComments.unshift({ name: (window.PX && PX.u && PX.u.name) || "You", role: "Procinity Member", text: val, ago: "Just now" });
-        toast("Comment posted");
-        postCmt();
-      };
+      btn.onclick = submitCmt;
+      inp.onkeydown = function(e) { if (e.key === "Enter") { e.preventDefault(); submitCmt(); } };
     }
   }, 50);
 }
@@ -4853,13 +4958,13 @@ function postShare(){toast("Link copied")}
 function postTab(n){S.ft=n;S.cjs=null;render()}
 function postIc(d){return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>'}
 function postCard(o,i){
-  var pl=S.pl||{},lk=pl[i],ab='flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 0;border:0;background:none;font:inherit;font-size:14px;cursor:pointer;';
+  var pl=S.pl||{},lk=pl[i],cc=getPostComments(i).length,ab='flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 0;border:0;background:none;font:inherit;font-size:14px;cursor:pointer;';
   return '<div class="card" style="border-color:#2b2b2e;margin-bottom:12px"><div '+(o.bi!=null?'onclick="openProfile('+o.bi+')" ':'')+'style="'+(o.bi!=null?'cursor:pointer;':'')+'display:flex;align-items:center;gap:10px;padding:12px 14px 0"><div style="width:46px;height:46px;flex:none;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:24px;background:#fff">'+(o.av?'<img src="'+o.av+'" alt="" style="width:100%;height:100%;object-fit:cover;object-position:'+(o.avp||'50% 22%')+';display:block">':o.em)+'</div><div style="min-width:0"><div class="name" style="font-size:15px">'+esc(o.name)+'</div><div class="mu" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(o.role)+'</div><div class="mu" style="font-size:12px;display:flex;align-items:center;gap:3px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>'+esc(o.loc)+'</div></div><span class="mu" style="margin-left:auto;align-self:flex-start;flex:none;font-size:13px">'+o.ago+'</span></div>'+
   '<p style="margin:12px 14px;line-height:1.5;font-size:15px">'+esc(o.t)+'</p>'+
   (o.img?'<div style="aspect-ratio:16/9;position:relative;overflow:hidden"><img src="'+o.img+'" alt="" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></div>':o.e?'<div style="aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;font-size:72px;background:'+COLORS[i%6]+'">'+o.e+'</div>':'')+
-  '<div class="mu" style="padding:10px 14px;font-size:13px">'+(o.l+(lk?1:0))+' likes \u00b7 '+o.c+' comments</div>'+
-  '<div style="display:flex;border-top:1px solid #2b2b2e"><button onclick="postLike('+i+')" style="'+ab+'color:var(--mu)">'+postIc('<path d="M7 11v9H4v-9h3zM7 11l4-7c1.5 0 2.5 1 2.2 2.5L12.8 9H19a2 2 0 0 1 2 2.3l-1.3 7A2 2 0 0 1 17.7 20H7"/>').replace('<svg ','<svg style="color:'+(lk?'var(--act)':'var(--mu)')+'" ')+'Like</button><button onclick="postCmt()" style="'+ab+'color:var(--mu)">'+postIc('<path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>')+'Comment</button><button onclick="postShare()" style="'+ab+'color:var(--mu)">'+postIc('<path d="M4 12v7h16v-7M12 3v12M8 7l4-4 4 4"/>')+'Share</button></div></div>'}
-var FYT=[["Mama Rosa","2h",84,9,"Lunch special is back: two plates for the price of one, all week. Bring a friend and come hungry."],["Volt Electronics","3h",108,12,"Fresh shipment of original MacBooks, AirPods and smartwatches in stock. Walk in or order delivery!"],["Volt Electronics","1d",87,9,"20W fast charging adapters, cables and audio accessories back in stock. Free delivery over UGX 100,000."],["Threadline","5h",61,7,"Autumn collection restock lands on Friday. Follow us to get first pick of the new arrivals."],["Lumen","9h",73,6,"Thank you to everyone who came by this weekend. New chains and rings drop next Monday."],["Cocktail","1d",96,12,"Ready-to-drink bottles now come in gift packs of three. Perfect for weekend get-togethers."],["Michael's","2d",110,14,"Hot lunch served daily from noon. Takeaway orders are welcome, just call ahead."],["Threadline","4d",67,5,"Big thank you to our customers for the kind reviews this month. You make our work worth it."]];
+  '<div class="mu" onclick="postCmt('+i+')" style="padding:10px 14px;font-size:13px;cursor:pointer">'+(o.l+(lk?1:0))+' likes \u00b7 '+cc+' '+(cc===1?'comment':'comments')+'</div>'+
+  '<div style="display:flex;border-top:1px solid #2b2b2e"><button onclick="postLike('+i+')" style="'+ab+'color:var(--mu)">'+postIc('<path d="M7 11v9H4v-9h3zM7 11l4-7c1.5 0 2.5 1 2.2 2.5L12.8 9H19a2 2 0 0 1 2 2.3l-1.3 7A2 2 0 0 1 17.7 20H7"/>').replace('<svg ','<svg style="color:'+(lk?'var(--act)':'var(--mu)')+'" ')+'Like</button><button onclick="postCmt('+i+')" style="'+ab+'color:var(--mu)">'+postIc('<path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>')+'Comment</button><button onclick="postShare()" style="'+ab+'color:var(--mu)">'+postIc('<path d="M4 12v7h16v-7M12 3v12M8 7l4-4 4 4"/>')+'Share</button></div></div>'}
+var FYT=[["Mama Rosa","2h",84,1,"Lunch special is back: two plates for the price of one, all week. Bring a friend and come hungry."],["Volt Electronics","3h",108,2,"Fresh shipment of original MacBooks, AirPods and smartwatches in stock. Walk in or order delivery!"],["Volt Electronics","1d",87,0,"20W fast charging adapters, cables and audio accessories back in stock. Free delivery over UGX 100,000."],["Threadline","5h",61,1,"Autumn collection restock lands on Friday. Follow us to get first pick of the new arrivals."],["Lumen","9h",73,0,"Thank you to everyone who came by this weekend. New chains and rings drop next Monday."],["Cocktail","1d",96,2,"Ready-to-drink bottles now come in gift packs of three. Perfect for weekend get-togethers."],["Michael's","2d",110,0,"Hot lunch served daily from noon. Takeaway orders are welcome, just call ahead."],["Threadline","4d",67,1,"Big thank you to our customers for the kind reviews this month. You make our work worth it."]];
 function mixTypes(items){
   var q={},types=[],total=items.length,out=[],last=null,run=0;
   items.forEach(function(x){if(!q[x.t]){q[x.t]=[];types.push(x.t)}q[x.t].push(x)});
@@ -4892,23 +4997,23 @@ var COMM=[
 {e:"💇",n:"Salon & Beauty Pros",m:"870",d:"Styling tips, products and booking ideas"},
 {e:"🏍️",n:"Delivery & Boda Riders",m:"3.1k",d:"Routes, safety and last-mile delivery work"}];
 var CPOSTS=[
-{c:0,ago:"1h",l:48,m:6,t:"Anyone sourcing fresh tilapia in Kampala? Looking for a reliable supplier for weekday deliveries."},
-{c:2,ago:"2h",l:92,m:14,t:"Tried a simple WhatsApp status promo this weekend and sales went up. Happy to share the template."},
-{c:1,ago:"4h",l:37,m:5,t:"Reminder: keep cutting boards colour coded. Raw meat and cooked food should never share a surface."},
-{c:6,ago:"6h",l:61,m:9,t:"Bulk sugar and rice deals at the wholesale depot this week. Compare prices before you restock."},
-{c:3,ago:"9h",l:55,m:7,t:"Overnight proofing in the fridge gave us a much better crumb. Worth the wait."},
-{c:5,ago:"12h",l:78,m:18,t:"Looking for feedback on a new logo for a local coffee roaster. Drop your thoughts below."},
-{c:4,ago:"1d",l:44,m:4,t:"Always test before you touch, even when the breaker is off. Stay safe out there."},
-{c:0,ago:"1d",l:63,m:11,t:"Hiring a line cook for a busy lunch kitchen in Nakasero. Message me if you are interested."},
-{c:2,ago:"2d",l:101,m:16,t:"Pick one thing your shop is known for and say it everywhere. Clear beats clever."},
-{c:1,ago:"2d",l:29,m:8,t:"Beef prices are up this week. What are you all paying per kilo at the wholesale market?"}];
+{c:0,ago:"1h",l:48,m:2,t:"Anyone sourcing fresh tilapia in Kampala? Looking for a reliable supplier for weekday deliveries."},
+{c:2,ago:"2h",l:92,m:3,t:"Tried a simple WhatsApp status promo this weekend and sales went up. Happy to share the template."},
+{c:1,ago:"4h",l:37,m:0,t:"Reminder: keep cutting boards colour coded. Raw meat and cooked food should never share a surface."},
+{c:6,ago:"6h",l:61,m:1,t:"Bulk sugar and rice deals at the wholesale depot this week. Compare prices before you restock."},
+{c:3,ago:"9h",l:55,m:0,t:"Overnight proofing in the fridge gave us a much better crumb. Worth the wait."},
+{c:5,ago:"12h",l:78,m:4,t:"Looking for feedback on a new logo for a local coffee roaster. Drop your thoughts below."},
+{c:4,ago:"1d",l:44,m:0,t:"Always test before you touch, even when the breaker is off. Stay safe out there."},
+{c:0,ago:"1d",l:63,m:1,t:"Hiring a line cook for a busy lunch kitchen in Nakasero. Message me if you are interested."},
+{c:2,ago:"2d",l:101,m:0,t:"Pick one thing your shop is known for and say it everywhere. Clear beats clever."},
+{c:1,ago:"2d",l:29,m:2,t:"Beef prices are up this week. What are you all paying per kilo at the wholesale market?"}];
 function readCJ(){return (S.cj&&typeof S.cj==="object")?S.cj:((window.PX&&PX.u)?(S.cj={0:true,2:true,6:true}):{})}
 window.toggleCommJoin=function(i){var wg=!(window.PX&&PX.u);authRun("Sign in to join communities.",function(){S.cj=(S.cj&&typeof S.cj==="object")?S.cj:{0:true,2:true,6:true};S.cj[i]=wg?true:!S.cj[i];render()})};
-function commPost(o){var cj=readCJ(),pl=S.pl||{},c=o.c,ci=o.p.c,j=cj[ci],id=400+o.k,lk=pl[id],ab='flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 0;border:0;background:none;font:inherit;font-size:14px;cursor:pointer;';
+function commPost(o){var cj=readCJ(),pl=S.pl||{},c=o.c,ci=o.p.c,j=cj[ci],id=400+o.k,lk=pl[id],cc=getPostComments(id).length,ab='flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 0;border:0;background:none;font:inherit;font-size:14px;cursor:pointer;';
 return '<div class="card" style="border-color:#2b2b2e;margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;padding:12px 14px 0"><div class="av" style="width:46px;height:46px;font-size:24px;background:'+COLORS[ci%6]+'">'+c.e+'</div><div style="min-width:0;flex:1"><div class="name" style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(c.n)+'</div><div class="mu" style="font-size:12px">'+c.m+' members</div></div><button class="'+(j?'sec':'pri')+'" style="padding:4px 16px;font-size:14px;flex:none;border-radius:9px" onclick="toggleCommJoin('+ci+')">'+(j?'Joined':'Join')+'</button></div>'+
 '<p style="margin:12px 14px;line-height:1.5;font-size:15px">'+esc(o.p.t)+'</p>'+
-'<div class="mu" style="padding:0 14px 10px;font-size:13px;display:flex;justify-content:space-between"><span>'+(o.p.l+(lk?1:0))+' likes \u00b7 '+o.p.m+' comments</span><span>'+o.p.ago+'</span></div>'+
-'<div style="display:flex;border-top:1px solid #2b2b2e"><button onclick="postLike('+id+')" style="'+ab+'color:var(--mu)">'+postIc('<path d="M7 11v9H4v-9h3zM7 11l4-7c1.5 0 2.5 1 2.2 2.5L12.8 9H19a2 2 0 0 1 2 2.3l-1.3 7A2 2 0 0 1 17.7 20H7"/>').replace('<svg ','<svg style="color:'+(lk?'var(--act)':'var(--mu)')+'" ')+'Like</button><button onclick="postCmt()" style="'+ab+'color:var(--mu)">'+postIc('<path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>')+'Comment</button><button onclick="postShare()" style="'+ab+'color:var(--mu)">'+postIc('<path d="M4 12v7h16v-7M12 3v12M8 7l4-4 4 4"/>')+'Share</button></div></div>'}
+'<div class="mu" style="padding:0 14px 10px;font-size:13px;display:flex;justify-content:space-between"><span onclick="postCmt('+id+')" style="cursor:pointer">'+(o.p.l+(lk?1:0))+' likes \u00b7 '+cc+' '+(cc===1?'comment':'comments')+'</span><span>'+o.p.ago+'</span></div>'+
+'<div style="display:flex;border-top:1px solid #2b2b2e"><button onclick="postLike('+id+')" style="'+ab+'color:var(--mu)">'+postIc('<path d="M7 11v9H4v-9h3zM7 11l4-7c1.5 0 2.5 1 2.2 2.5L12.8 9H19a2 2 0 0 1 2 2.3l-1.3 7A2 2 0 0 1 17.7 20H7"/>').replace('<svg ','<svg style="color:'+(lk?'var(--act)':'var(--mu)')+'" ')+'Like</button><button onclick="postCmt('+id+')" style="'+ab+'color:var(--mu)">'+postIc('<path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>')+'Comment</button><button onclick="postShare()" style="'+ab+'color:var(--mu)">'+postIc('<path d="M4 12v7h16v-7M12 3v12M8 7l4-4 4 4"/>')+'Share</button></div></div>'}
 function commList(){var cj=readCJ();var sn=S.cjs=S.cjs||Object.assign({},cj);var q=(S.cq||"").toLowerCase();
 return CPOSTS.map(function(p,k){return {p:p,k:k,c:COMM[p.c]}}).filter(function(o){return !(S.cs===1&&!sn[o.p.c])&&(!q||(o.c.n+" "+o.p.t).toLowerCase().indexOf(q)>-1)}).sort(function(a,b){if(S.cs===1)return a.k-b.k;var ja=sn[a.p.c]?1:0,jb=sn[b.p.c]?1:0;return ja-jb||b.p.l-a.p.l||a.k-b.k}).map(commPost).join("")||(S.cs===1&&!S.cq?'<div style="min-height:42vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px 16px"><div class="mu" style="max-width:280px;font-size:15px;line-height:1.45">Posts from communities you follow will appear here</div></div>':'<div class="mu">No posts found.</div>')}
 function commRefresh(){var l=$("commList");if(l)l.innerHTML=commList()}
