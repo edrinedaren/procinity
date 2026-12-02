@@ -4,7 +4,7 @@
   "use strict";
   var PX = (window.PX = { u: null, pk: [], cfg: {}, offline: false, synced: false, guest: false });
   PX.isGuest = function () { return !PX.u; };
-  var KEYS = ["likes", "follow", "liked", "cart", "cur", "priv", "applied", "cj", "pl", "ship", "pay", "wish", "orders", "rev", "notif", "offered", "dloc", "dres", "blocked", "hidden"];
+  var KEYS = ["likes", "follow", "liked", "cart", "cur", "priv", "applied", "cj", "pl", "ship", "pay", "wish", "orders", "rev", "notif", "offered", "dloc", "dres", "blocked", "hidden", "learnSaved", "learnProgress"];
   var $ = function (id) { return document.getElementById(id); };
   var ls = {
     get: function (k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
@@ -321,7 +321,27 @@
   }
   function applyState(st) {
     if (!window.S || !st) return;
-    KEYS.forEach(function (k) { if (k in st) S[k] = st[k]; });
+    KEYS.forEach(function (k) {
+      if (k in st) S[k] = st[k];
+      else if (k === "learnSaved" || k === "learnProgress") S[k] = {};
+    });
+    if (PX.u && PX.u.id) {
+      var pendingLearn = ls.get("px_learn_pending_" + PX.u.id);
+      if (pendingLearn && typeof pendingLearn === "object") {
+        if (pendingLearn.saved && typeof pendingLearn.saved === "object") {
+          S.learnSaved = Object.assign({}, S.learnSaved || {}, pendingLearn.saved);
+        }
+        if (pendingLearn.progress && typeof pendingLearn.progress === "object") {
+          var merged = Object.assign({}, S.learnProgress || {});
+          Object.keys(pendingLearn.progress).forEach(function (cid) {
+            var lp = pendingLearn.progress[cid];
+            var sp = merged[cid];
+            if (!sp || Number(lp.updatedAt || 0) >= Number(sp.updatedAt || 0)) merged[cid] = lp;
+          });
+          S.learnProgress = merged;
+        }
+      }
+    }
     if (st.cur !== undefined && st.cur !== null && String(st.cur).trim()) {
       S.cur = st.cur;
       if (!S.pick || typeof S.pick !== "object") S.pick = {};
@@ -375,12 +395,39 @@
     if (!PX.u || PX.offline || !PX.synced) return;
     var s = snap(); if (s === lastSnap) return;
     var prev = lastSnap; lastSnap = s;
-    api("PUT", "state", { state: JSON.parse(s) }).then(function (r) { if (!r.ok) lastSnap = prev; });
+    api("PUT", "state", { state: JSON.parse(s) }).then(function (r) {
+      if (!r.ok) { lastSnap = prev; PX.syncErr = true; }
+      else {
+        PX.syncErr = false;
+        if (PX.u && PX.u.id) ls.del("px_learn_pending_" + PX.u.id);
+      }
+    });
   }, 1500);
   function flush() {
     if (!PX.u || PX.offline || !PX.synced) return;
-    var s = snap(); if (s === lastSnap) return; lastSnap = s;
-    try { fetch("/api/state", { method: "PUT", credentials: "include", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ state: JSON.parse(s) }) }); } catch (e) {}
+    var s = snap(); if (s === lastSnap) return;
+    var prev = lastSnap; lastSnap = s;
+    try {
+      fetch("/api/state", {
+        method: "PUT",
+        credentials: "include",
+        keepalive: true,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ state: JSON.parse(s) })
+      }).then(function (r) {
+        if (!r || !r.ok) { lastSnap = prev; PX.syncErr = true; }
+        else {
+          PX.syncErr = false;
+          if (PX.u && PX.u.id) ls.del("px_learn_pending_" + PX.u.id);
+        }
+      }).catch(function () {
+        lastSnap = prev;
+        PX.syncErr = true;
+      });
+    } catch (e) {
+      lastSnap = prev;
+      PX.syncErr = true;
+    }
   }
   PX.flushState = flush;
   window.addEventListener("pagehide", flush);

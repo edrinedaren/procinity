@@ -9,6 +9,7 @@
 //   MAIL_FROM         optional variable   (same place)
 
 import { syncJobs, getPublicJobs, isSyncInProgress, SYNC_INTERVAL_MS } from "./jobsSync.js";
+import { syncCourses, getPublicCourses, getCourseLessons, getCourseLessonContent, isCourseSyncInProgress, COURSE_SYNC_INTERVAL_MS } from "./coursesSync.js";
 import { getRestaurantMenu, listRestaurantMenusMeta } from "./restaurantMenus.js";
 
 const enc = new TextEncoder();
@@ -1116,6 +1117,63 @@ async function handle(request, env, url) {
       refresh_interval_ms: SYNC_INTERVAL_MS,
       sync: result,
     });
+  }
+
+  // --- public external verified free courses (live sync + cached, no session needed) ---
+  if (path === "courses" && method === "GET") {
+    const category = String(url.searchParams.get("category") || "All").trim().slice(0, 80);
+    const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
+    const limitParam = Number(url.searchParams.get("limit") || 200);
+    const allowAutoRefresh = url.searchParams.get("refresh") !== "0";
+
+    let data = await getPublicCourses(env, { category, q, limit: limitParam });
+    const needsStage3Backfill = data.courses.length > 0 && data.courses.every((c) => !c.accessReason && !c.licenseName);
+    const isStale = !data.last_sync_at || Date.now() - data.last_sync_at >= COURSE_SYNC_INTERVAL_MS || needsStage3Backfill;
+    if (allowAutoRefresh && (data.courses.length === 0 || isStale || isCourseSyncInProgress())) {
+      await syncCourses(env, { force: data.courses.length === 0 || needsStage3Backfill });
+      data = await getPublicCourses(env, { category, q, limit: limitParam });
+    }
+    return json({
+      courses: data.courses,
+      sources: data.sources,
+      last_sync_at: data.last_sync_at,
+      refresh_interval_ms: COURSE_SYNC_INTERVAL_MS,
+    });
+  }
+
+  if (path === "courses/refresh" && method === "POST") {
+    await limit(env, "courses_refresh:" + ip, 10, 600);
+    const category = String(url.searchParams.get("category") || "All").trim().slice(0, 80);
+    const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
+    const result = await syncCourses(env, { force: true });
+    const data = await getPublicCourses(env, { category, q, limit: 200 });
+    return json({
+      courses: data.courses,
+      sources: data.sources,
+      last_sync_at: data.last_sync_at,
+      refresh_interval_ms: COURSE_SYNC_INTERVAL_MS,
+      sync: result,
+    });
+  }
+
+  const courseLessonsMatch = path.match(/^courses\/([^/]+)\/lessons$/);
+  if (courseLessonsMatch && method === "GET") {
+    let id = "";
+    try { id = decodeURIComponent(courseLessonsMatch[1]); } catch { throw bad("Invalid course ID.", 400); }
+    const data = await getCourseLessons(env, id);
+    if (!data) throw bad("Course not found.", 404);
+    return json({ ok: true, ...data });
+  }
+
+  const courseLessonMatch = path.match(/^courses\/([^/]+)\/lesson$/);
+  if (courseLessonMatch && method === "GET") {
+    let id = "";
+    try { id = decodeURIComponent(courseLessonMatch[1]); } catch { throw bad("Invalid course ID.", 400); }
+    const lessonId = String(url.searchParams.get("lessonId") || "").trim().slice(0, 100);
+    if (!lessonId) throw bad("Missing lessonId.", 400);
+    const lesson = await getCourseLessonContent(env, id, lessonId);
+    if (!lesson) throw bad("Lesson not found.", 404);
+    return json({ ok: true, lesson });
   }
 
   // --- public live exchange rates (free upstream feeds, 6h cache, no session needed) ---

@@ -1899,7 +1899,7 @@ window.pickFlightDest = function(city, code) {
 
 window.bkClick=function(i,b){var j=[].indexOf.call(b.parentNode.children,b),sl=b.parentNode.scrollLeft;if(S.staySearch)S.staySearch.q="";if(S.vehSearch)S.vehSearch.q="";S.bkc=S.bkc===i?-1:i;render();var r=document.querySelector('.bkrow');if(!r)return;r.scrollLeft=sl;var nb=r.children[j],nx=nb&&nb.nextElementSibling,pv=nb&&nb.previousElementSibling;var rr=r.getBoundingClientRect();if(nx){var n=nx.getBoundingClientRect();if(n.right>rr.right-1){r.scrollTo({left:r.scrollLeft+(n.right-rr.right)+12,behavior:'smooth'});return}}if(pv){var q=pv.getBoundingClientRect();if(q.left<rr.left+1){r.scrollTo({left:Math.max(0,r.scrollLeft-(rr.left-q.left)-12),behavior:'smooth'})}}};window.fmtD=function(x){var k=parseFloat(x);return k<1?Math.round(k*1000)+' m':k.toFixed(1)+' km'};try{var cv=document.createElement("canvas");function ic(n){cv.width=cv.height=n;var x=cv.getContext("2d");x.fillStyle="#000";x.fillRect(0,0,n,n);x.fillStyle="#2effb9";x.font="700 "+Math.round(n*.45)+"px system-ui,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("P",n/2,n/2);return cv.toDataURL("image/png")}var mf={name:"Procinity",short_name:"Procinity",start_url:location.href.split("#")[0],display:"standalone",background_color:"#000000",theme_color:"#000000",icons:[{src:ic(192),sizes:"192x192",type:"image/png"},{src:ic(512),sizes:"512x512",type:"image/png"}]};var lk=document.createElement("link");lk.rel="manifest";lk.href=URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:"application/manifest+json"}));document.head.appendChild(lk);var ai=document.createElement("link");ai.rel="apple-touch-icon";ai.href=ic(180);document.head.appendChild(ai)}catch(e){}</script><script>try{if(self!==top)document.documentElement.classList.add("framed")}catch(e){document.documentElement.classList.add("framed")}</script><script src="auth.js"></script><div id="app">
 <header>
-<h1><button class="chip" id="msgBtn" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 0 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMenu()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="setBtn" aria-label="Settings" title="Settings" style="display:none;order:-1;padding:4px;margin:4px 4px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="S.mt='Settings';window.scrollTo(0,0);render()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="12" r="2.9"/><path d="M9.75 4.70 L10.05 2.40 L13.95 2.40 L14.25 4.70 L15.57 5.25 L17.41 3.83 L20.17 6.59 L18.75 8.43 L19.30 9.75 L21.60 10.05 L21.60 13.95 L19.30 14.25 L18.75 15.57 L20.17 17.41 L17.41 20.17 L15.57 18.75 L14.25 19.30 L13.95 21.60 L10.05 21.60 L9.75 19.30 L8.43 18.75 L6.59 20.17 L3.83 17.41 L5.25 15.57 L4.70 14.25 L2.40 13.95 L2.40 10.05 L4.70 9.75 L5.25 8.43 L3.83 6.59 L6.59 3.83 L8.43 5.25Z"/></svg></button><div id="logo">Procinity</div><div style="display:flex;gap:6px;margin-left:auto"><button id="bkBtn" class="chip" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="bkMenu(this)"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="meMsgBtn" aria-label="Messages" title="Messages" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMessages()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M7.5 9h9M7.5 12.5h5"/></svg></button><button class="chip" id="menuBtn" aria-label="Messages" title="Messages" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMessages()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M7.5 9h9M7.5 12.5h5"/></svg></button><button class="chip" id="qrBtn" aria-label="Scan QR code" title="Scan QR code" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openQrScanner()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="5.6" y="5.6" width="5.4" height="5.4" rx="1.1" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="8" y="8" width="1" height="1" fill="currentColor"/><rect x="13" y="5.6" width="5.4" height="5.4" rx="1.1" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="15.4" y="8" width="1" height="1" fill="currentColor"/><rect x="5.6" y="13" width="5.4" height="5.4" rx="1.1" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="8" y="15.4" width="1" height="1" fill="currentColor"/><rect x="13" y="13" width="2" height="2" fill="currentColor" stroke="none"/><rect x="16" y="13" width="2" height="2" fill="currentColor" stroke="none"/><rect x="13" y="16" width="2" height="2" fill="currentColor" stroke="none"/><rect x="16" y="16" width="2" height="2" fill="currentColor" stroke="none"/></svg></button><button class="chip" id="shopMenuBtn" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 2px 0 0;border:0;background:none;color:var(--tx);line-height:0"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="locBtn" aria-label="Show businesses closest to me" title="Closest to me"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button><button class="chip" id="cartBtn">🛒 <span id="cartN">0</span></button></div></h1>
+<h1><button class="chip" id="msgBtn" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 0 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMenu()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="setBtn" aria-label="Settings" title="Settings" style="display:none;order:-1;padding:4px;margin:4px 4px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="S.mt='Settings';window.scrollTo(0,0);render()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="12" r="2.9"/><path d="M9.75 4.70 L10.05 2.40 L13.95 2.40 L14.25 4.70 L15.57 5.25 L17.41 3.83 L20.17 6.59 L18.75 8.43 L19.30 9.75 L21.60 10.05 L21.60 13.95 L19.30 14.25 L18.75 15.57 L20.17 17.41 L17.41 20.17 L15.57 18.75 L14.25 19.30 L13.95 21.60 L10.05 21.60 L9.75 19.30 L8.43 18.75 L6.59 20.17 L3.83 17.41 L5.25 15.57 L4.70 14.25 L2.40 13.95 L2.40 10.05 L4.70 9.75 L5.25 8.43 L3.83 6.59 L6.59 3.83 L8.43 5.25Z"/></svg></button><div id="logo">Procinity</div><div style="display:flex;gap:6px;margin-left:auto"><button id="bkBtn" class="chip" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="bkMenu(this)"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="reloadAppBtn" aria-label="Reload app" title="Reload app (clear cache)" style="display:none;padding:4px;margin:4px 6px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="window.hardReloadApp&&hardReloadApp()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button class="chip" id="meMsgBtn" aria-label="Messages" title="Messages" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMessages()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M7.5 9h9M7.5 12.5h5"/></svg></button><button class="chip" id="menuBtn" aria-label="Messages" title="Messages" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMessages()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M7.5 9h9M7.5 12.5h5"/></svg></button><button class="chip" id="qrBtn" aria-label="Scan QR code" title="Scan QR code" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openQrScanner()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="5.6" y="5.6" width="5.4" height="5.4" rx="1.1" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="8" y="8" width="1" height="1" fill="currentColor"/><rect x="13" y="5.6" width="5.4" height="5.4" rx="1.1" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="15.4" y="8" width="1" height="1" fill="currentColor"/><rect x="5.6" y="13" width="5.4" height="5.4" rx="1.1" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="8" y="15.4" width="1" height="1" fill="currentColor"/><rect x="13" y="13" width="2" height="2" fill="currentColor" stroke="none"/><rect x="16" y="13" width="2" height="2" fill="currentColor" stroke="none"/><rect x="13" y="16" width="2" height="2" fill="currentColor" stroke="none"/><rect x="16" y="16" width="2" height="2" fill="currentColor" stroke="none"/></svg></button><button class="chip" id="shopMenuBtn" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 2px 0 0;border:0;background:none;color:var(--tx);line-height:0"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="locBtn" aria-label="Show businesses closest to me" title="Closest to me"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button><button class="chip" id="cartBtn">🛒 <span id="cartN">0</span></button></div></h1>
 <div style="position:relative"><input id="q" placeholder="Search businesses, personnel, items…"><button id="qClear" aria-label="Clear search" title="Clear" style="display:none;position:absolute;right:46px;top:50%;transform:translateY(-50%);width:28px;height:28px;border:0;border-radius:50%;background:none;color:var(--mu);align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button id="qCam" aria-label="Search by photo" title="Search by photo" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:36px;height:28px;border:0;border-radius:50%;background:none;color:var(--mu);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer" onclick="toast('Search by photo')"><svg viewBox="0 0 28 22" width="28" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4.5l1-2h6l1 2h4a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3h4z"/><circle cx="14" cy="12" r="4"/><circle cx="21.5" cy="8" r=".5" fill="currentColor"/></svg></button></div>
 <div style="position:relative"><div class="chips" id="chips"></div><button id="cartChip" aria-label="Cart" title="Cart" style="display:none;position:absolute;right:14px;top:50%;transform:translateY(-50%);border:0;background:none;padding:2px 4px;font-size:24px;line-height:1;color:var(--tx);cursor:pointer" onclick="$('cartBtn').onclick()">🛒</button></div>
 </header>
@@ -4599,8 +4599,8 @@ function locView(){var cur=dlCur(),fl="",q=S._dq||"";DLALL.forEach(function(x){i
 window.setPayMethod=function(c){authRun("Sign in to update payment methods.",function(){S.pay=c;render()})};
 function payView(){var L=["Mobile money","Credit / debit card","Cash on delivery","PayPal"];return '<div style="padding-top:8px">'+L.map(function(c){var on=(S.pay||"Mobile money")===c;return '<div onclick="setPayMethod(\''+c+'\')" style="display:flex;align-items:center;padding:16px 2px;border-bottom:1px solid #2b2b2e;cursor:pointer"><span style="flex:1;font-size:17px">'+c+'</span>'+(on?'<span style="color:var(--act);font-size:20px">\u2713</span>':'')+'</div>'}).join("")+'</div>'}
 function shipView(){if(window.PX&&!PX.u)return '<div class="card pad" style="margin-top:8px"><div class="name" style="font-size:18px">Sign in to manage shipping address</div><p class="mu" style="margin:8px 0 16px">Save your delivery details to your account for faster checkout.</p><button class="pri" onclick="authRun(\'Sign in to manage your shipping address.\',function(){render()})" style="width:100%">Sign in</button></div>';var a=S.ship||{};function f(k,p){return '<input placeholder="'+p+'" value="'+esc(a[k]||"")+'" onchange="S.ship=S.ship||{};S.ship[\''+k+'\']=this.value">'}return '<div style="padding-top:8px;display:grid;gap:12px">'+f("n","Full name")+f("s","Street address")+f("c","City or town")+f("p","Phone number")+'<button class="pri" onclick="toast(&quot;Shipping address saved&quot;)">Save address</button></div>'}
-window.goMe=function(t){S.from="profile";S.tab="me";S.mt=t;window.scrollTo(0,0);render()};
-function profileView(){var I=function(p,k){return '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="0.89" stroke-linecap="round" stroke-linejoin="round" style="display:block'+(k==="ShipAddr"?';width:31px;height:31px;margin:-2.5px':'')+'">'+p+'</svg>'},P={ShipAddr:'<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12.60 8.91 11.84 9 11.84 16.87 12.60 16.71ZM14.19 8.69 13.46 8.78 13.46 16.49 14.19 16.33ZM15.77 8.43 15.07 8.56 15.07 16.14 15.77 15.98ZM17.29 8.21 16.60 8.34 16.60 15.79 17.29 15.63ZM18.75 7.99 18.09 8.12 18.12 15.44 18.69 15.31 18.78 15.25ZM20.18 7.80 19.54 7.89 19.54 15.09 19.96 15.03 20.21 14.93ZM21.57 7.58 20.94 7.67 20.94 14.77 21.57 14.65 21.61 14.55ZM22.94 6.44 22.81 6.28 22.59 6.18 18.78 5.90 13.90 5.45 13.27 5.45 3.06 6.60 1.51 6.72 1.22 6.82 1.10 6.94 1 7.17 1 8.21 1.16 8.50 1.44 8.62 1.44 15.85 1.22 15.91 1.06 16.07 1 16.23 1 17.25 1.10 17.50 1.22 17.63 1.51 17.72 2.39 17.75 2.59 17.63 6.96 18.07 9.59 18.29 9.97 18.45 10.95 18.51 11.14 18.45 11.24 18.36 21.80 15.79 22.11 15.85 22.75 15.69 22.90 15.57 22.97 15.41 22.97 14.65 22.87 14.52 22.87 7.48 22.97 7.36ZM10.38 17.09 10.67 17.15 10.83 17.31 10.89 17.47 10.80 17.79 10.51 17.94 10.26 17.88 10.07 17.66 10.10 17.31 10.29 17.12ZM6.33 16.74 6.45 16.71 7.50 16.80 7.59 17.15 7.72 17.21 7.94 17.15 8.04 16.87 9.59 16.99 9.62 17.60 9.34 17.63 7.69 17.44 6.36 17.34ZM2.65 16.42 2.84 16.39 3.95 16.52 4.33 16.52 4.39 16.58 4.39 16.83 4.52 16.96 4.68 16.96 4.77 16.90 4.84 16.58 5.76 16.64 5.88 16.71 5.88 17.25 5.66 17.28 2.68 16.99ZM1.79 16.36 2.01 16.42 2.17 16.58 2.24 16.74 2.17 17.02 1.92 17.21 1.67 17.18 1.51 17.06 1.44 16.93 1.48 16.58 1.63 16.42ZM22.24 14.84 22.46 14.87 22.62 15.12 22.52 15.34 22.40 15.44 22.18 15.41 22.02 15.22 22.05 15ZM8.04 8.94 9.18 8.97 10.07 9.07 10.07 16.58 9.84 16.68 8.07 16.55 8.01 16.49 8.01 14.71 8.96 14.71 9.08 14.55 9.08 14.43 8.96 14.27 8.23 14.23 8.01 14.17 8.01 10.15 8.16 10.08 8.23 9.99 8.23 9.57 8.13 9.48 8.01 9.45ZM6.36 8.88 6.96 8.88 7.53 8.94 7.53 9.42 7.40 9.45 7.31 9.54 7.31 9.99 7.40 10.08 7.53 10.11 7.53 14.14 7.05 14.17 6.93 14.33 6.96 14.52 7.02 14.58 7.53 14.65 7.50 16.49 6.61 16.42 6.33 16.36ZM4.87 8.78 5.85 8.85 5.91 8.97 5.91 16.26 5.85 16.33 5.15 16.30 4.84 16.23 4.84 14.52 5.25 14.52 5.37 14.39 5.37 14.20 5.31 14.11 4.96 14.08 4.84 14.01 4.84 9.99 5.03 9.92 5.06 9.86 5.06 9.45 4.99 9.35 4.84 9.29ZM2.14 8.69 4.11 8.75 4.39 8.81 4.39 9.26 4.33 9.32 4.20 9.32 4.14 9.42 4.14 9.83 4.20 9.92 4.39 9.99 4.39 13.98 3.47 13.98 3.31 14.14 3.35 14.33 3.47 14.43 4.33 14.46 4.39 14.52 4.39 16.11 4.33 16.23 2.52 16.07 2.33 15.95 2.11 15.91ZM6.33 8.02 6.99 7.99 9.59 8.12 9.62 8.66 9.31 8.69 8.04 8.62 7.97 8.34 7.78 8.21 7.59 8.28 7.50 8.59 6.36 8.56ZM2.59 8.34 2.65 8.24 2.68 7.83 5.25 7.93 5.88 7.99 5.85 8.53 4.87 8.50 4.80 8.18 4.61 8.05 4.49 8.09 4.39 8.18 4.33 8.47 2.71 8.40ZM10.41 7.74 10.67 7.80 10.83 7.96 10.89 8.12 10.80 8.43 10.57 8.59 10.29 8.56 10.07 8.31 10.10 7.96 10.26 7.80ZM1.82 7.23 2.01 7.29 2.17 7.45 2.24 7.61 2.17 7.89 1.92 8.09 1.73 8.09 1.60 8.02 1.44 7.80 1.48 7.45 1.63 7.29ZM21.64 6.72 21.67 7.20 21.73 7.42 21.95 7.58 22.33 7.61 22.37 8.69 22.37 14.27 22.30 14.49 22.02 14.49 21.86 14.55 21.73 14.68 21.67 14.90 21.70 15.22 17.33 16.30 15.96 16.58 12.89 17.34 12.60 17.37 11.75 17.60 11.71 17.69 11.62 17.75 11.40 17.75 11.33 16.93 11.18 16.74 10.86 16.64 10.86 9.10 11.05 9.07 11.30 8.88 11.37 8.66 11.37 8.21 11.43 8.15ZM22.30 6.60 22.49 6.66 22.62 6.88 22.56 7.10 22.40 7.23 22.18 7.20 22.02 7.01 22.02 6.85 22.08 6.72ZM20.31 6.50 19.70 6.63 17.74 6.85 17.52 6.91 11.37 7.70 11.27 7.48 11.08 7.32 10.45 7.26 9.94 7.26 9.75 7.36 9.62 7.51 8.67 7.45 4.52 7.29 3.47 7.29 2.65 7.23 2.68 7.10 13.30 5.96 19.96 6.44Z"/>',PayM:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',DelLoc:'<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',ShopCur:'<circle cx="12" cy="12" r="9"/><path d="M14.5 9.2c-.4-1-1.3-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.2 0-2.1-.6-2.5-1.5M12 6v1.7M12 16.3V18"/>',Notifications:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',Bookings:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',BizProfile:'<path d="M3 9l1.6-4.5h14.8L21 9"/><path d="M3 9a2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0"/><path d="M4.5 11.1V20h15v-8.9"/><path d="M3 20h18"/><path d="M9.5 20v-5h5v5"/>',Work:'<path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/><rect x="3" y="7" width="18" height="12.5" rx="2"/><path d="M3 12.5c3 1.7 6 2.5 9 2.5s6-.8 9-2.5"/>',Listings:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',Settings:'<circle cx="12" cy="12" r="2.9"/><path d="M9.75 4.70 L10.05 2.40 L13.95 2.40 L14.25 4.70 L15.57 5.25 L17.41 3.83 L20.17 6.59 L18.75 8.43 L19.30 9.75 L21.60 10.05 L21.60 13.95 L19.30 14.25 L18.75 15.57 L20.17 17.41 L17.41 20.17 L15.57 18.75 L14.25 19.30 L13.95 21.60 L10.05 21.60 L9.75 19.30 L8.43 18.75 L6.59 20.17 L3.83 17.41 L5.25 15.57 L4.70 14.25 L2.40 13.95 L2.40 10.05 L4.70 9.75 L5.25 8.43 L3.83 6.59 L6.59 3.83 L8.43 5.25Z"/>'},row=function(k,l){return '<div onclick="goMe(\'' +k+ '\')" style="display:flex;align-items:center;gap:14px;padding:16px 2px;cursor:pointer;min-width:0">'+I(P[k],k)+'<span style="font-size:17px;flex:none">'+l+'</span>'+(k==="ShopCur"||k==="DelLoc"?'<span class="mu" style="font-size:15px;flex:1;min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(k==="DelLoc"?(S.dloc||"Uganda"):esc(getCurCode()))+'</span>':'<span style="flex:1"></span>')+(k==="Notifications"?'<span style="min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:99px;background:var(--ac);color:#111;font-size:13px;font-weight:600;display:inline-flex;align-items:center;justify-content:center">5</span>':'')+'<span class="mu" style="font-size:22px;flex:none">\u203a</span></div>'},stat=function(v,l,fn){return '<div onclick="'+fn+'" style="flex:none;text-align:center;cursor:pointer"><div style="font-size:24px;font-weight:600">'+v+'</div><div style="font-size:14px;margin-top:2px">'+l+'</div></div>'},sep='<div style="width:1px;height:44px;background:#2b2b2e"></div>',guestBanner=(!window.PX||!PX.u?'<div class="card pad" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px"><div style="min-width:0"><div class="name" style="font-size:15px">Browsing as guest</div><div class="mu" style="font-size:13px">Sign in to register and manage businesses</div></div><button class="pri" onclick="PX&&PX.showGate(\'\',\'in\')" style="flex:none;padding:8px 14px">Sign in</button></div>':'');return guestBanner+'<div style="display:flex;align-items:center;justify-content:space-evenly;margin:0;padding:4px 0 20px">'+stat(S.cart.length,"Cart","goMe(\'Cart\')")+sep+stat((S.orders||[]).length,"Orders","openShopPage(\'Orders\')")+sep+stat((S.wish||[]).length,"Wishlist","openShopPage(\'Wishlist\')")+sep+stat(5,"Coupons","openShopPage(\'Coupons\')")+'</div>'+row("BizProfile","My business")+row("Work","Work")+row("Bookings","Bookings")+row("Listings","My listings")+row("Notifications","Notifications")+row("DelLoc","Delivery location")+row("ShopCur","Shopping currency")+row("PayM","Cards and payments")}
+window.goMe=function(t){S.from="profile";S.tab="me";S.mt=t;if(t==="Learning")S.learnCourseId="";window.scrollTo(0,0);render()};
+function profileView(){var I=function(p,k){return '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="0.89" stroke-linecap="round" stroke-linejoin="round" style="display:block'+(k==="ShipAddr"?';width:31px;height:31px;margin:-2.5px':'')+'">'+p+'</svg>'},P={ShipAddr:'<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12.60 8.91 11.84 9 11.84 16.87 12.60 16.71ZM14.19 8.69 13.46 8.78 13.46 16.49 14.19 16.33ZM15.77 8.43 15.07 8.56 15.07 16.14 15.77 15.98ZM17.29 8.21 16.60 8.34 16.60 15.79 17.29 15.63ZM18.75 7.99 18.09 8.12 18.12 15.44 18.69 15.31 18.78 15.25ZM20.18 7.80 19.54 7.89 19.54 15.09 19.96 15.03 20.21 14.93ZM21.57 7.58 20.94 7.67 20.94 14.77 21.57 14.65 21.61 14.55ZM22.94 6.44 22.81 6.28 22.59 6.18 18.78 5.90 13.90 5.45 13.27 5.45 3.06 6.60 1.51 6.72 1.22 6.82 1.10 6.94 1 7.17 1 8.21 1.16 8.50 1.44 8.62 1.44 15.85 1.22 15.91 1.06 16.07 1 16.23 1 17.25 1.10 17.50 1.22 17.63 1.51 17.72 2.39 17.75 2.59 17.63 6.96 18.07 9.59 18.29 9.97 18.45 10.95 18.51 11.14 18.45 11.24 18.36 21.80 15.79 22.11 15.85 22.75 15.69 22.90 15.57 22.97 15.41 22.97 14.65 22.87 14.52 22.87 7.48 22.97 7.36ZM10.38 17.09 10.67 17.15 10.83 17.31 10.89 17.47 10.80 17.79 10.51 17.94 10.26 17.88 10.07 17.66 10.10 17.31 10.29 17.12ZM6.33 16.74 6.45 16.71 7.50 16.80 7.59 17.15 7.72 17.21 7.94 17.15 8.04 16.87 9.59 16.99 9.62 17.60 9.34 17.63 7.69 17.44 6.36 17.34ZM2.65 16.42 2.84 16.39 3.95 16.52 4.33 16.52 4.39 16.58 4.39 16.83 4.52 16.96 4.68 16.96 4.77 16.90 4.84 16.58 5.76 16.64 5.88 16.71 5.88 17.25 5.66 17.28 2.68 16.99ZM1.79 16.36 2.01 16.42 2.17 16.58 2.24 16.74 2.17 17.02 1.92 17.21 1.67 17.18 1.51 17.06 1.44 16.93 1.48 16.58 1.63 16.42ZM22.24 14.84 22.46 14.87 22.62 15.12 22.52 15.34 22.40 15.44 22.18 15.41 22.02 15.22 22.05 15ZM8.04 8.94 9.18 8.97 10.07 9.07 10.07 16.58 9.84 16.68 8.07 16.55 8.01 16.49 8.01 14.71 8.96 14.71 9.08 14.55 9.08 14.43 8.96 14.27 8.23 14.23 8.01 14.17 8.01 10.15 8.16 10.08 8.23 9.99 8.23 9.57 8.13 9.48 8.01 9.45ZM6.36 8.88 6.96 8.88 7.53 8.94 7.53 9.42 7.40 9.45 7.31 9.54 7.31 9.99 7.40 10.08 7.53 10.11 7.53 14.14 7.05 14.17 6.93 14.33 6.96 14.52 7.02 14.58 7.53 14.65 7.50 16.49 6.61 16.42 6.33 16.36ZM4.87 8.78 5.85 8.85 5.91 8.97 5.91 16.26 5.85 16.33 5.15 16.30 4.84 16.23 4.84 14.52 5.25 14.52 5.37 14.39 5.37 14.20 5.31 14.11 4.96 14.08 4.84 14.01 4.84 9.99 5.03 9.92 5.06 9.86 5.06 9.45 4.99 9.35 4.84 9.29ZM2.14 8.69 4.11 8.75 4.39 8.81 4.39 9.26 4.33 9.32 4.20 9.32 4.14 9.42 4.14 9.83 4.20 9.92 4.39 9.99 4.39 13.98 3.47 13.98 3.31 14.14 3.35 14.33 3.47 14.43 4.33 14.46 4.39 14.52 4.39 16.11 4.33 16.23 2.52 16.07 2.33 15.95 2.11 15.91ZM6.33 8.02 6.99 7.99 9.59 8.12 9.62 8.66 9.31 8.69 8.04 8.62 7.97 8.34 7.78 8.21 7.59 8.28 7.50 8.59 6.36 8.56ZM2.59 8.34 2.65 8.24 2.68 7.83 5.25 7.93 5.88 7.99 5.85 8.53 4.87 8.50 4.80 8.18 4.61 8.05 4.49 8.09 4.39 8.18 4.33 8.47 2.71 8.40ZM10.41 7.74 10.67 7.80 10.83 7.96 10.89 8.12 10.80 8.43 10.57 8.59 10.29 8.56 10.07 8.31 10.10 7.96 10.26 7.80ZM1.82 7.23 2.01 7.29 2.17 7.45 2.24 7.61 2.17 7.89 1.92 8.09 1.73 8.09 1.60 8.02 1.44 7.80 1.48 7.45 1.63 7.29ZM21.64 6.72 21.67 7.20 21.73 7.42 21.95 7.58 22.33 7.61 22.37 8.69 22.37 14.27 22.30 14.49 22.02 14.49 21.86 14.55 21.73 14.68 21.67 14.90 21.70 15.22 17.33 16.30 15.96 16.58 12.89 17.34 12.60 17.37 11.75 17.60 11.71 17.69 11.62 17.75 11.40 17.75 11.33 16.93 11.18 16.74 10.86 16.64 10.86 9.10 11.05 9.07 11.30 8.88 11.37 8.66 11.37 8.21 11.43 8.15ZM22.30 6.60 22.49 6.66 22.62 6.88 22.56 7.10 22.40 7.23 22.18 7.20 22.02 7.01 22.02 6.85 22.08 6.72ZM20.31 6.50 19.70 6.63 17.74 6.85 17.52 6.91 11.37 7.70 11.27 7.48 11.08 7.32 10.45 7.26 9.94 7.26 9.75 7.36 9.62 7.51 8.67 7.45 4.52 7.29 3.47 7.29 2.65 7.23 2.68 7.10 13.30 5.96 19.96 6.44Z"/>',PayM:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',DelLoc:'<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',ShopCur:'<circle cx="12" cy="12" r="9"/><path d="M14.5 9.2c-.4-1-1.3-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.2 0-2.1-.6-2.5-1.5M12 6v1.7M12 16.3V18"/>',Notifications:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',Bookings:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',BizProfile:'<path d="M3 9l1.6-4.5h14.8L21 9"/><path d="M3 9a2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0"/><path d="M4.5 11.1V20h15v-8.9"/><path d="M3 20h18"/><path d="M9.5 20v-5h5v5"/>',Work:'<path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/><rect x="3" y="7" width="18" height="12.5" rx="2"/><path d="M3 12.5c3 1.7 6 2.5 9 2.5s6-.8 9-2.5"/>',Listings:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',Learning:'<path d="M22 10v6"/><path d="M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 2 2.7 3.5 6 3.5s6-1.5 6-3.5v-5"/>',Settings:'<circle cx="12" cy="12" r="2.9"/><path d="M9.75 4.70 L10.05 2.40 L13.95 2.40 L14.25 4.70 L15.57 5.25 L17.41 3.83 L20.17 6.59 L18.75 8.43 L19.30 9.75 L21.60 10.05 L21.60 13.95 L19.30 14.25 L18.75 15.57 L20.17 17.41 L17.41 20.17 L15.57 18.75 L14.25 19.30 L13.95 21.60 L10.05 21.60 L9.75 19.30 L8.43 18.75 L6.59 20.17 L3.83 17.41 L5.25 15.57 L4.70 14.25 L2.40 13.95 L2.40 10.05 L4.70 9.75 L5.25 8.43 L3.83 6.59 L6.59 3.83 L8.43 5.25Z"/>'},row=function(k,l){return '<div onclick="goMe(\'' +k+ '\')" style="display:flex;align-items:center;gap:14px;padding:16px 2px;cursor:pointer;min-width:0">'+I(P[k],k)+'<span style="font-size:17px;flex:none">'+l+'</span>'+(k==="ShopCur"||k==="DelLoc"?'<span class="mu" style="font-size:15px;flex:1;min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(k==="DelLoc"?(S.dloc||"Uganda"):esc(getCurCode()))+'</span>':'<span style="flex:1"></span>')+(k==="Notifications"?'<span style="min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:99px;background:var(--ac);color:#111;font-size:13px;font-weight:600;display:inline-flex;align-items:center;justify-content:center">5</span>':'')+'<span class="mu" style="font-size:22px;flex:none">\u203a</span></div>'},stat=function(v,l,fn){return '<div onclick="'+fn+'" style="flex:none;text-align:center;cursor:pointer"><div style="font-size:24px;font-weight:600">'+v+'</div><div style="font-size:14px;margin-top:2px">'+l+'</div></div>'},sep='<div style="width:1px;height:44px;background:#2b2b2e"></div>',guestBanner=(!window.PX||!PX.u?'<div class="card pad" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px"><div style="min-width:0"><div class="name" style="font-size:15px">Browsing as guest</div><div class="mu" style="font-size:13px">Sign in to register and manage businesses</div></div><button class="pri" onclick="PX&&PX.showGate(\'\',\'in\')" style="flex:none;padding:8px 14px">Sign in</button></div>':'');return guestBanner+'<div style="display:flex;align-items:center;justify-content:space-evenly;margin:0;padding:4px 0 20px">'+stat(S.cart.length,"Cart","goMe(\'Cart\')")+sep+stat((S.orders||[]).length,"Orders","openShopPage(\'Orders\')")+sep+stat((S.wish||[]).length,"Wishlist","openShopPage(\'Wishlist\')")+sep+stat(5,"Coupons","openShopPage(\'Coupons\')")+'</div>'+row("BizProfile","My business")+row("Work","Work")+row("Bookings","Bookings")+row("Listings","My listings")+row("Learning","Learning")+row("Notifications","Notifications")+row("DelLoc","Delivery location")+row("ShopCur","Shopping currency")+row("PayM","Cards and payments")}
 function wkSafeUrl(u){if(typeof u!=="string")return "";var s=u.trim();return /^https?:\/\//i.test(s)?s:""}
 function wkInitials(name){var w=String(name||"").trim().split(/\s+/).filter(Boolean);if(!w.length)return "J";if(w.length===1)return w[0].slice(0,2).toUpperCase();return (w[0][0]+w[1][0]).toUpperCase()}
 function wkFmtDate(iso){if(!iso)return "";var t=Date.parse(iso);if(!isFinite(t))return "";try{return new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}catch(e){return String(iso).slice(0,10)}}
@@ -5083,7 +5083,7 @@ function feedView(){
   }
   return tabs+cards;
 }
-function meView(){return (S.mt?"":feedView())+'<div class="chips" style="display:none;padding:0'+(S.mt==="Work"?';display:none':'')+'">'+["Listings"].map(function(t){return '<button class="chip '+(S.mt===t?'on':'')+'" onclick="S.mt=S.mt===\''+t+'\'?\'\':\''+t+'\';render()">'+t+'</button>'}).join("")+'</div>'+(S.mt==="Work"?jobsView():S.mt==="Listings"?listingsView():S.mt==="Cart"?cartView():S.mt==="Businesses"?businessesView():S.mt==="BizProfile"?bizManageView():S.mt==="Bookings"?bookingsView():S.mt==="Notifications"?notifView():S.mt==="ShopCur"?curView():S.mt==="DelLoc"?locView():S.mt==="PayM"?payView():S.mt==="ShipAddr"?shipView():S.mt==="Settings"?settingsView():"")}
+function meView(){return (S.mt==="Learning"?learningView():S.mt==="Work"?jobsView():S.mt==="Listings"?listingsView():S.mt==="Cart"?cartView():S.mt==="Businesses"?businessesView():S.mt==="BizProfile"?bizManageView():S.mt==="Bookings"?bookingsView():S.mt==="Notifications"?notifView():S.mt==="ShopCur"?curView():S.mt==="DelLoc"?locView():S.mt==="PayM"?payView():S.mt==="ShipAddr"?shipView():S.mt==="Settings"?settingsView():(S.mt?"":feedView()))+(S.mt==="Work"||S.mt==="Learning"?'':'<div class="chips" style="display:none;padding:0'+(S.mt==="Work"?';display:none':'')+'">'+["Listings"].map(function(t){return '<button class="chip '+(S.mt===t?'on':'')+'" onclick="S.mt=S.mt===\''+t+'\'?\'\':\''+t+'\';render()">'+t+'</button>'}).join("")+'</div>')}
 function profMenu(btn,o){
   var old=o.querySelector("#pgMenu");if(old){old.remove();return}
   if(!o._pmc){o._pmc=1;o.addEventListener("click",function(){var m=o.querySelector("#pgMenu");if(m)m.remove()})}
@@ -5157,7 +5157,7 @@ function openShopInfo(){
   var T={name:"Edit full name",email:"Verify your email",phone:"Add phone number",pw:"Change password",pk:"Create a passkey"};
   Array.prototype.forEach.call(o.querySelectorAll("[data-a]"),function(r){r.onclick=function(){toast(T[r.dataset.a])}});
 }
-function settingsView(){return '<div class="pad row" style="cursor:pointer;margin-top:-30px" onclick="window.PX&&!PX.u?PX.showGate(\'\',\'in\'):openAccount()"><span>'+(window.PX&&PX.u?'Account':'Sign in / Create account')+'</span><span class="mu" style="font-size:30px;line-height:1">›</span></div><div class="pad row" style="cursor:pointer" onclick="openPrivacy()"><span>Privacy</span><span class="mu" style="font-size:30px;line-height:1">›</span></div><div class="pad row" style="cursor:pointer" onclick="openNotifications()"><span>Notifications</span><span class="mu" style="font-size:30px;line-height:1">›</span></div>'+["Currency","Language","Delivery location","Appearance","Legal policy","Terms of service","Community guidelines"].map(function(t){return '<div class="pad row" style="cursor:pointer;gap:12px" onclick="'+(t==="Appearance"?"openAppearance()":/^(Currency|Language|Delivery location)$/.test(t)?"openPick('"+t+"')":"toast('"+t+"')")+'">' +'<span style="flex:none">'+t+'</span><span style="display:flex;align-items:center;gap:14px;min-width:0;flex:1;justify-content:flex-end"><span class="mu" style="font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(t==="Currency"?esc(getCurCode()):((S.pick&&S.pick[t])||{Language:"English","Delivery location":"Uganda"}[t]||""))+'</span><span class="mu" style="font-size:30px;line-height:1;flex:none">›</span></span></div>'}).join("")}
+function settingsView(){return '<div class="pad row" style="cursor:pointer;margin-top:-30px" onclick="window.PX&&!PX.u?PX.showGate(\'\',\'in\'):openAccount()"><span>'+(window.PX&&PX.u?'Account':'Sign in / Create account')+'</span><span class="mu" style="font-size:30px;line-height:1">›</span></div><div class="pad row" style="cursor:pointer" onclick="openPrivacy()"><span>Privacy</span><span class="mu" style="font-size:30px;line-height:1">›</span></div><div class="pad row" style="cursor:pointer" onclick="openNotifications()"><span>Notifications</span><span class="mu" style="font-size:30px;line-height:1">›</span></div>'+["Currency","Language","Delivery location","Appearance","Legal policy","Terms of service","Community guidelines"].map(function(t){return '<div class="pad row" style="cursor:pointer;gap:12px" onclick="'+(t==="Appearance"?"openAppearance()":/^(Currency|Language|Delivery location)$/.test(t)?"openPick('"+t+"')":"toast('"+t+"')")+'">' +'<span style="flex:none">'+t+'</span><span style="display:flex;align-items:center;gap:14px;min-width:0;flex:1;justify-content:flex-end"><span class="mu" style="font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(t==="Currency"?esc(getCurCode()):((S.pick&&S.pick[t])||{Language:"English","Delivery location":"Uganda"}[t]||""))+'</span><span class="mu" style="font-size:30px;line-height:1;flex:none">›</span></span></div>'}).join("")+'<div class="pad row" style="cursor:pointer;gap:12px" onclick="window.hardReloadApp&&hardReloadApp()"><span>Reload app</span><span class="mu" style="font-size:14px">Clear cache & refresh</span></div>'}
 function calcCartSummary(){
   var targetCur=getCurCode(),totalDisplay=0,allConv=true;
   S.cart.forEach(function(i){var c=convertAmount(i.p,i.cur||"USD",targetCur);if(!c.ok){allConv=false;return}totalDisplay+=c.amount});
@@ -5388,9 +5388,9 @@ function toast(m){var t=document.createElement("div");t.className="toast";t.text
     return;
   }
   var stack=[],knownDepth=0,inFlightTarget=null,inFlightTimer=null,handlingPop=false,syncQueued=false;
-  function viewState(){return{tab:S.tab||"discover",mt:S.mt||"",from:S.from||"",fromSocial:S.fromSocial?1:0,fromDel:S.fromDel?1:0,bko:S.bko?1:0}}
-  function viewKey(st){return [st.tab,st.mt,st.from,st.fromSocial,st.fromDel,st.bko].join("|")}
-  function applyViewState(st){S.tab=st.tab||"discover";S.mt=st.mt||"";S.from=st.from||"";S.fromSocial=st.fromSocial||0;S.fromDel=st.fromDel||0;S.bko=st.bko||0}
+  function viewState(){return{tab:S.tab||"discover",mt:S.mt||"",from:S.from||"",fromSocial:S.fromSocial?1:0,fromDel:S.fromDel?1:0,bko:S.bko?1:0,learnCourseId:S.learnCourseId||""}}
+  function viewKey(st){return [st.tab,st.mt,st.from,st.fromSocial,st.fromDel,st.bko,st.learnCourseId].join("|")}
+  function applyViewState(st){S.tab=st.tab||"discover";S.mt=st.mt||"";S.from=st.from||"";S.fromSocial=st.fromSocial||0;S.fromDel=st.fromDel||0;S.bko=st.bko||0;S.learnCourseId=st.learnCourseId||""}
   function stateDepth(st){return(st&&typeof st._pxDepth==="number"&&st._pxDepth>=0)?st._pxDepth:0}
   function syncNavMeta(){
     if(window._nav){
@@ -5638,17 +5638,18 @@ function render(){
   requestAnimationFrame(function(){var f=$("chips").firstElementChild;if(f&&S.tab==="market")$("cartChip").style.top=(f.offsetTop+f.offsetHeight/2)+"px"});
   $("locBtn").style.display=S.tab==="discover"?"":"none";
   if($("qrBtn"))$("qrBtn").style.display=S.tab==="discover"?"":"none";
+  if($("reloadAppBtn")){var isStudioPreview=(function(){try{return self!==top||/^ais-(dev|pre)-/i.test(location.hostname)||location.hostname==="localhost"||location.hostname==="127.0.0.1"}catch(e){return true}})();$("reloadAppBtn").style.display=(isStudioPreview&&(S.tab==="discover"||S.tab==="market"||S.tab==="profile"||(S.tab==="me"&&(!S.mt||S.mt==="Learning"||S.mt==="Settings"))))?"":"none"}
   $("shopMenuBtn").style.display=S.tab==="market"?"":"none";
-  $("menuBtn").style.display=(S.tab==="me"&&S.mt!=="Settings"&&S.mt!=="Listings"&&S.mt!=="Bookings"&&S.mt!=="BizProfile"&&S.mt!=="Businesses"&&S.mt!=="Notifications"&&S.mt!=="ShopCur"&&S.mt!=="DelLoc"&&S.mt!=="PayM"&&S.mt!=="ShipAddr")||S.tab==="people"||S.tab==="profile"?"":"none";$("meMsgBtn").style.display=S.tab==="profile"?"":"none";window._mb=window._mb||$("menuBtn").innerHTML;var onWorkPg=S.tab==="me"&&S.mt==="Work";$("menuBtn").innerHTML=S.tab==="profile"?'<svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="12" r="2.9"/><path d="M9.75 4.70 L10.05 2.40 L13.95 2.40 L14.25 4.70 L15.57 5.25 L17.41 3.83 L20.17 6.59 L18.75 8.43 L19.30 9.75 L21.60 10.05 L21.60 13.95 L19.30 14.25 L18.75 15.57 L20.17 17.41 L17.41 20.17 L15.57 18.75 L14.25 19.30 L13.95 21.60 L10.05 21.60 L9.75 19.30 L8.43 18.75 L6.59 20.17 L3.83 17.41 L5.25 15.57 L4.70 14.25 L2.40 13.95 L2.40 10.05 L4.70 9.75 L5.25 8.43 L3.83 6.59 L6.59 3.83 L8.43 5.25Z"/></svg>':onWorkPg?'<svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg>':window._mb;$("menuBtn").setAttribute("aria-label",S.tab==="profile"?"Settings":onWorkPg?"Menu":"Messages");$("menuBtn").title=S.tab==="profile"?"Settings":onWorkPg?"Menu":"Messages";(function(){var mb=$("menuBtn"),h=document.querySelector("h1"),mm=$("meMsgBtn");if(S.tab==="profile"){if(mb.parentNode!==h)h.insertBefore(mb,h.firstChild);mb.style.margin="4px 4px 0 0"}else if(mb.parentNode===h){mm.parentNode.insertBefore(mb,mm.nextSibling);mb.style.margin="4px 8px 0 0"}})();$("menuBtn").onclick=S.tab==="profile"?function(){goMe("Settings")}:onWorkPg?function(){workMenu(this)}:function(){openMessages()};
-  var onProf=S.tab==="profile",fromP=S.from==="profile"&&S.tab==="me";var inSet=S.tab==="people"||(S.tab==="me"&&(S.mt==="Settings"||S.mt==="Work"||S.mt==="BizProfile"||S.mt==="Businesses"||S.mt==="Listings"||(fromP&&(S.mt==="Bookings"||S.mt==="Cart"||S.mt==="Notifications"||S.mt==="ShopCur"||S.mt==="DelLoc"||S.mt==="PayM"||S.mt==="ShipAddr"))));$("logo").innerHTML=inSet?(S.tab==="people"?"Personnel":onProf?"Me":S.mt==="ShipAddr"?"Shipping address":S.mt==="PayM"?"Cards and payments":S.mt==="DelLoc"?"Delivery location":S.mt==="ShopCur"?"Shopping currency":S.mt==="Listings"?"My listings":S.mt==="Businesses"?"Businesses":S.mt==="BizProfile"?"My business":S.mt):"Procinity";$("logo").classList.toggle("brand",!inSet);$("logo").style.marginLeft=inSet||onProf?(S.mt==="Bookings"&&!onProf?"-1px":"4px"):"";$("logo").style.fontSize=inSet?"18px":"";$("logo").style.color=S.tab==="me"&&S.mt==="Work"?"var(--ac)":"";var lc=(S.tab==="me"&&!inSet)||onProf;$("logo").style.display="";$("logo").style.position=lc?"absolute":"";$("logo").style.left=lc?"50%":"";$("logo").style.transform=lc?(onProf?"translate(-50%,2px)":"translateX(-50%)"):"";$("logo").style.pointerEvents=lc?"none":"";document.querySelector("h1").style.position="relative";
+  $("menuBtn").style.display=(S.tab==="me"&&S.mt!=="Settings"&&S.mt!=="Listings"&&S.mt!=="Bookings"&&S.mt!=="BizProfile"&&S.mt!=="Businesses"&&S.mt!=="Notifications"&&S.mt!=="ShopCur"&&S.mt!=="DelLoc"&&S.mt!=="PayM"&&S.mt!=="ShipAddr"&&S.mt!=="Learning")||S.tab==="people"||S.tab==="profile"?"":"none";$("meMsgBtn").style.display=S.tab==="profile"?"":"none";window._mb=window._mb||$("menuBtn").innerHTML;var onWorkPg=S.tab==="me"&&S.mt==="Work";$("menuBtn").innerHTML=S.tab==="profile"?'<svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="12" r="2.9"/><path d="M9.75 4.70 L10.05 2.40 L13.95 2.40 L14.25 4.70 L15.57 5.25 L17.41 3.83 L20.17 6.59 L18.75 8.43 L19.30 9.75 L21.60 10.05 L21.60 13.95 L19.30 14.25 L18.75 15.57 L20.17 17.41 L17.41 20.17 L15.57 18.75 L14.25 19.30 L13.95 21.60 L10.05 21.60 L9.75 19.30 L8.43 18.75 L6.59 20.17 L3.83 17.41 L5.25 15.57 L4.70 14.25 L2.40 13.95 L2.40 10.05 L4.70 9.75 L5.25 8.43 L3.83 6.59 L6.59 3.83 L8.43 5.25Z"/></svg>':onWorkPg?'<svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg>':window._mb;$("menuBtn").setAttribute("aria-label",S.tab==="profile"?"Settings":onWorkPg?"Menu":"Messages");$("menuBtn").title=S.tab==="profile"?"Settings":onWorkPg?"Menu":"Messages";(function(){var mb=$("menuBtn"),h=document.querySelector("h1"),mm=$("meMsgBtn");if(S.tab==="profile"){if(mb.parentNode!==h)h.insertBefore(mb,h.firstChild);mb.style.margin="4px 4px 0 0"}else if(mb.parentNode===h){mm.parentNode.insertBefore(mb,mm.nextSibling);mb.style.margin="4px 8px 0 0"}})();$("menuBtn").onclick=S.tab==="profile"?function(){goMe("Settings")}:onWorkPg?function(){workMenu(this)}:function(){openMessages()};
+  var onProf=S.tab==="profile",fromP=S.from==="profile"&&S.tab==="me";var inSet=S.tab==="people"||(S.tab==="me"&&(S.mt==="Settings"||S.mt==="Work"||S.mt==="BizProfile"||S.mt==="Businesses"||S.mt==="Listings"||S.mt==="Learning"||(fromP&&(S.mt==="Bookings"||S.mt==="Cart"||S.mt==="Notifications"||S.mt==="ShopCur"||S.mt==="DelLoc"||S.mt==="PayM"||S.mt==="ShipAddr"))));$("logo").innerHTML=inSet?(S.tab==="people"?"Personnel":onProf?"Me":S.mt==="ShipAddr"?"Shipping address":S.mt==="PayM"?"Cards and payments":S.mt==="DelLoc"?"Delivery location":S.mt==="ShopCur"?"Shopping currency":S.mt==="Listings"?"My listings":S.mt==="Learning"?"Learning":S.mt==="Businesses"?"Businesses":S.mt==="BizProfile"?"My business":S.mt):"Procinity";$("logo").classList.toggle("brand",!inSet);$("logo").style.marginLeft=inSet||onProf?(S.mt==="Bookings"&&!onProf?"-1px":"4px"):"";$("logo").style.fontSize=inSet?"18px":"";$("logo").style.color=S.tab==="me"&&S.mt==="Work"?"var(--ac)":"";var lc=(S.tab==="me"&&!inSet)||onProf;$("logo").style.display="";$("logo").style.position=lc?"absolute":"";$("logo").style.left=lc?"50%":"";$("logo").style.transform=lc?(onProf?"translate(-50%,2px)":"translateX(-50%)"):"";$("logo").style.pointerEvents=lc?"none":"";document.querySelector("h1").style.position="relative";
   document.querySelector("h1").classList.toggle("meC",S.tab==="me"||S.tab==="profile");$("msgBtn").style.display=S.tab==="me"||S.tab==="people"?"":"none";$("setBtn").style.display="none";$("bkBtn").style.display=S.tab==="me"&&S.mt==="Bookings"&&!S.bko?"":"none";
-  var inWork=(S.tab==="me"&&(S.mt==="Work"||S.mt==="BizProfile"||S.mt==="Businesses"||S.mt==="Settings"||S.mt==="Listings"||(fromP&&(S.mt==="Bookings"||S.mt==="Cart"||S.mt==="Notifications"||S.mt==="ShopCur"||S.mt==="DelLoc"||S.mt==="PayM"||S.mt==="ShipAddr"))))||S.tab==="people";
+  var inWork=(S.tab==="me"&&(S.mt==="Work"||S.mt==="BizProfile"||S.mt==="Businesses"||S.mt==="Settings"||S.mt==="Listings"||S.mt==="Learning"||(fromP&&(S.mt==="Bookings"||S.mt==="Cart"||S.mt==="Notifications"||S.mt==="ShopCur"||S.mt==="DelLoc"||S.mt==="PayM"||S.mt==="ShipAddr"))))||S.tab==="people";
   var _mp=$("msgBtn").querySelector("path");_mp.setAttribute("d",inWork?"M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z":"M4 7h16M4 12h16M4 17h16");_mp.setAttribute("fill",inWork?"currentColor":"none");_mp.setAttribute("stroke",inWork?"none":"currentColor");
   $("msgBtn").setAttribute("aria-label",inWork?"Back":"Menu");$("msgBtn").style.marginLeft=inWork?(S.mt==="Bookings"&&S.tab==="me"?"-10px":"-11px"):"0";
   (function(){var mb=$("msgBtn"),im=mb.querySelector("img");var avSrc=(window.PX&&PX.u&&PX.u.avatar)?PX.u.avatar:"/assets/aistudio/icon-maskable-512_ea8ee004.png";if(!im){im=document.createElement("img");im.alt="";im.style.cssText="width:30px;height:30px;border-radius:50%;object-fit:cover;object-position:50% 22%;display:block;border:1px solid rgba(255,255,255,0.7)";mb.appendChild(im)}im.src=avSrc;mb.querySelector("svg").style.display=inWork?"block":"none";im.style.display=inWork?"none":"block"})();
-  $("msgBtn").onclick=S.tab==="people"?function(){S.q="";$("q").value="";S.tab="me";S.mt=S.fromSocial?"":"Work";S.fromSocial=0;window.scrollTo(0,0);render()}:inWork?function(){if(S.mt==="Bookings"&&S.bko){S.bko=0;window.scrollTo(0,0);render();return}if(S.mt==="BizProfile"&&S.from!=="profile"){S.mt="Work";window.scrollTo(0,0);render();return}if(S.mt==="ShipAddr"&&S.fromDel){S.fromDel=0;S.mt="DelLoc";window.scrollTo(0,0);render();return}S.mt="";window.scrollTo(0,0);if(S.from==="profile"){S.from="";S.tab="profile";render()}else{render();openMenu()}}:function(){openMenu()};
+  $("msgBtn").onclick=S.tab==="people"?function(){S.q="";$("q").value="";S.tab="me";S.mt=S.fromSocial?"":"Work";S.fromSocial=0;window.scrollTo(0,0);render()}:inWork?function(){if(S.mt==="Learning"&&S.learnCourseId){S.learnCourseId="";window.scrollTo(0,0);render();return}if(S.mt==="Bookings"&&S.bko){S.bko=0;window.scrollTo(0,0);render();return}if(S.mt==="BizProfile"&&S.from!=="profile"){S.mt="Work";window.scrollTo(0,0);render();return}if(S.mt==="ShipAddr"&&S.fromDel){S.fromDel=0;S.mt="DelLoc";window.scrollTo(0,0);render();return}S.mt="";window.scrollTo(0,0);if(S.from==="profile"){S.from="";S.tab="profile";render()}else{render();openMenu()}}:function(){openMenu()};
   $("locBtn").className="chip"+(S.near?" on":"");
-  var feedHome=S.tab==="me"&&!S.mt;$("q").parentNode.style.marginTop=feedHome?"20px":"";$("chips").style.padding=feedHome?"0":"";$("chips").parentNode.style.display=onWorkPg?"none":"";$("q").style.display=S.tab==="profile"||(S.tab==="me"&&!feedHome)?"none":"";document.querySelector("h1").style.marginBottom=onWorkPg?"2px":"";$("view").style.paddingTop=onWorkPg?"0":"";
+  var feedHome=S.tab==="me"&&!S.mt;$("q").parentNode.style.marginTop=feedHome?"20px":"";$("chips").style.padding=feedHome?"0":"";$("chips").parentNode.style.display=(onWorkPg||(S.tab==="me"&&S.mt==="Learning"))?"none":"";$("q").style.display=S.tab==="profile"||(S.tab==="me"&&!feedHome)?"none":"";document.querySelector("h1").style.marginBottom=onWorkPg?"2px":"";$("view").style.paddingTop=onWorkPg?"0":"";
   $("q").placeholder=feedHome?"Search posts, people and communities\u2026":S.tab==="market"?"Search items\u2026":S.tab==="people"?"Search people or profession\u2026":"Search businesses, personnel, items\u2026";
   var hasQ=!!S.q&&(S.tab!=="me"||feedHome);$("qClear").style.display=hasQ?"flex":"none";$("q").style.paddingRight=S.tab==="me"?(hasQ?"42px":"14px"):(hasQ?"88px":"54px");$("qClear").style.right=S.tab==="me"?"8px":"46px";var pc=getComputedStyle($("q"),"::placeholder").color;if(pc){$("qCam").style.color=pc;$("qClear").style.color=pc}$("qCam").style.display=S.tab==="profile"||S.tab==="me"?"none":"flex";
   $("qClear").onclick=function(){S.q="";$("q").value="";render()};
@@ -8692,8 +8693,1201 @@ PX.onAuthRefresh = function () {
   };
 })();
 
+window.PRO_CATEGORIES = [
+  "Business & Entrepreneurship",
+  "Technology & Programming",
+  "Marketing & Communication",
+  "Finance & Accounting",
+  "Design & Creativity",
+  "Career & Professional Skills",
+  "Personal Development",
+  "Education & Science",
+  "Leadership & Management",
+  "Data Science & Artificial Intelligence"
+];
+
+window.PRO_COURSES = [];
+window._lrn = window._lrn || {
+  loaded: false,
+  loading: false,
+  err: "",
+  sources: [],
+  lastSync: 0,
+  lessonsByCourse: {},
+  lessonsLoading: {},
+  lessonsErr: {},
+  contentByKey: {},
+  contentLoading: {},
+  contentErr: {}
+};
+_lrn.lessonsByCourse = _lrn.lessonsByCourse || {};
+_lrn.lessonsLoading = _lrn.lessonsLoading || {};
+_lrn.lessonsErr = _lrn.lessonsErr || {};
+_lrn.contentByKey = _lrn.contentByKey || {};
+_lrn.contentLoading = _lrn.contentLoading || {};
+_lrn.contentErr = _lrn.contentErr || {};
+
+(function initLearnState() {
+  try {
+    var rawSaved = localStorage.getItem("px_learn_saved");
+    if (rawSaved) {
+      var parsedSaved = JSON.parse(rawSaved);
+      if (parsedSaved && typeof parsedSaved === "object" && !Array.isArray(parsedSaved)) {
+        S.learnSaved = Object.assign({}, parsedSaved, S.learnSaved || {});
+      }
+    }
+  } catch (e) {}
+  try {
+    var rawProg = localStorage.getItem("px_learn_progress");
+    if (rawProg) {
+      var parsedProg = JSON.parse(rawProg);
+      if (parsedProg && typeof parsedProg === "object" && !Array.isArray(parsedProg)) {
+        S.learnProgress = Object.assign({}, parsedProg, S.learnProgress || {});
+      }
+    }
+  } catch (e) {}
+})();
+
+function persistLearnState() {
+  S.learnSaved = S.learnSaved || {};
+  S.learnProgress = S.learnProgress || {};
+  if (window.PX && PX.u) {
+    try {
+      if (PX.u.id) {
+        localStorage.setItem("px_learn_pending_" + PX.u.id, JSON.stringify({
+          saved: S.learnSaved,
+          progress: S.learnProgress
+        }));
+      }
+    } catch (e) {}
+    if (typeof PX.flushState === "function") {
+      try { PX.flushState(); } catch (e) {}
+    }
+    return;
+  }
+  try {
+    localStorage.setItem("px_learn_saved", JSON.stringify(S.learnSaved));
+    localStorage.setItem("px_learn_progress", JSON.stringify(S.learnProgress));
+  } catch (e) {}
+}
+
+function learnSafeId(raw) {
+  return String(raw || "").replace(/[^A-Za-z0-9_.:-]/g, "");
+}
+
+function learnSafeUrl(raw) {
+  if (typeof raw !== "string") return "";
+  try {
+    var u = new URL(raw.trim());
+    return u.protocol === "https:" ? u.href : "";
+  } catch (e) {
+    return "";
+  }
+}
+
+function learnSafeEmbedUrl(raw) {
+  if (typeof raw !== "string") return "";
+  var s = raw.trim();
+  return /^https:\/\/www\.youtube-nocookie\.com\/embed\/[A-Za-z0-9_-]{11}(\?rel=0)?$/.test(s) ? s : "";
+}
+
+function learnFormatDate(ts) {
+  if (!ts || !isFinite(Number(ts))) return "";
+  try {
+    return new Date(Number(ts)).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  } catch (e) {
+    return "";
+  }
+}
+
+function getCourseProgressStats(c, packLessons) {
+  var progMap = S.learnProgress || {};
+  var rec = progMap[c.id] || null;
+  if (c.canStudyInside) {
+    var total = Array.isArray(packLessons) && packLessons.length ? packLessons.length : Number((rec && rec.totalLessons) || 0);
+    var rawIds = Array.isArray(rec && rec.completedLessons) ? rec.completedLessons : [];
+    var seen = {};
+    var validSet = null;
+    if (Array.isArray(packLessons) && packLessons.length) {
+      validSet = {};
+      packLessons.forEach(function(l){ validSet[l.id] = true; });
+    }
+    var completedIds = [];
+    rawIds.forEach(function(id) {
+      var k = String(id || "");
+      if (!k || seen[k]) return;
+      if (validSet && !validSet[k]) return;
+      seen[k] = true;
+      completedIds.push(k);
+    });
+    var completedCount = total > 0 ? Math.min(completedIds.length, total) : completedIds.length;
+    var pct = total > 0 ? Math.min(100, Math.round((completedCount / total) * 100)) : 0;
+    var isCompleted = total > 0 && completedCount >= total;
+    return {
+      mode: "tracked",
+      started: !!(rec && (rec.startedAt || completedCount > 0 || rec.lastLessonId)),
+      completedIds: completedIds,
+      completedCount: completedCount,
+      total: total,
+      pct: pct,
+      completed: isCompleted,
+      completedAt: isCompleted ? ((rec && rec.completedAt) || null) : null,
+      lastLessonId: (rec && rec.lastLessonId) || "",
+      lastLessonTitle: (rec && rec.lastLessonTitle) || "",
+      updatedAt: Number((rec && rec.updatedAt) || 0)
+    };
+  }
+  var manualCompleted = !!(rec && rec.manualCompleted);
+  return {
+    mode: "manual",
+    started: !!(rec && (rec.startedAt || manualCompleted)),
+    completedIds: [],
+    completedCount: 0,
+    total: 0,
+    pct: 0,
+    manualCompleted: manualCompleted,
+    completed: manualCompleted,
+    completedAt: manualCompleted ? ((rec && rec.completedAt) || null) : null,
+    lastLessonId: "",
+    lastLessonTitle: "",
+    updatedAt: Number((rec && rec.updatedAt) || 0)
+  };
+}
+
+function getMyLearningCount() {
+  var seen = {};
+  var prog = S.learnProgress || {};
+  Object.keys(prog).forEach(function(k) {
+    var p = prog[k];
+    if (p && (p.startedAt || p.manualCompleted || (p.completedLessons && p.completedLessons.length))) {
+      seen[k] = true;
+    }
+  });
+  var saved = S.learnSaved || {};
+  Object.keys(saved).forEach(function(k) {
+    if (saved[k]) seen[k] = true;
+  });
+  return Object.keys(seen).length;
+}
+
+function refreshLearningUI() {
+  if (S.tab === "me" && S.mt === "Learning" && S.learnCourseId) {
+    var root = document.getElementById("learnClassroomRoot");
+    if (root) {
+      root.innerHTML = courseClassroomHTML();
+      return;
+    }
+    render();
+    return;
+  }
+  var badge = document.getElementById("myLearnBadge");
+  if (badge) {
+    var cnt = getMyLearningCount();
+    badge.textContent = cnt ? " (" + cnt + ")" : "";
+  }
+  if (document.getElementById("learnBody")) {
+    updateLearnView();
+    return;
+  }
+  if (S.tab === "me" && S.mt === "Learning") render();
+}
+
+window.loadLearnCourses = function(force) {
+  if (_lrn.loading) return;
+  if (_lrn.loaded && !force) return;
+  _lrn.loading = true;
+  _lrn.err = "";
+  if (document.getElementById("learnBody")) updateLearnView();
+  var endpoint = force ? "/api/courses/refresh" : "/api/courses";
+  fetch(endpoint, { method: force ? "POST" : "GET", credentials: "include" })
+    .then(function(r) {
+      return r.json().catch(function(){ return {}; }).then(function(d) {
+        if (!r.ok) throw new Error((d && d.error) || "Could not load courses right now.");
+        window.PRO_COURSES = Array.isArray(d.courses) ? d.courses : [];
+        _lrn.sources = Array.isArray(d.sources) ? d.sources : [];
+        _lrn.lastSync = Number(d.last_sync_at || 0);
+        _lrn.loaded = true;
+        _lrn.loading = false;
+        _lrn.err = "";
+        refreshLearningUI();
+      });
+    })
+    .catch(function(err) {
+      _lrn.loading = false;
+      _lrn.err = (err && err.message) || "Could not load courses right now.";
+      refreshLearningUI();
+    });
+};
+
+window.loadCourseLessons = function(courseId, force) {
+  var id = learnSafeId(courseId);
+  if (!id) return;
+  if (_lrn.lessonsLoading[id]) return;
+  if (_lrn.lessonsByCourse[id] && !force) return;
+  _lrn.lessonsLoading[id] = true;
+  _lrn.lessonsErr[id] = "";
+  refreshLearningUI();
+
+  fetch("/api/courses/" + encodeURIComponent(id) + "/lessons", { method: "GET", credentials: "include" })
+    .then(function(r) {
+      return r.json().catch(function(){ return {}; }).then(function(d) {
+        if (!r.ok) throw new Error((d && d.error) || "Could not load course lessons.");
+        _lrn.lessonsLoading[id] = false;
+        _lrn.lessonsByCourse[id] = d;
+        _lrn.lessonsErr[id] = "";
+
+        if (d.canStudyInside && Array.isArray(d.lessons) && d.lessons.length) {
+          S.learnProgress = S.learnProgress || {};
+          var prev = S.learnProgress[id] || { mode: "tracked", completedLessons: [], startedAt: Date.now() };
+          var validIds = {};
+          d.lessons.forEach(function(l){ validIds[l.id] = true; });
+          var cleanCompleted = (Array.isArray(prev.completedLessons) ? prev.completedLessons : []).filter(function(lid, idx, arr) {
+            return validIds[lid] && arr.indexOf(lid) === idx;
+          });
+          var activeId = (S.learnLessonId && validIds[S.learnLessonId])
+            ? S.learnLessonId
+            : (prev.lastLessonId && validIds[prev.lastLessonId] ? prev.lastLessonId : d.lessons[0].id);
+          var activeObj = d.lessons.find(function(l){ return l.id === activeId; }) || d.lessons[0];
+          if (S.learnCourseId === id) S.learnLessonId = activeId;
+
+          var allDone = cleanCompleted.length >= d.lessons.length;
+          S.learnProgress[id] = {
+            mode: "tracked",
+            totalLessons: d.lessons.length,
+            completedLessons: cleanCompleted,
+            lastLessonId: activeId,
+            lastLessonTitle: activeObj ? activeObj.title : "",
+            startedAt: prev.startedAt || Date.now(),
+            updatedAt: Date.now(),
+            completedAt: allDone ? (prev.completedAt || Date.now()) : null
+          };
+          persistLearnState();
+
+          if (activeObj && activeObj.needsContentFetch) {
+            loadCourseLessonContent(id, activeObj.id);
+          }
+        }
+        refreshLearningUI();
+      });
+    })
+    .catch(function(err) {
+      _lrn.lessonsLoading[id] = false;
+      _lrn.lessonsErr[id] = (err && err.message) || "Could not load course lessons right now.";
+      refreshLearningUI();
+    });
+};
+
+window.loadCourseLessonContent = function(courseId, lessonId, force) {
+  var cId = learnSafeId(courseId);
+  var lId = learnSafeId(lessonId);
+  if (!cId || !lId) return;
+  var key = cId + "::" + lId;
+  if (_lrn.contentLoading[key]) return;
+  if (_lrn.contentByKey[key] && !force) return;
+  _lrn.contentLoading[key] = true;
+  _lrn.contentErr[key] = "";
+  refreshLearningUI();
+
+  fetch("/api/courses/" + encodeURIComponent(cId) + "/lesson?lessonId=" + encodeURIComponent(lId), {
+    method: "GET",
+    credentials: "include"
+  })
+    .then(function(r) {
+      return r.json().catch(function(){ return {}; }).then(function(d) {
+        if (!r.ok || !d.lesson) throw new Error((d && d.error) || "Could not load lesson materials.");
+        _lrn.contentLoading[key] = false;
+        _lrn.contentByKey[key] = d.lesson;
+        _lrn.contentErr[key] = "";
+        refreshLearningUI();
+      });
+    })
+    .catch(function(err) {
+      _lrn.contentLoading[key] = false;
+      _lrn.contentErr[key] = (err && err.message) || "Could not load lesson materials right now.";
+      refreshLearningUI();
+    });
+};
+
+function learnPlaceholderHTML() {
+  return '<div style="position:absolute;inset:0;width:100%;height:100%;background:linear-gradient(135deg,#090a0c 0%,#101614 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--mu);padding:12px;text-align:center"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="var(--ac)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:6px"><path d="M22 10v6"/><path d="M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 2 2.7 3.5 6 3.5s6-1.5 6-3.5v-5"/></svg><div style="font-size:15px;font-weight:600;color:var(--tx)">Procinity Learning</div></div>';
+}
+
+window.onCourseImgError = function(img) {
+  if (!img) return;
+  img.outerHTML = learnPlaceholderHTML();
+};
+
+window.toggleSaveCourse = function(id, e) {
+  if (e) {
+    if (typeof e.stopPropagation === "function") e.stopPropagation();
+    if (typeof e.preventDefault === "function") e.preventDefault();
+  }
+  var cleanId = learnSafeId(id);
+  if (!cleanId) return;
+  S.learnSaved = S.learnSaved || {};
+  if (S.learnSaved[cleanId]) {
+    delete S.learnSaved[cleanId];
+    toast("Removed from saved");
+  } else {
+    S.learnSaved[cleanId] = true;
+    toast("Course saved");
+  }
+  persistLearnState();
+  refreshLearningUI();
+};
+
+window.handleCourseCardTap = function(id, e) {
+  if (e && e.target && e.target.closest && e.target.closest("button, a")) return;
+  openCourseScreen(id);
+};
+
+window.openCourseScreen = function(id, targetLessonId) {
+  var c = window.PRO_COURSES.find(function(x){ return x.id === id; });
+  if (!c) return;
+  var modal = document.getElementById("modal");
+  if (modal) modal.classList.remove("show");
+
+  S.tab = "me";
+  S.mt = "Learning";
+  S.learnCourseId = c.id;
+
+  if (c.canStudyInside) {
+    openCourseClassroom(c.id, targetLessonId);
+    return;
+  }
+
+  window.scrollTo(0, 0);
+  render();
+};
+
+function learnFormatLabel(fmt) {
+  var m = { video: "Video", interactive: "Interactive", reading: "Reading", mixed: "Mixed" };
+  return m[String(fmt || "").toLowerCase()] || "Mixed";
+}
+
+window.openExternalCourse = function(url) {
+  var safe = learnSafeUrl(url);
+  if (!safe) {
+    toast("Course link is unavailable");
+    return;
+  }
+  window.open(safe, "_blank", "noopener,noreferrer");
+};
+
+window.openExternalCourseById = function(id) {
+  openExternalCourseTracked(id);
+};
+
+window.openExternalCourseTracked = function(id) {
+  var c = window.PRO_COURSES.find(function(x){ return x.id === id; });
+  if (!c) return;
+  if (!c.canStudyInside) {
+    S.learnProgress = S.learnProgress || {};
+    var prev = S.learnProgress[c.id] || {};
+    S.learnProgress[c.id] = {
+      mode: "manual",
+      startedAt: prev.startedAt || Date.now(),
+      updatedAt: Date.now(),
+      manualCompleted: !!prev.manualCompleted,
+      completedAt: prev.completedAt || null
+    };
+    persistLearnState();
+  }
+  openExternalCourse(c.url);
+  refreshLearningUI();
+};
+
+window.toggleExternalCourseComplete = function(id) {
+  var c = window.PRO_COURSES.find(function(x){ return x.id === id; });
+  if (!c || c.canStudyInside) return;
+  S.learnProgress = S.learnProgress || {};
+  var prev = S.learnProgress[c.id] || {};
+  var nextDone = !prev.manualCompleted;
+  S.learnProgress[c.id] = {
+    mode: "manual",
+    startedAt: prev.startedAt || Date.now(),
+    updatedAt: Date.now(),
+    manualCompleted: nextDone,
+    completedAt: nextDone ? Date.now() : null
+  };
+  persistLearnState();
+  toast(nextDone ? "Course marked completed (external)" : "Completion unmarked");
+  if (document.getElementById("modal") && document.getElementById("modal").classList.contains("show")) {
+    openStudyCourse(c.id);
+  }
+  refreshLearningUI();
+};
+
+window.openCourseClassroom = function(id, targetLessonId) {
+  var c = window.PRO_COURSES.find(function(x){ return x.id === id; });
+  if (!c) return;
+  if (!c.canStudyInside) {
+    openStudyCourse(id);
+    return;
+  }
+  var modal = document.getElementById("modal");
+  if (modal) modal.classList.remove("show");
+
+  S.tab = "me";
+  S.mt = "Learning";
+  S.learnCourseId = c.id;
+  S.learnProgress = S.learnProgress || {};
+  var prev = S.learnProgress[c.id] || { mode: "tracked", totalLessons: 0, completedLessons: [], startedAt: Date.now() };
+  var pack = _lrn.lessonsByCourse[c.id];
+  var lessons = (pack && Array.isArray(pack.lessons)) ? pack.lessons : [];
+  var chosenId = targetLessonId || prev.lastLessonId || (lessons[0] && lessons[0].id) || "";
+  var chosenObj = lessons.find(function(l){ return l.id === chosenId; }) || lessons[0] || null;
+  if (chosenObj) chosenId = chosenObj.id;
+  S.learnLessonId = chosenId;
+
+  S.learnProgress[c.id] = {
+    mode: "tracked",
+    totalLessons: lessons.length || prev.totalLessons || 0,
+    completedLessons: Array.isArray(prev.completedLessons) ? prev.completedLessons : [],
+    lastLessonId: chosenId || prev.lastLessonId || "",
+    lastLessonTitle: (chosenObj && chosenObj.title) || prev.lastLessonTitle || "",
+    startedAt: prev.startedAt || Date.now(),
+    updatedAt: Date.now(),
+    completedAt: prev.completedAt || null
+  };
+  persistLearnState();
+
+  if (!pack && !_lrn.lessonsLoading[c.id]) {
+    loadCourseLessons(c.id);
+  } else if (chosenObj && chosenObj.needsContentFetch) {
+    loadCourseLessonContent(c.id, chosenObj.id);
+  }
+
+  window.scrollTo(0, 0);
+  render();
+};
+
+window.exitCourseClassroom = function() {
+  S.learnCourseId = "";
+  window.scrollTo(0, 0);
+  render();
+};
+
+window.selectClassroomLesson = function(courseId, lessonId) {
+  var c = window.PRO_COURSES.find(function(x){ return x.id === courseId; });
+  var pack = _lrn.lessonsByCourse[courseId];
+  var lessons = (pack && Array.isArray(pack.lessons)) ? pack.lessons : [];
+  var target = lessons.find(function(l){ return l.id === lessonId; });
+  if (!c || !target) return;
+
+  S.learnLessonId = target.id;
+  S.learnProgress = S.learnProgress || {};
+  var prev = S.learnProgress[courseId] || { mode: "tracked", completedLessons: [], startedAt: Date.now() };
+  S.learnProgress[courseId] = {
+    mode: "tracked",
+    totalLessons: lessons.length,
+    completedLessons: Array.isArray(prev.completedLessons) ? prev.completedLessons : [],
+    lastLessonId: target.id,
+    lastLessonTitle: target.title,
+    startedAt: prev.startedAt || Date.now(),
+    updatedAt: Date.now(),
+    completedAt: prev.completedAt || null
+  };
+  persistLearnState();
+
+  if (target.needsContentFetch) {
+    loadCourseLessonContent(courseId, target.id);
+  }
+  refreshLearningUI();
+  window.scrollTo(0, 0);
+};
+
+window.toggleLessonComplete = function(courseId, lessonId) {
+  var c = window.PRO_COURSES.find(function(x){ return x.id === courseId; });
+  var pack = _lrn.lessonsByCourse[courseId];
+  var lessons = (pack && Array.isArray(pack.lessons)) ? pack.lessons : [];
+  var target = lessons.find(function(l){ return l.id === lessonId; });
+  if (!c || !target) return;
+
+  S.learnProgress = S.learnProgress || {};
+  var prev = S.learnProgress[courseId] || { mode: "tracked", completedLessons: [], startedAt: Date.now() };
+  var validIds = {};
+  lessons.forEach(function(l){ validIds[l.id] = true; });
+  var completed = (Array.isArray(prev.completedLessons) ? prev.completedLessons : []).filter(function(lid, idx, arr) {
+    return validIds[lid] && arr.indexOf(lid) === idx;
+  });
+
+  var idx = completed.indexOf(lessonId);
+  var marked = idx === -1;
+  if (marked) completed.push(lessonId);
+  else completed.splice(idx, 1);
+
+  var allDone = lessons.length > 0 && completed.length >= lessons.length;
+  var wasDone = !!prev.completedAt;
+  S.learnProgress[courseId] = {
+    mode: "tracked",
+    totalLessons: lessons.length,
+    completedLessons: completed,
+    lastLessonId: target.id,
+    lastLessonTitle: target.title,
+    startedAt: prev.startedAt || Date.now(),
+    updatedAt: Date.now(),
+    completedAt: allDone ? (prev.completedAt || Date.now()) : null
+  };
+  persistLearnState();
+
+  if (allDone && !wasDone) {
+    toast("Course completed!");
+  } else {
+    toast(marked ? "Lesson marked complete" : "Lesson marked incomplete");
+  }
+  refreshLearningUI();
+};
+
+window.openStudyCourse = function(id) {
+  var c = window.PRO_COURSES.find(function(x){ return x.id === id; });
+  if (!c) return;
+  var saved = !!(S.learnSaved && S.learnSaved[c.id]);
+  var pack = _lrn.lessonsByCourse[c.id];
+  var stats = getCourseProgressStats(c, pack && pack.lessons);
+  var isPaidCert = c.freeAccessType === "free_audit_paid_cert";
+
+  var bannerColor, bannerBg, bannerBorder, bannerText;
+  if (c.canStudyInside) {
+    bannerColor = "var(--ac)";
+    bannerBg = "rgba(46,255,185,0.08)";
+    bannerBorder = "var(--ac)";
+    bannerText = "✓ Study inside Procinity · Genuine " + esc(c.licenseName || "open") + " lessons";
+  } else if (isPaidCert) {
+    bannerColor = "var(--tx)";
+    bannerBg = "rgba(255,255,255,0.05)";
+    bannerBorder = "var(--bd)";
+    bannerText = "↗ External Provider · Free to audit, optional paid certificate";
+  } else {
+    bannerColor = "var(--tx)";
+    bannerBg = "rgba(255,255,255,0.05)";
+    bannerBorder = "var(--bd)";
+    bannerText = "↗ External Provider · Takes place on provider's official website";
+  }
+
+  var progressDetail = "";
+  if (c.canStudyInside) {
+    if (stats.completed) {
+      progressDetail = '<div style="background:rgba(46,255,185,0.1);border:1px solid rgba(46,255,185,0.35);padding:11px 13px;border-radius:8px;font-size:15px"><b>Progress (Auto-tracked):</b> Completed (' + stats.completedCount + '/' + stats.total + ' lessons)' + (stats.completedAt ? ' · Finished ' + esc(learnFormatDate(stats.completedAt)) : '') + '</div>';
+    } else if (stats.started && stats.total > 0) {
+      progressDetail = '<div style="background:var(--bd);padding:11px 13px;border-radius:8px;font-size:15px"><b>Progress (Auto-tracked):</b> ' + stats.completedCount + ' of ' + stats.total + ' lessons (' + stats.pct + '%)' + (stats.lastLessonTitle ? ' · Resume: ' + esc(stats.lastLessonTitle) : '') + '</div>';
+    } else {
+      progressDetail = '<div style="background:var(--bd);padding:11px 13px;border-radius:8px;font-size:15px"><b>Progress:</b> Auto-tracked lesson by lesson inside Procinity</div>';
+    }
+  } else {
+    progressDetail = '<div style="background:var(--bd);padding:11px 13px;border-radius:8px;font-size:15px"><b>Why External:</b> ' + esc(c.accessReason || "Learning takes place directly on the provider's official website.") + '</div>' +
+      '<div style="background:var(--bd);padding:11px 13px;border-radius:8px;font-size:15px"><b>Completion Status:</b> ' + (stats.manualCompleted ? ('Self-marked completed' + (stats.completedAt ? ' on ' + esc(learnFormatDate(stats.completedAt)) : '') + ' (manual)') : 'Not marked completed yet (manual tracking only)') + '</div>';
+  }
+
+  var detailsRows = [
+    '<div style="background:var(--bd);padding:11px 13px;border-radius:8px;font-size:15px"><b>Format:</b> '+esc(learnFormatLabel(c.format))+(c.duration ? ' · <b>Duration:</b> '+esc(c.duration) : '')+(c.level ? ' · <b>Level:</b> '+esc(c.level) : '')+(c.licenseName ? ' · <b>License:</b> '+esc(c.licenseName) : '')+'</div>',
+    '<div style="background:var(--bd);padding:11px 13px;border-radius:8px;font-size:15px"><b>Certificates &amp; Cost:</b> '+esc(c.certificateNote || 'Free open access on official provider platform.')+'</div>',
+    progressDetail
+  ];
+
+  var cidSafe = learnSafeId(c.id);
+  var primaryAction = c.canStudyInside
+    ? '<button class="pri" style="flex:1;min-width:150px;padding:10px 14px;font-size:15px" onclick="openCourseClassroom(\''+cidSafe+'\')">'+(stats.completed ? 'Review Course' : (stats.pct > 0 || stats.started ? 'Continue Learning' : 'Study Inside'))+'</button>'
+    : '<button class="pri" style="flex:1;min-width:150px;padding:10px 14px;font-size:15px" onclick="openExternalCourseTracked(\''+cidSafe+'\')">Continue to Official Course ↗</button>';
+
+  var secondaryProgressOrOfficial = c.canStudyInside
+    ? '<button class="sec" style="padding:10px 14px;font-size:15px" onclick="openExternalCourse(\''+esc(learnSafeUrl(c.url))+'\')">Official Page ↗</button>'
+    : '<button class="sec" style="padding:10px 14px;font-size:15px;'+(stats.manualCompleted?'border-color:var(--ac);color:var(--ac)':'')+'" onclick="toggleExternalCourseComplete(\''+cidSafe+'\')">'+(stats.manualCompleted ? '✓ Self-marked Completed' : 'Mark as Completed')+'</button>';
+
+  var html = '<div style="font-size:22px;font-weight:700;margin-bottom:6px;line-height:1.25;overflow-wrap:anywhere">'+esc(c.title)+'</div>' +
+    '<div class="mu" style="font-size:14.5px;margin-bottom:12px">'+esc(c.provider)+' · '+esc(c.category)+'</div>' +
+    '<div style="background:'+bannerBg+';border:1px solid '+bannerBorder+';border-radius:10px;padding:11px 13px;margin-bottom:14px;color:'+bannerColor+';font-weight:600;font-size:15px;line-height:1.4">'+bannerText+'</div>' +
+    '<p style="font-size:16px;line-height:1.55;margin:0 0 16px;overflow-wrap:anywhere">'+esc(c.desc)+'</p>' +
+    '<div style="font-size:17px;font-weight:650;margin-bottom:8px">Course Details</div>' +
+    '<div style="display:grid;gap:8px;margin-bottom:18px">'+detailsRows.join('')+'</div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      primaryAction +
+      secondaryProgressOrOfficial +
+      '<button class="sec" style="padding:10px 14px;font-size:15px" onclick="toggleSaveCourse(\''+cidSafe+'\');openStudyCourse(\''+cidSafe+'\')">'+(saved ? 'Saved' : 'Save')+'</button>' +
+      '<button class="sec" style="padding:10px 14px;font-size:15px" onclick="document.getElementById(\'modal\').classList.remove(\'show\')">Close</button>' +
+    '</div>';
+  document.getElementById('sheet').innerHTML = html;
+  document.getElementById('modal').classList.add('show');
+  if (window._nav && _nav.sync) _nav.sync();
+};
+
+window.backFromLearning = function() {
+  if (S.learnCourseId) {
+    S.learnCourseId = "";
+    window.scrollTo(0, 0);
+    render();
+    return;
+  }
+  S.mt = "";
+  S.from = "";
+  S.tab = "profile";
+  window.scrollTo(0, 0);
+  render();
+};
+
+window.setLearnCat = function(ct) {
+  S.learnCat = ct;
+  if (document.getElementById("learnBody")) updateLearnView();
+  else render();
+};
+
+window.setLearnSection = function(sec) {
+  S.learnSection = sec === "my" ? "my" : "browse";
+  S.learnCourseId = "";
+  render();
+};
+
+window.updateLearnView = function() {
+  var body = document.getElementById("learnBody");
+  if (!body) { render(); return; }
+  body.innerHTML = S.learnSection === "my" ? myLearningBodyHTML() : learningBodyHTML();
+  var clr = document.getElementById("learnQClear");
+  if (clr) clr.style.display = S.learnQuery ? "flex" : "none";
+};
+
+function courseCardHTML(c) {
+  var cidSafe = learnSafeId(c.id);
+  var saved = S.learnSaved && S.learnSaved[c.id];
+  var pack = _lrn.lessonsByCourse[c.id];
+  var stats = getCourseProgressStats(c, pack && pack.lessons);
+  var isPaidCert = c.freeAccessType === "free_audit_paid_cert";
+  var badgeText = c.freeBadge || (isPaidCert ? "Free Audit" : "Free");
+  var metaParts = [esc(c.provider)];
+  if (c.duration) metaParts.push(esc(c.duration));
+  metaParts.push(esc(learnFormatLabel(c.format)));
+  var safeImg = learnSafeUrl(c.image || "");
+  var thumbMedia = safeImg
+    ? '<img src="'+esc(safeImg)+'" alt="'+esc(c.title)+'" loading="lazy" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block" onerror="onCourseImgError(this)">'
+    : learnPlaceholderHTML();
+
+  var accessBadge = c.canStudyInside
+    ? '<span style="background:rgba(0,0,0,0.88);color:#2effb9;padding:5px 12px;border-radius:99px;font-size:13px;font-weight:600;border:1.6px solid #2effb9;display:inline-flex;align-items:center;gap:6.5px;letter-spacing:0.1px"><svg viewBox="0 0 24 24" width="11" height="11" fill="#2effb9" style="flex:none;transform:translateY(0.5px)"><polygon points="6,4 20,12 6,20"/></svg>Inside Procinity</span>'
+    : '<span style="background:rgba(0,0,0,0.85);color:#fff;padding:5px 12px;border-radius:99px;font-size:12.5px;font-weight:500;border:1.2px solid rgba(255,255,255,0.25);display:inline-flex;align-items:center;gap:5px">↗ External</span>';
+
+  var progressStrip = "";
+  if (c.canStudyInside && (stats.pct > 0 || stats.completed)) {
+    progressStrip = '<div style="margin-bottom:10px">' +
+      '<div style="display:flex;justify-content:space-between;font-size:13.5px;color:'+(stats.completed ? 'var(--ac)' : 'var(--mu)')+';margin-bottom:5px;font-weight:600">' +
+        '<span>'+(stats.completed ? '✓ Completed' : (stats.completedCount + '/' + stats.total + ' lessons'))+'</span>' +
+        '<span>'+stats.pct+'%</span>' +
+      '</div>' +
+      '<div style="height:5px;background:var(--bd);border-radius:99px;overflow:hidden"><div style="height:100%;width:'+stats.pct+'%;background:var(--ac);border-radius:99px"></div></div>' +
+    '</div>';
+  } else if (!c.canStudyInside && stats.manualCompleted) {
+    progressStrip = '<div style="margin-bottom:10px;font-size:13.5px;font-weight:600;color:var(--ac)">✓ Self-marked completed (External)</div>';
+  }
+
+  var primaryBtn = c.canStudyInside
+    ? '<button type="button" class="pri" style="flex:1;min-width:0;padding:10px 14px;font-size:15px" onclick="event.stopPropagation();openCourseClassroom(\''+cidSafe+'\')">'+(stats.completed ? 'Review · 100%' : (stats.pct > 0 ? 'Continue ' + stats.pct + '%' : 'Study Inside'))+'</button>'
+    : '<button type="button" class="pri" style="flex:1;min-width:0;padding:10px 14px;font-size:15px" onclick="event.stopPropagation();openExternalCourseTracked(\''+cidSafe+'\')">Open Course ↗</button>';
+
+  return '<div class="card" role="button" tabindex="0" onclick="handleCourseCardTap(\''+cidSafe+'\', event)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openCourseScreen(\''+cidSafe+'\')}" style="display:flex;flex-direction:column;width:100%;max-width:100%;min-width:0;box-sizing:border-box;cursor:pointer">' +
+    '<div class="course-thumb" style="position:relative;width:100%;height:clamp(150px,43vw,170px);max-height:170px;background:#0d0e11;overflow:hidden;flex:none">' +
+      thumbMedia +
+      '<div style="position:absolute;z-index:1;top:10px;left:10px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 54px)">' +
+        accessBadge +
+      '</div>' +
+      '<button type="button" onclick="toggleSaveCourse(\''+cidSafe+'\', event)" aria-label="Save course" style="position:absolute;z-index:2;top:10px;right:10px;background:rgba(0,0,0,0.75);border:0;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;color:'+(saved?'var(--ac)':'#fff')+';cursor:pointer">' +
+        '<svg viewBox="0 0 24 24" width="18" height="18" fill="'+(saved?'currentColor':'none')+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg>' +
+      '</button>' +
+    '</div>' +
+    '<div class="pad" style="display:flex;flex-direction:column;flex:1;min-width:0;padding:14px">' +
+      '<div class="mu" style="font-size:14px;margin-bottom:5px;overflow-wrap:anywhere">'+metaParts.join(' · ')+'</div>' +
+      '<div style="font-weight:700;font-size:18px;margin-bottom:7px;line-height:1.3;overflow-wrap:anywhere">'+esc(c.title)+'</div>' +
+      '<div class="mu" style="font-size:15px;line-height:1.48;margin-bottom:14px;overflow-wrap:anywhere">'+esc(c.desc)+'</div>' +
+      progressStrip +
+      '<div style="display:flex;gap:8px;margin-top:auto;min-width:0">' +
+        primaryBtn +
+        '<button type="button" class="sec" style="flex:none;padding:10px 14px;font-size:15px" onclick="event.stopPropagation();openStudyCourse(\''+cidSafe+'\')">Details</button>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function myLearningBodyHTML() {
+  if (_lrn.loading && !window.PRO_COURSES.length) {
+    return '<div class="card pad" style="text-align:center;padding:32px;min-width:0;max-width:100%"><div class="mu" style="font-size:15px">Loading your learning catalogue...</div></div>';
+  }
+
+  var offlineBanner = (window.PX && PX.u && (PX.offline || PX.syncErr))
+    ? '<div class="card pad" style="margin-bottom:14px;padding:12px 14px;border-color:rgba(46,255,185,0.35);font-size:15px;line-height:1.45"><span style="color:var(--ac);font-weight:600">Saved locally:</span> Changes will sync to your account automatically when online.</div>'
+    : '';
+
+  var progMap = S.learnProgress || {};
+  var courseById = {};
+  window.PRO_COURSES.forEach(function(c){ courseById[c.id] = c; });
+
+  var entries = [];
+  Object.keys(progMap).forEach(function(cid) {
+    var c = courseById[cid];
+    if (!c) return;
+    var pack = _lrn.lessonsByCourse[c.id];
+    var st = getCourseProgressStats(c, pack && pack.lessons);
+    if (!st.started) return;
+    entries.push({ course: c, stats: st });
+  });
+  entries.sort(function(a, b){ return (b.stats.updatedAt || 0) - (a.stats.updatedAt || 0); });
+
+  var continueList = entries.filter(function(e){ return !e.stats.completed; });
+  var completedList = entries.filter(function(e){ return e.stats.completed; });
+  var savedCourses = window.PRO_COURSES.filter(function(c){ return !!(S.learnSaved && S.learnSaved[c.id]); });
+
+  function compactLearningItemHTML(entry) {
+    var c = entry.course;
+    var st = entry.stats;
+    var cidSafe = learnSafeId(c.id);
+    if (c.canStudyInside) {
+      var resumeTxt = st.lastLessonTitle ? 'Last lesson: ' + esc(st.lastLessonTitle) : 'Tracked inside Procinity';
+      return '<div class="card pad" role="button" tabindex="0" onclick="handleCourseCardTap(\''+cidSafe+'\', event)" style="min-width:0;max-width:100%;display:flex;flex-direction:column;gap:9px;padding:14px;cursor:pointer">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">' +
+          '<div style="min-width:0">' +
+            '<div class="mu" style="font-size:14px">'+esc(c.provider)+' · Tracked in-app</div>' +
+            '<div style="font-weight:700;font-size:18px;line-height:1.3;margin-top:3px;overflow-wrap:anywhere">'+esc(c.title)+'</div>' +
+          '</div>' +
+          '<span style="flex:none;font-size:13.5px;font-weight:700;color:var(--ac);background:rgba(46,255,185,0.1);padding:4px 10px;border-radius:99px">'+st.pct+'%</span>' +
+        '</div>' +
+        '<div style="height:6px;background:var(--bd);border-radius:99px;overflow:hidden"><div style="height:100%;width:'+st.pct+'%;background:var(--ac);border-radius:99px"></div></div>' +
+        '<div class="mu" style="font-size:14px;line-height:1.4;overflow-wrap:anywhere">'+st.completedCount+' of '+st.total+' lessons · '+resumeTxt+'</div>' +
+        '<div style="display:flex;gap:8px;min-width:0">' +
+          '<button type="button" class="pri" style="flex:1;padding:10px 14px;font-size:15px" onclick="event.stopPropagation();openCourseClassroom(\''+cidSafe+'\')">'+(st.completed ? 'Revisit Course' : 'Resume')+'</button>' +
+          '<button type="button" class="sec" style="padding:10px 14px;font-size:15px" onclick="event.stopPropagation();openStudyCourse(\''+cidSafe+'\')">Details</button>' +
+        '</div>' +
+      '</div>';
+    }
+    return '<div class="card pad" role="button" tabindex="0" onclick="handleCourseCardTap(\''+cidSafe+'\', event)" style="min-width:0;max-width:100%;display:flex;flex-direction:column;gap:9px;padding:14px;cursor:pointer">' +
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">' +
+        '<div style="min-width:0">' +
+          '<div class="mu" style="font-size:14px">'+esc(c.provider)+' · External course</div>' +
+          '<div style="font-weight:700;font-size:18px;line-height:1.3;margin-top:3px;overflow-wrap:anywhere">'+esc(c.title)+'</div>' +
+        '</div>' +
+        '<span style="flex:none;font-size:13px;font-weight:600;color:'+(st.completed?'var(--ac)':'var(--tx)')+';background:rgba(255,255,255,0.06);padding:4px 10px;border-radius:99px">'+(st.completed ? 'Self-marked ✓' : 'External')+'</span>' +
+      '</div>' +
+      '<div class="mu" style="font-size:14px;line-height:1.4;overflow-wrap:anywhere">'+(st.completed ? ('Self-marked completed' + (st.completedAt ? ' on ' + esc(learnFormatDate(st.completedAt)) : '')) : 'Studied on provider website · Manual completion tracking')+'</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;min-width:0">' +
+        '<button type="button" class="pri" style="flex:1;min-width:120px;padding:10px 14px;font-size:15px" onclick="event.stopPropagation();openExternalCourseTracked(\''+cidSafe+'\')">Open Course ↗</button>' +
+        '<button type="button" class="sec" style="padding:10px 14px;font-size:15px" onclick="event.stopPropagation();toggleExternalCourseComplete(\''+cidSafe+'\')">'+(st.completed ? 'Unmark' : 'Mark Completed')+'</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  return offlineBanner +
+    '<div style="margin-bottom:20px;min-width:0;max-width:100%">' +
+      '<div style="font-size:19px;font-weight:700;margin-bottom:10px">Continue Learning ('+continueList.length+')</div>' +
+      (continueList.length
+        ? '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;max-width:100%">'+continueList.map(compactLearningItemHTML).join('')+'</div>'
+        : '<div class="card pad" style="padding:15px"><div class="mu" style="font-size:15px;line-height:1.45;margin-bottom:12px">No courses in progress yet. Open an in-app or external course to start tracking your progress.</div><button type="button" class="sec" style="padding:10px 16px;font-size:15px" onclick="setLearnSection(\'browse\')">Browse Courses</button></div>') +
+    '</div>' +
+    '<div style="margin-bottom:20px;min-width:0;max-width:100%">' +
+      '<div style="font-size:19px;font-weight:700;margin-bottom:10px">My Courses ('+entries.length+')</div>' +
+      (entries.length
+        ? '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;max-width:100%">'+entries.map(compactLearningItemHTML).join('')+'</div>'
+        : '<div class="card pad" style="padding:15px"><div class="mu" style="font-size:15px;line-height:1.45">Courses you start or study appear here with live lesson tracking.</div></div>') +
+    '</div>' +
+    '<div style="margin-bottom:20px;min-width:0;max-width:100%">' +
+      '<div style="font-size:19px;font-weight:700;margin-bottom:10px">Saved Courses ('+savedCourses.length+')</div>' +
+      (savedCourses.length
+        ? '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;max-width:100%">'+savedCourses.map(function(c){return courseCardHTML(c)}).join('')+'</div>'
+        : '<div class="card pad" style="padding:15px"><div class="mu" style="font-size:15px;line-height:1.45">Save any course while browsing to keep it ready here.</div></div>') +
+    '</div>' +
+    '<div style="margin-bottom:20px;min-width:0;max-width:100%">' +
+      '<div style="font-size:19px;font-weight:700;margin-bottom:10px">Completed Courses ('+completedList.length+')</div>' +
+      (completedList.length
+        ? '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;max-width:100%">'+completedList.map(compactLearningItemHTML).join('')+'</div>' +
+          '<div class="mu" style="font-size:14px;margin-top:8px;line-height:1.45">Completion reflects in-app lessons finished or external courses you manually marked complete. Certificate availability follows each official provider\'s policy.</div>'
+        : '<div class="card pad" style="padding:15px"><div class="mu" style="font-size:15px;line-height:1.45">Finished courses appear here once all lessons are completed or an external course is marked complete.</div></div>') +
+    '</div>';
+}
+
+function learningBodyHTML() {
+  var q = (S.learnQuery || "").trim().toLowerCase();
+  var cat = S.learnCat || "All";
+  var chipsHTML = '<div class="chips" style="margin:0 0 16px;padding:0 0 2px;display:flex;gap:8px;width:100%;min-width:0;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch">' +
+      ['All'].concat(window.PRO_CATEGORIES).map(function(ct){
+        var on = cat === ct;
+        return '<button type="button" class="chip'+(on?' on':'')+'" style="font-size:15px;padding:8px 14px" onclick="setLearnCat(\''+ct.replace(/'/g,"\\'")+'\')">'+esc(ct)+'</button>';
+      }).join('') +
+    '</div>';
+
+  if (_lrn.loading && !window.PRO_COURSES.length) {
+    return chipsHTML + '<div class="card pad" style="text-align:center;padding:32px;min-width:0;max-width:100%"><div class="mu" style="font-size:15px">Loading verified free courses...</div></div>';
+  }
+  if (_lrn.err && !window.PRO_COURSES.length) {
+    return chipsHTML + '<div class="card pad" style="text-align:center;padding:28px;min-width:0;max-width:100%"><div style="font-size:17px;font-weight:650;margin-bottom:6px">Could not load courses</div><div class="mu" style="font-size:15px;margin-bottom:14px">'+esc(_lrn.err)+'</div><button class="pri" onclick="loadLearnCourses(true)" style="padding:10px 20px;font-size:15px">Retry</button></div>';
+  }
+
+  var savedIds = Object.keys(S.learnSaved || {}).filter(function(k){return S.learnSaved[k]});
+  var savedCourses = window.PRO_COURSES.filter(function(c){return savedIds.indexOf(c.id) > -1});
+
+  var filtered = window.PRO_COURSES.filter(function(c){
+    if (cat !== "All" && c.category !== cat) return false;
+    if (q) {
+      var hay = (c.title + " " + c.provider + " " + c.desc + " " + c.category + " " + (c.skills || "")).toLowerCase();
+      if (hay.indexOf(q) === -1) return false;
+    }
+    return true;
+  });
+
+  var featured = window.PRO_COURSES.filter(function(c){ return c.featured; });
+  if (!featured.length) featured = window.PRO_COURSES.slice(0, 4);
+  featured = featured.slice(0, 4);
+  var popularCats = window.PRO_CATEGORIES.slice(0, 6);
+
+  return chipsHTML +
+    (!q && cat === "All"
+      ? '<div style="margin-bottom:22px;min-width:0;max-width:100%">' +
+          '<div style="font-size:19px;font-weight:700;margin-bottom:10px">Featured Courses</div>' +
+          '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;max-width:100%">'+featured.map(function(c){return courseCardHTML(c)}).join('')+'</div>' +
+        '</div>' +
+        '<div style="margin-bottom:22px;min-width:0;max-width:100%">' +
+          '<div style="font-size:19px;font-weight:700;margin-bottom:10px">Popular Categories</div>' +
+          '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0;max-width:100%">' +
+            popularCats.map(function(ct){
+              var cnt = window.PRO_COURSES.filter(function(x){return x.category === ct}).length;
+              return '<button type="button" onclick="setLearnCat(\''+ct.replace(/'/g,"\\'")+'\')" class="card pad" style="text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%;padding:13px;color:var(--tx);font:inherit">' +
+                '<div style="font-size:15px;font-weight:650;line-height:1.3;overflow-wrap:anywhere">'+esc(ct)+'</div>' +
+                '<div class="mu" style="font-size:13.5px">'+cnt+' free '+(cnt===1?'course':'courses')+'</div>' +
+              '</button>';
+            }).join('') +
+          '</div>' +
+        '</div>'
+      : '') +
+    '<div style="margin-bottom:22px;min-width:0;max-width:100%">' +
+      '<div style="font-size:19px;font-weight:700;margin-bottom:10px">Saved Courses ('+savedCourses.length+')</div>' +
+      (savedCourses.length
+        ? '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;max-width:100%">'+savedCourses.map(function(c){return courseCardHTML(c)}).join('')+'</div>'
+        : '<div class="card pad" style="padding:15px;min-width:0;max-width:100%"><div class="mu" style="font-size:15px;line-height:1.45">Bookmark any course to save it here for quick access.</div></div>') +
+    '</div>' +
+    '<div style="font-size:19px;font-weight:700;margin-bottom:10px">'+(q || cat !== "All" ? 'Filtered Courses ('+filtered.length+')' : 'All Free Courses ('+filtered.length+')')+'</div>' +
+    (filtered.length
+      ? '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;max-width:100%">'+filtered.map(function(c){return courseCardHTML(c)}).join('')+'</div>'
+      : '<div class="card pad" style="text-align:center;padding:32px;min-width:0;max-width:100%"><div class="mu" style="font-size:15px">No courses found matching your criteria.</div></div>');
+}
+
+function courseClassroomHTML() {
+  var cId = S.learnCourseId;
+  var c = window.PRO_COURSES.find(function(x){ return x.id === cId; });
+  if (!c) {
+    if (_lrn.loading || !_lrn.loaded) {
+      return '<div class="card pad" style="text-align:center;padding:32px"><div class="mu" style="font-size:15px">Loading course classroom...</div></div>';
+    }
+    return '<div class="card pad" style="padding:20px"><div style="font-size:18px;font-weight:650;margin-bottom:10px">Course unavailable</div><button type="button" class="pri" style="font-size:15px;padding:10px 16px" onclick="exitCourseClassroom()">← Back to Learning</button></div>';
+  }
+
+  var cidSafe = learnSafeId(c.id);
+  var saved = !!(S.learnSaved && S.learnSaved[c.id]);
+
+  if (!c.canStudyInside) {
+    var extStats = getCourseProgressStats(c);
+    var safeThumb = learnSafeUrl(c.image || "");
+    var thumbBanner = safeThumb
+      ? '<img src="'+esc(safeThumb)+'" alt="'+esc(c.title)+'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block" onerror="onCourseImgError(this)">'
+      : learnPlaceholderHTML();
+    var isPaidCert = c.freeAccessType === "free_audit_paid_cert";
+    var badgeText = c.freeBadge || (isPaidCert ? "Free Audit" : "Free");
+
+    return '<div id="learnClassroomRoot" style="padding:2px 0 24px;width:100%;min-width:0;max-width:100%;box-sizing:border-box">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;min-width:0;flex-wrap:wrap">' +
+        '<button type="button" class="sec" onclick="exitCourseClassroom()" style="padding:9px 14px;font-size:15px;display:inline-flex;align-items:center;gap:6px">← Back to Learning</button>' +
+        '<button type="button" class="sec" onclick="toggleSaveCourse(\''+cidSafe+'\')" style="padding:9px 14px;font-size:15px">'+(saved ? '✓ Saved' : 'Save')+'</button>' +
+      '</div>' +
+      '<div class="card" style="margin-bottom:14px;min-width:0;max-width:100%;overflow:hidden">' +
+        '<div style="position:relative;width:100%;height:clamp(150px,43vw,180px);max-height:180px;background:#0d0e11;overflow:hidden">' +
+          thumbBanner +
+          '<div style="position:absolute;z-index:1;top:10px;left:10px;display:flex;flex-wrap:wrap;gap:6px">' +
+            '<span style="background:rgba(0,0,0,0.84);color:#2effb9;padding:4px 10px;border-radius:99px;font-size:12.5px;font-weight:600;border:1px solid rgba(46,255,185,0.35)">'+esc(badgeText)+'</span>' +
+            '<span style="background:rgba(0,0,0,0.84);color:#fff;padding:4px 10px;border-radius:99px;font-size:12.5px;font-weight:500">External Provider</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="pad" style="min-width:0;padding:15px">' +
+          '<div class="mu" style="font-size:14px;margin-bottom:5px;overflow-wrap:anywhere">'+esc(c.provider)+' · '+esc(c.category)+'</div>' +
+          '<div style="font-size:22px;font-weight:700;line-height:1.25;margin-bottom:10px;overflow-wrap:anywhere">'+esc(c.title)+'</div>' +
+          '<p style="margin:0 0 14px;font-size:16px;line-height:1.55;overflow-wrap:anywhere">'+esc(c.desc)+'</p>' +
+          '<div style="background:rgba(255,255,255,0.05);border:1px solid var(--bd);border-radius:10px;padding:13px;margin-bottom:14px;font-size:15px;line-height:1.5">' +
+            '<div style="font-weight:650;margin-bottom:4px">Studied on official provider website</div>' +
+            '<div class="mu" style="font-size:14.5px">'+esc(c.accessReason || "Learning takes place directly on the provider's official website.")+'</div>' +
+          '</div>' +
+          '<div style="display:grid;gap:8px;margin-bottom:16px">' +
+            '<div style="background:var(--bd);padding:11px 13px;border-radius:8px;font-size:15px;line-height:1.45"><b>Format:</b> '+esc(learnFormatLabel(c.format))+(c.duration ? ' · <b>Duration:</b> '+esc(c.duration) : '')+(c.level ? ' · <b>Level:</b> '+esc(c.level) : '')+(c.licenseName ? ' · <b>Source:</b> '+esc(c.licenseName) : '')+'</div>' +
+            '<div style="background:var(--bd);padding:11px 13px;border-radius:8px;font-size:15px;line-height:1.45"><b>Certificates &amp; Cost:</b> '+esc(c.certificateNote || 'Free open access on official provider platform.')+'</div>' +
+            '<div style="background:var(--bd);padding:11px 13px;border-radius:8px;font-size:15px;line-height:1.45"><b>Completion Status:</b> '+(extStats.manualCompleted ? ('Self-marked completed' + (extStats.completedAt ? ' on ' + esc(learnFormatDate(extStats.completedAt)) : '') + ' (manual)') : 'Not marked completed yet (manual tracking only)')+'</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<button type="button" class="pri" style="flex:1;min-width:170px;padding:12px 16px;font-size:15.5px" onclick="openExternalCourseTracked(\''+cidSafe+'\')">Continue to Official Course ↗</button>' +
+            '<button type="button" class="sec" style="padding:12px 16px;font-size:15.5px;'+(extStats.manualCompleted?'border-color:var(--ac);color:var(--ac)':'')+'" onclick="toggleExternalCourseComplete(\''+cidSafe+'\')">'+(extStats.manualCompleted ? '✓ Self-marked Completed' : 'Mark as Completed')+'</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  var pack = _lrn.lessonsByCourse[c.id];
+  var lessons = (pack && Array.isArray(pack.lessons)) ? pack.lessons : [];
+  var isLoading = !!_lrn.lessonsLoading[c.id];
+  var loadErr = _lrn.lessonsErr[c.id] || "";
+  var stats = getCourseProgressStats(c, lessons);
+
+  if (!pack && !isLoading && !loadErr) {
+    setTimeout(function(){ loadCourseLessons(c.id); }, 0);
+  }
+
+  var topControls = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;min-width:0;flex-wrap:wrap">' +
+    '<button type="button" class="sec" onclick="exitCourseClassroom()" style="padding:9px 14px;font-size:15px;display:inline-flex;align-items:center;gap:6px">← Back to Learning</button>' +
+    '<div style="display:flex;align-items:center;gap:8px;min-width:0">' +
+      '<button type="button" class="sec" onclick="toggleSaveCourse(\''+cidSafe+'\')" style="padding:9px 14px;font-size:15px">'+(saved ? '✓ Saved' : 'Save')+'</button>' +
+      '<a href="'+esc(learnSafeUrl(c.url))+'" target="_blank" rel="noopener noreferrer" class="sec" style="padding:9px 14px;font-size:15px;text-decoration:none;display:inline-flex;align-items:center">Official Site ↗</a>' +
+    '</div>' +
+  '</div>';
+
+  var completionBanner = stats.completed
+    ? '<div style="margin-top:12px;background:rgba(46,255,185,0.1);border:1px solid rgba(46,255,185,0.4);border-radius:10px;padding:12px 14px;font-size:15px;line-height:1.45">' +
+        '<div style="color:var(--ac);font-weight:700">✓ Course Completed' + (stats.completedAt ? ' · ' + esc(learnFormatDate(stats.completedAt)) : '') + '</div>' +
+        '<div class="mu" style="margin-top:4px;font-size:14px">You finished all ' + stats.total + ' tracked lessons. Revisit any lesson below anytime. ' + esc(c.certificateNote || '') + '</div>' +
+      '</div>'
+    : '';
+
+  var courseHeaderCard = '<div class="card pad" style="margin-bottom:14px;min-width:0;max-width:100%;padding:15px">' +
+    '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">' +
+      '<span class="mu" style="font-size:14px;overflow-wrap:anywhere">'+esc(c.provider)+' · '+esc(c.category)+'</span>' +
+      (c.licenseName ? '<span style="font-size:12.5px;font-weight:600;color:var(--ac);border:1px solid rgba(46,255,185,0.35);padding:3px 10px;border-radius:99px">'+esc(c.licenseName)+'</span>' : '') +
+    '</div>' +
+    '<div style="font-size:22px;font-weight:700;line-height:1.25;margin-bottom:8px;overflow-wrap:anywhere">'+esc(c.title)+'</div>' +
+    '<div class="mu" style="font-size:15px;line-height:1.5;margin-bottom:12px;overflow-wrap:anywhere">'+esc(c.desc)+'</div>' +
+    (lessons.length
+      ? '<div>' +
+          '<div style="display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-bottom:6px">' +
+            '<span>'+stats.completedCount+' of '+stats.total+' lessons completed</span>' +
+            '<span style="color:var(--ac)">'+stats.pct+'%</span>' +
+          '</div>' +
+          '<div style="height:6px;background:var(--bd);border-radius:99px;overflow:hidden"><div style="height:100%;width:'+stats.pct+'%;background:var(--ac);border-radius:99px"></div></div>' +
+        '</div>'
+      : '') +
+    completionBanner +
+  '</div>';
+
+  if (isLoading && !lessons.length) {
+    return '<div id="learnClassroomRoot" style="padding:2px 0 24px;min-width:0;max-width:100%">' +
+      topControls + courseHeaderCard +
+      '<div class="card pad" style="text-align:center;padding:32px"><div class="mu" style="font-size:15px">Loading official lessons and study materials...</div></div>' +
+    '</div>';
+  }
+
+  if (loadErr && !lessons.length) {
+    return '<div id="learnClassroomRoot" style="padding:2px 0 24px;min-width:0;max-width:100%">' +
+      topControls + courseHeaderCard +
+      '<div class="card pad" style="text-align:center;padding:24px">' +
+        '<div style="font-size:17px;font-weight:650;margin-bottom:6px">Could not load course lessons</div>' +
+        '<div class="mu" style="font-size:15px;margin-bottom:14px">'+esc(loadErr)+'</div>' +
+        '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">' +
+          '<button type="button" class="pri" onclick="loadCourseLessons(\''+cidSafe+'\', true)" style="padding:10px 16px;font-size:15px">Retry</button>' +
+          '<a href="'+esc(learnSafeUrl(c.url))+'" target="_blank" rel="noopener noreferrer" class="sec" style="padding:10px 16px;font-size:15px;text-decoration:none">Open Official Course ↗</a>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  if (pack && (!pack.canStudyInside || !lessons.length)) {
+    return '<div id="learnClassroomRoot" style="padding:2px 0 24px;min-width:0;max-width:100%">' +
+      topControls + courseHeaderCard +
+      '<div class="card pad" style="padding:20px">' +
+        '<div style="font-size:18px;font-weight:650;margin-bottom:8px">Study on Official Provider Site</div>' +
+        '<div class="mu" style="font-size:15px;line-height:1.5;margin-bottom:14px">'+esc((pack && pack.reason) || c.accessReason || "This course must be studied on the provider's official platform.")+'</div>' +
+        '<a href="'+esc(learnSafeUrl(c.url))+'" target="_blank" rel="noopener noreferrer" class="pri" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:11px 18px;font-size:15px">Continue to Official Course ↗</a>' +
+      '</div>' +
+    '</div>';
+  }
+
+  var activeIdx = lessons.findIndex(function(l){ return l.id === S.learnLessonId; });
+  if (activeIdx < 0) activeIdx = lessons.findIndex(function(l){ return l.id === stats.lastLessonId; });
+  if (activeIdx < 0) activeIdx = 0;
+
+  var baseLesson = lessons[activeIdx];
+  var cKey = c.id + "::" + baseLesson.id;
+  var activeLesson = _lrn.contentByKey[cKey] || baseLesson;
+  var contentBusy = !!_lrn.contentLoading[cKey];
+  var contentErr = _lrn.contentErr[cKey] || "";
+
+  if (activeLesson.needsContentFetch && !contentBusy && !contentErr && !_lrn.contentByKey[cKey]) {
+    setTimeout(function(){ loadCourseLessonContent(c.id, activeLesson.id); }, 0);
+  }
+
+  var lIdSafe = learnSafeId(activeLesson.id);
+  var isLessonDone = stats.completedIds.indexOf(activeLesson.id) > -1;
+  var safeEmbed = learnSafeEmbedUrl(activeLesson.embedUrl || "");
+  var prevLesson = activeIdx > 0 ? lessons[activeIdx - 1] : null;
+  var nextLesson = activeIdx < lessons.length - 1 ? lessons[activeIdx + 1] : null;
+
+  var mediaHTML = "";
+  if (contentBusy) {
+    mediaHTML = '<div style="background:#0d0e11;border:1px solid var(--bd);border-radius:10px;padding:34px 16px;text-align:center;margin-bottom:14px"><div class="mu" style="font-size:15px">Loading lesson materials from ' + esc(c.provider) + '...</div></div>';
+  } else if (contentErr) {
+    mediaHTML = '<div style="background:#0d0e11;border:1px solid var(--bd);border-radius:10px;padding:18px;margin-bottom:14px">' +
+      '<div style="font-size:16px;font-weight:650;margin-bottom:6px">Could not load lesson stream</div>' +
+      '<div class="mu" style="font-size:15px;margin-bottom:12px">'+esc(contentErr)+'</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button type="button" class="pri" onclick="loadCourseLessonContent(\''+cidSafe+'\',\''+lIdSafe+'\',true)" style="padding:10px 16px;font-size:15px">Retry</button>' +
+        (learnSafeUrl(activeLesson.sourceUrl) ? '<a href="'+esc(learnSafeUrl(activeLesson.sourceUrl))+'" target="_blank" rel="noopener noreferrer" class="sec" style="padding:10px 16px;font-size:15px;text-decoration:none">Open Lesson on Provider ↗</a>' : '') +
+      '</div>' +
+    '</div>';
+  } else if (safeEmbed) {
+    mediaHTML = '<div style="margin-bottom:14px">' +
+      '<div style="position:relative;width:100%;padding-top:56.25%;background:#090a0c;border-radius:10px;overflow:hidden;border:1px solid var(--bd)">' +
+        '<iframe src="'+esc(safeEmbed)+'" title="'+esc(activeLesson.title)+'" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>' +
+      '</div>' +
+      '<div class="mu" style="font-size:13.5px;margin-top:8px;line-height:1.45">Authorized video lecture ('+esc(activeLesson.license || c.licenseName || "Open Courseware")+'). Having trouble playing? <a href="'+esc(learnSafeUrl(activeLesson.sourceUrl || c.url))+'" target="_blank" rel="noopener noreferrer" style="color:var(--ac)">Open on provider site ↗</a></div>' +
+    '</div>';
+  } else if (Array.isArray(activeLesson.blocks) && activeLesson.blocks.length) {
+    var readingBody = activeLesson.blocks.map(function(blk) {
+      if (blk.kind === "h") return '<h4 style="font-size:19px;font-weight:700;margin:18px 0 8px;color:var(--tx);line-height:1.35">'+esc(blk.text)+'</h4>';
+      if (blk.kind === "li") return '<div style="display:flex;gap:8px;margin:0 0 10px;padding-left:4px;font-size:16px;line-height:1.65;color:var(--tx)"><span style="color:var(--ac);flex:none">•</span><span style="min-width:0;overflow-wrap:anywhere">'+esc(blk.text)+'</span></div>';
+      return '<p style="margin:0 0 13px;font-size:16px;line-height:1.68;color:var(--tx);overflow-wrap:anywhere">'+esc(blk.text)+'</p>';
+    }).join('');
+    mediaHTML = '<div style="background:#0b0c0f;border:1px solid var(--bd);border-radius:10px;padding:16px;margin-bottom:14px;max-height:480px;overflow:auto">' +
+      '<div class="mu" style="font-size:13px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--bd)">Reading Material · Attribution: OpenStax, Rice University (CC BY 4.0)</div>' +
+      readingBody +
+    '</div>';
+  } else {
+    mediaHTML = '<div style="background:#0d0e11;border:1px solid var(--bd);border-radius:10px;padding:16px;margin-bottom:14px">' +
+      '<div class="mu" style="font-size:15px;line-height:1.5;margin-bottom:12px">Study materials for this lesson are available directly on the provider\'s official session page.</div>' +
+      (learnSafeUrl(activeLesson.sourceUrl) ? '<a href="'+esc(learnSafeUrl(activeLesson.sourceUrl))+'" target="_blank" rel="noopener noreferrer" class="pri" style="display:inline-flex;text-decoration:none;padding:10px 16px;font-size:15px">Open Official Lesson ↗</a>' : '') +
+    '</div>';
+  }
+
+  var resLinks = (Array.isArray(activeLesson.resources) ? activeLesson.resources : [])
+    .filter(function(r){ return r && learnSafeUrl(r.url); })
+    .map(function(r) {
+      return '<a href="'+esc(learnSafeUrl(r.url))+'" target="_blank" rel="noopener noreferrer" class="sec" style="padding:8px 12px;font-size:14px;text-decoration:none;display:inline-flex;align-items:center">'+esc(r.label)+' ↗</a>';
+    }).join('');
+
+  var lessonCard = '<div class="card pad" style="margin-bottom:14px;min-width:0;max-width:100%;padding:15px">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">' +
+      '<span style="font-size:14px;font-weight:600;color:var(--ac)">Lesson '+(activeIdx + 1)+' of '+lessons.length+'</span>' +
+      '<span class="mu" style="font-size:14px">'+(activeLesson.type === "video" ? "Video Lecture" : "Reading Chapter")+'</span>' +
+    '</div>' +
+    '<div style="font-size:19.5px;font-weight:700;line-height:1.3;margin-bottom:12px;overflow-wrap:anywhere">'+esc(activeLesson.title)+'</div>' +
+    mediaHTML +
+    (activeLesson.summary ? '<div class="mu" style="font-size:15px;line-height:1.55;margin-bottom:12px;overflow-wrap:anywhere">'+esc(activeLesson.summary)+'</div>' : '') +
+    (resLinks ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px">'+resLinks+'</div>' : '') +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;min-width:0">' +
+      '<button type="button" class="'+(isLessonDone ? 'sec' : 'pri')+'" style="flex:1;min-width:160px;padding:11px 14px;font-size:15px;'+(isLessonDone ? 'border-color:var(--ac);color:var(--ac)' : '')+'" onclick="toggleLessonComplete(\''+cidSafe+'\',\''+lIdSafe+'\')">'+(isLessonDone ? '✓ Completed (Tap to Undo)' : 'Mark Lesson Complete')+'</button>' +
+      '<div style="display:flex;gap:8px;flex:1;min-width:160px">' +
+        '<button type="button" class="sec" style="flex:1;padding:11px 12px;font-size:15px;opacity:'+(prevLesson?'1':'.45')+'" '+(prevLesson?'onclick="selectClassroomLesson(\''+cidSafe+'\',\''+learnSafeId(prevLesson.id)+'\')"':'disabled')+'>← Prev</button>' +
+        '<button type="button" class="sec" style="flex:1;padding:11px 12px;font-size:15px;opacity:'+(nextLesson?'1':'.45')+'" '+(nextLesson?'onclick="selectClassroomLesson(\''+cidSafe+'\',\''+learnSafeId(nextLesson.id)+'\')"':'disabled')+'>Next →</button>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+
+  var syllabusRows = lessons.map(function(l, idx) {
+    var done = stats.completedIds.indexOf(l.id) > -1;
+    var active = l.id === activeLesson.id;
+    var borderCol = active ? "var(--ac)" : "var(--bd)";
+    var bgCol = active ? "rgba(46,255,185,0.08)" : "transparent";
+    var badge = done
+      ? '<span style="width:26px;height:26px;border-radius:50%;background:var(--ac);color:#000;display:grid;place-items:center;font-size:13px;font-weight:800;flex:none">✓</span>'
+      : '<span style="width:26px;height:26px;border-radius:50%;border:1.5px solid '+(active?'var(--ac)':'var(--mu)')+';color:'+(active?'var(--ac)':'var(--mu)')+';display:grid;place-items:center;font-size:13px;font-weight:600;flex:none">'+(idx + 1)+'</span>';
+    return '<button type="button" onclick="selectClassroomLesson(\''+cidSafe+'\',\''+learnSafeId(l.id)+'\')" style="width:100%;text-align:left;background:'+bgCol+';border:1px solid '+borderCol+';border-radius:10px;padding:12px;color:var(--tx);font:inherit;cursor:pointer;display:flex;align-items:center;gap:11px;min-width:0">' +
+      badge +
+      '<div style="flex:1;min-width:0">' +
+        '<div style="font-size:15.5px;font-weight:'+(active?'700':'550')+';line-height:1.35;overflow-wrap:anywhere">'+esc(l.title)+'</div>' +
+        '<div class="mu" style="font-size:13.5px;margin-top:3px">'+(l.type === "video" ? "Video" : "Reading")+(done ? " · Completed" : "")+'</div>' +
+      '</div>' +
+    '</button>';
+  }).join('');
+
+  var syllabusCard = '<div class="card pad" style="min-width:0;max-width:100%;padding:15px">' +
+    '<div style="font-size:18.5px;font-weight:700;margin-bottom:10px">Lessons ('+lessons.length+')</div>' +
+    '<div style="display:grid;gap:8px;min-width:0">'+syllabusRows+'</div>' +
+  '</div>';
+
+  return '<div id="learnClassroomRoot" style="padding:2px 0 24px;width:100%;min-width:0;max-width:100%;box-sizing:border-box">' +
+    topControls + courseHeaderCard + lessonCard + syllabusCard +
+  '</div>';
+}
+
+function learningView() {
+  if (!_lrn.loaded && !_lrn.loading) {
+    setTimeout(function(){ loadLearnCourses(false); }, 0);
+  }
+  if (S.learnCourseId) {
+    return courseClassroomHTML();
+  }
+  var sec = S.learnSection === "my" ? "my" : "browse";
+  var myCount = getMyLearningCount();
+
+  var switcherHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#111214;border:1px solid var(--bd);border-radius:12px;padding:4px;margin-bottom:14px">' +
+    '<button type="button" onclick="setLearnSection(\'browse\')" style="border:0;border-radius:9px;padding:10px 12px;font:inherit;font-size:15px;font-weight:650;cursor:pointer;background:'+(sec==='browse'?'var(--ac)':'transparent')+';color:'+(sec==='browse'?'#000':'var(--mu)')+'">Browse Courses</button>' +
+    '<button type="button" onclick="setLearnSection(\'my\')" style="border:0;border-radius:9px;padding:10px 12px;font:inherit;font-size:15px;font-weight:650;cursor:pointer;background:'+(sec==='my'?'var(--ac)':'transparent')+';color:'+(sec==='my'?'#000':'var(--mu)')+'">My Learning<span id="myLearnBadge">'+(myCount ? ' ('+myCount+')' : '')+'</span></button>' +
+  '</div>';
+
+  var searchBarHTML = sec === "browse"
+    ? '<div style="position:relative;margin-bottom:16px;width:100%;min-width:0;max-width:100%">' +
+        '<input id="learnSearchIn" value="'+esc(S.learnQuery||"")+'" placeholder="Search courses, skills, providers..." autocomplete="off" oninput="S.learnQuery=this.value;updateLearnView()" style="width:100%;min-width:0;box-sizing:border-box;padding:11px 38px 11px 40px;font-size:16px;border-radius:12px">' +
+        '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--mu);pointer-events:none"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>' +
+        '<button type="button" id="learnQClear" aria-label="Clear search" onclick="S.learnQuery=\'\';var el=document.getElementById(\'learnSearchIn\');if(el){el.value=\'\';el.focus();}updateLearnView()" style="display:'+(S.learnQuery?'flex':'none')+';position:absolute;right:8px;top:50%;transform:translateY(-50%);width:28px;height:28px;border:0;border-radius:50%;background:none;color:var(--mu);align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+      '</div>'
+    : '';
+
+  return '<div style="padding:2px 0 24px;width:100%;min-width:0;max-width:100%;box-sizing:border-box">' +
+    switcherHTML +
+    searchBarHTML +
+    '<div id="learnBody" style="min-width:0;max-width:100%">'+(sec === "my" ? myLearningBodyHTML() : learningBodyHTML())+'</div>' +
+  '</div>';
+}
+
+window.hardReloadApp = async function () {
+  try { toast("Refreshing app..."); } catch (e) {}
+  try {
+    if ("serviceWorker" in navigator) {
+      var regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(function (r) { return r.unregister(); }));
+    }
+  } catch (e) {}
+  try {
+    if ("caches" in window) {
+      var keys = await caches.keys();
+      await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+    }
+  } catch (e) {}
+  try {
+    var u = new URL(location.href);
+    u.searchParams.set("_r", Date.now().toString(36));
+    location.replace(u.toString());
+  } catch (e) {
+    location.reload();
+  }
+};
+
 render();
 </script>
 
-<script>if("serviceWorker"in navigator&&location.protocol.startsWith("http")){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
+<script>
+(function(){
+  if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) return;
+  var isDevPreview = /^ais-dev-/i.test(location.hostname) || location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  var isFramed = false;
+  try { isFramed = self !== top; } catch (e) { isFramed = true; }
+  if (isDevPreview || isFramed) {
+    navigator.serviceWorker.getRegistrations().then(function(regs) {
+      var hadController = !!navigator.serviceWorker.controller || (regs && regs.length > 0);
+      return Promise.all((regs || []).map(function(r) { return r.unregister(); })).then(function() {
+        if ("caches" in window) {
+          return caches.keys().then(function(keys) {
+            return Promise.all(keys.map(function(k) { return caches.delete(k); }));
+          });
+        }
+      }).then(function() {
+        if (hadController && navigator.serviceWorker.controller && !sessionStorage.getItem("_pxSwCleared")) {
+          sessionStorage.setItem("_pxSwCleared", "1");
+          var u = new URL(location.href);
+          u.searchParams.set("_r", Date.now().toString(36));
+          location.replace(u.toString());
+        }
+      });
+    }).catch(function(){});
+    return;
+  }
+  window.addEventListener("load", function() {
+    navigator.serviceWorker.register("sw.js").catch(function(){});
+  });
+})();
+</script>
 </body></html>

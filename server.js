@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import worker from './src/index.js';
 import { syncJobs, SYNC_INTERVAL_MS } from './src/jobsSync.js';
+import { syncCourses, COURSE_SYNC_INTERVAL_MS } from './src/coursesSync.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -340,11 +341,16 @@ app.use('/api', async (req, res, next) => {
 // Serve static assets from public/ directory
 const publicDir = path.join(__dirname, 'public');
 app.use(express.static(publicDir, {
-  etag: true,
-  maxAge: '1h',
+  etag: false,
+  lastModified: false,
+  maxAge: 0,
   setHeaders(res, filePath) {
     if (!/[\\/](images|icons)[\\/]/.test(filePath)) {
-      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=3600');
     }
   },
 }));
@@ -352,7 +358,9 @@ app.use(express.static(publicDir, {
 // SPA fallback: any unhandled GET request serves public/index.html
 app.use((req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD') {
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
     return res.sendFile(path.join(publicDir, 'index.html'));
   }
   next();
@@ -379,4 +387,16 @@ app.listen(PORT, HOST, () => {
       console.warn('[Jobs Sync] Scheduled refresh warning:', err?.message || err);
     });
   }, SYNC_INTERVAL_MS).unref();
+
+  // Warm up and periodically refresh real external free courses
+  setTimeout(() => {
+    syncCourses(env, { force: false }).catch((err) => {
+      console.warn('[Courses Sync] Initial warm-up warning:', err?.message || err);
+    });
+  }, 2000).unref();
+  setInterval(() => {
+    syncCourses(env, { force: true }).catch((err) => {
+      console.warn('[Courses Sync] Scheduled refresh warning:', err?.message || err);
+    });
+  }, COURSE_SYNC_INTERVAL_MS).unref();
 });
