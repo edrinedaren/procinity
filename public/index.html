@@ -4599,7 +4599,7 @@ function locView(){var cur=dlCur(),fl="",q=S._dq||"";DLALL.forEach(function(x){i
 window.setPayMethod=function(c){authRun("Sign in to update payment methods.",function(){S.pay=c;render()})};
 function payView(){var L=["Mobile money","Credit / debit card","Cash on delivery","PayPal"];return '<div style="padding-top:8px">'+L.map(function(c){var on=(S.pay||"Mobile money")===c;return '<div onclick="setPayMethod(\''+c+'\')" style="display:flex;align-items:center;padding:16px 2px;border-bottom:1px solid #2b2b2e;cursor:pointer"><span style="flex:1;font-size:17px">'+c+'</span>'+(on?'<span style="color:var(--act);font-size:20px">\u2713</span>':'')+'</div>'}).join("")+'</div>'}
 function shipView(){if(window.PX&&!PX.u)return '<div class="card pad" style="margin-top:8px"><div class="name" style="font-size:18px">Sign in to manage shipping address</div><p class="mu" style="margin:8px 0 16px">Save your delivery details to your account for faster checkout.</p><button class="pri" onclick="authRun(\'Sign in to manage your shipping address.\',function(){render()})" style="width:100%">Sign in</button></div>';var a=S.ship||{};function f(k,p){return '<input placeholder="'+p+'" value="'+esc(a[k]||"")+'" onchange="S.ship=S.ship||{};S.ship[\''+k+'\']=this.value">'}return '<div style="padding-top:8px;display:grid;gap:12px">'+f("n","Full name")+f("s","Street address")+f("c","City or town")+f("p","Phone number")+'<button class="pri" onclick="toast(&quot;Shipping address saved&quot;)">Save address</button></div>'}
-window.goMe=function(t){S.from="profile";S.tab="me";S.mt=t;if(t==="Learning")S.learnCourseId="";window.scrollTo(0,0);render()};
+window.goMe=function(t){S.from="profile";S.tab="me";S.mt=t;if(t==="Learning"){S.learnCourseId="";S.learnViewMode="";S.learnStudyId="";}window.scrollTo(0,0);render()};
 function profileView(){var I=function(p,k){return '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="0.89" stroke-linecap="round" stroke-linejoin="round" style="display:block'+(k==="ShipAddr"?';width:31px;height:31px;margin:-2.5px':'')+'">'+p+'</svg>'},P={ShipAddr:'<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12.60 8.91 11.84 9 11.84 16.87 12.60 16.71ZM14.19 8.69 13.46 8.78 13.46 16.49 14.19 16.33ZM15.77 8.43 15.07 8.56 15.07 16.14 15.77 15.98ZM17.29 8.21 16.60 8.34 16.60 15.79 17.29 15.63ZM18.75 7.99 18.09 8.12 18.12 15.44 18.69 15.31 18.78 15.25ZM20.18 7.80 19.54 7.89 19.54 15.09 19.96 15.03 20.21 14.93ZM21.57 7.58 20.94 7.67 20.94 14.77 21.57 14.65 21.61 14.55ZM22.94 6.44 22.81 6.28 22.59 6.18 18.78 5.90 13.90 5.45 13.27 5.45 3.06 6.60 1.51 6.72 1.22 6.82 1.10 6.94 1 7.17 1 8.21 1.16 8.50 1.44 8.62 1.44 15.85 1.22 15.91 1.06 16.07 1 16.23 1 17.25 1.10 17.50 1.22 17.63 1.51 17.72 2.39 17.75 2.59 17.63 6.96 18.07 9.59 18.29 9.97 18.45 10.95 18.51 11.14 18.45 11.24 18.36 21.80 15.79 22.11 15.85 22.75 15.69 22.90 15.57 22.97 15.41 22.97 14.65 22.87 14.52 22.87 7.48 22.97 7.36ZM10.38 17.09 10.67 17.15 10.83 17.31 10.89 17.47 10.80 17.79 10.51 17.94 10.26 17.88 10.07 17.66 10.10 17.31 10.29 17.12ZM6.33 16.74 6.45 16.71 7.50 16.80 7.59 17.15 7.72 17.21 7.94 17.15 8.04 16.87 9.59 16.99 9.62 17.60 9.34 17.63 7.69 17.44 6.36 17.34ZM2.65 16.42 2.84 16.39 3.95 16.52 4.33 16.52 4.39 16.58 4.39 16.83 4.52 16.96 4.68 16.96 4.77 16.90 4.84 16.58 5.76 16.64 5.88 16.71 5.88 17.25 5.66 17.28 2.68 16.99ZM1.79 16.36 2.01 16.42 2.17 16.58 2.24 16.74 2.17 17.02 1.92 17.21 1.67 17.18 1.51 17.06 1.44 16.93 1.48 16.58 1.63 16.42ZM22.24 14.84 22.46 14.87 22.62 15.12 22.52 15.34 22.40 15.44 22.18 15.41 22.02 15.22 22.05 15ZM8.04 8.94 9.18 8.97 10.07 9.07 10.07 16.58 9.84 16.68 8.07 16.55 8.01 16.49 8.01 14.71 8.96 14.71 9.08 14.55 9.08 14.43 8.96 14.27 8.23 14.23 8.01 14.17 8.01 10.15 8.16 10.08 8.23 9.99 8.23 9.57 8.13 9.48 8.01 9.45ZM6.36 8.88 6.96 8.88 7.53 8.94 7.53 9.42 7.40 9.45 7.31 9.54 7.31 9.99 7.40 10.08 7.53 10.11 7.53 14.14 7.05 14.17 6.93 14.33 6.96 14.52 7.02 14.58 7.53 14.65 7.50 16.49 6.61 16.42 6.33 16.36ZM4.87 8.78 5.85 8.85 5.91 8.97 5.91 16.26 5.85 16.33 5.15 16.30 4.84 16.23 4.84 14.52 5.25 14.52 5.37 14.39 5.37 14.20 5.31 14.11 4.96 14.08 4.84 14.01 4.84 9.99 5.03 9.92 5.06 9.86 5.06 9.45 4.99 9.35 4.84 9.29ZM2.14 8.69 4.11 8.75 4.39 8.81 4.39 9.26 4.33 9.32 4.20 9.32 4.14 9.42 4.14 9.83 4.20 9.92 4.39 9.99 4.39 13.98 3.47 13.98 3.31 14.14 3.35 14.33 3.47 14.43 4.33 14.46 4.39 14.52 4.39 16.11 4.33 16.23 2.52 16.07 2.33 15.95 2.11 15.91ZM6.33 8.02 6.99 7.99 9.59 8.12 9.62 8.66 9.31 8.69 8.04 8.62 7.97 8.34 7.78 8.21 7.59 8.28 7.50 8.59 6.36 8.56ZM2.59 8.34 2.65 8.24 2.68 7.83 5.25 7.93 5.88 7.99 5.85 8.53 4.87 8.50 4.80 8.18 4.61 8.05 4.49 8.09 4.39 8.18 4.33 8.47 2.71 8.40ZM10.41 7.74 10.67 7.80 10.83 7.96 10.89 8.12 10.80 8.43 10.57 8.59 10.29 8.56 10.07 8.31 10.10 7.96 10.26 7.80ZM1.82 7.23 2.01 7.29 2.17 7.45 2.24 7.61 2.17 7.89 1.92 8.09 1.73 8.09 1.60 8.02 1.44 7.80 1.48 7.45 1.63 7.29ZM21.64 6.72 21.67 7.20 21.73 7.42 21.95 7.58 22.33 7.61 22.37 8.69 22.37 14.27 22.30 14.49 22.02 14.49 21.86 14.55 21.73 14.68 21.67 14.90 21.70 15.22 17.33 16.30 15.96 16.58 12.89 17.34 12.60 17.37 11.75 17.60 11.71 17.69 11.62 17.75 11.40 17.75 11.33 16.93 11.18 16.74 10.86 16.64 10.86 9.10 11.05 9.07 11.30 8.88 11.37 8.66 11.37 8.21 11.43 8.15ZM22.30 6.60 22.49 6.66 22.62 6.88 22.56 7.10 22.40 7.23 22.18 7.20 22.02 7.01 22.02 6.85 22.08 6.72ZM20.31 6.50 19.70 6.63 17.74 6.85 17.52 6.91 11.37 7.70 11.27 7.48 11.08 7.32 10.45 7.26 9.94 7.26 9.75 7.36 9.62 7.51 8.67 7.45 4.52 7.29 3.47 7.29 2.65 7.23 2.68 7.10 13.30 5.96 19.96 6.44Z"/>',PayM:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',DelLoc:'<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',ShopCur:'<circle cx="12" cy="12" r="9"/><path d="M14.5 9.2c-.4-1-1.3-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.2 0-2.1-.6-2.5-1.5M12 6v1.7M12 16.3V18"/>',Notifications:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',Bookings:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',BizProfile:'<path d="M3 9l1.6-4.5h14.8L21 9"/><path d="M3 9a2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0"/><path d="M4.5 11.1V20h15v-8.9"/><path d="M3 20h18"/><path d="M9.5 20v-5h5v5"/>',Work:'<path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/><rect x="3" y="7" width="18" height="12.5" rx="2"/><path d="M3 12.5c3 1.7 6 2.5 9 2.5s6-.8 9-2.5"/>',Listings:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',Learning:'<path d="M22 10v6"/><path d="M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 2 2.7 3.5 6 3.5s6-1.5 6-3.5v-5"/>',Settings:'<circle cx="12" cy="12" r="2.9"/><path d="M9.75 4.70 L10.05 2.40 L13.95 2.40 L14.25 4.70 L15.57 5.25 L17.41 3.83 L20.17 6.59 L18.75 8.43 L19.30 9.75 L21.60 10.05 L21.60 13.95 L19.30 14.25 L18.75 15.57 L20.17 17.41 L17.41 20.17 L15.57 18.75 L14.25 19.30 L13.95 21.60 L10.05 21.60 L9.75 19.30 L8.43 18.75 L6.59 20.17 L3.83 17.41 L5.25 15.57 L4.70 14.25 L2.40 13.95 L2.40 10.05 L4.70 9.75 L5.25 8.43 L3.83 6.59 L6.59 3.83 L8.43 5.25Z"/>'},row=function(k,l){return '<div onclick="goMe(\'' +k+ '\')" style="display:flex;align-items:center;gap:14px;padding:16px 2px;cursor:pointer;min-width:0">'+I(P[k],k)+'<span style="font-size:17px;flex:none">'+l+'</span>'+(k==="ShopCur"||k==="DelLoc"?'<span class="mu" style="font-size:15px;flex:1;min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(k==="DelLoc"?(S.dloc||"Uganda"):esc(getCurCode()))+'</span>':'<span style="flex:1"></span>')+(k==="Notifications"?'<span style="min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:99px;background:var(--ac);color:#111;font-size:13px;font-weight:600;display:inline-flex;align-items:center;justify-content:center">5</span>':'')+'<span class="mu" style="font-size:22px;flex:none">\u203a</span></div>'},stat=function(v,l,fn){return '<div onclick="'+fn+'" style="flex:none;text-align:center;cursor:pointer"><div style="font-size:24px;font-weight:600">'+v+'</div><div style="font-size:14px;margin-top:2px">'+l+'</div></div>'},sep='<div style="width:1px;height:44px;background:#2b2b2e"></div>',guestBanner=(!window.PX||!PX.u?'<div class="card pad" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px"><div style="min-width:0"><div class="name" style="font-size:15px">Browsing as guest</div><div class="mu" style="font-size:13px">Sign in to register and manage businesses</div></div><button class="pri" onclick="PX&&PX.showGate(\'\',\'in\')" style="flex:none;padding:8px 14px">Sign in</button></div>':'');return guestBanner+'<div style="display:flex;align-items:center;justify-content:space-evenly;margin:0;padding:4px 0 20px">'+stat(S.cart.length,"Cart","goMe(\'Cart\')")+sep+stat((S.orders||[]).length,"Orders","openShopPage(\'Orders\')")+sep+stat((S.wish||[]).length,"Wishlist","openShopPage(\'Wishlist\')")+sep+stat(5,"Coupons","openShopPage(\'Coupons\')")+'</div>'+row("BizProfile","My business")+row("Work","Work")+row("Bookings","Bookings")+row("Listings","My listings")+row("Learning","Learning")+row("Notifications","Notifications")+row("DelLoc","Delivery location")+row("ShopCur","Shopping currency")+row("PayM","Cards and payments")}
 function wkSafeUrl(u){if(typeof u!=="string")return "";var s=u.trim();return /^https?:\/\//i.test(s)?s:""}
 function wkInitials(name){var w=String(name||"").trim().split(/\s+/).filter(Boolean);if(!w.length)return "J";if(w.length===1)return w[0].slice(0,2).toUpperCase();return (w[0][0]+w[1][0]).toUpperCase()}
@@ -5388,9 +5388,9 @@ function toast(m){var t=document.createElement("div");t.className="toast";t.text
     return;
   }
   var stack=[],knownDepth=0,inFlightTarget=null,inFlightTimer=null,handlingPop=false,syncQueued=false;
-  function viewState(){return{tab:S.tab||"discover",mt:S.mt||"",from:S.from||"",fromSocial:S.fromSocial?1:0,fromDel:S.fromDel?1:0,bko:S.bko?1:0,learnCourseId:S.learnCourseId||""}}
-  function viewKey(st){return [st.tab,st.mt,st.from,st.fromSocial,st.fromDel,st.bko,st.learnCourseId].join("|")}
-  function applyViewState(st){S.tab=st.tab||"discover";S.mt=st.mt||"";S.from=st.from||"";S.fromSocial=st.fromSocial||0;S.fromDel=st.fromDel||0;S.bko=st.bko||0;S.learnCourseId=st.learnCourseId||""}
+  function viewState(){return{tab:S.tab||"discover",mt:S.mt||"",from:S.from||"",fromSocial:S.fromSocial?1:0,fromDel:S.fromDel?1:0,bko:S.bko?1:0,learnCourseId:S.learnCourseId||"",learnViewMode:S.learnViewMode||"",learnStudyId:S.learnStudyId||""}}
+  function viewKey(st){return [st.tab,st.mt,st.from,st.fromSocial,st.fromDel,st.bko,st.learnCourseId,st.learnViewMode,st.learnStudyId].join("|")}
+  function applyViewState(st){S.tab=st.tab||"discover";S.mt=st.mt||"";S.from=st.from||"";S.fromSocial=st.fromSocial||0;S.fromDel=st.fromDel||0;S.bko=st.bko||0;S.learnCourseId=st.learnCourseId||"";S.learnViewMode=st.learnViewMode||"";S.learnStudyId=st.learnStudyId||""}
   function stateDepth(st){return(st&&typeof st._pxDepth==="number"&&st._pxDepth>=0)?st._pxDepth:0}
   function syncNavMeta(){
     if(window._nav){
@@ -5647,7 +5647,7 @@ function render(){
   var _mp=$("msgBtn").querySelector("path");_mp.setAttribute("d",inWork?"M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z":"M4 7h16M4 12h16M4 17h16");_mp.setAttribute("fill",inWork?"currentColor":"none");_mp.setAttribute("stroke",inWork?"none":"currentColor");
   $("msgBtn").setAttribute("aria-label",inWork?"Back":"Menu");$("msgBtn").style.marginLeft=inWork?(S.mt==="Bookings"&&S.tab==="me"?"-10px":"-11px"):"0";
   (function(){var mb=$("msgBtn"),im=mb.querySelector("img");var avSrc=(window.PX&&PX.u&&PX.u.avatar)?PX.u.avatar:"/assets/aistudio/icon-maskable-512_ea8ee004.png";if(!im){im=document.createElement("img");im.alt="";im.style.cssText="width:30px;height:30px;border-radius:50%;object-fit:cover;object-position:50% 22%;display:block;border:1px solid rgba(255,255,255,0.7)";mb.appendChild(im)}im.src=avSrc;mb.querySelector("svg").style.display=inWork?"block":"none";im.style.display=inWork?"none":"block"})();
-  $("msgBtn").onclick=S.tab==="people"?function(){S.q="";$("q").value="";S.tab="me";S.mt=S.fromSocial?"":"Work";S.fromSocial=0;window.scrollTo(0,0);render()}:inWork?function(){if(S.mt==="Learning"&&S.learnCourseId){S.learnCourseId="";window.scrollTo(0,0);render();return}if(S.mt==="Bookings"&&S.bko){S.bko=0;window.scrollTo(0,0);render();return}if(S.mt==="BizProfile"&&S.from!=="profile"){S.mt="Work";window.scrollTo(0,0);render();return}if(S.mt==="ShipAddr"&&S.fromDel){S.fromDel=0;S.mt="DelLoc";window.scrollTo(0,0);render();return}S.mt="";window.scrollTo(0,0);if(S.from==="profile"){S.from="";S.tab="profile";render()}else{render();openMenu()}}:function(){openMenu()};
+  $("msgBtn").onclick=S.tab==="people"?function(){S.q="";$("q").value="";S.tab="me";S.mt=S.fromSocial?"":"Work";S.fromSocial=0;window.scrollTo(0,0);render()}:inWork?function(){if(S.mt==="Learning"&&(S.learnCourseId||S.learnStudyId)){S.learnCourseId="";S.learnViewMode="";S.learnStudyId="";window.scrollTo(0,0);render();return}if(S.mt==="Bookings"&&S.bko){S.bko=0;window.scrollTo(0,0);render();return}if(S.mt==="BizProfile"&&S.from!=="profile"){S.mt="Work";window.scrollTo(0,0);render();return}if(S.mt==="ShipAddr"&&S.fromDel){S.fromDel=0;S.mt="DelLoc";window.scrollTo(0,0);render();return}S.mt="";window.scrollTo(0,0);if(S.from==="profile"){S.from="";S.tab="profile";render()}else{render();openMenu()}}:function(){openMenu()};
   $("locBtn").className="chip"+(S.near?" on":"");
   var feedHome=S.tab==="me"&&!S.mt;$("q").parentNode.style.marginTop=feedHome?"20px":"";$("chips").style.padding=feedHome?"0":"";$("chips").parentNode.style.display=(onWorkPg||(S.tab==="me"&&S.mt==="Learning"))?"none":"";$("q").style.display=S.tab==="profile"||(S.tab==="me"&&!feedHome)?"none":"";document.querySelector("h1").style.marginBottom=onWorkPg?"2px":"";$("view").style.paddingTop=onWorkPg?"0":"";
   $("q").placeholder=feedHome?"Search posts, people and communities\u2026":S.tab==="market"?"Search items\u2026":S.tab==="people"?"Search people or profession\u2026":"Search businesses, personnel, items\u2026";
@@ -8944,18 +8944,77 @@ window.loadStudies = function(force) {
     });
 };
 
-window.setStudyTopic = function(t) {
+window.setStudyTopic = function(t, btn) {
+  prepareLearnChipScroll(btn, "studies");
   _std.studyCat = t;
   if (document.getElementById("learnBody")) updateLearnView();
   else render();
 };
 
-window.toggleStudyExpand = function(sId) {
+window.toggleStudyExpand = function(sId, e) {
+  if (e && e.stopPropagation) e.stopPropagation();
   _std.expanded = _std.expanded || {};
   _std.expanded[sId] = !_std.expanded[sId];
   if (document.getElementById("learnBody")) updateLearnView();
   else render();
 };
+
+window.openStudyDetails = function(id) {
+  var list = Array.isArray(_std.studies) ? _std.studies : [];
+  var s = list.find(function(x){ return x.id === id; });
+  if (!s) return;
+  var modal = document.getElementById("modal");
+  if (modal) modal.classList.remove("show");
+  S.tab = "me";
+  S.mt = "Learning";
+  S.learnSection = "studies";
+  S.learnCourseId = "";
+  S.learnViewMode = "";
+  S.learnStudyId = s.id;
+  window.scrollTo(0, 0);
+  render();
+};
+
+window.handleStudyCardTap = function(id, e) {
+  if (e && e.target && e.target.closest && e.target.closest("button, a, [data-study-toggle]")) return;
+  openStudyDetails(id);
+};
+
+function studyDetailHTML() {
+  var list = Array.isArray(_std.studies) ? _std.studies : [];
+  var s = list.find(function(x){ return x.id === S.learnStudyId; });
+  if (!s) {
+    if (_std.loading || !_std.loaded) {
+      return '<div style="text-align:center;padding:32px 0"><div class="mu" style="font-size:15px">Loading research study...</div></div>';
+    }
+    return '<div style="padding:20px 0"><div style="font-size:18px;font-weight:650;margin-bottom:6px">Study unavailable</div><div class="mu" style="font-size:14.5px">This research study could not be loaded right now.</div></div>';
+  }
+  var pdfSafe = learnSafeUrl(s.pdf_url || s.url);
+  var urlSafe = learnSafeUrl(s.url);
+  var hasPdf = !!pdfSafe;
+  var isArxiv = s.provider_id === "arxiv" || /arxiv|preprint/i.test(s.journal || "");
+  var journal = s.journal
+    ? (isArxiv ? '<span class="mu" style="font-weight:500">' + esc(s.journal) + '</span>' : '<span style="color:var(--ac);font-weight:600">' + esc(s.journal) + '</span>')
+    : '<span class="mu">Open Access</span>';
+  var dateStr = s.published_date ? ' · ' + esc(s.published_date) : '';
+
+  return '<div id="learnStudyRoot" style="padding:4px 0 28px;width:100%;min-width:0;max-width:100%;box-sizing:border-box">' +
+    '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
+      '<span style="color:var(--ac);font-size:13px;font-weight:600">'+esc(s.topic)+'</span>' +
+      (s.doi ? '<span class="mu" style="font-size:13px">· DOI: '+esc(s.doi)+'</span>' : '') +
+    '</div>' +
+    '<div style="font-size:14px;margin-bottom:8px;overflow-wrap:anywhere">'+journal+dateStr+'</div>' +
+    '<div style="font-size:23px;font-weight:700;line-height:1.25;margin-bottom:10px;overflow-wrap:anywhere">'+esc(s.title)+'</div>' +
+    (s.authors ? '<div class="mu" style="font-size:14.5px;line-height:1.5;margin-bottom:14px;overflow-wrap:anywhere"><b>Authors:</b> '+esc(s.authors)+'</div>' : '') +
+    '<div style="height:1px;background:var(--bd);margin:14px 0 16px"></div>' +
+    '<div style="font-size:14px;font-weight:650;color:var(--mu);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px">Abstract</div>' +
+    '<p style="margin:0 0 20px;font-size:16px;line-height:1.68;color:var(--tx);overflow-wrap:anywhere">'+esc(s.abstract)+'</p>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;min-width:0">' +
+      (hasPdf ? '<a href="'+pdfSafe+'" target="_blank" rel="noopener noreferrer" class="pri" style="flex:1;min-width:150px;padding:12px 16px;font-size:15.5px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px">Read Study PDF ↗</a>' : '') +
+      (urlSafe ? '<a href="'+urlSafe+'" target="_blank" rel="noopener noreferrer" class="'+(hasPdf?'sec':'pri')+'" style="flex:1;min-width:150px;padding:12px 16px;font-size:15.5px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px">Source &amp; Abstract ↗</a>' : '') +
+    '</div>' +
+  '</div>';
+}
 
 function studyCardHTML(s) {
   var sId = learnSafeId(s.id);
@@ -8975,9 +9034,9 @@ function studyCardHTML(s) {
     ? 'margin:0 0 6px;font-size:15px;line-height:1.55;color:var(--tx);overflow-wrap:anywhere'
     : 'margin:0 0 6px;font-size:15px;line-height:1.55;color:var(--tx);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden';
 
-  var expandHint = '<div style="font-size:13px;color:var(--ac);font-weight:600;margin-bottom:12px;cursor:pointer">'+(isExpanded ? 'Show less ↑' : 'Read more ↓')+'</div>';
+  var expandHint = '<div data-study-toggle="1" onclick="toggleStudyExpand(\''+sId+'\', event)" style="display:inline-block;font-size:13px;color:var(--ac);font-weight:600;margin-bottom:12px;cursor:pointer">'+(isExpanded ? 'Show less ↑' : 'Read more ↓')+'</div>';
 
-  return '<div class="card pad" style="display:flex;flex-direction:column;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin-bottom:12px;padding:15px">' +
+  return '<div class="card pad" role="button" tabindex="0" onclick="handleStudyCardTap(\''+sId+'\', event)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();handleStudyCardTap(\''+sId+'\', event)}" style="display:flex;flex-direction:column;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin-bottom:12px;padding:15px;cursor:pointer">' +
     '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;flex-wrap:wrap">' +
       '<span class="mu" style="font-size:13.5px;overflow-wrap:anywhere">'+journal+dateStr+'</span>' +
       '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
@@ -8985,9 +9044,9 @@ function studyCardHTML(s) {
         doiBadge +
       '</div>' +
     '</div>' +
-    '<div style="font-size:19px;font-weight:700;line-height:1.3;margin-bottom:7px;overflow-wrap:anywhere;cursor:pointer" onclick="toggleStudyExpand(\''+sId+'\')">'+esc(s.title)+'</div>' +
+    '<div style="font-size:19px;font-weight:700;line-height:1.3;margin-bottom:7px;overflow-wrap:anywhere">'+esc(s.title)+'</div>' +
     authors +
-    '<div onclick="toggleStudyExpand(\''+sId+'\')" style="cursor:pointer">' +
+    '<div>' +
       '<p style="'+abstractStyle+'">'+esc(s.abstract)+'</p>' +
       expandHint +
     '</div>' +
@@ -9006,10 +9065,10 @@ function studiesBodyHTML() {
   var q = (S.learnQuery || "").trim().toLowerCase();
 
   var topicsList = Array.isArray(_std.topics) && _std.topics.length ? _std.topics : ["All"];
-  var chipsHTML = '<div class="chips" style="margin:0 0 16px;padding:0 0 2px;display:flex;gap:8px;width:100%;min-width:0;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch">' +
+  var chipsHTML = '<div class="chips learn-chips" style="margin:0 0 16px;padding:0 0 2px;display:flex;gap:8px;width:100%;min-width:0;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch">' +
       topicsList.map(function(tp){
         var on = cat === tp;
-        return '<button type="button" class="chip'+(on?' on':'')+'" style="font-size:15px;padding:8px 14px" onclick="setStudyTopic(\''+tp.replace(/'/g,"\\'")+'\')">'+esc(tp)+'</button>';
+        return '<button type="button" class="chip'+(on?' on':'')+'" style="font-size:15px;padding:8px 14px" onclick="setStudyTopic(\''+tp.replace(/'/g,"\\'")+'\', this)">'+esc(tp)+'</button>';
       }).join('') +
     '</div>';
 
@@ -9274,14 +9333,10 @@ window.handleCourseCardTap = function(id, e) {
 window.openCourseDetails = function(id) {
   var c = window.PRO_COURSES.find(function(x){ return x.id === id; });
   if (!c) return;
-  if (c.canStudyInside) {
-    openStudyCourse(c.id);
-    return;
-  }
-  openCourseScreen(c.id);
+  openCourseScreen(c.id, null, "details");
 };
 
-window.openCourseScreen = function(id, targetLessonId) {
+window.openCourseScreen = function(id, targetLessonId, mode) {
   var c = window.PRO_COURSES.find(function(x){ return x.id === id; });
   if (!c) return;
   var modal = document.getElementById("modal");
@@ -9290,8 +9345,9 @@ window.openCourseScreen = function(id, targetLessonId) {
   S.tab = "me";
   S.mt = "Learning";
   S.learnCourseId = c.id;
+  S.learnViewMode = mode || (c.canStudyInside ? "classroom" : "details");
 
-  if (c.canStudyInside) {
+  if (c.canStudyInside && S.learnViewMode !== "details") {
     openCourseClassroom(c.id, targetLessonId);
     return;
   }
@@ -9359,7 +9415,7 @@ window.toggleExternalCourseComplete = function(id) {
   persistLearnState();
   toast(nextDone ? "Course marked completed (external)" : "Completion unmarked");
   if (document.getElementById("modal") && document.getElementById("modal").classList.contains("show")) {
-    openStudyCourse(c.id);
+    document.getElementById("modal").classList.remove("show");
   }
   refreshLearningUI();
 };
@@ -9368,7 +9424,7 @@ window.openCourseClassroom = function(id, targetLessonId) {
   var c = window.PRO_COURSES.find(function(x){ return x.id === id; });
   if (!c) return;
   if (!c.canStudyInside) {
-    openStudyCourse(id);
+    openCourseScreen(id, null, "details");
     return;
   }
   var modal = document.getElementById("modal");
@@ -9377,6 +9433,7 @@ window.openCourseClassroom = function(id, targetLessonId) {
   S.tab = "me";
   S.mt = "Learning";
   S.learnCourseId = c.id;
+  S.learnViewMode = "classroom";
 
   var pack = _lrn.lessonsByCourse[c.id];
   var lessons = (pack && Array.isArray(pack.lessons)) ? pack.lessons : [];
@@ -9423,6 +9480,7 @@ window.openCourseClassroom = function(id, targetLessonId) {
 
 window.exitCourseClassroom = function() {
   S.learnCourseId = "";
+  S.learnViewMode = "";
   window.scrollTo(0, 0);
   render();
 };
@@ -9507,83 +9565,14 @@ window.toggleLessonComplete = function(courseId, lessonId) {
 };
 
 window.openStudyCourse = function(id) {
-  var c = window.PRO_COURSES.find(function(x){ return x.id === id; });
-  if (!c) return;
-  var saved = !!(S.learnSaved && S.learnSaved[c.id]);
-  var pack = _lrn.lessonsByCourse[c.id];
-  var stats = getCourseProgressStats(c, pack && pack.lessons);
-  var isPaidCert = c.freeAccessType === "free_audit_paid_cert";
-
-  var bannerColor, bannerBg, bannerBorder, bannerText;
-  if (c.canStudyInside) {
-    bannerColor = "var(--ac)";
-    bannerBg = "rgba(46,255,185,0.08)";
-    bannerBorder = "var(--ac)";
-    bannerText = "✓ Study inside Procinity · Genuine " + esc(c.licenseName || "open") + " lessons";
-  } else if (isPaidCert) {
-    bannerColor = "var(--tx)";
-    bannerBg = "rgba(255,255,255,0.05)";
-    bannerBorder = "var(--bd)";
-    bannerText = "↗ External Provider · Free to audit, optional paid certificate";
-  } else {
-    bannerColor = "var(--tx)";
-    bannerBg = "rgba(255,255,255,0.05)";
-    bannerBorder = "var(--bd)";
-    bannerText = "↗ External Provider · Takes place on provider's official website";
-  }
-
-  var progressDetail = "";
-  if (c.canStudyInside) {
-    if (stats.completed) {
-      progressDetail = '<div style="background:rgba(46,255,185,0.1);border:1px solid rgba(46,255,185,0.35);padding:11px 13px;border-radius:8px;font-size:15px"><b>Progress (Auto-tracked):</b> Completed (' + stats.completedCount + '/' + stats.total + ' lessons)' + (stats.completedAt ? ' · Finished ' + esc(learnFormatDate(stats.completedAt)) : '') + '</div>';
-    } else if (stats.started && stats.total > 0) {
-      progressDetail = '<div style="background:var(--bd);padding:11px 13px;border-radius:8px;font-size:15px"><b>Progress (Auto-tracked):</b> ' + stats.completedCount + ' of ' + stats.total + ' lessons (' + stats.pct + '%)' + (stats.lastLessonTitle ? ' · Resume: ' + esc(stats.lastLessonTitle) : '') + '</div>';
-    } else {
-      progressDetail = '<div style="background:var(--bd);padding:11px 13px;border-radius:8px;font-size:15px"><b>Progress:</b> Auto-tracked lesson by lesson inside Procinity</div>';
-    }
-  } else {
-    progressDetail = '<div style="background:var(--bd);padding:11px 13px;border-radius:8px;font-size:15px"><b>Why External:</b> ' + esc(c.accessReason || "Learning takes place directly on the provider's official website.") + '</div>' +
-      '<div style="background:var(--bd);padding:11px 13px;border-radius:8px;font-size:15px"><b>Completion Status:</b> ' + (stats.manualCompleted ? ('Self-marked completed' + (stats.completedAt ? ' on ' + esc(learnFormatDate(stats.completedAt)) : '') + ' (manual)') : 'Not marked completed yet (manual tracking only)') + '</div>';
-  }
-
-  var detailsRows = [
-    '<div style="background:var(--bd);padding:11px 13px;border-radius:8px;font-size:15px"><b>Format:</b> '+esc(learnFormatLabel(c.format))+(c.duration ? ' · <b>Duration:</b> '+esc(c.duration) : '')+(c.level ? ' · <b>Level:</b> '+esc(c.level) : '')+(c.licenseName ? ' · <b>License:</b> '+esc(c.licenseName) : '')+'</div>',
-    '<div style="background:var(--bd);padding:11px 13px;border-radius:8px;font-size:15px"><b>Certificates &amp; Cost:</b> '+esc(c.certificateNote || 'Free open access on official provider platform.')+'</div>',
-    progressDetail
-  ];
-
-  var cidSafe = learnSafeId(c.id);
-  var safeProviderUrl = learnSafeUrl(c.url || "");
-  var primaryAction = c.canStudyInside
-    ? '<button class="pri" style="flex:1;min-width:150px;padding:10px 14px;font-size:15px" onclick="openCourseClassroom(\''+cidSafe+'\')">'+(stats.completed ? 'Review Course' : (stats.pct > 0 || stats.started ? 'Continue Learning' : 'Start Learning'))+'</button>'
-    : (safeProviderUrl
-        ? '<button class="pri" style="flex:1;min-width:150px;padding:10px 14px;font-size:15px" onclick="openExternalCourseTracked(\''+cidSafe+'\')">Open Provider Course ↗</button>'
-        : '');
-
-  var secondaryProgressOrOfficial = c.canStudyInside
-    ? (safeProviderUrl ? '<button class="sec" style="padding:10px 14px;font-size:15px" onclick="openExternalCourse(\''+esc(safeProviderUrl)+'\')">Official Page ↗</button>' : '')
-    : '<button class="'+(safeProviderUrl ? 'sec' : 'pri')+'" style="padding:10px 14px;font-size:15px;'+(stats.manualCompleted?'border-color:var(--ac);color:var(--ac)':'')+'" onclick="toggleExternalCourseComplete(\''+cidSafe+'\')">'+(stats.manualCompleted ? '✓ Completed' : 'Mark Complete')+'</button>';
-
-  var html = '<div style="font-size:22px;font-weight:700;margin-bottom:6px;line-height:1.25;overflow-wrap:anywhere">'+esc(c.title)+'</div>' +
-    '<div class="mu" style="font-size:14.5px;margin-bottom:12px">'+esc(c.provider)+' · '+esc(c.category)+'</div>' +
-    '<div style="background:'+bannerBg+';border:1px solid '+bannerBorder+';border-radius:10px;padding:11px 13px;margin-bottom:14px;color:'+bannerColor+';font-weight:600;font-size:15px;line-height:1.4">'+bannerText+'</div>' +
-    '<p style="font-size:16px;line-height:1.55;margin:0 0 16px;overflow-wrap:anywhere">'+esc(c.desc)+'</p>' +
-    '<div style="font-size:17px;font-weight:650;margin-bottom:8px">Course Details</div>' +
-    '<div style="display:grid;gap:8px;margin-bottom:18px">'+detailsRows.join('')+'</div>' +
-    '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-      primaryAction +
-      secondaryProgressOrOfficial +
-      '<button class="sec" style="padding:10px 14px;font-size:15px" onclick="toggleSaveCourse(\''+cidSafe+'\');openStudyCourse(\''+cidSafe+'\')">'+(saved ? 'Saved' : 'Save')+'</button>' +
-      '<button class="sec" style="padding:10px 14px;font-size:15px" onclick="document.getElementById(\'modal\').classList.remove(\'show\')">Close</button>' +
-    '</div>';
-  document.getElementById('sheet').innerHTML = html;
-  document.getElementById('modal').classList.add('show');
-  if (window._nav && _nav.sync) _nav.sync();
+  openCourseScreen(id, null, "details");
 };
 
 window.backFromLearning = function() {
-  if (S.learnCourseId) {
+  if (S.learnCourseId || S.learnStudyId) {
     S.learnCourseId = "";
+    S.learnViewMode = "";
+    S.learnStudyId = "";
     window.scrollTo(0, 0);
     render();
     return;
@@ -9595,15 +9584,108 @@ window.backFromLearning = function() {
   render();
 };
 
-window.setLearnCat = function(ct) {
+function prepareLearnChipScroll(btn, sec) {
+  var body = document.getElementById("learnBody");
+  var track = (btn && btn.closest) ? btn.closest(".learn-chips") : (body ? body.querySelector(".learn-chips") : null);
+  if (!track) { _lrn._pendingChipScroll = null; return; }
+  var prevScroll = track.scrollLeft || 0;
+  var maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+  var cr = track.getBoundingClientRect();
+  var targetScroll = prevScroll;
+
+  if (btn && btn.closest && btn.closest(".learn-chips") === track) {
+    var chips = Array.prototype.slice.call(track.querySelectorAll("button.chip"));
+    var full = chips.filter(function(b) {
+      var r = b.getBoundingClientRect();
+      return r.left >= cr.left - 1.5 && r.right <= cr.right + 1.5;
+    });
+    var lastFull = full.length ? full[full.length - 1] : null;
+    var btnRect = btn.getBoundingClientRect();
+    var idx = chips.indexOf(btn);
+
+    if (btn === lastFull && prevScroll < maxScroll - 2) {
+      var nextBtn = (idx >= 0 && idx + 1 < chips.length) ? chips[idx + 1] : null;
+      if (nextBtn) {
+        var nr = nextBtn.getBoundingClientRect();
+        var nextLeftInTrack = nr.left - cr.left + prevScroll;
+        var nextRightInTrack = nr.right - cr.left + prevScroll;
+        var revealNext = nextRightInTrack - track.clientWidth + 12;
+        var maxWithoutClippingNext = Math.max(prevScroll, nextLeftInTrack - 12);
+        var minStep = prevScroll + Math.round(track.clientWidth * 0.45);
+        targetScroll = Math.min(maxScroll, Math.max(prevScroll, Math.min(maxWithoutClippingNext, Math.max(revealNext, minStep))));
+        if (targetScroll <= prevScroll + 4) {
+          targetScroll = Math.min(maxScroll, Math.max(revealNext, prevScroll + 40));
+        }
+      } else {
+        targetScroll = maxScroll;
+      }
+    } else if (btnRect.right > cr.right - 1.5) {
+      targetScroll = Math.min(maxScroll, (btnRect.right - cr.left + prevScroll) - track.clientWidth + 12);
+    } else if (btnRect.left < cr.left + 1.5) {
+      targetScroll = Math.max(0, (btnRect.left - cr.left + prevScroll) - 12);
+    }
+  } else {
+    _lrn._pendingChipScroll = { sec: sec, from: prevScroll, to: prevScroll, revealActive: true };
+    return;
+  }
+
+  _lrn._pendingChipScroll = { sec: sec, from: prevScroll, to: targetScroll, revealActive: false };
+}
+
+function applyLearnChipScroll(body, fallbackScroll) {
+  var pending = _lrn._pendingChipScroll;
+  _lrn._pendingChipScroll = null;
+  var track = body ? body.querySelector(".learn-chips") : null;
+  if (!track) return;
+  if (!pending) {
+    if (fallbackScroll > 0) track.scrollLeft = fallbackScroll;
+    return;
+  }
+
+  if (pending.revealActive) {
+    track.scrollLeft = pending.from || 0;
+    var activeBtn = track.querySelector("button.chip.on");
+    if (activeBtn) {
+      var cr = track.getBoundingClientRect();
+      var ar = activeBtn.getBoundingClientRect();
+      var maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+      var goal = track.scrollLeft;
+      if (ar.right > cr.right - 2) {
+        goal = Math.min(maxScroll, (ar.right - cr.left + track.scrollLeft) - track.clientWidth + 12);
+      } else if (ar.left < cr.left + 2) {
+        goal = Math.max(0, (ar.left - cr.left + track.scrollLeft) - 12);
+      }
+      if (Math.abs(goal - track.scrollLeft) > 1) {
+        requestAnimationFrame(function() {
+          try { track.scrollTo({ left: goal, behavior: "smooth" }); } catch (e) { track.scrollLeft = goal; }
+        });
+      }
+    }
+    return;
+  }
+
+  track.scrollLeft = pending.from || 0;
+  if (Math.abs((pending.to || 0) - (pending.from || 0)) > 1) {
+    var target = pending.to;
+    requestAnimationFrame(function() {
+      try { track.scrollTo({ left: target, behavior: "smooth" }); } catch (e) { track.scrollLeft = target; }
+    });
+  }
+}
+
+window.setLearnCat = function(ct, btn) {
+  prepareLearnChipScroll(btn, "browse");
   S.learnCat = ct;
   if (document.getElementById("learnBody")) updateLearnView();
   else render();
 };
 
 window.setLearnSection = function(sec) {
+  _lrn._pendingChipScroll = null;
   S.learnSection = sec === "studies" ? "studies" : (sec === "my" ? "my" : "browse");
   S.learnCourseId = "";
+  S.learnViewMode = "";
+  S.learnStudyId = "";
   if (S.learnSection === "studies" && !_std.loaded && !_std.loading) {
     loadStudies(false);
   }
@@ -9613,10 +9695,13 @@ window.setLearnSection = function(sec) {
 window.updateLearnView = function() {
   var body = document.getElementById("learnBody");
   if (!body) { render(); return; }
+  var oldTrack = body.querySelector(".learn-chips");
+  var savedScroll = oldTrack ? oldTrack.scrollLeft : 0;
   body.innerHTML = S.learnSection === "my" ? myLearningBodyHTML() : (S.learnSection === "studies" ? studiesBodyHTML() : learningBodyHTML());
   var clr = document.getElementById("learnQClear");
   if (clr) clr.style.display = S.learnQuery ? "flex" : "none";
   applyKnownCourseThumbRatios(body);
+  applyLearnChipScroll(body, savedScroll);
 };
 
 function courseCardHTML(c) {
@@ -9835,10 +9920,10 @@ function myLearningBodyHTML() {
 function learningBodyHTML() {
   var q = (S.learnQuery || "").trim().toLowerCase();
   var cat = S.learnCat || "All";
-  var chipsHTML = '<div class="chips" style="margin:0 0 16px;padding:0 0 2px;display:flex;gap:8px;width:100%;min-width:0;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch">' +
+  var chipsHTML = '<div class="chips learn-chips" style="margin:0 0 16px;padding:0 0 2px;display:flex;gap:8px;width:100%;min-width:0;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch">' +
       ['All'].concat(window.PRO_CATEGORIES).map(function(ct){
         var on = cat === ct;
-        return '<button type="button" class="chip'+(on?' on':'')+'" style="font-size:15px;padding:8px 14px" onclick="setLearnCat(\''+ct.replace(/'/g,"\\'")+'\')">'+esc(ct)+'</button>';
+        return '<button type="button" class="chip'+(on?' on':'')+'" style="font-size:15px;padding:8px 14px" onclick="setLearnCat(\''+ct.replace(/'/g,"\\'")+'\', this)">'+esc(ct)+'</button>';
       }).join('') +
     '</div>';
 
@@ -9916,7 +10001,7 @@ function courseClassroomHTML() {
     var extRatio = getCourseOriginalRatio(safeThumb);
     var bannerStyle = extRatio
       ? 'position:relative;width:100%;aspect-ratio:'+extRatio+';background:#0d0e11;overflow:hidden;'
-      : 'position:relative;width:100%;height:clamp(150px,43vw,180px);max-height:180px;background:#0d0e11;overflow:hidden;';
+      : 'position:relative;width:100%;height:clamp(160px,45vw,210px);max-height:210px;background:#0d0e11;overflow:hidden;';
     var bannerImgStyle = extRatio
       ? 'width:100%;height:auto;display:block;object-fit:contain'
       : 'width:100%;height:100%;display:block;object-fit:cover';
@@ -9926,36 +10011,34 @@ function courseClassroomHTML() {
     var isPaidCert = c.freeAccessType === "free_audit_paid_cert";
     var badgeText = c.freeBadge || (isPaidCert ? "Free Audit" : "Free");
 
-    return '<div id="learnClassroomRoot" style="padding:2px 0 24px;width:100%;min-width:0;max-width:100%;box-sizing:border-box">' +
-      '<div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:14px;min-width:0">' +
-        '<button type="button" class="sec" onclick="toggleSaveCourse(\''+cidSafe+'\')" style="padding:9px 14px;font-size:15px">'+(saved ? '✓ Saved' : 'Save')+'</button>' +
+    return '<div id="learnClassroomRoot" style="padding:0 0 24px;width:100%;min-width:0;max-width:100%;box-sizing:border-box">' +
+      '<div class="course-thumb course-thumb-banner" style="margin:-12px -14px 16px;width:calc(100% + 28px);'+bannerStyle.replace('width:100%;','')+'">' +
+        thumbBanner +
+        '<div style="position:absolute;z-index:1;top:10px;left:12px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 62px)">' +
+          '<span style="background:rgba(0,0,0,0.84);color:#2effb9;padding:4px 10px;border-radius:99px;font-size:12.5px;font-weight:600;border:1px solid rgba(46,255,185,0.35)">'+esc(badgeText)+'</span>' +
+          '<span style="background:rgba(0,0,0,0.84);color:#fff;padding:4px 10px;border-radius:99px;font-size:12.5px;font-weight:500">External Provider</span>' +
+        '</div>' +
+        '<button type="button" onclick="toggleSaveCourse(\''+cidSafe+'\')" aria-label="'+(saved?'Remove saved course':'Save course')+'" title="'+(saved?'Saved':'Save course')+'" style="position:absolute;z-index:2;top:10px;right:12px;background:rgba(0,0,0,0.75);border:0;border-radius:50%;width:36px;height:36px;display:grid;place-items:center;color:'+(saved?'var(--ac)':'#fff')+';cursor:pointer">' +
+          '<svg viewBox="0 0 24 24" width="18" height="18" fill="'+(saved?'currentColor':'none')+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg>' +
+        '</button>' +
       '</div>' +
-      '<div class="card" style="margin-bottom:14px;min-width:0;max-width:100%;overflow:hidden">' +
-        '<div class="course-thumb course-thumb-banner" style="'+bannerStyle+'">' +
-          thumbBanner +
-          '<div style="position:absolute;z-index:1;top:10px;left:10px;display:flex;flex-wrap:wrap;gap:6px">' +
-            '<span style="background:rgba(0,0,0,0.84);color:#2effb9;padding:4px 10px;border-radius:99px;font-size:12.5px;font-weight:600;border:1px solid rgba(46,255,185,0.35)">'+esc(badgeText)+'</span>' +
-            '<span style="background:rgba(0,0,0,0.84);color:#fff;padding:4px 10px;border-radius:99px;font-size:12.5px;font-weight:500">External Provider</span>' +
-          '</div>' +
-        '</div>' +
-        '<div class="pad" style="min-width:0;padding:15px">' +
-          '<div class="mu" style="font-size:14px;margin-bottom:5px;overflow-wrap:anywhere">'+esc(c.provider)+' · '+esc(c.category)+'</div>' +
-          '<div style="font-size:22px;font-weight:700;line-height:1.25;margin-bottom:10px;overflow-wrap:anywhere">'+esc(c.title)+'</div>' +
-          '<p style="margin:0 0 14px;font-size:16px;line-height:1.55;overflow-wrap:anywhere">'+esc(c.desc)+'</p>' +
-          '<div style="background:rgba(255,255,255,0.05);border:1px solid var(--bd);border-radius:10px;padding:13px;margin-bottom:14px;font-size:15px;line-height:1.5">' +
-            '<div style="font-weight:650;margin-bottom:4px">Studied on official provider website</div>' +
-            '<div class="mu" style="font-size:14.5px">'+esc(c.accessReason || "Learning takes place directly on the provider's official website.")+'</div>' +
-          '</div>' +
-          '<div style="display:grid;gap:8px;margin-bottom:16px">' +
-            '<div style="background:var(--bd);padding:11px 13px;border-radius:8px;font-size:15px;line-height:1.45"><b>Format:</b> '+esc(learnFormatLabel(c.format))+(c.duration ? ' · <b>Duration:</b> '+esc(c.duration) : '')+(c.level ? ' · <b>Level:</b> '+esc(c.level) : '')+(c.licenseName ? ' · <b>Source:</b> '+esc(c.licenseName) : '')+'</div>' +
-            '<div style="background:var(--bd);padding:11px 13px;border-radius:8px;font-size:15px;line-height:1.45"><b>Certificates &amp; Cost:</b> '+esc(c.certificateNote || 'Free open access on official provider platform.')+'</div>' +
-            '<div style="background:var(--bd);padding:11px 13px;border-radius:8px;font-size:15px;line-height:1.45"><b>Completion Status:</b> '+(extStats.manualCompleted ? ('Self-marked completed' + (extStats.completedAt ? ' on ' + esc(learnFormatDate(extStats.completedAt)) : '') + ' (manual)') : 'Not marked completed yet (manual tracking only)')+'</div>' +
-          '</div>' +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-            (learnSafeUrl(c.url || "") ? '<button type="button" class="pri" style="flex:1;min-width:170px;padding:12px 16px;font-size:15.5px" onclick="openExternalCourseTracked(\''+cidSafe+'\')">Open Provider Course ↗</button>' : '') +
-            '<button type="button" class="sec" style="padding:12px 16px;font-size:15.5px;'+(extStats.manualCompleted?'border-color:var(--ac);color:var(--ac)':'')+'" onclick="toggleExternalCourseComplete(\''+cidSafe+'\')">'+(extStats.manualCompleted ? '✓ Completed' : 'Mark Complete')+'</button>' +
-          '</div>' +
-        '</div>' +
+      '<div class="mu" style="font-size:14px;margin-bottom:5px;overflow-wrap:anywhere">'+esc(c.provider)+' · '+esc(c.category)+'</div>' +
+      '<div style="font-size:23px;font-weight:700;line-height:1.25;margin-bottom:10px;overflow-wrap:anywhere">'+esc(c.title)+'</div>' +
+      '<p style="margin:0 0 16px;font-size:16px;line-height:1.6;overflow-wrap:anywhere">'+esc(c.desc)+'</p>' +
+      '<div style="height:1px;background:var(--bd);margin:16px 0"></div>' +
+      '<div style="margin-bottom:14px;font-size:15px;line-height:1.5">' +
+        '<div style="font-weight:650;margin-bottom:4px">Studied on official provider website</div>' +
+        '<div class="mu" style="font-size:14.5px">'+esc(c.accessReason || "Learning takes place directly on the provider's official website.")+'</div>' +
+      '</div>' +
+      '<div style="height:1px;background:var(--bd);margin:14px 0"></div>' +
+      '<div style="display:grid;gap:10px;margin-bottom:20px;font-size:15px;line-height:1.5">' +
+        '<div><b>Format:</b> '+esc(learnFormatLabel(c.format))+(c.duration ? ' · <b>Duration:</b> '+esc(c.duration) : '')+(c.level ? ' · <b>Level:</b> '+esc(c.level) : '')+(c.licenseName ? ' · <b>Source:</b> '+esc(c.licenseName) : '')+'</div>' +
+        '<div><b>Certificates &amp; Cost:</b> '+esc(c.certificateNote || 'Free open access on official provider platform.')+'</div>' +
+        '<div><b>Completion Status:</b> '+(extStats.manualCompleted ? ('Self-marked completed' + (extStats.completedAt ? ' on ' + esc(learnFormatDate(extStats.completedAt)) : '') + ' (manual)') : 'Not marked completed yet (manual tracking only)')+'</div>' +
+      '</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        (learnSafeUrl(c.url || "") ? '<button type="button" class="pri" style="flex:1;min-width:170px;padding:12px 16px;font-size:15.5px" onclick="openExternalCourseTracked(\''+cidSafe+'\')">Open Provider Course ↗</button>' : '') +
+        '<button type="button" class="sec" style="padding:12px 16px;font-size:15.5px;'+(extStats.manualCompleted?'border-color:var(--ac);color:var(--ac)':'')+'" onclick="toggleExternalCourseComplete(\''+cidSafe+'\')">'+(extStats.manualCompleted ? '✓ Completed' : 'Mark Complete')+'</button>' +
       '</div>' +
     '</div>';
   }
@@ -9965,6 +10048,82 @@ function courseClassroomHTML() {
   var isLoading = !!_lrn.lessonsLoading[c.id];
   var loadErr = _lrn.lessonsErr[c.id] || "";
   var stats = getCourseProgressStats(c, lessons);
+
+  if (S.learnViewMode === "details") {
+    var inThumb = learnSafeUrl(c.image || "");
+    var inRatio = getCourseOriginalRatio(inThumb);
+    var inBannerStyle = inRatio
+      ? 'position:relative;aspect-ratio:'+inRatio+';background:#0d0e11;overflow:hidden;'
+      : 'position:relative;height:clamp(160px,45vw,210px);max-height:210px;background:#0d0e11;overflow:hidden;';
+    var inBannerImgStyle = inRatio
+      ? 'width:100%;height:auto;display:block;object-fit:contain'
+      : 'width:100%;height:100%;display:block;object-fit:cover';
+    var inThumbBanner = inThumb
+      ? '<img src="'+esc(inThumb)+'" alt="'+esc(c.title)+'" onload="snapCourseThumb(this)" onerror="onCourseImgError(this)" style="'+inBannerImgStyle+'">'
+      : learnPlaceholderHTML();
+    var inPaidCert = c.freeAccessType === "free_audit_paid_cert";
+    var inBadgeText = c.freeBadge || (inPaidCert ? "Free Audit" : "Free");
+    var inSafeProviderUrl = learnSafeUrl(c.url || "");
+    var inActionLabel = stats.completed
+      ? 'Review Course'
+      : (stats.pct > 0 ? ('Continue Learning · ' + stats.pct + '%') : (stats.started ? 'Resume Learning' : 'Start Learning'));
+    var inProgressRow = stats.completed
+      ? '<div style="color:var(--ac);font-size:15px;line-height:1.45"><b>Progress (Auto-tracked):</b> Completed ('+stats.completedCount+'/'+stats.total+' lessons)'+(stats.completedAt ? ' · Finished '+esc(learnFormatDate(stats.completedAt)) : '')+'</div>'
+      : (stats.started && stats.total > 0
+          ? '<div style="font-size:15px;line-height:1.45"><b>Progress (Auto-tracked):</b> '+stats.completedCount+' of '+stats.total+' lessons ('+stats.pct+'%)'+(stats.lastLessonTitle ? ' · Resume: '+esc(stats.lastLessonTitle) : '')+'</div>'
+          : '<div style="font-size:15px;line-height:1.45"><b>Progress:</b> Auto-tracked lesson by lesson inside Procinity</div>');
+    var inSyllabusPreview = lessons.length
+      ? '<div style="height:1px;background:var(--bd);margin:20px 0 16px"></div>' +
+        '<div style="font-size:18.5px;font-weight:700;margin-bottom:8px">Lessons ('+lessons.length+')</div>' +
+        '<div style="display:grid;min-width:0">' +
+          lessons.map(function(l, idx) {
+            var done = stats.completedIds.indexOf(l.id) > -1;
+            var badge = done
+              ? '<span style="width:26px;height:26px;border-radius:50%;background:var(--ac);color:#000;display:grid;place-items:center;font-size:13px;font-weight:800;flex:none">✓</span>'
+              : '<span style="width:26px;height:26px;border-radius:50%;border:1.5px solid var(--mu);color:var(--mu);display:grid;place-items:center;font-size:13px;font-weight:600;flex:none">'+(idx + 1)+'</span>';
+            return '<button type="button" onclick="openCourseClassroom(\''+cidSafe+'\',\''+learnSafeId(l.id)+'\')" style="width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--bd);padding:12px 2px;color:var(--tx);font:inherit;cursor:pointer;display:flex;align-items:center;gap:11px;min-width:0">' +
+              badge +
+              '<div style="flex:1;min-width:0">' +
+                '<div style="font-size:15.5px;font-weight:550;line-height:1.35;overflow-wrap:anywhere">'+esc(l.title)+'</div>' +
+                '<div class="mu" style="font-size:13.5px;margin-top:3px">'+(l.type === "video" ? "Video" : "Reading")+(done ? " · Completed" : "")+'</div>' +
+              '</div>' +
+            '</button>';
+          }).join('') +
+        '</div>'
+      : '';
+
+    return '<div id="learnClassroomRoot" style="padding:0 0 24px;width:100%;min-width:0;max-width:100%;box-sizing:border-box">' +
+      '<div class="course-thumb course-thumb-banner" style="margin:-12px -14px 16px;width:calc(100% + 28px);'+inBannerStyle+'">' +
+        inThumbBanner +
+        '<div style="position:absolute;z-index:1;top:10px;left:12px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 62px)">' +
+          '<span style="background:rgba(0,0,0,0.85);color:#2effb9;padding:4px 10px;border-radius:8px;font-size:12.5px;font-weight:600;border:1.2px solid #2effb9;display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width="9" height="9" fill="#2effb9" style="flex:none;transform:translateY(0.5px)"><polygon points="6,4 20,12 6,20"/></svg>Inside Procinity</span>' +
+          '<span style="background:rgba(0,0,0,0.84);color:#fff;padding:4px 10px;border-radius:8px;font-size:12.5px;font-weight:500;border:1px solid rgba(255,255,255,0.22)">'+esc(inBadgeText)+'</span>' +
+        '</div>' +
+        '<button type="button" onclick="toggleSaveCourse(\''+cidSafe+'\')" aria-label="'+(saved?'Remove saved course':'Save course')+'" title="'+(saved?'Saved':'Save course')+'" style="position:absolute;z-index:2;top:10px;right:12px;background:rgba(0,0,0,0.75);border:0;border-radius:50%;width:36px;height:36px;display:grid;place-items:center;color:'+(saved?'var(--ac)':'#fff')+';cursor:pointer">' +
+          '<svg viewBox="0 0 24 24" width="18" height="18" fill="'+(saved?'currentColor':'none')+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg>' +
+        '</button>' +
+      '</div>' +
+      '<div class="mu" style="font-size:14px;margin-bottom:5px;overflow-wrap:anywhere">'+esc(c.provider)+' · '+esc(c.category)+'</div>' +
+      '<div style="font-size:23px;font-weight:700;line-height:1.25;margin-bottom:10px;overflow-wrap:anywhere">'+esc(c.title)+'</div>' +
+      '<p style="margin:0 0 16px;font-size:16px;line-height:1.6;overflow-wrap:anywhere">'+esc(c.desc)+'</p>' +
+      '<div style="height:1px;background:var(--bd);margin:16px 0"></div>' +
+      '<div style="margin-bottom:14px;font-size:15px;line-height:1.5">' +
+        '<div style="color:var(--ac);font-weight:650;margin-bottom:4px">✓ Study inside Procinity · Genuine '+esc(c.licenseName || "open")+' lessons</div>' +
+        '<div class="mu" style="font-size:14.5px">Lessons, study materials, and progress tracking run directly inside Procinity.</div>' +
+      '</div>' +
+      '<div style="height:1px;background:var(--bd);margin:14px 0"></div>' +
+      '<div style="display:grid;gap:10px;margin-bottom:20px;font-size:15px;line-height:1.5">' +
+        '<div><b>Format:</b> '+esc(learnFormatLabel(c.format))+(c.duration ? ' · <b>Duration:</b> '+esc(c.duration) : '')+(c.level ? ' · <b>Level:</b> '+esc(c.level) : '')+(c.licenseName ? ' · <b>License:</b> '+esc(c.licenseName) : '')+'</div>' +
+        '<div><b>Certificates &amp; Cost:</b> '+esc(c.certificateNote || 'Free open access inside Procinity and on official provider platform.')+'</div>' +
+        inProgressRow +
+      '</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button type="button" class="pri" style="flex:1;min-width:170px;padding:12px 16px;font-size:15.5px" onclick="openCourseClassroom(\''+cidSafe+'\')">'+inActionLabel+'</button>' +
+        (inSafeProviderUrl ? '<button type="button" class="sec" style="padding:12px 16px;font-size:15.5px" onclick="openExternalCourse(\''+esc(inSafeProviderUrl)+'\')">Official Site ↗</button>' : '') +
+      '</div>' +
+      inSyllabusPreview +
+    '</div>';
+  }
 
   if (!pack && !isLoading && !loadErr) {
     setTimeout(function(){ loadCourseLessons(c.id); }, 0);
@@ -9976,16 +10135,16 @@ function courseClassroomHTML() {
   '</div>';
 
   var completionBanner = stats.completed
-    ? '<div style="margin-top:12px;background:rgba(46,255,185,0.1);border:1px solid rgba(46,255,185,0.4);border-radius:10px;padding:12px 14px;font-size:15px;line-height:1.45">' +
+    ? '<div style="margin-top:12px;font-size:15px;line-height:1.45">' +
         '<div style="color:var(--ac);font-weight:700">✓ Course Completed' + (stats.completedAt ? ' · ' + esc(learnFormatDate(stats.completedAt)) : '') + '</div>' +
         '<div class="mu" style="margin-top:4px;font-size:14px">You finished all ' + stats.total + ' tracked lessons. Revisit any lesson below anytime. ' + esc(c.certificateNote || '') + '</div>' +
       '</div>'
     : '';
 
-  var courseHeaderCard = '<div class="card pad" style="margin-bottom:14px;min-width:0;max-width:100%;padding:15px">' +
+  var courseHeaderCard = '<div style="margin-bottom:16px;min-width:0;max-width:100%">' +
     '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">' +
       '<span class="mu" style="font-size:14px;overflow-wrap:anywhere">'+esc(c.provider)+' · '+esc(c.category)+'</span>' +
-      (c.licenseName ? '<span style="font-size:12.5px;font-weight:600;color:var(--ac);border:1px solid rgba(46,255,185,0.35);padding:3px 10px;border-radius:99px">'+esc(c.licenseName)+'</span>' : '') +
+      (c.licenseName ? '<span style="font-size:12.5px;font-weight:600;color:var(--ac)">'+esc(c.licenseName)+'</span>' : '') +
     '</div>' +
     '<div style="font-size:22px;font-weight:700;line-height:1.25;margin-bottom:8px;overflow-wrap:anywhere">'+esc(c.title)+'</div>' +
     '<div class="mu" style="font-size:15px;line-height:1.5;margin-bottom:12px;overflow-wrap:anywhere">'+esc(c.desc)+'</div>' +
@@ -9999,19 +10158,19 @@ function courseClassroomHTML() {
         '</div>'
       : '') +
     completionBanner +
-  '</div>';
+  '</div><div style="height:1px;background:var(--bd);margin:16px 0"></div>';
 
   if (isLoading && !lessons.length) {
     return '<div id="learnClassroomRoot" style="padding:2px 0 24px;min-width:0;max-width:100%">' +
       topControls + courseHeaderCard +
-      '<div class="card pad" style="text-align:center;padding:32px"><div class="mu" style="font-size:15px">Loading official lessons and study materials...</div></div>' +
+      '<div style="text-align:center;padding:32px 0"><div class="mu" style="font-size:15px">Loading official lessons and study materials...</div></div>' +
     '</div>';
   }
 
   if (loadErr && !lessons.length) {
     return '<div id="learnClassroomRoot" style="padding:2px 0 24px;min-width:0;max-width:100%">' +
       topControls + courseHeaderCard +
-      '<div class="card pad" style="text-align:center;padding:24px">' +
+      '<div style="text-align:center;padding:24px 0">' +
         '<div style="font-size:17px;font-weight:650;margin-bottom:6px">Could not load course lessons</div>' +
         '<div class="mu" style="font-size:15px;margin-bottom:14px">'+esc(loadErr)+'</div>' +
         '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">' +
@@ -10025,7 +10184,7 @@ function courseClassroomHTML() {
   if (pack && (!pack.canStudyInside || !lessons.length)) {
     return '<div id="learnClassroomRoot" style="padding:2px 0 24px;min-width:0;max-width:100%">' +
       topControls + courseHeaderCard +
-      '<div class="card pad" style="padding:20px">' +
+      '<div style="padding:8px 0">' +
         '<div style="font-size:18px;font-weight:650;margin-bottom:8px">Study on Official Provider Site</div>' +
         '<div class="mu" style="font-size:15px;line-height:1.5;margin-bottom:14px">'+esc((pack && pack.reason) || c.accessReason || "This course must be studied on the provider's official platform.")+'</div>' +
         '<a href="'+esc(learnSafeUrl(c.url))+'" target="_blank" rel="noopener noreferrer" class="pri" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:11px 18px;font-size:15px">Continue to Official Course ↗</a>' +
@@ -10055,9 +10214,9 @@ function courseClassroomHTML() {
 
   var mediaHTML = "";
   if (contentBusy) {
-    mediaHTML = '<div style="background:#0d0e11;border:1px solid var(--bd);border-radius:10px;padding:34px 16px;text-align:center;margin-bottom:14px"><div class="mu" style="font-size:15px">Loading lesson materials from ' + esc(c.provider) + '...</div></div>';
+    mediaHTML = '<div style="padding:32px 0;text-align:center;margin-bottom:14px"><div class="mu" style="font-size:15px">Loading lesson materials from ' + esc(c.provider) + '...</div></div>';
   } else if (contentErr) {
-    mediaHTML = '<div style="background:#0d0e11;border:1px solid var(--bd);border-radius:10px;padding:18px;margin-bottom:14px">' +
+    mediaHTML = '<div style="padding:12px 0;margin-bottom:14px">' +
       '<div style="font-size:16px;font-weight:650;margin-bottom:6px">Could not load lesson stream</div>' +
       '<div class="mu" style="font-size:15px;margin-bottom:12px">'+esc(contentErr)+'</div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
@@ -10066,11 +10225,11 @@ function courseClassroomHTML() {
       '</div>' +
     '</div>';
   } else if (safeEmbed) {
-    mediaHTML = '<div style="margin-bottom:14px">' +
-      '<div style="position:relative;width:100%;padding-top:56.25%;background:#090a0c;border-radius:10px;overflow:hidden;border:1px solid var(--bd)">' +
+    mediaHTML = '<div style="margin:0 -14px 14px;width:calc(100% + 28px)">' +
+      '<div style="position:relative;width:100%;padding-top:56.25%;background:#090a0c;overflow:hidden">' +
         '<iframe src="'+esc(safeEmbed)+'" title="'+esc(activeLesson.title)+'" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>' +
       '</div>' +
-      '<div class="mu" style="font-size:13.5px;margin-top:8px;line-height:1.45">Authorized video lecture ('+esc(activeLesson.license || c.licenseName || "Open Courseware")+'). Having trouble playing? <a href="'+esc(learnSafeUrl(activeLesson.sourceUrl || c.url))+'" target="_blank" rel="noopener noreferrer" style="color:var(--ac)">Open on provider site ↗</a></div>' +
+      '<div class="mu" style="font-size:13.5px;margin:8px 14px 0;line-height:1.45">Authorized video lecture ('+esc(activeLesson.license || c.licenseName || "Open Courseware")+'). Having trouble playing? <a href="'+esc(learnSafeUrl(activeLesson.sourceUrl || c.url))+'" target="_blank" rel="noopener noreferrer" style="color:var(--ac)">Open on provider site ↗</a></div>' +
     '</div>';
   } else if (Array.isArray(activeLesson.blocks) && activeLesson.blocks.length) {
     var readingBody = activeLesson.blocks.map(function(blk) {
@@ -10078,12 +10237,12 @@ function courseClassroomHTML() {
       if (blk.kind === "li") return '<div style="display:flex;gap:8px;margin:0 0 10px;padding-left:4px;font-size:16px;line-height:1.65;color:var(--tx)"><span style="color:var(--ac);flex:none">•</span><span style="min-width:0;overflow-wrap:anywhere">'+esc(blk.text)+'</span></div>';
       return '<p style="margin:0 0 13px;font-size:16px;line-height:1.68;color:var(--tx);overflow-wrap:anywhere">'+esc(blk.text)+'</p>';
     }).join('');
-    mediaHTML = '<div style="background:#0b0c0f;border:1px solid var(--bd);border-radius:10px;padding:16px;margin-bottom:14px;max-height:480px;overflow:auto">' +
+    mediaHTML = '<div style="margin-bottom:16px">' +
       '<div class="mu" style="font-size:13px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--bd)">Reading Material · Attribution: OpenStax, Rice University (CC BY 4.0)</div>' +
       readingBody +
     '</div>';
   } else {
-    mediaHTML = '<div style="background:#0d0e11;border:1px solid var(--bd);border-radius:10px;padding:16px;margin-bottom:14px">' +
+    mediaHTML = '<div style="padding:8px 0;margin-bottom:14px">' +
       '<div class="mu" style="font-size:15px;line-height:1.5;margin-bottom:12px">Study materials for this lesson are available directly on the provider\'s official session page.</div>' +
       (learnSafeUrl(activeLesson.sourceUrl) ? '<a href="'+esc(learnSafeUrl(activeLesson.sourceUrl))+'" target="_blank" rel="noopener noreferrer" class="pri" style="display:inline-flex;text-decoration:none;padding:10px 16px;font-size:15px">Open Official Lesson ↗</a>' : '') +
     '</div>';
@@ -10095,7 +10254,7 @@ function courseClassroomHTML() {
       return '<a href="'+esc(learnSafeUrl(r.url))+'" target="_blank" rel="noopener noreferrer" class="sec" style="padding:8px 12px;font-size:14px;text-decoration:none;display:inline-flex;align-items:center">'+esc(r.label)+' ↗</a>';
     }).join('');
 
-  var lessonCard = '<div class="card pad" style="margin-bottom:14px;min-width:0;max-width:100%;padding:15px">' +
+  var lessonCard = '<div style="margin-bottom:16px;min-width:0;max-width:100%">' +
     '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">' +
       '<span style="font-size:14px;font-weight:600;color:var(--ac)">Lesson '+(activeIdx + 1)+' of '+lessons.length+'</span>' +
       '<span class="mu" style="font-size:14px">'+(activeLesson.type === "video" ? "Video Lecture" : "Reading Chapter")+'</span>' +
@@ -10111,17 +10270,16 @@ function courseClassroomHTML() {
         '<button type="button" class="sec" style="flex:1;padding:11px 12px;font-size:15px;opacity:'+(nextLesson?'1':'.45')+'" '+(nextLesson?'onclick="selectClassroomLesson(\''+cidSafe+'\',\''+learnSafeId(nextLesson.id)+'\')"':'disabled')+'>Next →</button>' +
       '</div>' +
     '</div>' +
-  '</div>';
+  '</div><div style="height:1px;background:var(--bd);margin:18px 0"></div>';
 
   var syllabusRows = lessons.map(function(l, idx) {
     var done = stats.completedIds.indexOf(l.id) > -1;
     var active = l.id === activeLesson.id;
-    var borderCol = active ? "var(--ac)" : "var(--bd)";
-    var bgCol = active ? "rgba(46,255,185,0.08)" : "transparent";
+    var bgCol = active ? "rgba(46,255,185,0.06)" : "transparent";
     var badge = done
       ? '<span style="width:26px;height:26px;border-radius:50%;background:var(--ac);color:#000;display:grid;place-items:center;font-size:13px;font-weight:800;flex:none">✓</span>'
       : '<span style="width:26px;height:26px;border-radius:50%;border:1.5px solid '+(active?'var(--ac)':'var(--mu)')+';color:'+(active?'var(--ac)':'var(--mu)')+';display:grid;place-items:center;font-size:13px;font-weight:600;flex:none">'+(idx + 1)+'</span>';
-    return '<button type="button" onclick="selectClassroomLesson(\''+cidSafe+'\',\''+learnSafeId(l.id)+'\')" style="width:100%;text-align:left;background:'+bgCol+';border:1px solid '+borderCol+';border-radius:10px;padding:12px;color:var(--tx);font:inherit;cursor:pointer;display:flex;align-items:center;gap:11px;min-width:0">' +
+    return '<button type="button" onclick="selectClassroomLesson(\''+cidSafe+'\',\''+learnSafeId(l.id)+'\')" style="width:100%;text-align:left;background:'+bgCol+';border:0;border-bottom:1px solid var(--bd);padding:12px 4px;color:var(--tx);font:inherit;cursor:pointer;display:flex;align-items:center;gap:11px;min-width:0">' +
       badge +
       '<div style="flex:1;min-width:0">' +
         '<div style="font-size:15.5px;font-weight:'+(active?'700':'550')+';line-height:1.35;overflow-wrap:anywhere">'+esc(l.title)+'</div>' +
@@ -10130,9 +10288,9 @@ function courseClassroomHTML() {
     '</button>';
   }).join('');
 
-  var syllabusCard = '<div class="card pad" style="min-width:0;max-width:100%;padding:15px">' +
-    '<div style="font-size:18.5px;font-weight:700;margin-bottom:10px">Lessons ('+lessons.length+')</div>' +
-    '<div style="display:grid;gap:8px;min-width:0">'+syllabusRows+'</div>' +
+  var syllabusCard = '<div style="min-width:0;max-width:100%">' +
+    '<div style="font-size:18.5px;font-weight:700;margin-bottom:8px">Lessons ('+lessons.length+')</div>' +
+    '<div style="display:grid;min-width:0">'+syllabusRows+'</div>' +
   '</div>';
 
   return '<div id="learnClassroomRoot" style="padding:2px 0 24px;width:100%;min-width:0;max-width:100%;box-sizing:border-box">' +
@@ -10148,6 +10306,9 @@ function learningView() {
   }
   if (S.learnCourseId) {
     return courseClassroomHTML();
+  }
+  if (S.learnStudyId) {
+    return studyDetailHTML();
   }
   var sec = S.learnSection === "studies" ? "studies" : (S.learnSection === "my" ? "my" : "browse");
   var myCount = getMyLearningCount();
