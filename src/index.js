@@ -10,6 +10,7 @@
 
 import { syncJobs, getPublicJobs, isSyncInProgress, SYNC_INTERVAL_MS } from "./jobsSync.js";
 import { syncCourses, getPublicCourses, getCourseLessons, getCourseLessonContent, isCourseSyncInProgress, COURSE_SYNC_INTERVAL_MS } from "./coursesSync.js";
+import { syncStudies, getPublicStudies, isStudiesSyncInProgress, STUDIES_SYNC_INTERVAL_MS, STUDY_TOPICS } from "./studiesSync.js";
 import { getRestaurantMenu, listRestaurantMenusMeta } from "./restaurantMenus.js";
 
 const enc = new TextEncoder();
@@ -1115,6 +1116,42 @@ async function handle(request, env, url) {
       sources: data.sources,
       last_sync_at: data.last_sync_at,
       refresh_interval_ms: SYNC_INTERVAL_MS,
+      sync: result,
+    });
+  }
+
+  // --- public external research studies (live sync + cached, no session needed) ---
+  if (path === "studies" && method === "GET") {
+    const topic = String(url.searchParams.get("topic") || "All").trim().slice(0, 80);
+    const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
+    const limitParam = Number(url.searchParams.get("limit") || 100);
+    const allowAutoRefresh = url.searchParams.get("refresh") !== "0";
+
+    let data = await getPublicStudies(env, { topic, q, limit: limitParam });
+    const isStale = !data.last_sync_at || Date.now() - data.last_sync_at >= STUDIES_SYNC_INTERVAL_MS;
+    if (allowAutoRefresh && (data.studies.length === 0 || isStale || isStudiesSyncInProgress())) {
+      await syncStudies(env, { force: data.studies.length === 0 });
+      data = await getPublicStudies(env, { topic, q, limit: limitParam });
+    }
+    return json({
+      studies: data.studies,
+      topics: ["All", ...STUDY_TOPICS],
+      last_sync_at: data.last_sync_at,
+      refresh_interval_ms: STUDIES_SYNC_INTERVAL_MS,
+    });
+  }
+
+  if (path === "studies/refresh" && method === "POST") {
+    await limit(env, "studies_refresh:" + ip, 10, 600);
+    const topic = String(url.searchParams.get("topic") || "All").trim().slice(0, 80);
+    const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
+    const result = await syncStudies(env, { force: true });
+    const data = await getPublicStudies(env, { topic, q, limit: 100 });
+    return json({
+      studies: data.studies,
+      topics: ["All", ...STUDY_TOPICS],
+      last_sync_at: data.last_sync_at,
+      refresh_interval_ms: STUDIES_SYNC_INTERVAL_MS,
       sync: result,
     });
   }

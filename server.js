@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import worker from './src/index.js';
 import { syncJobs, SYNC_INTERVAL_MS } from './src/jobsSync.js';
 import { syncCourses, COURSE_SYNC_INTERVAL_MS } from './src/coursesSync.js';
+import { syncStudies, STUDIES_SYNC_INTERVAL_MS } from './src/studiesSync.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -399,4 +400,16 @@ app.listen(PORT, HOST, () => {
       console.warn('[Courses Sync] Scheduled refresh warning:', err?.message || err);
     });
   }, COURSE_SYNC_INTERVAL_MS).unref();
+
+  // Warm up and periodically refresh real open-access research studies
+  setTimeout(() => {
+    syncStudies(env, { force: false }).catch((err) => {
+      console.warn('[Studies Sync] Initial warm-up warning:', err?.message || err);
+    });
+  }, 2500).unref();
+  setInterval(() => {
+    syncStudies(env, { force: true }).catch((err) => {
+      console.warn('[Studies Sync] Scheduled refresh warning:', err?.message || err);
+    });
+  }, STUDIES_SYNC_INTERVAL_MS).unref();
 });

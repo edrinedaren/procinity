@@ -3828,7 +3828,7 @@ var ITEMS=[
 {n:"Grommet Blackout Curtains (2 colours)",p:38,s:"New",e:"🪟",by:"Lumen Accessories",k:"Home",im:37,ar:"736/981"},
 {n:"Project E Beauty LED Therapy Mask",p:135,s:"New",e:"✨",by:"Lumen Accessories",k:"Tech",im:52,ar:"736/1104"},
 {n:"Candy Coat UV/LED Gel Nail Lamp",p:45,s:"New",e:"💅",by:"Lumen Accessories",k:"Accessories",im:39,ar:"736/736"},
-{n:"Breathable Mesh Ergonomic Office Chair",p:140,s:"New",e:"🪑",by:"Lumen Accessories",k:"Home",im:56,ar:"736/981"},
+{n:"Breathable Mesh Ergonomic Office Chair",p:140,s:"Resale",e:"🪑",by:"Lumen Accessories",k:"Home",im:56,ar:"736/981"},
 {n:"Dual-Chamber Flat Spin Mop & Bucket",p:32,s:"New",e:"🧹",by:"Lumen Accessories",k:"Home",im:57,ar:"554/1200"},
 {n:"The North Face Brown Hooded Puffer Jacket",p:240,s:"New",e:"🧥",by:"Threadline Boutique",k:"Apparel",im:26,ar:"736/1308"},
 {n:"Star Trak 1.8L Electric Kettle (3 colours)",p:25,s:"New",e:"🫖",by:"Spark Electric Repairs",k:"Home",im:13,ar:"736/981"},
@@ -8738,20 +8738,15 @@ _lrn.contentErr = _lrn.contentErr || {};
     }
   } catch (e) {}
   try {
-    var rawProg = localStorage.getItem("px_learn_progress");
-    if (rawProg) {
-      var parsedProg = JSON.parse(rawProg);
-      if (parsedProg && typeof parsedProg === "object" && !Array.isArray(parsedProg)) {
-        S.learnProgress = Object.assign({}, parsedProg, S.learnProgress || {});
-      }
-    }
+    localStorage.removeItem("px_learn_progress");
   } catch (e) {}
+  S.learnProgress = (window.PX && PX.u) ? (S.learnProgress || {}) : {};
 })();
 
 function persistLearnState() {
   S.learnSaved = S.learnSaved || {};
-  S.learnProgress = S.learnProgress || {};
   if (window.PX && PX.u) {
+    S.learnProgress = S.learnProgress || {};
     try {
       if (PX.u.id) {
         localStorage.setItem("px_learn_pending_" + PX.u.id, JSON.stringify({
@@ -8765,9 +8760,10 @@ function persistLearnState() {
     }
     return;
   }
+  // Guests: do not remember or persist lesson progress
   try {
     localStorage.setItem("px_learn_saved", JSON.stringify(S.learnSaved));
-    localStorage.setItem("px_learn_progress", JSON.stringify(S.learnProgress));
+    localStorage.removeItem("px_learn_progress");
   } catch (e) {}
 }
 
@@ -8801,7 +8797,8 @@ function learnFormatDate(ts) {
 }
 
 function getCourseProgressStats(c, packLessons) {
-  var progMap = S.learnProgress || {};
+  var isSignedIn = !!(window.PX && PX.u);
+  var progMap = isSignedIn ? (S.learnProgress || {}) : {};
   var rec = progMap[c.id] || null;
   if (c.canStudyInside) {
     var total = Array.isArray(packLessons) && packLessons.length ? packLessons.length : Number((rec && rec.totalLessons) || 0);
@@ -8856,7 +8853,8 @@ function getCourseProgressStats(c, packLessons) {
 
 function getMyLearningCount() {
   var seen = {};
-  var prog = S.learnProgress || {};
+  var isSignedIn = !!(window.PX && PX.u);
+  var prog = isSignedIn ? (S.learnProgress || {}) : {};
   Object.keys(prog).forEach(function(k) {
     var p = prog[k];
     if (p && (p.startedAt || p.manualCompleted || (p.completedLessons && p.completedLessons.length))) {
@@ -8870,14 +8868,27 @@ function getMyLearningCount() {
   return Object.keys(seen).length;
 }
 
+if (window.PX && !window._pxLearnAuthHooked) {
+  window._pxLearnAuthHooked = true;
+  var _origOnAuth = PX.onAuthRefresh;
+  PX.onAuthRefresh = function() {
+    if (typeof _origOnAuth === "function") {
+      try { _origOnAuth(); } catch (e) {}
+    }
+    try { refreshLearningUI(); } catch (e) {}
+  };
+}
+
 function refreshLearningUI() {
   if (S.tab === "me" && S.mt === "Learning" && S.learnCourseId) {
     var root = document.getElementById("learnClassroomRoot");
     if (root) {
       root.innerHTML = courseClassroomHTML();
+      applyKnownCourseThumbRatios(root);
       return;
     }
     render();
+    setTimeout(applyKnownCourseThumbRatios, 0);
     return;
   }
   var badge = document.getElementById("myLearnBadge");
@@ -8889,7 +8900,140 @@ function refreshLearningUI() {
     updateLearnView();
     return;
   }
-  if (S.tab === "me" && S.mt === "Learning") render();
+  if (S.tab === "me" && S.mt === "Learning") {
+    render();
+    setTimeout(applyKnownCourseThumbRatios, 0);
+  }
+}
+
+window._std = window._std || {
+  loaded: false,
+  loading: false,
+  err: "",
+  studies: [],
+  topics: ["All"],
+  lastSync: 0,
+  studyCat: "All",
+  expanded: {}
+};
+
+window.loadStudies = function(force) {
+  if (_std.loading) return;
+  if (_std.loaded && !force) return;
+  _std.loading = true;
+  _std.err = "";
+  if (document.getElementById("learnBody") && S.learnSection === "studies") updateLearnView();
+  var endpoint = force ? "/api/studies/refresh" : "/api/studies";
+  fetch(endpoint, { method: force ? "POST" : "GET", credentials: "include" })
+    .then(function(r) {
+      return r.json().catch(function(){ return {}; }).then(function(d) {
+        if (!r.ok) throw new Error((d && d.error) || "Could not load research studies right now.");
+        _std.studies = Array.isArray(d.studies) ? d.studies : [];
+        _std.topics = Array.isArray(d.topics) ? d.topics : ["All"];
+        _std.lastSync = Number(d.last_sync_at || 0);
+        _std.loaded = true;
+        _std.loading = false;
+        _std.err = "";
+        refreshLearningUI();
+      });
+    })
+    .catch(function(err) {
+      _std.loading = false;
+      _std.err = (err && err.message) || "Could not load research studies right now.";
+      refreshLearningUI();
+    });
+};
+
+window.setStudyTopic = function(t) {
+  _std.studyCat = t;
+  if (document.getElementById("learnBody")) updateLearnView();
+  else render();
+};
+
+window.toggleStudyExpand = function(sId) {
+  _std.expanded = _std.expanded || {};
+  _std.expanded[sId] = !_std.expanded[sId];
+  if (document.getElementById("learnBody")) updateLearnView();
+  else render();
+};
+
+function studyCardHTML(s) {
+  var sId = learnSafeId(s.id);
+  var isExpanded = _std.expanded && _std.expanded[sId];
+  var pdfSafe = learnSafeUrl(s.pdf_url || s.url);
+  var urlSafe = learnSafeUrl(s.url);
+  var hasPdf = !!pdfSafe;
+  var doiBadge = s.doi ? '<span style="background:rgba(255,255,255,0.06);color:var(--tx);padding:3px 9px;border-radius:99px;font-size:12px;font-weight:500">DOI: '+esc(s.doi)+'</span>' : '';
+  var authors = s.authors ? '<div class="mu" style="font-size:13.5px;margin-bottom:6px;overflow-wrap:anywhere"><b>Authors:</b> '+esc(s.authors)+'</div>' : '';
+  var isArxiv = s.provider_id === "arxiv" || /arxiv|preprint/i.test(s.journal || "");
+  var journal = s.journal
+    ? (isArxiv ? '<span class="mu" style="font-weight:500">' + esc(s.journal) + '</span>' : '<span style="color:var(--ac);font-weight:600">' + esc(s.journal) + '</span>')
+    : '<span class="mu">Open Access</span>';
+  var dateStr = s.published_date ? ' · ' + esc(s.published_date) : '';
+
+  var abstractStyle = isExpanded
+    ? 'margin:0 0 6px;font-size:15px;line-height:1.55;color:var(--tx);overflow-wrap:anywhere'
+    : 'margin:0 0 6px;font-size:15px;line-height:1.55;color:var(--tx);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden';
+
+  var expandHint = '<div style="font-size:13px;color:var(--ac);font-weight:600;margin-bottom:12px;cursor:pointer">'+(isExpanded ? 'Show less ↑' : 'Read more ↓')+'</div>';
+
+  return '<div class="card pad" style="display:flex;flex-direction:column;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin-bottom:12px;padding:15px">' +
+    '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;flex-wrap:wrap">' +
+      '<span class="mu" style="font-size:13.5px;overflow-wrap:anywhere">'+journal+dateStr+'</span>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+        '<span style="background:rgba(46,255,185,0.1);color:var(--ac);padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid rgba(46,255,185,0.35)">'+esc(s.topic)+'</span>' +
+        doiBadge +
+      '</div>' +
+    '</div>' +
+    '<div style="font-size:19px;font-weight:700;line-height:1.3;margin-bottom:7px;overflow-wrap:anywhere;cursor:pointer" onclick="toggleStudyExpand(\''+sId+'\')">'+esc(s.title)+'</div>' +
+    authors +
+    '<div onclick="toggleStudyExpand(\''+sId+'\')" style="cursor:pointer">' +
+      '<p style="'+abstractStyle+'">'+esc(s.abstract)+'</p>' +
+      expandHint +
+    '</div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;min-width:0" onclick="event.stopPropagation()">' +
+      (hasPdf ? '<a href="'+pdfSafe+'" target="_blank" rel="noopener noreferrer" class="pri" style="flex:1;min-width:150px;padding:11px 14px;font-size:15px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px">Read Study PDF ↗</a>' : '') +
+      (urlSafe ? '<a href="'+urlSafe+'" target="_blank" rel="noopener noreferrer" class="'+(hasPdf?'sec':'pri')+'" style="flex:1;min-width:150px;padding:11px 14px;font-size:15px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px">Source &amp; Abstract ↗</a>' : '') +
+    '</div>' +
+  '</div>';
+}
+
+function studiesBodyHTML() {
+  if (!_std.loaded && !_std.loading) {
+    setTimeout(function(){ loadStudies(false); }, 0);
+  }
+  var cat = _std.studyCat || "All";
+  var q = (S.learnQuery || "").trim().toLowerCase();
+
+  var topicsList = Array.isArray(_std.topics) && _std.topics.length ? _std.topics : ["All"];
+  var chipsHTML = '<div class="chips" style="margin:0 0 16px;padding:0 0 2px;display:flex;gap:8px;width:100%;min-width:0;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch">' +
+      topicsList.map(function(tp){
+        var on = cat === tp;
+        return '<button type="button" class="chip'+(on?' on':'')+'" style="font-size:15px;padding:8px 14px" onclick="setStudyTopic(\''+tp.replace(/'/g,"\\'")+'\')">'+esc(tp)+'</button>';
+      }).join('') +
+    '</div>';
+
+  if (_std.loading && !_std.studies.length) {
+    return chipsHTML + '<div class="card pad" style="text-align:center;padding:32px;min-width:0;max-width:100%"><div class="mu" style="font-size:15px">Searching and indexing real open-access research studies online...</div></div>';
+  }
+  if (_std.err && !_std.studies.length) {
+    return chipsHTML + '<div class="card pad" style="text-align:center;padding:28px;min-width:0;max-width:100%"><div style="font-size:17px;font-weight:650;margin-bottom:6px">Could not load research studies</div><div class="mu" style="font-size:15px;margin-bottom:14px">'+esc(_std.err)+'</div><button class="pri" onclick="loadStudies(true)" style="padding:10px 20px;font-size:15px">Retry</button></div>';
+  }
+
+  var filtered = _std.studies.filter(function(s){
+    if (cat !== "All" && s.topic !== cat) return false;
+    if (q) {
+      var hay = (s.title + " " + s.abstract + " " + s.authors + " " + s.journal + " " + s.topic).toLowerCase();
+      if (hay.indexOf(q) === -1) return false;
+    }
+    return true;
+  });
+
+  return chipsHTML +
+    '<div style="font-size:19px;font-weight:700;margin-bottom:10px">'+(q || cat !== "All" ? 'Filtered Research Studies ('+filtered.length+')' : 'Verified Open-Access Research Studies ('+filtered.length+')')+'</div>' +
+    (filtered.length
+      ? '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;max-width:100%">'+filtered.map(function(s){return studyCardHTML(s)}).join('')+'</div>'
+      : '<div class="card pad" style="text-align:center;padding:32px;min-width:0;max-width:100%"><div class="mu" style="font-size:15px">No research studies found matching your criteria.</div></div>');
 }
 
 window.loadLearnCourses = function(force) {
@@ -8937,34 +9081,43 @@ window.loadCourseLessons = function(courseId, force) {
         _lrn.lessonsErr[id] = "";
 
         if (d.canStudyInside && Array.isArray(d.lessons) && d.lessons.length) {
-          S.learnProgress = S.learnProgress || {};
-          var prev = S.learnProgress[id] || { mode: "tracked", completedLessons: [], startedAt: Date.now() };
           var validIds = {};
           d.lessons.forEach(function(l){ validIds[l.id] = true; });
-          var cleanCompleted = (Array.isArray(prev.completedLessons) ? prev.completedLessons : []).filter(function(lid, idx, arr) {
-            return validIds[lid] && arr.indexOf(lid) === idx;
-          });
           var activeId = (S.learnLessonId && validIds[S.learnLessonId])
             ? S.learnLessonId
-            : (prev.lastLessonId && validIds[prev.lastLessonId] ? prev.lastLessonId : d.lessons[0].id);
-          var activeObj = d.lessons.find(function(l){ return l.id === activeId; }) || d.lessons[0];
-          if (S.learnCourseId === id) S.learnLessonId = activeId;
+            : d.lessons[0].id;
 
-          var allDone = cleanCompleted.length >= d.lessons.length;
-          S.learnProgress[id] = {
-            mode: "tracked",
-            totalLessons: d.lessons.length,
-            completedLessons: cleanCompleted,
-            lastLessonId: activeId,
-            lastLessonTitle: activeObj ? activeObj.title : "",
-            startedAt: prev.startedAt || Date.now(),
-            updatedAt: Date.now(),
-            completedAt: allDone ? (prev.completedAt || Date.now()) : null
-          };
-          persistLearnState();
+          if (window.PX && PX.u) {
+            S.learnProgress = S.learnProgress || {};
+            var prev = S.learnProgress[id] || { mode: "tracked", completedLessons: [], startedAt: Date.now() };
+            var cleanCompleted = (Array.isArray(prev.completedLessons) ? prev.completedLessons : []).filter(function(lid, idx, arr) {
+              return validIds[lid] && arr.indexOf(lid) === idx;
+            });
+            if (!S.learnLessonId && prev.lastLessonId && validIds[prev.lastLessonId]) {
+              activeId = prev.lastLessonId;
+            }
+            var activeObj = d.lessons.find(function(l){ return l.id === activeId; }) || d.lessons[0];
+            if (S.learnCourseId === id) S.learnLessonId = activeId;
 
-          if (activeObj && activeObj.needsContentFetch) {
-            loadCourseLessonContent(id, activeObj.id);
+            var allDone = cleanCompleted.length >= d.lessons.length;
+            S.learnProgress[id] = {
+              mode: "tracked",
+              totalLessons: d.lessons.length,
+              completedLessons: cleanCompleted,
+              lastLessonId: activeId,
+              lastLessonTitle: activeObj ? activeObj.title : "",
+              startedAt: prev.startedAt || Date.now(),
+              updatedAt: Date.now(),
+              completedAt: allDone ? (prev.completedAt || Date.now()) : null
+            };
+            persistLearnState();
+          } else {
+            if (S.learnCourseId === id) S.learnLessonId = activeId;
+          }
+
+          var activeToLoad = d.lessons.find(function(l){ return l.id === activeId; }) || d.lessons[0];
+          if (activeToLoad && activeToLoad.needsContentFetch) {
+            loadCourseLessonContent(id, activeToLoad.id);
           }
         }
         refreshLearningUI();
@@ -9012,8 +9165,85 @@ function learnPlaceholderHTML() {
   return '<div style="position:absolute;inset:0;width:100%;height:100%;background:linear-gradient(135deg,#090a0c 0%,#101614 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--mu);padding:12px;text-align:center"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="var(--ac)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:6px"><path d="M22 10v6"/><path d="M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 2 2.7 3.5 6 3.5s6-1.5 6-3.5v-5"/></svg><div style="font-size:15px;font-weight:600;color:var(--tx)">Procinity Learning</div></div>';
 }
 
+function getCourseOriginalRatio(imgUrl) {
+  if (!imgUrl) return null;
+  if (window._lrn && _lrn.thumbRatios && _lrn.thumbRatios[imgUrl]) {
+    return _lrn.thumbRatios[imgUrl];
+  }
+  try {
+    var u = new URL(imgUrl);
+    // OpenStax book cards are 1:1 square
+    if (u.hostname === "assets.openstax.org" && u.pathname.indexOf("card") > -1) {
+      return "1 / 1";
+    }
+    // Saylor badges are 1:1 square
+    if (u.hostname === "resources.saylor.org" && u.pathname.indexOf("1200x1200") > -1) {
+      return "1 / 1";
+    }
+    // YouTube video thumbnails are 16:9
+    if (u.hostname === "img.youtube.com" || u.hostname === "i.ytimg.com") {
+      return "16 / 9";
+    }
+    // freeCodeCamp platform banners are 16:9
+    if (u.hostname === "cdn.freecodecamp.org" && u.pathname.indexOf("1920X1080") > -1) {
+      return "16 / 9";
+    }
+    // Harvard PLL 16:9 styles and square
+    if (u.hostname === "pll.harvard.edu") {
+      if (u.pathname.indexOf("16_9") > -1) return "16 / 9";
+      if (u.pathname.indexOf("1134x1134") > -1) return "1 / 1";
+    }
+    // Open Yale Courses course detail headers (640x260)
+    if (u.hostname === "oyc.yale.edu" && u.pathname.indexOf("course_detail") > -1) {
+      return "640 / 260";
+    }
+  } catch (e) {}
+  return null;
+}
+
+window.snapCourseThumb = function(im) {
+  if (!im || !im.naturalWidth || !im.naturalHeight) return;
+  var w = im.naturalWidth;
+  var h = im.naturalHeight;
+  if (w <= 0 || h <= 0) return;
+  var ratioStr = w + " / " + h;
+  if (im.src) {
+    window._lrn = window._lrn || {};
+    _lrn.thumbRatios = _lrn.thumbRatios || {};
+    _lrn.thumbRatios[im.src] = ratioStr;
+  }
+  im.style.height = "auto";
+  im.style.objectFit = "contain";
+  var p = im.parentNode;
+  if (p && (p.classList.contains("course-thumb") || p.classList.contains("course-thumb-banner"))) {
+    p.style.aspectRatio = ratioStr;
+    p.style.height = "auto";
+    p.style.maxHeight = "none";
+    p.style.minHeight = "0";
+  }
+};
+
+window.applyKnownCourseThumbRatios = function(scope) {
+  var root = scope || document.getElementById("learnBody") || document.getElementById("learnClassroomRoot") || document.body;
+  if (!root) return;
+  var thumbs = root.querySelectorAll(".course-thumb img");
+  for (var i = 0; i < thumbs.length; i++) {
+    var im = thumbs[i];
+    if (im.complete && im.naturalWidth && im.naturalHeight) {
+      snapCourseThumb(im);
+    }
+  }
+};
+
 window.onCourseImgError = function(img) {
   if (!img) return;
+  var p = img.parentNode;
+  if (p && (p.classList.contains("course-thumb") || p.classList.contains("course-thumb-banner"))) {
+    p.style.aspectRatio = "auto";
+    p.style.height = "clamp(150px, 43vw, 170px)";
+    p.style.maxHeight = "170px";
+    p.style.minHeight = "0";
+  }
   img.outerHTML = learnPlaceholderHTML();
 };
 
@@ -9038,7 +9268,17 @@ window.toggleSaveCourse = function(id, e) {
 
 window.handleCourseCardTap = function(id, e) {
   if (e && e.target && e.target.closest && e.target.closest("button, a")) return;
-  openCourseScreen(id);
+  openCourseDetails(id);
+};
+
+window.openCourseDetails = function(id) {
+  var c = window.PRO_COURSES.find(function(x){ return x.id === id; });
+  if (!c) return;
+  if (c.canStudyInside) {
+    openStudyCourse(c.id);
+    return;
+  }
+  openCourseScreen(c.id);
 };
 
 window.openCourseScreen = function(id, targetLessonId) {
@@ -9081,7 +9321,7 @@ window.openExternalCourseById = function(id) {
 window.openExternalCourseTracked = function(id) {
   var c = window.PRO_COURSES.find(function(x){ return x.id === id; });
   if (!c) return;
-  if (!c.canStudyInside) {
+  if (!c.canStudyInside && window.PX && PX.u) {
     S.learnProgress = S.learnProgress || {};
     var prev = S.learnProgress[c.id] || {};
     S.learnProgress[c.id] = {
@@ -9098,6 +9338,12 @@ window.openExternalCourseTracked = function(id) {
 };
 
 window.toggleExternalCourseComplete = function(id) {
+  if (window.PX && !PX.u) {
+    authRun("Sign in to track and save your course completion.", function() {
+      toggleExternalCourseComplete(id);
+    });
+    return;
+  }
   var c = window.PRO_COURSES.find(function(x){ return x.id === id; });
   if (!c || c.canStudyInside) return;
   S.learnProgress = S.learnProgress || {};
@@ -9131,31 +9377,44 @@ window.openCourseClassroom = function(id, targetLessonId) {
   S.tab = "me";
   S.mt = "Learning";
   S.learnCourseId = c.id;
-  S.learnProgress = S.learnProgress || {};
-  var prev = S.learnProgress[c.id] || { mode: "tracked", totalLessons: 0, completedLessons: [], startedAt: Date.now() };
+
   var pack = _lrn.lessonsByCourse[c.id];
   var lessons = (pack && Array.isArray(pack.lessons)) ? pack.lessons : [];
-  var chosenId = targetLessonId || prev.lastLessonId || (lessons[0] && lessons[0].id) || "";
-  var chosenObj = lessons.find(function(l){ return l.id === chosenId; }) || lessons[0] || null;
-  if (chosenObj) chosenId = chosenObj.id;
-  S.learnLessonId = chosenId;
+  var isSignedIn = !!(window.PX && PX.u);
 
-  S.learnProgress[c.id] = {
-    mode: "tracked",
-    totalLessons: lessons.length || prev.totalLessons || 0,
-    completedLessons: Array.isArray(prev.completedLessons) ? prev.completedLessons : [],
-    lastLessonId: chosenId || prev.lastLessonId || "",
-    lastLessonTitle: (chosenObj && chosenObj.title) || prev.lastLessonTitle || "",
-    startedAt: prev.startedAt || Date.now(),
-    updatedAt: Date.now(),
-    completedAt: prev.completedAt || null
-  };
-  persistLearnState();
+  var chosenId = targetLessonId || (lessons[0] && lessons[0].id) || "";
+  if (isSignedIn) {
+    S.learnProgress = S.learnProgress || {};
+    var prev = S.learnProgress[c.id] || { mode: "tracked", totalLessons: 0, completedLessons: [], startedAt: Date.now() };
+    chosenId = targetLessonId || prev.lastLessonId || (lessons[0] && lessons[0].id) || "";
+    var chosenObj = lessons.find(function(l){ return l.id === chosenId; }) || lessons[0] || null;
+    if (chosenObj) chosenId = chosenObj.id;
+    S.learnLessonId = chosenId;
+
+    S.learnProgress[c.id] = {
+      mode: "tracked",
+      totalLessons: lessons.length || prev.totalLessons || 0,
+      completedLessons: Array.isArray(prev.completedLessons) ? prev.completedLessons : [],
+      lastLessonId: chosenId || prev.lastLessonId || "",
+      lastLessonTitle: (chosenObj && chosenObj.title) || prev.lastLessonTitle || "",
+      startedAt: prev.startedAt || Date.now(),
+      updatedAt: Date.now(),
+      completedAt: prev.completedAt || null
+    };
+    persistLearnState();
+  } else {
+    var chosenObjGuest = lessons.find(function(l){ return l.id === chosenId; }) || lessons[0] || null;
+    if (chosenObjGuest) chosenId = chosenObjGuest.id;
+    S.learnLessonId = chosenId;
+  }
 
   if (!pack && !_lrn.lessonsLoading[c.id]) {
     loadCourseLessons(c.id);
-  } else if (chosenObj && chosenObj.needsContentFetch) {
-    loadCourseLessonContent(c.id, chosenObj.id);
+  } else if (chosenId) {
+    var chosenToFetch = lessons.find(function(l){ return l.id === chosenId; });
+    if (chosenToFetch && chosenToFetch.needsContentFetch) {
+      loadCourseLessonContent(c.id, chosenToFetch.id);
+    }
   }
 
   window.scrollTo(0, 0);
@@ -9176,19 +9435,21 @@ window.selectClassroomLesson = function(courseId, lessonId) {
   if (!c || !target) return;
 
   S.learnLessonId = target.id;
-  S.learnProgress = S.learnProgress || {};
-  var prev = S.learnProgress[courseId] || { mode: "tracked", completedLessons: [], startedAt: Date.now() };
-  S.learnProgress[courseId] = {
-    mode: "tracked",
-    totalLessons: lessons.length,
-    completedLessons: Array.isArray(prev.completedLessons) ? prev.completedLessons : [],
-    lastLessonId: target.id,
-    lastLessonTitle: target.title,
-    startedAt: prev.startedAt || Date.now(),
-    updatedAt: Date.now(),
-    completedAt: prev.completedAt || null
-  };
-  persistLearnState();
+  if (window.PX && PX.u) {
+    S.learnProgress = S.learnProgress || {};
+    var prev = S.learnProgress[courseId] || { mode: "tracked", completedLessons: [], startedAt: Date.now() };
+    S.learnProgress[courseId] = {
+      mode: "tracked",
+      totalLessons: lessons.length,
+      completedLessons: Array.isArray(prev.completedLessons) ? prev.completedLessons : [],
+      lastLessonId: target.id,
+      lastLessonTitle: target.title,
+      startedAt: prev.startedAt || Date.now(),
+      updatedAt: Date.now(),
+      completedAt: prev.completedAt || null
+    };
+    persistLearnState();
+  }
 
   if (target.needsContentFetch) {
     loadCourseLessonContent(courseId, target.id);
@@ -9198,6 +9459,12 @@ window.selectClassroomLesson = function(courseId, lessonId) {
 };
 
 window.toggleLessonComplete = function(courseId, lessonId) {
+  if (window.PX && !PX.u) {
+    authRun("Sign in to track and save your lesson progress.", function() {
+      toggleLessonComplete(courseId, lessonId);
+    });
+    return;
+  }
   var c = window.PRO_COURSES.find(function(x){ return x.id === courseId; });
   var pack = _lrn.lessonsByCourse[courseId];
   var lessons = (pack && Array.isArray(pack.lessons)) ? pack.lessons : [];
@@ -9286,13 +9553,16 @@ window.openStudyCourse = function(id) {
   ];
 
   var cidSafe = learnSafeId(c.id);
+  var safeProviderUrl = learnSafeUrl(c.url || "");
   var primaryAction = c.canStudyInside
-    ? '<button class="pri" style="flex:1;min-width:150px;padding:10px 14px;font-size:15px" onclick="openCourseClassroom(\''+cidSafe+'\')">'+(stats.completed ? 'Review Course' : (stats.pct > 0 || stats.started ? 'Continue Learning' : 'Study Inside'))+'</button>'
-    : '<button class="pri" style="flex:1;min-width:150px;padding:10px 14px;font-size:15px" onclick="openExternalCourseTracked(\''+cidSafe+'\')">Continue to Official Course ↗</button>';
+    ? '<button class="pri" style="flex:1;min-width:150px;padding:10px 14px;font-size:15px" onclick="openCourseClassroom(\''+cidSafe+'\')">'+(stats.completed ? 'Review Course' : (stats.pct > 0 || stats.started ? 'Continue Learning' : 'Start Learning'))+'</button>'
+    : (safeProviderUrl
+        ? '<button class="pri" style="flex:1;min-width:150px;padding:10px 14px;font-size:15px" onclick="openExternalCourseTracked(\''+cidSafe+'\')">Open Provider Course ↗</button>'
+        : '');
 
   var secondaryProgressOrOfficial = c.canStudyInside
-    ? '<button class="sec" style="padding:10px 14px;font-size:15px" onclick="openExternalCourse(\''+esc(learnSafeUrl(c.url))+'\')">Official Page ↗</button>'
-    : '<button class="sec" style="padding:10px 14px;font-size:15px;'+(stats.manualCompleted?'border-color:var(--ac);color:var(--ac)':'')+'" onclick="toggleExternalCourseComplete(\''+cidSafe+'\')">'+(stats.manualCompleted ? '✓ Self-marked Completed' : 'Mark as Completed')+'</button>';
+    ? (safeProviderUrl ? '<button class="sec" style="padding:10px 14px;font-size:15px" onclick="openExternalCourse(\''+esc(safeProviderUrl)+'\')">Official Page ↗</button>' : '')
+    : '<button class="'+(safeProviderUrl ? 'sec' : 'pri')+'" style="padding:10px 14px;font-size:15px;'+(stats.manualCompleted?'border-color:var(--ac);color:var(--ac)':'')+'" onclick="toggleExternalCourseComplete(\''+cidSafe+'\')">'+(stats.manualCompleted ? '✓ Completed' : 'Mark Complete')+'</button>';
 
   var html = '<div style="font-size:22px;font-weight:700;margin-bottom:6px;line-height:1.25;overflow-wrap:anywhere">'+esc(c.title)+'</div>' +
     '<div class="mu" style="font-size:14.5px;margin-bottom:12px">'+esc(c.provider)+' · '+esc(c.category)+'</div>' +
@@ -9332,17 +9602,21 @@ window.setLearnCat = function(ct) {
 };
 
 window.setLearnSection = function(sec) {
-  S.learnSection = sec === "my" ? "my" : "browse";
+  S.learnSection = sec === "studies" ? "studies" : (sec === "my" ? "my" : "browse");
   S.learnCourseId = "";
+  if (S.learnSection === "studies" && !_std.loaded && !_std.loading) {
+    loadStudies(false);
+  }
   render();
 };
 
 window.updateLearnView = function() {
   var body = document.getElementById("learnBody");
   if (!body) { render(); return; }
-  body.innerHTML = S.learnSection === "my" ? myLearningBodyHTML() : learningBodyHTML();
+  body.innerHTML = S.learnSection === "my" ? myLearningBodyHTML() : (S.learnSection === "studies" ? studiesBodyHTML() : learningBodyHTML());
   var clr = document.getElementById("learnQClear");
   if (clr) clr.style.display = S.learnQuery ? "flex" : "none";
+  applyKnownCourseThumbRatios(body);
 };
 
 function courseCardHTML(c) {
@@ -9355,14 +9629,25 @@ function courseCardHTML(c) {
   var metaParts = [esc(c.provider)];
   if (c.duration) metaParts.push(esc(c.duration));
   metaParts.push(esc(learnFormatLabel(c.format)));
+  if (badgeText) metaParts.push(esc(badgeText));
   var safeImg = learnSafeUrl(c.image || "");
+  var safeProviderUrl = learnSafeUrl(c.url || "");
+  var originalRatio = getCourseOriginalRatio(safeImg);
+  var thumbStyle = originalRatio
+    ? 'position:relative;width:100%;aspect-ratio:'+originalRatio+';background:#0d0e11;overflow:hidden;flex:none;'
+    : 'position:relative;width:100%;height:clamp(150px,43vw,170px);max-height:170px;background:#0d0e11;overflow:hidden;flex:none;';
+
+  var thumbImgStyle = originalRatio
+    ? 'width:100%;height:auto;display:block;object-fit:contain'
+    : 'width:100%;height:100%;display:block;object-fit:cover';
+
   var thumbMedia = safeImg
-    ? '<img src="'+esc(safeImg)+'" alt="'+esc(c.title)+'" loading="lazy" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block" onerror="onCourseImgError(this)">'
+    ? '<img src="'+esc(safeImg)+'" alt="'+esc(c.title)+'" loading="lazy" decoding="async" onload="snapCourseThumb(this)" onerror="onCourseImgError(this)" style="'+thumbImgStyle+'">'
     : learnPlaceholderHTML();
 
   var accessBadge = c.canStudyInside
-    ? '<span style="background:rgba(0,0,0,0.88);color:#2effb9;padding:5px 12px;border-radius:99px;font-size:13px;font-weight:600;border:1.6px solid #2effb9;display:inline-flex;align-items:center;gap:6.5px;letter-spacing:0.1px"><svg viewBox="0 0 24 24" width="11" height="11" fill="#2effb9" style="flex:none;transform:translateY(0.5px)"><polygon points="6,4 20,12 6,20"/></svg>Inside Procinity</span>'
-    : '<span style="background:rgba(0,0,0,0.85);color:#fff;padding:5px 12px;border-radius:99px;font-size:12.5px;font-weight:500;border:1.2px solid rgba(255,255,255,0.25);display:inline-flex;align-items:center;gap:5px">↗ External</span>';
+    ? '<span style="background:rgba(0,0,0,0.85);color:#2effb9;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:600;border:1.2px solid #2effb9;display:inline-flex;align-items:center;gap:6px;letter-spacing:0.1px"><svg viewBox="0 0 24 24" width="9" height="9" fill="#2effb9" style="flex:none;transform:translateY(0.5px)"><polygon points="6,4 20,12 6,20"/></svg>Inside Procinity</span>'
+    : '<span style="background:rgba(0,0,0,0.85);color:#fff;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:500;border:1.2px solid rgba(255,255,255,0.25);display:inline-flex;align-items:center;gap:5px">↗ External</span>';
 
   var progressStrip = "";
   if (c.canStudyInside && (stats.pct > 0 || stats.completed)) {
@@ -9373,21 +9658,40 @@ function courseCardHTML(c) {
       '</div>' +
       '<div style="height:5px;background:var(--bd);border-radius:99px;overflow:hidden"><div style="height:100%;width:'+stats.pct+'%;background:var(--ac);border-radius:99px"></div></div>' +
     '</div>';
+  } else if (c.canStudyInside && stats.started) {
+    var resumeHint = stats.lastLessonTitle ? 'Resume: ' + esc(stText(stats.lastLessonTitle)) : (stats.total > 0 ? '0/' + stats.total + ' lessons' : 'In progress');
+    progressStrip = '<div style="margin-bottom:10px;font-size:13.5px;font-weight:600;color:var(--mu);overflow-wrap:anywhere">'+resumeHint+'</div>';
   } else if (!c.canStudyInside && stats.manualCompleted) {
-    progressStrip = '<div style="margin-bottom:10px;font-size:13.5px;font-weight:600;color:var(--ac)">✓ Self-marked completed (External)</div>';
+    progressStrip = '<div style="margin-bottom:10px;font-size:13.5px;font-weight:600;color:var(--ac)">✓ Completed (External)</div>';
   }
 
-  var primaryBtn = c.canStudyInside
-    ? '<button type="button" class="pri" style="flex:1;min-width:0;padding:10px 14px;font-size:15px" onclick="event.stopPropagation();openCourseClassroom(\''+cidSafe+'\')">'+(stats.completed ? 'Review · 100%' : (stats.pct > 0 ? 'Continue ' + stats.pct + '%' : 'Study Inside'))+'</button>'
-    : '<button type="button" class="pri" style="flex:1;min-width:0;padding:10px 14px;font-size:15px" onclick="event.stopPropagation();openExternalCourseTracked(\''+cidSafe+'\')">Open Course ↗</button>';
+  function stText(s) {
+    return String(s || "").trim();
+  }
 
-  return '<div class="card" role="button" tabindex="0" onclick="handleCourseCardTap(\''+cidSafe+'\', event)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openCourseScreen(\''+cidSafe+'\')}" style="display:flex;flex-direction:column;width:100%;max-width:100%;min-width:0;box-sizing:border-box;cursor:pointer">' +
-    '<div class="course-thumb" style="position:relative;width:100%;height:clamp(150px,43vw,170px);max-height:170px;background:#0d0e11;overflow:hidden;flex:none">' +
+  var actionsHTML = "";
+  if (c.canStudyInside) {
+    var inAppLabel = stats.completed
+      ? 'Review Course'
+      : (stats.pct > 0
+          ? 'Continue Learning · ' + stats.pct + '%'
+          : (stats.started ? 'Resume Learning' : 'Start Learning'));
+    actionsHTML = '<button type="button" class="pri" style="flex:1;min-width:0;padding:10px 14px;font-size:15px" onclick="event.stopPropagation();openCourseClassroom(\''+cidSafe+'\')">'+inAppLabel+'</button>';
+  } else {
+    var extOpenBtn = safeProviderUrl
+      ? '<button type="button" class="pri" style="flex:1;min-width:0;padding:10px 14px;font-size:15px" onclick="event.stopPropagation();openExternalCourseTracked(\''+cidSafe+'\')">Open Provider Course ↗</button>'
+      : '';
+    var extCompleteBtn = '<button type="button" class="'+(safeProviderUrl ? 'sec' : 'pri')+'" style="'+(safeProviderUrl ? 'flex:none;' : 'flex:1;')+'padding:10px 14px;font-size:15px;'+(stats.manualCompleted ? 'border-color:var(--ac);color:var(--ac)' : '')+'" onclick="event.stopPropagation();toggleExternalCourseComplete(\''+cidSafe+'\')">'+(stats.manualCompleted ? '✓ Completed' : 'Mark Complete')+'</button>';
+    actionsHTML = extOpenBtn + extCompleteBtn;
+  }
+
+  return '<div class="card" role="button" tabindex="0" onclick="handleCourseCardTap(\''+cidSafe+'\', event)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();handleCourseCardTap(\''+cidSafe+'\', event)}" style="display:flex;flex-direction:column;width:100%;max-width:100%;min-width:0;box-sizing:border-box;cursor:pointer">' +
+    '<div class="course-thumb" style="'+thumbStyle+'">' +
       thumbMedia +
       '<div style="position:absolute;z-index:1;top:10px;left:10px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 54px)">' +
         accessBadge +
       '</div>' +
-      '<button type="button" onclick="toggleSaveCourse(\''+cidSafe+'\', event)" aria-label="Save course" style="position:absolute;z-index:2;top:10px;right:10px;background:rgba(0,0,0,0.75);border:0;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;color:'+(saved?'var(--ac)':'#fff')+';cursor:pointer">' +
+      '<button type="button" onclick="toggleSaveCourse(\''+cidSafe+'\', event)" aria-label="'+(saved?'Remove saved course':'Save course')+'" title="'+(saved?'Saved':'Save course')+'" style="position:absolute;z-index:2;top:10px;right:10px;background:rgba(0,0,0,0.75);border:0;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;color:'+(saved?'var(--ac)':'#fff')+';cursor:pointer">' +
         '<svg viewBox="0 0 24 24" width="18" height="18" fill="'+(saved?'currentColor':'none')+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg>' +
       '</button>' +
     '</div>' +
@@ -9396,9 +9700,8 @@ function courseCardHTML(c) {
       '<div style="font-weight:700;font-size:18px;margin-bottom:7px;line-height:1.3;overflow-wrap:anywhere">'+esc(c.title)+'</div>' +
       '<div class="mu" style="font-size:15px;line-height:1.48;margin-bottom:14px;overflow-wrap:anywhere">'+esc(c.desc)+'</div>' +
       progressStrip +
-      '<div style="display:flex;gap:8px;margin-top:auto;min-width:0">' +
-        primaryBtn +
-        '<button type="button" class="sec" style="flex:none;padding:10px 14px;font-size:15px" onclick="event.stopPropagation();openStudyCourse(\''+cidSafe+'\')">Details</button>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;min-width:0">' +
+        actionsHTML +
       '</div>' +
     '</div>' +
   '</div>';
@@ -9413,7 +9716,16 @@ function myLearningBodyHTML() {
     ? '<div class="card pad" style="margin-bottom:14px;padding:12px 14px;border-color:rgba(46,255,185,0.35);font-size:15px;line-height:1.45"><span style="color:var(--ac);font-weight:600">Saved locally:</span> Changes will sync to your account automatically when online.</div>'
     : '';
 
-  var progMap = S.learnProgress || {};
+  var isSignedIn = !!(window.PX && PX.u);
+  var guestNotice = !isSignedIn
+    ? '<div class="card pad" style="margin-bottom:14px;padding:15px;border:1px solid rgba(46,255,185,0.3);border-radius:12px;font-size:15px;line-height:1.5">' +
+        '<div style="font-weight:700;font-size:16.5px;margin-bottom:4px">Sign in to track your learning progress</div>' +
+        '<div class="mu" style="margin-bottom:12px">Lessons, completed modules, and resume points are saved to your account when signed in.</div>' +
+        '<button type="button" class="pri" style="padding:10px 18px;font-size:15px" onclick="authRun(\'Sign in to track and save your lesson progress.\',function(){render()})">Sign In / Register</button>' +
+      '</div>'
+    : '';
+
+  var progMap = isSignedIn ? (S.learnProgress || {}) : {};
   var courseById = {};
   window.PRO_COURSES.forEach(function(c){ courseById[c.id] = c; });
 
@@ -9436,41 +9748,51 @@ function myLearningBodyHTML() {
     var c = entry.course;
     var st = entry.stats;
     var cidSafe = learnSafeId(c.id);
+    var saved = !!(S.learnSaved && S.learnSaved[c.id]);
+    var saveBtn = '<button type="button" onclick="toggleSaveCourse(\''+cidSafe+'\', event)" aria-label="'+(saved?'Remove saved course':'Save course')+'" title="'+(saved?'Saved':'Save course')+'" style="flex:none;background:rgba(255,255,255,0.06);border:0;border-radius:50%;width:32px;height:32px;display:grid;place-items:center;color:'+(saved?'var(--ac)':'var(--mu)')+';cursor:pointer">' +
+      '<svg viewBox="0 0 24 24" width="16" height="16" fill="'+(saved?'currentColor':'none')+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg>' +
+    '</button>';
     if (c.canStudyInside) {
       var resumeTxt = st.lastLessonTitle ? 'Last lesson: ' + esc(st.lastLessonTitle) : 'Tracked inside Procinity';
-      return '<div class="card pad" role="button" tabindex="0" onclick="handleCourseCardTap(\''+cidSafe+'\', event)" style="min-width:0;max-width:100%;display:flex;flex-direction:column;gap:9px;padding:14px;cursor:pointer">' +
+      return '<div class="card pad" role="button" tabindex="0" onclick="handleCourseCardTap(\''+cidSafe+'\', event)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();handleCourseCardTap(\''+cidSafe+'\', event)}" style="min-width:0;max-width:100%;display:flex;flex-direction:column;gap:9px;padding:14px;cursor:pointer">' +
         '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">' +
           '<div style="min-width:0">' +
-            '<div class="mu" style="font-size:14px">'+esc(c.provider)+' · Tracked in-app</div>' +
+            '<div class="mu" style="font-size:14px">'+esc(c.provider)+' · Inside Procinity</div>' +
             '<div style="font-weight:700;font-size:18px;line-height:1.3;margin-top:3px;overflow-wrap:anywhere">'+esc(c.title)+'</div>' +
           '</div>' +
-          '<span style="flex:none;font-size:13.5px;font-weight:700;color:var(--ac);background:rgba(46,255,185,0.1);padding:4px 10px;border-radius:99px">'+st.pct+'%</span>' +
+          '<div style="display:flex;align-items:center;gap:6px;flex:none">' +
+            '<span style="font-size:13.5px;font-weight:700;color:var(--ac);background:rgba(46,255,185,0.1);padding:4px 10px;border-radius:99px">'+st.pct+'%</span>' +
+            saveBtn +
+          '</div>' +
         '</div>' +
         '<div style="height:6px;background:var(--bd);border-radius:99px;overflow:hidden"><div style="height:100%;width:'+st.pct+'%;background:var(--ac);border-radius:99px"></div></div>' +
         '<div class="mu" style="font-size:14px;line-height:1.4;overflow-wrap:anywhere">'+st.completedCount+' of '+st.total+' lessons · '+resumeTxt+'</div>' +
         '<div style="display:flex;gap:8px;min-width:0">' +
-          '<button type="button" class="pri" style="flex:1;padding:10px 14px;font-size:15px" onclick="event.stopPropagation();openCourseClassroom(\''+cidSafe+'\')">'+(st.completed ? 'Revisit Course' : 'Resume')+'</button>' +
-          '<button type="button" class="sec" style="padding:10px 14px;font-size:15px" onclick="event.stopPropagation();openStudyCourse(\''+cidSafe+'\')">Details</button>' +
+          '<button type="button" class="pri" style="flex:1;padding:10px 14px;font-size:15px" onclick="event.stopPropagation();openCourseClassroom(\''+cidSafe+'\')">'+(st.completed ? 'Review Course' : 'Resume')+'</button>' +
         '</div>' +
       '</div>';
     }
-    return '<div class="card pad" role="button" tabindex="0" onclick="handleCourseCardTap(\''+cidSafe+'\', event)" style="min-width:0;max-width:100%;display:flex;flex-direction:column;gap:9px;padding:14px;cursor:pointer">' +
+    var safeProviderUrl = learnSafeUrl(c.url || "");
+    return '<div class="card pad" role="button" tabindex="0" onclick="handleCourseCardTap(\''+cidSafe+'\', event)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();handleCourseCardTap(\''+cidSafe+'\', event)}" style="min-width:0;max-width:100%;display:flex;flex-direction:column;gap:9px;padding:14px;cursor:pointer">' +
       '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">' +
         '<div style="min-width:0">' +
           '<div class="mu" style="font-size:14px">'+esc(c.provider)+' · External course</div>' +
           '<div style="font-weight:700;font-size:18px;line-height:1.3;margin-top:3px;overflow-wrap:anywhere">'+esc(c.title)+'</div>' +
         '</div>' +
-        '<span style="flex:none;font-size:13px;font-weight:600;color:'+(st.completed?'var(--ac)':'var(--tx)')+';background:rgba(255,255,255,0.06);padding:4px 10px;border-radius:99px">'+(st.completed ? 'Self-marked ✓' : 'External')+'</span>' +
+        '<div style="display:flex;align-items:center;gap:6px;flex:none">' +
+          '<span style="font-size:13px;font-weight:600;color:'+(st.completed?'var(--ac)':'var(--tx)')+';background:rgba(255,255,255,0.06);padding:4px 10px;border-radius:99px">'+(st.completed ? '✓ Completed' : 'External')+'</span>' +
+          saveBtn +
+        '</div>' +
       '</div>' +
-      '<div class="mu" style="font-size:14px;line-height:1.4;overflow-wrap:anywhere">'+(st.completed ? ('Self-marked completed' + (st.completedAt ? ' on ' + esc(learnFormatDate(st.completedAt)) : '')) : 'Studied on provider website · Manual completion tracking')+'</div>' +
+      '<div class="mu" style="font-size:14px;line-height:1.4;overflow-wrap:anywhere">'+(st.completed ? ('Completed' + (st.completedAt ? ' on ' + esc(learnFormatDate(st.completedAt)) : '')) : 'Studied on provider website · Manual completion tracking')+'</div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;min-width:0">' +
-        '<button type="button" class="pri" style="flex:1;min-width:120px;padding:10px 14px;font-size:15px" onclick="event.stopPropagation();openExternalCourseTracked(\''+cidSafe+'\')">Open Course ↗</button>' +
-        '<button type="button" class="sec" style="padding:10px 14px;font-size:15px" onclick="event.stopPropagation();toggleExternalCourseComplete(\''+cidSafe+'\')">'+(st.completed ? 'Unmark' : 'Mark Completed')+'</button>' +
+        (safeProviderUrl ? '<button type="button" class="pri" style="flex:1;min-width:120px;padding:10px 14px;font-size:15px" onclick="event.stopPropagation();openExternalCourseTracked(\''+cidSafe+'\')">Open Provider Course ↗</button>' : '') +
+        '<button type="button" class="'+(safeProviderUrl ? 'sec' : 'pri')+'" style="'+(safeProviderUrl ? '' : 'flex:1;')+'padding:10px 14px;font-size:15px;'+(st.completed ? 'border-color:var(--ac);color:var(--ac)' : '')+'" onclick="event.stopPropagation();toggleExternalCourseComplete(\''+cidSafe+'\')">'+(st.completed ? '✓ Completed' : 'Mark Complete')+'</button>' +
       '</div>' +
     '</div>';
   }
 
-  return offlineBanner +
+  return offlineBanner + guestNotice +
     '<div style="margin-bottom:20px;min-width:0;max-width:100%">' +
       '<div style="font-size:19px;font-weight:700;margin-bottom:10px">Continue Learning ('+continueList.length+')</div>' +
       (continueList.length
@@ -9570,7 +9892,7 @@ function courseClassroomHTML() {
     if (_lrn.loading || !_lrn.loaded) {
       return '<div class="card pad" style="text-align:center;padding:32px"><div class="mu" style="font-size:15px">Loading course classroom...</div></div>';
     }
-    return '<div class="card pad" style="padding:20px"><div style="font-size:18px;font-weight:650;margin-bottom:10px">Course unavailable</div><button type="button" class="pri" style="font-size:15px;padding:10px 16px" onclick="exitCourseClassroom()">← Back to Learning</button></div>';
+    return '<div class="card pad" style="padding:20px"><div style="font-size:18px;font-weight:650;margin-bottom:6px">Course unavailable</div><div class="mu" style="font-size:14.5px">This course could not be loaded right now.</div></div>';
   }
 
   var cidSafe = learnSafeId(c.id);
@@ -9579,19 +9901,25 @@ function courseClassroomHTML() {
   if (!c.canStudyInside) {
     var extStats = getCourseProgressStats(c);
     var safeThumb = learnSafeUrl(c.image || "");
+    var extRatio = getCourseOriginalRatio(safeThumb);
+    var bannerStyle = extRatio
+      ? 'position:relative;width:100%;aspect-ratio:'+extRatio+';background:#0d0e11;overflow:hidden;'
+      : 'position:relative;width:100%;height:clamp(150px,43vw,180px);max-height:180px;background:#0d0e11;overflow:hidden;';
+    var bannerImgStyle = extRatio
+      ? 'width:100%;height:auto;display:block;object-fit:contain'
+      : 'width:100%;height:100%;display:block;object-fit:cover';
     var thumbBanner = safeThumb
-      ? '<img src="'+esc(safeThumb)+'" alt="'+esc(c.title)+'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block" onerror="onCourseImgError(this)">'
+      ? '<img src="'+esc(safeThumb)+'" alt="'+esc(c.title)+'" onload="snapCourseThumb(this)" onerror="onCourseImgError(this)" style="'+bannerImgStyle+'">'
       : learnPlaceholderHTML();
     var isPaidCert = c.freeAccessType === "free_audit_paid_cert";
     var badgeText = c.freeBadge || (isPaidCert ? "Free Audit" : "Free");
 
     return '<div id="learnClassroomRoot" style="padding:2px 0 24px;width:100%;min-width:0;max-width:100%;box-sizing:border-box">' +
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;min-width:0;flex-wrap:wrap">' +
-        '<button type="button" class="sec" onclick="exitCourseClassroom()" style="padding:9px 14px;font-size:15px;display:inline-flex;align-items:center;gap:6px">← Back to Learning</button>' +
+      '<div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:14px;min-width:0">' +
         '<button type="button" class="sec" onclick="toggleSaveCourse(\''+cidSafe+'\')" style="padding:9px 14px;font-size:15px">'+(saved ? '✓ Saved' : 'Save')+'</button>' +
       '</div>' +
       '<div class="card" style="margin-bottom:14px;min-width:0;max-width:100%;overflow:hidden">' +
-        '<div style="position:relative;width:100%;height:clamp(150px,43vw,180px);max-height:180px;background:#0d0e11;overflow:hidden">' +
+        '<div class="course-thumb course-thumb-banner" style="'+bannerStyle+'">' +
           thumbBanner +
           '<div style="position:absolute;z-index:1;top:10px;left:10px;display:flex;flex-wrap:wrap;gap:6px">' +
             '<span style="background:rgba(0,0,0,0.84);color:#2effb9;padding:4px 10px;border-radius:99px;font-size:12.5px;font-weight:600;border:1px solid rgba(46,255,185,0.35)">'+esc(badgeText)+'</span>' +
@@ -9612,8 +9940,8 @@ function courseClassroomHTML() {
             '<div style="background:var(--bd);padding:11px 13px;border-radius:8px;font-size:15px;line-height:1.45"><b>Completion Status:</b> '+(extStats.manualCompleted ? ('Self-marked completed' + (extStats.completedAt ? ' on ' + esc(learnFormatDate(extStats.completedAt)) : '') + ' (manual)') : 'Not marked completed yet (manual tracking only)')+'</div>' +
           '</div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-            '<button type="button" class="pri" style="flex:1;min-width:170px;padding:12px 16px;font-size:15.5px" onclick="openExternalCourseTracked(\''+cidSafe+'\')">Continue to Official Course ↗</button>' +
-            '<button type="button" class="sec" style="padding:12px 16px;font-size:15.5px;'+(extStats.manualCompleted?'border-color:var(--ac);color:var(--ac)':'')+'" onclick="toggleExternalCourseComplete(\''+cidSafe+'\')">'+(extStats.manualCompleted ? '✓ Self-marked Completed' : 'Mark as Completed')+'</button>' +
+            (learnSafeUrl(c.url || "") ? '<button type="button" class="pri" style="flex:1;min-width:170px;padding:12px 16px;font-size:15.5px" onclick="openExternalCourseTracked(\''+cidSafe+'\')">Open Provider Course ↗</button>' : '') +
+            '<button type="button" class="sec" style="padding:12px 16px;font-size:15.5px;'+(extStats.manualCompleted?'border-color:var(--ac);color:var(--ac)':'')+'" onclick="toggleExternalCourseComplete(\''+cidSafe+'\')">'+(extStats.manualCompleted ? '✓ Completed' : 'Mark Complete')+'</button>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -9630,12 +9958,9 @@ function courseClassroomHTML() {
     setTimeout(function(){ loadCourseLessons(c.id); }, 0);
   }
 
-  var topControls = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;min-width:0;flex-wrap:wrap">' +
-    '<button type="button" class="sec" onclick="exitCourseClassroom()" style="padding:9px 14px;font-size:15px;display:inline-flex;align-items:center;gap:6px">← Back to Learning</button>' +
-    '<div style="display:flex;align-items:center;gap:8px;min-width:0">' +
-      '<button type="button" class="sec" onclick="toggleSaveCourse(\''+cidSafe+'\')" style="padding:9px 14px;font-size:15px">'+(saved ? '✓ Saved' : 'Save')+'</button>' +
-      '<a href="'+esc(learnSafeUrl(c.url))+'" target="_blank" rel="noopener noreferrer" class="sec" style="padding:9px 14px;font-size:15px;text-decoration:none;display:inline-flex;align-items:center">Official Site ↗</a>' +
-    '</div>' +
+  var topControls = '<div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:14px;min-width:0">' +
+    '<button type="button" class="sec" onclick="toggleSaveCourse(\''+cidSafe+'\')" style="padding:9px 14px;font-size:15px">'+(saved ? '✓ Saved' : 'Save')+'</button>' +
+    '<a href="'+esc(learnSafeUrl(c.url))+'" target="_blank" rel="noopener noreferrer" class="sec" style="padding:9px 14px;font-size:15px;text-decoration:none;display:inline-flex;align-items:center">Official Site ↗</a>' +
   '</div>';
 
   var completionBanner = stats.completed
@@ -9803,6 +10128,8 @@ function courseClassroomHTML() {
   '</div>';
 }
 
+
+
 function learningView() {
   if (!_lrn.loaded && !_lrn.loading) {
     setTimeout(function(){ loadLearnCourses(false); }, 0);
@@ -9810,15 +10137,16 @@ function learningView() {
   if (S.learnCourseId) {
     return courseClassroomHTML();
   }
-  var sec = S.learnSection === "my" ? "my" : "browse";
+  var sec = S.learnSection === "studies" ? "studies" : (S.learnSection === "my" ? "my" : "browse");
   var myCount = getMyLearningCount();
 
-  var switcherHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#111214;border:1px solid var(--bd);border-radius:12px;padding:4px;margin-bottom:14px">' +
-    '<button type="button" onclick="setLearnSection(\'browse\')" style="border:0;border-radius:9px;padding:10px 12px;font:inherit;font-size:15px;font-weight:650;cursor:pointer;background:'+(sec==='browse'?'var(--ac)':'transparent')+';color:'+(sec==='browse'?'#000':'var(--mu)')+'">Browse Courses</button>' +
-    '<button type="button" onclick="setLearnSection(\'my\')" style="border:0;border-radius:9px;padding:10px 12px;font:inherit;font-size:15px;font-weight:650;cursor:pointer;background:'+(sec==='my'?'var(--ac)':'transparent')+';color:'+(sec==='my'?'#000':'var(--mu)')+'">My Learning<span id="myLearnBadge">'+(myCount ? ' ('+myCount+')' : '')+'</span></button>' +
+  var switcherHTML = '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:#111214;border:1px solid var(--bd);border-radius:12px;padding:4px;margin-bottom:14px">' +
+    '<button type="button" onclick="setLearnSection(\'browse\')" style="border:0;border-radius:9px;padding:10px 8px;font:inherit;font-size:14.5px;font-weight:650;cursor:pointer;background:'+(sec==='browse'?'var(--ac)':'transparent')+';color:'+(sec==='browse'?'#000':'var(--mu)')+'">Courses</button>' +
+    '<button type="button" onclick="setLearnSection(\'studies\')" style="border:0;border-radius:9px;padding:10px 8px;font:inherit;font-size:14.5px;font-weight:650;cursor:pointer;background:'+(sec==='studies'?'var(--ac)':'transparent')+';color:'+(sec==='studies'?'#000':'var(--mu)')+'">Studies</button>' +
+    '<button type="button" onclick="setLearnSection(\'my\')" style="border:0;border-radius:9px;padding:10px 8px;font:inherit;font-size:14.5px;font-weight:650;cursor:pointer;background:'+(sec==='my'?'var(--ac)':'transparent')+';color:'+(sec==='my'?'#000':'var(--mu)')+'">My Learning<span id="myLearnBadge">'+(myCount ? ' ('+myCount+')' : '')+'</span></button>' +
   '</div>';
 
-  var searchBarHTML = sec === "browse"
+  var searchBarHTML = sec !== "my"
     ? '<div style="position:relative;margin-bottom:16px;width:100%;min-width:0;max-width:100%">' +
         '<input id="learnSearchIn" value="'+esc(S.learnQuery||"")+'" placeholder="Search courses, skills, providers..." autocomplete="off" oninput="S.learnQuery=this.value;updateLearnView()" style="width:100%;min-width:0;box-sizing:border-box;padding:11px 38px 11px 40px;font-size:16px;border-radius:12px">' +
         '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--mu);pointer-events:none"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>' +
@@ -9826,10 +10154,12 @@ function learningView() {
       '</div>'
     : '';
 
+  var bodyContent = sec === "my" ? myLearningBodyHTML() : (sec === "studies" ? studiesBodyHTML() : learningBodyHTML());
+
   return '<div style="padding:2px 0 24px;width:100%;min-width:0;max-width:100%;box-sizing:border-box">' +
     switcherHTML +
     searchBarHTML +
-    '<div id="learnBody" style="min-width:0;max-width:100%">'+(sec === "my" ? myLearningBodyHTML() : learningBodyHTML())+'</div>' +
+    '<div id="learnBody" style="min-width:0;max-width:100%">'+bodyContent+'</div>' +
   '</div>';
 }
 
