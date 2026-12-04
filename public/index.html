@@ -9729,10 +9729,15 @@ function myLearningBodyHTML() {
   var courseById = {};
   window.PRO_COURSES.forEach(function(c){ courseById[c.id] = c; });
 
+  var qMy = (S.learnQuery || "").trim().toLowerCase();
   var entries = [];
   Object.keys(progMap).forEach(function(cid) {
     var c = courseById[cid];
     if (!c) return;
+    if (qMy) {
+      var hay = (c.title + " " + c.provider + " " + c.desc + " " + c.category + " " + (c.skills || "")).toLowerCase();
+      if (hay.indexOf(qMy) === -1) return;
+    }
     var pack = _lrn.lessonsByCourse[c.id];
     var st = getCourseProgressStats(c, pack && pack.lessons);
     if (!st.started) return;
@@ -9742,7 +9747,14 @@ function myLearningBodyHTML() {
 
   var continueList = entries.filter(function(e){ return !e.stats.completed; });
   var completedList = entries.filter(function(e){ return e.stats.completed; });
-  var savedCourses = window.PRO_COURSES.filter(function(c){ return !!(S.learnSaved && S.learnSaved[c.id]); });
+  var savedCourses = window.PRO_COURSES.filter(function(c){
+    if (!(S.learnSaved && S.learnSaved[c.id])) return false;
+    if (qMy) {
+      var hay = (c.title + " " + c.provider + " " + c.desc + " " + c.category + " " + (c.skills || "")).toLowerCase();
+      if (hay.indexOf(qMy) === -1) return false;
+    }
+    return true;
+  });
 
   function compactLearningItemHTML(entry) {
     var c = entry.course;
@@ -10140,25 +10152,29 @@ function learningView() {
   var sec = S.learnSection === "studies" ? "studies" : (S.learnSection === "my" ? "my" : "browse");
   var myCount = getMyLearningCount();
 
-  var switcherHTML = '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:#111214;border:1px solid var(--bd);border-radius:12px;padding:4px;margin-bottom:14px">' +
+  var switcherHTML = '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;background:#111214;border:1px solid var(--bd);border-radius:12px;padding:4px;margin-bottom:12px">' +
     '<button type="button" onclick="setLearnSection(\'browse\')" style="border:0;border-radius:9px;padding:10px 8px;font:inherit;font-size:14.5px;font-weight:650;cursor:pointer;background:'+(sec==='browse'?'var(--ac)':'transparent')+';color:'+(sec==='browse'?'#000':'var(--mu)')+'">Courses</button>' +
-    '<button type="button" onclick="setLearnSection(\'studies\')" style="border:0;border-radius:9px;padding:10px 8px;font:inherit;font-size:14.5px;font-weight:650;cursor:pointer;background:'+(sec==='studies'?'var(--ac)':'transparent')+';color:'+(sec==='studies'?'#000':'var(--mu)')+'">Studies</button>' +
-    '<button type="button" onclick="setLearnSection(\'my\')" style="border:0;border-radius:9px;padding:10px 8px;font:inherit;font-size:14.5px;font-weight:650;cursor:pointer;background:'+(sec==='my'?'var(--ac)':'transparent')+';color:'+(sec==='my'?'#000':'var(--mu)')+'">My Learning<span id="myLearnBadge">'+(myCount ? ' ('+myCount+')' : '')+'</span></button>' +
+    '<button type="button" onclick="setLearnSection(\'studies\')" style="border:0;border-radius:9px;padding:10px 8px;font:inherit;font-size:14.5px;font-weight:650;cursor:pointer;background:'+(sec==='studies'?'var(--ac)':'transparent')+';color:'+(sec==='studies'?'#000':'var(--mu)')+'">Studies &amp; Surveys</button>' +
   '</div>';
 
-  var searchBarHTML = sec !== "my"
-    ? '<div style="position:relative;margin-bottom:16px;width:100%;min-width:0;max-width:100%">' +
-        '<input id="learnSearchIn" value="'+esc(S.learnQuery||"")+'" placeholder="Search courses, skills, providers..." autocomplete="off" oninput="S.learnQuery=this.value;updateLearnView()" style="width:100%;min-width:0;box-sizing:border-box;padding:11px 38px 11px 40px;font-size:16px;border-radius:12px">' +
-        '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--mu);pointer-events:none"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>' +
-        '<button type="button" id="learnQClear" aria-label="Clear search" onclick="S.learnQuery=\'\';var el=document.getElementById(\'learnSearchIn\');if(el){el.value=\'\';el.focus();}updateLearnView()" style="display:'+(S.learnQuery?'flex':'none')+';position:absolute;right:8px;top:50%;transform:translateY(-50%);width:28px;height:28px;border:0;border-radius:50%;background:none;color:var(--mu);align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
-      '</div>'
-    : '';
+  var searchPlaceholder = sec === "studies"
+    ? "Search studies & surveys..."
+    : (sec === "my" ? "Search my learning..." : "Search courses...");
+
+  var searchRowHTML = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;width:100%;min-width:0;max-width:100%">' +
+    '<div style="position:relative;flex:1;min-width:0">' +
+      '<input id="learnSearchIn" value="'+esc(S.learnQuery||"")+'" placeholder="'+searchPlaceholder+'" autocomplete="off" oninput="S.learnQuery=this.value;updateLearnView()" style="width:100%;min-width:0;box-sizing:border-box;padding:11px 34px 11px 38px;font-size:15.5px;border-radius:12px">' +
+      '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mu);pointer-events:none"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>' +
+      '<button type="button" id="learnQClear" aria-label="Clear search" onclick="S.learnQuery=\'\';var el=document.getElementById(\'learnSearchIn\');if(el){el.value=\'\';el.focus();}updateLearnView()" style="display:'+(S.learnQuery?'flex':'none')+';position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:none;color:var(--mu);align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+    '</div>' +
+    '<button type="button" onclick="setLearnSection(\'my\')" style="flex:none;white-space:nowrap;border-radius:12px;padding:11px 13px;font:inherit;font-size:14px;font-weight:650;cursor:pointer;border:1px solid '+(sec==='my'?'var(--ac)':'var(--bd)')+';background:'+(sec==='my'?'var(--ac)':'#111214')+';color:'+(sec==='my'?'#000':'var(--tx)')+'">My Learning<span id="myLearnBadge">'+(myCount ? ' ('+myCount+')' : '')+'</span></button>' +
+  '</div>';
 
   var bodyContent = sec === "my" ? myLearningBodyHTML() : (sec === "studies" ? studiesBodyHTML() : learningBodyHTML());
 
   return '<div style="padding:2px 0 24px;width:100%;min-width:0;max-width:100%;box-sizing:border-box">' +
     switcherHTML +
-    searchBarHTML +
+    searchRowHTML +
     '<div id="learnBody" style="min-width:0;max-width:100%">'+bodyContent+'</div>' +
   '</div>';
 }
