@@ -67,8 +67,14 @@ button.sec{background:#000;border:1px solid #4a4a4f}
 input{background:#000!important;border:1px solid #2b2b2e!important}
 body[data-tab="market"] input{border-color:#2b2b2e!important}
 body[data-tab="market"] .chips .chip:not(.on){border-color:#2b2b2e}
-body[data-tab="market"] header,body[data-tab="market"] header *,body[data-tab="market"] header input::placeholder,#searchPage,#searchPage *,#shopPage,#shopPage *,body[data-tab="profile"] #app,body[data-tab="profile"] #app *,#menuPage,#menuPage *,#restaurantPage,#restaurantPage *,#vehiclePage,#vehiclePage *,.rSug,.rSug *{font-family:'Inter Tight',system-ui,-apple-system,Segoe UI,sans-serif}
+body[data-tab="market"] #app,body[data-tab="market"] #app *,body[data-tab="market"] header input::placeholder,body[data-tab="market"] #modal,body[data-tab="market"] #modal *,#searchPage,#searchPage *,#shopPage,#shopPage *,#itemPage,#itemPage *,#checkoutPage,#checkoutPage *,#cartPage,#cartPage *,#shopMenu,#shopMenu *,body[data-tab="profile"] #app,body[data-tab="profile"] #app *,#menuPage,#menuPage *,#restaurantPage,#restaurantPage *,#vehiclePage,#vehiclePage *,.rSug,.rSug *{font-family:'Inter Tight',system-ui,-apple-system,Segoe UI,sans-serif}
 body[data-tab="market"] #logo,body[data-tab="market"] #logo.brand{letter-spacing:-.2px;font-weight:600}
+#itemPage,#itemPage p{font-weight:300}
+#itemPage .mu,#itemPage .tag{font-weight:400}
+#itemPage .name,#itemPage button{font-weight:500}
+#itemPage .row .name,#itemPage [data-m] .name,#itemPage [data-rpm] .name,body[data-tab="market"] .card.item .name{font-weight:500;letter-spacing:.025em}
+body[data-tab="market"] .card.item .pad > .mu,#itemPage .shop-biz,#itemPage #rpBiz,#itemPage [data-m] > .mu,#itemPage [data-rpm] > .mu{letter-spacing:.025em}
+body[data-tab="market"] #app .price,body[data-tab="market"] #modal .price,#searchPage .price,#shopPage .price,#itemPage .price,#checkoutPage .price,#cartPage .price,#shopMenu .price{font-family:'Inter Tight',system-ui,-apple-system,sans-serif;font-weight:600;letter-spacing:normal}
 html.framed nav{background:#000}
 select:focus,input[type=date]:focus,select:focus-visible,input[type=date]:focus-visible{outline:none!important;box-shadow:none!important;border-color:#2b2b2e!important}
 select,input[type=date]{-webkit-tap-highlight-color:transparent}
@@ -4183,7 +4189,7 @@ var more=ITEMS.map(function(x,i){return i}).filter(function(i){return i!==k}).so
 var mc=more.map(function(i){var x=ITEMS[i];return '<div data-m="'+i+'" style="flex:0 0 150px;cursor:pointer"><div style="position:relative;overflow:hidden;aspect-ratio:1/1;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:48px;background:'+(x.im!=null?'transparent':COLORS[i%6])+'">'+(x.im!=null?'<img src="'+PICS[x.im]+'" loading="lazy" decoding="async" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">':x.e)+'</div><div class="row" style="margin:6px 0 0;align-items:baseline;justify-content:space-between;padding-right:10px"><span class="price">'+esc(fmtPrice(x.p,x.cur||"USD"))+'</span><span class="mu" style="font-size:12px">'+x.s+'</span></div><div class="name" style="font-size:14px">'+esc(x.n)+'</div><div class="mu" style="font-size:12px">'+esc(x.by)+'</div></div>'}).join("");
 o.innerHTML='<div style="max-width:720px;margin:0 auto;padding:0 0 24px">'
 +'<div class="cover" style="background:'+(it.im!=null?'#000':COLORS[k%6])+';height:'+(it.im!=null?'auto;overflow:hidden':'200px')+';font-size:84px;display:flex;align-items:center;justify-content:center;padding:0;position:relative">'+'<button id="ipBack" aria-label="Back" style="position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 12px);left:12px;border:0;border-radius:50%;width:42px;height:42px;background:rgba(0,0,0,.38);-webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%);box-shadow:0 2px 10px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.18);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;font-size:16px"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill="currentColor" stroke="none"/></svg></button><button id="ipHeart" aria-label="Save to wishlist" style="position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 12px);right:12px;border:0;border-radius:50%;width:42px;height:42px;background:rgba(0,0,0,.38);-webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%);box-shadow:0 2px 10px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.18);color:'+((S.wish||[]).indexOf(it)>-1?'#ff1f3d':'#fff')+';display:flex;align-items:center;justify-content:center;padding:0;transition:color .2s"><svg viewBox="0 0 24 24" width="23" height="23" fill="'+((S.wish||[]).indexOf(it)>-1?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin-top:1px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))"><path d="M12 20.8l-1.2-1.1C5.9 15.4 3 12.8 3 9.3 3 6.7 5 4.7 7.5 4.7c1.8 0 3.5.9 4.5 2.4 1-1.5 2.7-2.4 4.5-2.4C19 4.7 21 6.7 21 9.3c0 3.5-2.9 6.1-7.8 10.4L12 20.8z"/></svg></button>'+(it.im!=null?'<img src="'+PICS[it.im]+'" alt="" style="width:100%;max-height:70vh;object-fit:contain;display:block">':it.e)+'</div>'
-+'<div style="padding:14px;display:flex;flex-direction:column;gap:10px"><div class="row"><div class="name" style="font-size:20px">'+esc(it.n)+'</div><span id="ipPrice" class="price" style="font-size:20px">'+esc(fmtPrice(it.p,it.cur||"USD"))+'</span></div><div class="mu">'+esc(it.by)+' <span class="tag" style="margin-left:6px">'+it.s+'</span></div>'+(it.d||it.s==="Resale"?'<p style="margin:0">'+esc(it.d||"Well kept and ready for a new home.")+'</p>':"")+'<div style="display:flex;gap:8px"><button id="ic" style="flex:1 1 0;min-width:0;white-space:nowrap;padding:7px 6px;border-radius:999px;border:1.5px solid var(--tx);background:none;color:var(--tx);font:inherit;font-size:14px;font-weight:600">Message</button><button id="ia" style="flex:1 1 0;min-width:0;white-space:nowrap;padding:7px 6px;border-radius:999px;border:1.5px solid var(--tx);background:none;color:var(--tx);font:inherit;font-size:14px;font-weight:600">Add to cart</button><button class="pri" id="io" style="flex:1 1 0;min-width:0;white-space:nowrap;padding:7px 6px;border-radius:999px;font-size:14px;font-weight:600">Start order</button></div></div>'
++'<div style="padding:14px;display:flex;flex-direction:column;gap:10px"><div class="row"><div class="name" style="font-size:20px">'+esc(it.n)+'</div><span id="ipPrice" class="price" style="font-size:20px">'+esc(fmtPrice(it.p,it.cur||"USD"))+'</span></div><div class="mu"><span class="shop-biz">'+esc(it.by)+'</span> <span class="tag" style="margin-left:6px">'+it.s+'</span></div>'+(it.d||it.s==="Resale"?'<p style="margin:0">'+esc(it.d||"Well kept and ready for a new home.")+'</p>':"")+'<div style="display:flex;gap:8px"><button id="ic" style="flex:1 1 0;min-width:0;white-space:nowrap;padding:7px 6px;border-radius:999px;border:1.5px solid var(--tx);background:none;color:var(--tx);font:inherit;font-size:14px;font-weight:500">Message</button><button id="ia" style="flex:1 1 0;min-width:0;white-space:nowrap;padding:7px 6px;border-radius:999px;border:1.5px solid var(--tx);background:none;color:var(--tx);font:inherit;font-size:14px;font-weight:500">Add to cart</button><button class="pri" id="io" style="flex:1 1 0;min-width:0;white-space:nowrap;padding:7px 6px;border-radius:999px;font-size:14px;font-weight:500">Start order</button></div></div>'
 +'<div class="name" style="font-size:18px;padding:8px 14px 10px">'+secTitle+'</div><div style="display:flex;gap:10px;overflow-x:auto;padding:0 14px 8px;-webkit-overflow-scrolling:touch">'+mc+'</div></div>';
 document.body.appendChild(o);
 function syncHeart(){var w=S.wish||[],has=w.indexOf(it)>-1;if(!has){for(var j=0;j<w.length;j++){if(w[j]&&w[j].n===it.n&&w[j].by===it.by&&!w[j].id){has=true;break}}}var hb=$("ipHeart");if(!hb)return;hb.style.color=has?"#ff1f3d":"#fff";var sv=hb.querySelector("svg");if(sv)sv.setAttribute("fill",has?"currentColor":"none")}
@@ -4596,8 +4602,181 @@ window.addEventListener("scroll",function(){var a=document.querySelector('[data-
 window.dlJump=function(l){if(l==="#"){window.dlEdge();return}window.dlAct=l;document.querySelectorAll("[data-dl]").forEach(function(s){var on=s.getAttribute("data-dl")===l;s.style.color=on?"#2effb9":"";s.style.fontWeight=on?"700":""});if(l==="#"){window.scrollTo(0,0);return}var e=document.getElementById("dl-"+l);if(e)e.scrollIntoView({block:"start"})};
 window.dlSearch=function(v){S._dq=v;document.getElementById("dlList").innerHTML=dlList(v);document.getElementById("dlIdx").style.display=v.trim()?"none":""};
 function locView(){var cur=dlCur(),fl="",q=S._dq||"";DLALL.forEach(function(x){if(x.n===cur)fl=dlFlag(x.c)});return '<div style="margin:-32px -14px 0"><div style="padding:8px 16px 0"><div style="display:flex;align-items:center;gap:14px;height:40px;border:1px solid var(--bd);border-radius:99px;padding:0 14px"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="flex:none"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="dlq" value="'+esc(q)+'" placeholder="Search countries or regions" oninput="dlSearch(this.value)" autocomplete="off" style="padding:0;margin:0;font-size:13px;flex:1;outline:none;min-width:0;border:0!important;border-radius:0;background:transparent!important;box-shadow:none"></div><div style="display:flex;align-items:center;gap:8px;padding:20px 0;font-size:13px"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>Current location:</span><span style="font-size:20px;line-height:1">'+fl+'</span><b>'+esc(cur)+'</b></div></div><div style="position:relative"><div id="dlList">'+dlList(q)+'</div><div id="dlIdx" style="position:absolute;top:0;bottom:0;right:-3px;width:26px;pointer-events:none;'+(q.trim()?'display:none':'')+'">'+dlIdx()+'</div></div></div>'}
-window.setPayMethod=function(c){authRun("Sign in to update payment methods.",function(){S.pay=c;render()})};
-function payView(){var L=["Mobile money","Credit / debit card","Cash on delivery","PayPal"];return '<div style="padding-top:8px">'+L.map(function(c){var on=(S.pay||"Mobile money")===c;return '<div onclick="setPayMethod(\''+c+'\')" style="display:flex;align-items:center;padding:16px 2px;border-bottom:1px solid #2b2b2e;cursor:pointer"><span style="flex:1;font-size:17px">'+c+'</span>'+(on?'<span style="color:var(--act);font-size:20px">\u2713</span>':'')+'</div>'}).join("")+'</div>'}
+window._premInfo = window._premInfo || null;
+window._adminPayments = window._adminPayments || [];
+window._premLoading = false;
+
+window.loadPremInfo = function(){
+  window._premLoading = true;
+  render();
+  fetch("/api/premium/info", { credentials: "same-origin" })
+    .then(function(res){ return res.json(); })
+    .then(function(res){
+      window._premLoading = false;
+      if(res.d) window._premInfo = res.d;
+      if(res.d && res.d.is_admin){
+        loadAdminPayments();
+      } else {
+        render();
+      }
+    })
+    .catch(function(){
+      window._premLoading = false;
+      render();
+    });
+};
+
+window.loadAdminPayments = function(){
+  fetch("/api/admin/payments", { credentials: "same-origin" })
+    .then(function(res){ return res.json(); })
+    .then(function(res){
+      if(res.d && res.d.payments) window._adminPayments = res.d.payments;
+      render();
+    })
+    .catch(function(){ render(); });
+};
+
+window.submitAirtelRef = function(){
+  var inp = document.getElementById("airtelRefVal");
+  var errEl = document.getElementById("airtelErr");
+  if(!inp || !errEl) return;
+  var ref = inp.value.trim();
+  if(!ref || ref.length < 3){
+    errEl.textContent = "Enter a valid Airtel transaction reference.";
+    inp.focus();
+    return;
+  }
+  errEl.textContent = "Submitting payment reference...";
+  fetch("/api/premium/pay-airtel", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify({ reference: ref })
+  })
+  .then(function(res){ return res.json().then(function(d){ return {ok: res.ok, d: d}; }); })
+  .then(function(r){
+    if(!r.ok){
+      errEl.textContent = (r.d && r.d.error) || "Could not submit reference.";
+    } else {
+      errEl.textContent = "";
+      toast("Airtel transaction reference submitted successfully.");
+      loadPremInfo();
+    }
+  })
+  .catch(function(){
+    errEl.textContent = "Network error. Please try again.";
+  });
+};
+
+window.tapCardPayment = function(){
+  toast("Card payments are coming soon. Please use Airtel Money for now.");
+};
+
+window.adminVerifyPayment = function(id, action){
+  fetch("/api/admin/payments/" + encodeURIComponent(id) + "/verify", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify({ action: action })
+  })
+  .then(function(res){ return res.json().then(function(d){ return {ok: res.ok, d: d}; }); })
+  .then(function(r){
+    if(!r.ok){
+      toast((r.d && r.d.error) || "Action failed.");
+    } else {
+      toast(action === "verify" ? "Payment verified & Premium activated!" : "Payment rejected.");
+      loadPremInfo();
+      loadAdminPayments();
+    }
+  })
+  .catch(function(){ toast("Network error."); });
+};
+
+
+function payView(){
+  if(!window.PX || !PX.u){
+    return '<div class="card pad" style="margin-top:8px"><div class="name" style="font-size:18px">Sign in to manage payments & Premium</div><p class="mu" style="margin:8px 0 16px">Sign in to upgrade to Procinity Premium or manage payment options.</p><button class="pri" onclick="authRun(\'Sign in to access payments and Premium.\',function(){render()})" style="width:100%">Sign in</button></div>';
+  }
+  if(!window._premInfo && !window._premLoading){
+    loadPremInfo();
+  }
+  var pInfo = window._premInfo || { merchant_name: "BONENBIL procinity", merchant_code: "740179564", price: 5000, currency: "UGX", is_premium: PX.u.is_premium, is_admin: PX.u.is_admin };
+  var latest = pInfo.latest_payment;
+  var statusBadge = "";
+  if(latest){
+    var st = latest.status;
+    if(st === "verified") statusBadge = '<div style="margin-top:12px;padding:10px 14px;border-radius:10px;background:rgba(46,255,185,0.1);border:1px solid rgba(46,255,185,0.3);color:var(--act);font-weight:600">● Verified — Procinity Premium Active</div>';
+    else if(st === "rejected") statusBadge = '<div style="margin-top:12px;padding:10px 14px;border-radius:10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:#ef4444;font-weight:600">● Rejected — Please check your reference and resubmit</div>';
+    else statusBadge = '<div style="margin-top:12px;padding:10px 14px;border-radius:10px;background:rgba(234,179,8,0.1);border:1px solid rgba(234,179,8,0.3);color:#eab308;font-weight:600">● Pending verification — Waiting for admin review</div>';
+  }
+
+  var adminSection = "";
+  if(pInfo.is_admin){
+    var pList = window._adminPayments || [];
+    adminSection = '<div class="card pad" style="margin-top:16px;border-color:var(--act)">'
+      +'<div class="row" style="margin-bottom:12px"><div class="name" style="font-size:17px">Admin Payment Review Dashboard</div><span style="font-size:12px;padding:3px 8px;border-radius:99px;background:rgba(46,255,185,0.15);color:var(--act);font-weight:600">Admin</span></div>'
+      +'<p class="mu" style="margin-bottom:14px;font-size:13px">Review submitted transaction references, verify payments in the Airtel merchant account, and activate Premium entitlement.</p>'
+      +(pList.length === 0 ? '<p class="mu">No payment submissions yet.</p>' : pList.map(function(item){
+        var stCol = item.status==="verified"?"var(--act)":item.status==="rejected"?"#ef4444":"#eab308";
+        return '<div class="card pad" style="margin-bottom:10px;background:#141416">'
+          +'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">'
+            +'<div><b>'+esc(item.name || item.email)+'</b><div class="mu" style="font-size:12px">'+esc(item.email)+'</div></div>'
+            +'<span style="font-size:12px;font-weight:600;color:'+stCol+'">'+esc(item.status)+'</span>'
+          +'</div>'
+          +'<div style="margin-top:8px;font-size:13px">Ref: <b>'+esc(item.reference)+'</b> · Amount: <b>UGX '+esc(Number(item.amount).toLocaleString())+'</b></div>'
+          +'<div class="mu" style="font-size:11px;margin-top:2px">Submitted: '+new Date(item.created_at).toLocaleString()+'</div>'
+          +(item.status==="pending_verification"?'<div style="margin-top:10px;display:flex;gap:8px">'
+            +'<button class="pri" style="flex:1;padding:8px;font-size:13px;background:var(--act);color:#111" onclick="adminVerifyPayment(\''+esc(item.id)+'\',\'verify\')">Verify & Activate</button>'
+            +'<button class="sec" style="flex:1;padding:8px;font-size:13px;color:#ef4444;border-color:#ef4444" onclick="adminVerifyPayment(\''+esc(item.id)+'\',\'reject\')">Reject</button>'
+          +'</div>':'')
+        +'</div>';
+      }).join(""))
+    +'</div>';
+  }
+
+  return '<div style="padding-top:8px">'
+    +'<div class="card pad" style="margin-bottom:16px;background:linear-gradient(135deg, #18181b 0%, #111113 100%);border:1px solid rgba(46,255,185,0.25)">'
+      +'<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">'
+        +'<div><div class="name" style="font-size:20px">Procinity Premium</div><div class="mu" style="margin-top:4px">Unlock up to 10 businesses, priority listings, and advanced tools.</div></div>'
+        +'<div style="text-align:right;flex:none"><div style="font-size:22px;font-weight:700;color:var(--act)">UGX 5,000</div><div class="mu" style="font-size:12px">UGX / account</div></div>'
+      +'</div>'
+      +(pInfo.is_premium ? '<div style="margin-top:14px;padding:12px;background:rgba(46,255,185,0.12);border-radius:10px;color:var(--act);font-weight:600;text-align:center">● Active Premium Subscription</div>' : '')
+    +'</div>'
+
+    +(!pInfo.is_premium ? ('<div class="card pad" style="margin-bottom:16px">'
+      +'<div class="name" style="font-size:17px;margin-bottom:8px">1. Airtel Money (Available Now)</div>'
+      +'<div class="mu" style="margin-bottom:14px;font-size:13px;line-height:1.5">'
+        +'Pay securely to our official Airtel merchant account and submit your transaction reference below.<br><br>'
+        +'<b>Merchant Name:</b> ' + esc(pInfo.merchant_name) + '<br>'
+        +'<b>Merchant Code:</b> <span style="color:var(--act);font-size:15px;font-weight:700">' + esc(pInfo.merchant_code) + '</span><br>'
+        +'<b>Exact Price:</b> <b>UGX 5,000</b>'
+      +'</div>'
+      +'<div style="background:#151518;padding:12px;border-radius:10px;margin-bottom:14px;font-size:13px;line-height:1.45">'
+        +'<b>Payment Instructions:</b><br>'
+        +'1. Dial <b>*185#</b> or open Airtel Money on your phone.<br>'
+        +'2. Select Send Money / Pay Merchant.<br>'
+        +'3. Enter Merchant Code: <b>' + esc(pInfo.merchant_code) + '</b> (' + esc(pInfo.merchant_name) + ').<br>'
+        +'4. Enter Amount: <b>UGX 5,000</b>.<br>'
+        +'5. Enter your Airtel PIN to complete payment.<br>'
+        +'6. Copy the transaction reference / ID from your SMS receipt and enter it below.'
+      +'</div>'
+      +'<div style="display:flex;gap:8px;margin-bottom:8px">'
+        +'<input id="airtelRefVal" placeholder="Enter Airtel Transaction Reference (e.g. TX987654)" value="' + esc(latest && latest.status !== 'verified' ? latest.reference : '') + '" style="flex:1;font-size:14px">'
+        +'<button class="pri" onclick="submitAirtelRef()" style="flex:none;padding:0 16px">Submit Reference</button>'
+      +'</div>'
+      +'<div id="airtelErr" style="color:#ef4444;font-size:13px;min-height:18px"></div>'
+      +statusBadge
+    +'</div>'
+
+    +'<div class="card pad" style="margin-bottom:16px;opacity:0.65">'
+      +'<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">2. Card Payments</div><span style="font-size:11px;padding:2px 8px;border-radius:99px;background:#2b2b2e;color:var(--mu);font-weight:600">Coming Soon</span></div>'
+      +'<p class="mu" style="margin-bottom:12px;font-size:13px">Direct credit and debit card processing.</p>'
+      +'<button class="sec" onclick="tapCardPayment()" style="width:100%">Pay with Card</button>'
+    +'</div>') : '')
+
+    +adminSection
+  +'</div>';
+}
 function shipView(){if(window.PX&&!PX.u)return '<div class="card pad" style="margin-top:8px"><div class="name" style="font-size:18px">Sign in to manage shipping address</div><p class="mu" style="margin:8px 0 16px">Save your delivery details to your account for faster checkout.</p><button class="pri" onclick="authRun(\'Sign in to manage your shipping address.\',function(){render()})" style="width:100%">Sign in</button></div>';var a=S.ship||{};function f(k,p){return '<input placeholder="'+p+'" value="'+esc(a[k]||"")+'" onchange="S.ship=S.ship||{};S.ship[\''+k+'\']=this.value">'}return '<div style="padding-top:8px;display:grid;gap:12px">'+f("n","Full name")+f("s","Street address")+f("c","City or town")+f("p","Phone number")+'<button class="pri" onclick="toast(&quot;Shipping address saved&quot;)">Save address</button></div>'}
 window.goMe=function(t){S.from="profile";S.tab="me";S.mt=t;if(t==="Learning"){S.learnCourseId="";S.learnViewMode="";S.learnStudyId="";}window.scrollTo(0,0);render()};
 function profileView(){var I=function(p,k){return '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="0.89" stroke-linecap="round" stroke-linejoin="round" style="display:block'+(k==="ShipAddr"?';width:31px;height:31px;margin:-2.5px':'')+'">'+p+'</svg>'},P={ShipAddr:'<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12.60 8.91 11.84 9 11.84 16.87 12.60 16.71ZM14.19 8.69 13.46 8.78 13.46 16.49 14.19 16.33ZM15.77 8.43 15.07 8.56 15.07 16.14 15.77 15.98ZM17.29 8.21 16.60 8.34 16.60 15.79 17.29 15.63ZM18.75 7.99 18.09 8.12 18.12 15.44 18.69 15.31 18.78 15.25ZM20.18 7.80 19.54 7.89 19.54 15.09 19.96 15.03 20.21 14.93ZM21.57 7.58 20.94 7.67 20.94 14.77 21.57 14.65 21.61 14.55ZM22.94 6.44 22.81 6.28 22.59 6.18 18.78 5.90 13.90 5.45 13.27 5.45 3.06 6.60 1.51 6.72 1.22 6.82 1.10 6.94 1 7.17 1 8.21 1.16 8.50 1.44 8.62 1.44 15.85 1.22 15.91 1.06 16.07 1 16.23 1 17.25 1.10 17.50 1.22 17.63 1.51 17.72 2.39 17.75 2.59 17.63 6.96 18.07 9.59 18.29 9.97 18.45 10.95 18.51 11.14 18.45 11.24 18.36 21.80 15.79 22.11 15.85 22.75 15.69 22.90 15.57 22.97 15.41 22.97 14.65 22.87 14.52 22.87 7.48 22.97 7.36ZM10.38 17.09 10.67 17.15 10.83 17.31 10.89 17.47 10.80 17.79 10.51 17.94 10.26 17.88 10.07 17.66 10.10 17.31 10.29 17.12ZM6.33 16.74 6.45 16.71 7.50 16.80 7.59 17.15 7.72 17.21 7.94 17.15 8.04 16.87 9.59 16.99 9.62 17.60 9.34 17.63 7.69 17.44 6.36 17.34ZM2.65 16.42 2.84 16.39 3.95 16.52 4.33 16.52 4.39 16.58 4.39 16.83 4.52 16.96 4.68 16.96 4.77 16.90 4.84 16.58 5.76 16.64 5.88 16.71 5.88 17.25 5.66 17.28 2.68 16.99ZM1.79 16.36 2.01 16.42 2.17 16.58 2.24 16.74 2.17 17.02 1.92 17.21 1.67 17.18 1.51 17.06 1.44 16.93 1.48 16.58 1.63 16.42ZM22.24 14.84 22.46 14.87 22.62 15.12 22.52 15.34 22.40 15.44 22.18 15.41 22.02 15.22 22.05 15ZM8.04 8.94 9.18 8.97 10.07 9.07 10.07 16.58 9.84 16.68 8.07 16.55 8.01 16.49 8.01 14.71 8.96 14.71 9.08 14.55 9.08 14.43 8.96 14.27 8.23 14.23 8.01 14.17 8.01 10.15 8.16 10.08 8.23 9.99 8.23 9.57 8.13 9.48 8.01 9.45ZM6.36 8.88 6.96 8.88 7.53 8.94 7.53 9.42 7.40 9.45 7.31 9.54 7.31 9.99 7.40 10.08 7.53 10.11 7.53 14.14 7.05 14.17 6.93 14.33 6.96 14.52 7.02 14.58 7.53 14.65 7.50 16.49 6.61 16.42 6.33 16.36ZM4.87 8.78 5.85 8.85 5.91 8.97 5.91 16.26 5.85 16.33 5.15 16.30 4.84 16.23 4.84 14.52 5.25 14.52 5.37 14.39 5.37 14.20 5.31 14.11 4.96 14.08 4.84 14.01 4.84 9.99 5.03 9.92 5.06 9.86 5.06 9.45 4.99 9.35 4.84 9.29ZM2.14 8.69 4.11 8.75 4.39 8.81 4.39 9.26 4.33 9.32 4.20 9.32 4.14 9.42 4.14 9.83 4.20 9.92 4.39 9.99 4.39 13.98 3.47 13.98 3.31 14.14 3.35 14.33 3.47 14.43 4.33 14.46 4.39 14.52 4.39 16.11 4.33 16.23 2.52 16.07 2.33 15.95 2.11 15.91ZM6.33 8.02 6.99 7.99 9.59 8.12 9.62 8.66 9.31 8.69 8.04 8.62 7.97 8.34 7.78 8.21 7.59 8.28 7.50 8.59 6.36 8.56ZM2.59 8.34 2.65 8.24 2.68 7.83 5.25 7.93 5.88 7.99 5.85 8.53 4.87 8.50 4.80 8.18 4.61 8.05 4.49 8.09 4.39 8.18 4.33 8.47 2.71 8.40ZM10.41 7.74 10.67 7.80 10.83 7.96 10.89 8.12 10.80 8.43 10.57 8.59 10.29 8.56 10.07 8.31 10.10 7.96 10.26 7.80ZM1.82 7.23 2.01 7.29 2.17 7.45 2.24 7.61 2.17 7.89 1.92 8.09 1.73 8.09 1.60 8.02 1.44 7.80 1.48 7.45 1.63 7.29ZM21.64 6.72 21.67 7.20 21.73 7.42 21.95 7.58 22.33 7.61 22.37 8.69 22.37 14.27 22.30 14.49 22.02 14.49 21.86 14.55 21.73 14.68 21.67 14.90 21.70 15.22 17.33 16.30 15.96 16.58 12.89 17.34 12.60 17.37 11.75 17.60 11.71 17.69 11.62 17.75 11.40 17.75 11.33 16.93 11.18 16.74 10.86 16.64 10.86 9.10 11.05 9.07 11.30 8.88 11.37 8.66 11.37 8.21 11.43 8.15ZM22.30 6.60 22.49 6.66 22.62 6.88 22.56 7.10 22.40 7.23 22.18 7.20 22.02 7.01 22.02 6.85 22.08 6.72ZM20.31 6.50 19.70 6.63 17.74 6.85 17.52 6.91 11.37 7.70 11.27 7.48 11.08 7.32 10.45 7.26 9.94 7.26 9.75 7.36 9.62 7.51 8.67 7.45 4.52 7.29 3.47 7.29 2.65 7.23 2.68 7.10 13.30 5.96 19.96 6.44Z"/>',PayM:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',DelLoc:'<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',ShopCur:'<circle cx="12" cy="12" r="9"/><path d="M14.5 9.2c-.4-1-1.3-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.2 0-2.1-.6-2.5-1.5M12 6v1.7M12 16.3V18"/>',Notifications:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',Bookings:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',BizProfile:'<path d="M3 9l1.6-4.5h14.8L21 9"/><path d="M3 9a2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0"/><path d="M4.5 11.1V20h15v-8.9"/><path d="M3 20h18"/><path d="M9.5 20v-5h5v5"/>',Work:'<path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/><rect x="3" y="7" width="18" height="12.5" rx="2"/><path d="M3 12.5c3 1.7 6 2.5 9 2.5s6-.8 9-2.5"/>',Listings:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',Learning:'<path d="M22 10v6"/><path d="M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 2 2.7 3.5 6 3.5s6-1.5 6-3.5v-5"/>',Settings:'<circle cx="12" cy="12" r="2.9"/><path d="M9.75 4.70 L10.05 2.40 L13.95 2.40 L14.25 4.70 L15.57 5.25 L17.41 3.83 L20.17 6.59 L18.75 8.43 L19.30 9.75 L21.60 10.05 L21.60 13.95 L19.30 14.25 L18.75 15.57 L20.17 17.41 L17.41 20.17 L15.57 18.75 L14.25 19.30 L13.95 21.60 L10.05 21.60 L9.75 19.30 L8.43 18.75 L6.59 20.17 L3.83 17.41 L5.25 15.57 L4.70 14.25 L2.40 13.95 L2.40 10.05 L4.70 9.75 L5.25 8.43 L3.83 6.59 L6.59 3.83 L8.43 5.25Z"/>'},row=function(k,l){var nCt=(k==="Notifications"&&Array.isArray(S.notifications))?S.notifications.filter(function(n){return n&&!n.read}).length:0;return '<div onclick="goMe(\'' +k+ '\')" style="display:flex;align-items:center;gap:14px;padding:16px 2px;cursor:pointer;min-width:0">'+I(P[k],k)+'<span style="font-size:17px;flex:none">'+l+'</span>'+(k==="ShopCur"||k==="DelLoc"?'<span class="mu" style="font-size:15px;flex:1;min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(k==="DelLoc"?(S.dloc||"Uganda"):esc(getCurCode()))+'</span>':'<span style="flex:1"></span>')+(nCt?'<span style="min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:99px;background:var(--ac);color:#111;font-size:13px;font-weight:600;display:inline-flex;align-items:center;justify-content:center">'+nCt+'</span>':'')+'<span class="mu" style="font-size:22px;flex:none">\u203a</span></div>'},stat=function(v,l,fn){return '<div onclick="'+fn+'" style="flex:none;text-align:center;cursor:pointer"><div style="font-size:24px;font-weight:600">'+v+'</div><div style="font-size:14px;margin-top:2px">'+l+'</div></div>'},sep='<div style="width:1px;height:44px;background:#2b2b2e"></div>',guestBanner=(!window.PX||!PX.u?'<div class="card pad" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px"><div style="min-width:0"><div class="name" style="font-size:15px">Browsing as guest</div><div class="mu" style="font-size:13px">Sign in to register and manage businesses</div></div><button class="pri" onclick="PX&&PX.showGate(\'\',\'in\')" style="flex:none;padding:8px 14px">Sign in</button></div>':'');return guestBanner+'<div style="display:flex;align-items:center;justify-content:space-evenly;margin:0;padding:4px 0 20px">'+stat(S.cart.length,"Cart","goMe(\'Cart\')")+sep+stat((S.orders||[]).length,"Orders","openShopPage(\'Orders\')")+sep+stat((S.wish||[]).length,"Wishlist","openShopPage(\'Wishlist\')")+sep+stat(5,"Coupons","openShopPage(\'Coupons\')")+'</div>'+row("BizProfile","My business")+row("Work","Work")+row("Bookings","Bookings")+row("Listings","My listings")+row("Learning","Learning")+row("Notifications","Notifications")+row("DelLoc","Delivery location")+row("ShopCur","Shopping currency")+row("PayM","Cards and payments")}
@@ -6350,6 +6529,7 @@ window.openShopMenu=function(){
   var r=$("shopMenuBtn").getBoundingClientRect();
   var bg=document.createElement("div");bg.style.cssText="position:fixed;inset:0;z-index:29";
   var m=document.createElement("div");
+  m.id="shopMenu";
   m.style.cssText="position:fixed;top:"+(r.bottom+6)+"px;right:14px;z-index:31;min-width:190px;background:var(--card);border:1px solid var(--bd);border-radius:12px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.35)";
   var SI={"Orders":'<path d="M3 7.5V16.5L12 21V12Z" fill="currentColor" fill-opacity=".1"/><path d="M21 7.5V16.5L12 21V12Z" fill="currentColor" fill-opacity=".3"/><path d="M12 3L21 7.5L12 12L3 7.5Z" fill="currentColor" fill-opacity=".18"/><path d="M6.4 5.8L15.4 10.3L17.6 9.2L8.6 4.7Z" fill="currentColor" fill-opacity=".55" stroke-width="1"/><path d="M4.35 10.9L7.95 12.7V15.8L4.35 14Z" stroke-width="1.1"/><path d="M5 12.3L7.3 13.4M5 13.2L7.3 14.3" stroke-width="0.8"/>',"Wishlist":'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z"/>',"Coupons":'<path d="M2 9a3 3 0 1 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 1 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><path d="m15 9-6 6"/><path d="M9 9h.01M15 15h.01" stroke-width="2.4"/>',"Special deals":'<rect x="4.2" y="11.3" width="15.6" height="9.7" rx="1.2" fill="currentColor" fill-opacity=".14"/><rect x="3" y="8" width="18" height="3.6" rx="1.2" fill="currentColor" fill-opacity=".3"/><rect x="10.4" y="8" width="3.2" height="13" fill="currentColor" fill-opacity=".55" stroke-width="1"/><path d="M12 8C9.2 8 6.3 6.9 6.6 4.9C6.9 3.2 10 3.3 12 8Z" fill="currentColor" fill-opacity=".25"/><path d="M12 8C14.8 8 17.7 6.9 17.4 4.9C17.1 3.2 14 3.3 12 8Z" fill="currentColor" fill-opacity=".25"/><circle cx="12" cy="8" r="1.1" fill="currentColor" stroke-width="0.8"/><path d="M12 8L9.8 10.3M12 8L14.2 10.3" stroke-width="1"/>'};
   m.innerHTML=["Orders","Wishlist","Coupons","Special deals"].map(function(t){return '<div data-sm="'+t+'" style="display:flex;align-items:center;gap:14px;padding:12px 16px;font-size:16px;cursor:pointer"><span style="flex:none;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:rgba(46,255,185,.12);color:var(--act)"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block">'+SI[t]+'</svg></span><span>'+t+'</span></div>'}).join("");
@@ -7475,7 +7655,7 @@ $("cartBtn").onclick=function(){
         '<div style="padding:14px;display:flex;flex-direction:column;gap:10px">' +
           '<div class="row" style="align-items:flex-start;gap:12px"><div class="name" style="font-size:20px">' + esc(p.name) + '</div><span class="price" style="font-size:20px;flex:none">' + esc(window._prodFmt(p.price, p.currency)) + "</span></div>" +
           '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px">' +
-            '<button id="rpBiz" style="border:0;background:none;padding:0;color:var(--act);font:inherit;font-size:15px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px">' + esc(p.business_name) + "</button>" +
+            '<button id="rpBiz" style="border:0;background:none;padding:0;color:var(--act);font:inherit;font-size:15px;font-weight:500;cursor:pointer;text-decoration:underline;text-underline-offset:3px">' + esc(p.business_name) + "</button>" +
             '<span class="tag">' + esc(p.condition) + "</span>" +
             '<span class="tag">' + esc(p.category) + "</span>" +
             (!p.published ? '<span class="tag" style="color:#ffb86c">Draft</span>' : "") +
@@ -7486,9 +7666,9 @@ $("cartBtn").onclick=function(){
             ? '<div style="display:flex;gap:8px"><button id="rpEdit" class="sec" style="flex:1">Edit listing</button><button id="rpDel" class="sec" style="flex:none;color:#ff6b6b">Delete</button></div>'
             : "") +
           '<div style="display:flex;gap:8px;margin-top:2px">' +
-            '<button id="ic" style="flex:1 1 0;min-width:0;white-space:nowrap;padding:7px 6px;border-radius:999px;border:1.5px solid var(--tx);background:none;color:var(--tx);font:inherit;font-size:14px;font-weight:600;cursor:pointer">Message</button>' +
-            '<button id="ia" style="flex:1 1 0;min-width:0;white-space:nowrap;padding:7px 6px;border-radius:999px;border:1.5px solid var(--tx);background:none;color:var(--tx);font:inherit;font-size:14px;font-weight:600;cursor:pointer">Add to cart</button>' +
-            '<button class="pri" id="io" style="flex:1 1 0;min-width:0;white-space:nowrap;padding:7px 6px;border-radius:999px;font-size:14px;font-weight:600">Start order</button>' +
+            '<button id="ic" style="flex:1 1 0;min-width:0;white-space:nowrap;padding:7px 6px;border-radius:999px;border:1.5px solid var(--tx);background:none;color:var(--tx);font:inherit;font-size:14px;font-weight:500;cursor:pointer">Message</button>' +
+            '<button id="ia" style="flex:1 1 0;min-width:0;white-space:nowrap;padding:7px 6px;border-radius:999px;border:1.5px solid var(--tx);background:none;color:var(--tx);font:inherit;font-size:14px;font-weight:500;cursor:pointer">Add to cart</button>' +
+            '<button class="pri" id="io" style="flex:1 1 0;min-width:0;white-space:nowrap;padding:7px 6px;border-radius:999px;font-size:14px;font-weight:500">Start order</button>' +
           "</div>" +
         "</div>" +
         moreHTML +

@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
   google_sub TEXT UNIQUE,
   state TEXT,
   is_premium INTEGER NOT NULL DEFAULT 0,
+  is_admin INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER,
   updated_at INTEGER
 );
@@ -152,4 +153,22 @@ CREATE TABLE IF NOT EXISTS job_sync_state (
   last_sync_at INTEGER NOT NULL DEFAULT 0,
   jobs_count INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS payments (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  amount REAL NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'USD',
+  method TEXT NOT NULL DEFAULT 'airtel_money',
+  reference TEXT NOT NULL UNIQUE,
+  merchant_code TEXT NOT NULL DEFAULT '740179564',
+  merchant_name TEXT NOT NULL DEFAULT 'BONENBIL procinity',
+  status TEXT NOT NULL DEFAULT 'pending_verification',
+  created_at INTEGER NOT NULL,
+  verified_at INTEGER,
+  verified_by TEXT,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_payments_user ON payments(user_id);
+CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status);
 

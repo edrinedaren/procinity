@@ -81,7 +81,7 @@
     ".px-link{border:0;background:none;color:var(--ac,#2effb9);font:inherit;font-size:14px;padding:4px 0;cursor:pointer}" +
     ".px-or{display:flex;align-items:center;gap:12px;color:var(--mu,#a1a1aa);font-size:13px;margin:18px 0}.px-or:before,.px-or:after{content:'';flex:1;height:1px;background:var(--bd,#2b2b2e)}" +
     ".px-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}.px-chips button{border:1.5px solid var(--bd,#2b2b2e);background:none;color:var(--tx,#f1eee7);font:inherit;font-size:14px;padding:7px 12px;border-radius:99px;cursor:pointer}" +
-    ".px-spin{width:18px;height:18px;border:2.5px solid rgba(0,0,0,.25);border-top-color:#000;border-radius:50%;animation:pxs .7s linear infinite}@keyframes pxs{to{transform:rotate(360deg)}}" +
+    ".px-spin{width:18px;height:18px;border:2.5px solid rgba(0,0,0,.25);border-top-color:#000;border-radius:50%;animation:pxs .7s linear infinite}.px-sec .px-spin{border-color:rgba(255,255,255,.25);border-top-color:var(--tx,#f1eee7)}@keyframes pxs{to{transform:rotate(360deg)}}" +
     "#pxSheet{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.62);display:flex;align-items:flex-end;justify-content:center;font-family:'Inter Tight',system-ui,-apple-system,sans-serif}" +
     "#pxSheet .px-pan{width:100%;max-width:520px;max-height:92%;overflow:auto;background:var(--bg,#000);color:var(--tx,#f1eee7);border:1px solid var(--bd,#2b2b2e);border-bottom:0;border-radius:20px 20px 0 0;padding:20px max(18px,env(safe-area-inset-left,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-right,0px))}" +
     ".px-pk{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--bd,#2b2b2e);font-size:15px}.px-pk span{flex:1;min-width:0}.px-pk small{display:block;color:var(--mu,#a1a1aa);font-size:12px}" +
@@ -90,7 +90,123 @@
   document.head.appendChild(css);
 
   /* ---------- sign-in screen ---------- */
-  var gate = null, mode = "in", gisReady = false, pendingFn = null, pendingMsg = "";
+  var gate = null, mode = "in", pendingFn = null, pendingMsg = "";
+  var fbPromise = null, fbState = null, cachedGoogleAccessToken = null;
+  var GOOGLE_SVG =
+    '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" style="flex:none;display:block">' +
+    '<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>' +
+    '<path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>' +
+    '<path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>' +
+    '<path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>' +
+    '</svg>';
+  var GOOGLE_BTN_HTML = GOOGLE_SVG + "<span>Sign in with Google</span>";
+
+  var cfgPromise = null, gisPromise = null;
+  function loadConfig(force) {
+    if (!force && PX.cfg && (PX.cfg.firebaseConfig || PX.cfg.googleClientId)) {
+      return Promise.resolve(PX.cfg);
+    }
+    if (!force && cfgPromise) return cfgPromise;
+    var fetchOnce = function () {
+      return fetch("/api/config", { cache: "no-store" }).then(function (r) {
+        if (!r.ok) throw new Error("config " + r.status);
+        return r.json();
+      });
+    };
+    cfgPromise = fetchOnce().catch(function () {
+      return new Promise(function (res) { setTimeout(res, 300); }).then(fetchOnce);
+    }).then(function (c) {
+      PX.cfg = c || {};
+      if (PX.cfg.firebaseConfig) preloadFirebase(PX.cfg.firebaseConfig).catch(function () {});
+      if (PX.cfg.googleClientId) preloadGis().catch(function () {});
+      return PX.cfg;
+    }).catch(function () {
+      cfgPromise = null;
+      return PX.cfg || {};
+    });
+    return cfgPromise;
+  }
+
+  function preloadGis() {
+    if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+      return Promise.resolve(window.google.accounts.oauth2);
+    }
+    if (gisPromise) return gisPromise;
+    gisPromise = new Promise(function (resolve, reject) {
+      var existing = document.getElementById("pxGis");
+      if (existing) {
+        existing.addEventListener("load", function () {
+          if (window.google && window.google.accounts && window.google.accounts.oauth2) resolve(window.google.accounts.oauth2);
+          else { gisPromise = null; reject(new Error("GIS unavailable")); }
+        }, { once: true });
+        existing.addEventListener("error", function () {
+          gisPromise = null;
+          reject(new Error("GIS load failed"));
+        }, { once: true });
+        return;
+      }
+      var s = document.createElement("script");
+      s.id = "pxGis";
+      s.src = "https://accounts.google.com/gsi/client";
+      s.async = true;
+      s.onload = function () {
+        if (window.google && window.google.accounts && window.google.accounts.oauth2) resolve(window.google.accounts.oauth2);
+        else { gisPromise = null; reject(new Error("GIS unavailable")); }
+      };
+      s.onerror = function () {
+        gisPromise = null;
+        reject(new Error("GIS load failed"));
+      };
+      document.head.appendChild(s);
+    });
+    return gisPromise;
+  }
+
+  function preloadFirebase(cfg) {
+    if (!cfg || !cfg.apiKey || !cfg.projectId) return Promise.resolve(null);
+    if (fbPromise) return fbPromise;
+    fbPromise = Promise.all([
+      import("https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js")
+    ]).then(function (mods) {
+      var appMod = mods[0], authMod = mods[1];
+      var app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp({
+        apiKey: cfg.apiKey,
+        authDomain: cfg.authDomain || (cfg.projectId + ".firebaseapp.com"),
+        projectId: cfg.projectId,
+        storageBucket: cfg.storageBucket || undefined,
+        messagingSenderId: cfg.messagingSenderId || undefined,
+        appId: cfg.appId || undefined
+      });
+      var auth;
+      try {
+        auth = authMod.getAuth(app);
+      } catch (e) {
+        if (typeof authMod.initializeAuth === "function") {
+          auth = authMod.initializeAuth(app, {
+            persistence: authMod.inMemoryPersistence,
+            popupRedirectResolver: authMod.browserPopupRedirectResolver
+          });
+        } else {
+          throw e;
+        }
+      }
+      authMod.onAuthStateChanged(auth, function (user) {
+        if (!user) cachedGoogleAccessToken = null;
+      });
+      var provider = new authMod.GoogleAuthProvider();
+      provider.addScope("https://www.googleapis.com/auth/userinfo.email");
+      provider.addScope("https://www.googleapis.com/auth/userinfo.profile");
+      provider.setCustomParameters({ prompt: "select_account" });
+      fbState = { auth: auth, mod: authMod, provider: provider };
+      return fbState;
+    }).catch(function (err) {
+      fbPromise = null;
+      throw err;
+    });
+    return fbPromise;
+  }
+
   function ensureGate() {
     if (gate && gate.isConnected) return gate;
     gate = document.createElement("div");
@@ -139,7 +255,7 @@
     g.setAttribute("data-px-interactive", "1");
     var up = mode === "up";
     var rec = recent();
-    var guestLabel = pendingFn ? "Continue browsing" : "Browse as guest";
+    var guestLabel = "Continue as guest";
     g.innerHTML =
       '<div class="px-w"><div class="px-logo">Procinity</div>' +
       '<div class="px-tabs" role="tablist"><button type="button" id="pxTi" class="' + (up ? "" : "on") + '" role="tab">Sign in</button><button type="button" id="pxTu" class="' + (up ? "on" : "") + '" role="tab">Create account</button></div>' +
@@ -148,14 +264,14 @@
       '<form id="pxForm" novalidate>' +
       (up ? '<div class="px-f"><label for="pxN">Full name</label><input class="px-in" id="pxN" autocomplete="name" maxlength="60"></div>' : "") +
       '<div class="px-f"><label for="pxE">Email</label><input class="px-in" id="pxE" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false"></div>' +
-      '<div class="px-f"><label for="pxP">Password' + (up ? " (8+ characters)" : "") + '</label><div class="px-pw"><input class="px-in" id="pxP" type="password" autocomplete="' + (up ? "new-password" : "current-password") + '"><button type="button" id="pxShow">Show</button></div></div>' +
+      '<div class="px-f"><div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px"><label for="pxP">Password' + (up ? " (8+ characters)" : "") + '</label>' +
+      (up ? "" : '<button type="button" class="px-link" id="pxForgot" style="padding:0;font-size:13px;line-height:1.2">Forgot password?</button>') +
+      '</div><div class="px-pw"><input class="px-in" id="pxP" type="password" autocomplete="' + (up ? "new-password" : "current-password") + '"><button type="button" id="pxShow">Show</button></div></div>' +
       '<p class="px-err" id="pxErr" role="alert"></p>' +
       '<button class="px-btn" id="pxGo" type="submit">' + (up ? "Create account" : "Sign in") + "</button>" +
-      (up ? "" : '<div style="text-align:center;margin-top:10px"><button type="button" class="px-link" id="pxForgot">Forgot password?</button></div>') +
       "</form>" +
       '<div class="px-or">or</div>' +
-      '<div id="pxG" style="display:flex;justify-content:center;min-height:0"></div>' +
-      (window.PublicKeyCredential ? '<button class="px-btn px-sec" id="pxPk" type="button" style="margin-top:10px">Sign in with a passkey</button>' : "") +
+      '<button class="px-btn px-sec" id="pxGoogle" type="button">' + GOOGLE_BTN_HTML + '</button>' +
       '<button class="px-btn px-sec" id="pxGuest" type="button" style="margin-top:10px">' + guestLabel + "</button>" +
       '<p class="px-p" style="font-size:12px;text-align:center;margin:20px 0 0">By continuing you agree to the Terms of service and Community guidelines.</p></div>';
     $("pxTi").onclick = function () { showGate(pendingMsg, "in", { preservePending: true }); };
@@ -207,7 +323,7 @@
         err.textContent = r.d.error || (up ? "Could not create account." : "Could not sign in.");
       });
     };
-    var pk = $("pxPk"); if (pk) pk.onclick = passkeySignIn;
+    var gBtn = $("pxGoogle"); if (gBtn) gBtn.onclick = googleSignIn;
     function dismissGuest() {
       PX.clearPending();
       ls.set("px_guest", 1);
@@ -218,44 +334,16 @@
     g._navClose = dismissGuest;
     var gs = $("pxGuest");
     if (gs) gs.onclick = dismissGuest;
-    mountGoogle();
+    loadConfig(false);
     if (window._nav && typeof window._nav.sync === "function") window._nav.sync();
     var first = $(up ? "pxN" : "pxE"); if (first && !("ontouchstart" in window)) first.focus();
   }
   PX.showGate = showGate;
 
-  function mountGoogle() {
-    var id = PX.cfg.googleClientId, box = $("pxG");
-    if (!id || !box) return;
-    function draw() {
-      var b = $("pxG"); if (!b || !window.google || !google.accounts) return;
-      if (!gisReady) {
-        google.accounts.id.initialize({
-          client_id: id,
-          ux_mode: "popup",
-          callback: function (resp) {
-            var err = $("pxErr"); if (err) err.textContent = "";
-            api("POST", "auth/google", { credential: resp.credential }).then(function (r) {
-              if (r.ok) signedIn(r.d); else if ($("pxErr")) $("pxErr").textContent = r.d.error || "Google sign-in failed.";
-            });
-          }
-        });
-        gisReady = true;
-      }
-      b.innerHTML = "";
-      google.accounts.id.renderButton(b, { theme: "filled_black", size: "large", shape: "pill", text: mode === "up" ? "signup_with" : "signin_with", width: Math.min(360, (gate && gate.clientWidth || 360) - 40) });
-    }
-    if (window.google && google.accounts) return draw();
-    if (document.getElementById("pxGis")) { document.getElementById("pxGis").addEventListener("load", draw); return; }
-    var s = document.createElement("script");
-    s.id = "pxGis"; s.src = "https://accounts.google.com/gsi/client"; s.async = true; s.onload = draw;
-    document.head.appendChild(s);
-  }
-
   function showForgot() {
     var g = ensureGate(), email = ($("pxE") && $("pxE").value.trim()) || "";
     if (!PX.cfg.emailEnabled) {
-      g.innerHTML = '<div class="px-w"><div class="px-logo">Procinity</div><h1 class="px-h">Reset your password</h1><p class="px-p">Password reset by email is not available yet. Sign in with Google or a passkey, or contact support.</p><button class="px-btn px-sec" id="pxBk" type="button">Back to sign in</button></div>';
+      g.innerHTML = '<div class="px-w"><div class="px-logo">Procinity</div><h1 class="px-h">Reset your password</h1><p class="px-p">Password reset by email is not available yet. Sign in with Google, or contact support.</p><button class="px-btn px-sec" id="pxBk" type="button">Back to sign in</button></div>';
       $("pxBk").onclick = function () { showGate(pendingMsg, "in", { preservePending: true }); };
       return;
     }
@@ -292,20 +380,139 @@
     };
   }
 
-  function passkeySignIn() {
-    var err = $("pxErr"), btn = $("pxPk"); if (err) err.textContent = "";
-    busy(btn, true);
-    var reset = function (m) { busy(btn, false, "Sign in with a passkey"); if (m && $("pxErr")) $("pxErr").textContent = m; };
-    api("POST", "passkey/login-options").then(function (o) {
-      if (!o.ok) return reset(o.d.error || "Could not start passkey sign-in.");
-      return navigator.credentials.get({ publicKey: { challenge: b64.dec(o.d.challenge), rpId: o.d.rpId, timeout: 60000, userVerification: "preferred", allowCredentials: [] } }).then(function (c) {
-        var r = c.response;
-        return api("POST", "passkey/login", { id: c.id, response: { clientDataJSON: b64.enc(r.clientDataJSON), authenticatorData: b64.enc(r.authenticatorData), signature: b64.enc(r.signature) } }).then(function (x) {
-          if (x.ok) signedIn(x.d); else reset(x.d.error || "Passkey sign-in failed.");
+  var gAttempt = 0;
+  function googleSignIn() {
+    var err = $("pxErr"), btn = $("pxGoogle");
+    if (err) err.textContent = "";
+    var myAttempt = ++gAttempt;
+    var setPending = function (on) {
+      if (!btn || !btn.isConnected) return;
+      btn.disabled = false;
+      btn.innerHTML = GOOGLE_BTN_HTML;
+      btn.style.opacity = on ? "0.7" : "";
+    };
+    var reset = function (m) {
+      if (myAttempt !== gAttempt) return;
+      setPending(false);
+      if ($("pxErr")) $("pxErr").textContent = m || "";
+    };
+    var onFocusBack = function () {
+      if (myAttempt !== gAttempt) {
+        window.removeEventListener("focus", onFocusBack);
+        return;
+      }
+      setTimeout(function () {
+        if (myAttempt === gAttempt && btn && btn.isConnected) {
+          btn.style.opacity = "";
+        }
+      }, 450);
+    };
+    window.addEventListener("focus", onFocusBack);
+    var runGisFallback = function (clientId) {
+      if (myAttempt !== gAttempt) return;
+      if (!clientId) {
+        window.removeEventListener("focus", onFocusBack);
+        return reset("Google sign-in is not configured yet.");
+      }
+      return preloadGis().then(function (oauth2) {
+        if (myAttempt !== gAttempt) return;
+        setPending(true);
+        var tc = oauth2.initTokenClient({
+          client_id: clientId,
+          scope: "https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile",
+          prompt: "select_account",
+          callback: function (resp) {
+            window.removeEventListener("focus", onFocusBack);
+            if (myAttempt !== gAttempt) return;
+            if (!resp || resp.error || !resp.access_token) {
+              var eStr = resp && (resp.error || resp.type || "");
+              if (!resp || /popup_closed|access_denied|user_cancel/i.test(String(eStr))) {
+                return reset();
+              }
+              return reset("Could not sign in with Google. Please try again.");
+            }
+            cachedGoogleAccessToken = resp.access_token;
+            api("POST", "auth/google", { accessToken: resp.access_token }).then(function (r) {
+              if (myAttempt !== gAttempt) return;
+              if (r.ok) signedIn(r.d);
+              else reset((r.d && r.d.error) || "Google sign-in failed.");
+            });
+          },
+          error_callback: function (errObj) {
+            window.removeEventListener("focus", onFocusBack);
+            if (myAttempt !== gAttempt) return;
+            var t = errObj && errObj.type ? String(errObj.type) : "";
+            if (t === "popup_closed") return reset();
+            if (t === "popup_failed_to_open") return reset("Pop-up was blocked by your browser. Allow pop-ups and try again.");
+            reset("Could not sign in with Google. Please try again.");
+          }
         });
+        tc.requestAccessToken({ prompt: "select_account" });
       });
-    }).catch(function (e) {
-      reset(e && e.name === "NotAllowedError" ? "Passkey sign-in was cancelled. Try again, or use your email and password." : "This device could not use a passkey.");
+    };
+    var runPopup = function (state, cfg) {
+      if (myAttempt !== gAttempt) return;
+      if (!state) {
+        if (cfg && cfg.googleClientId) return runGisFallback(cfg.googleClientId);
+        window.removeEventListener("focus", onFocusBack);
+        return reset("Google sign-in is not configured yet.");
+      }
+      setPending(true);
+      state.provider.setCustomParameters({ prompt: "select_account" });
+      return state.mod.signInWithPopup(state.auth, state.provider).then(function (result) {
+        window.removeEventListener("focus", onFocusBack);
+        if (myAttempt !== gAttempt) return;
+        var cred = state.mod.GoogleAuthProvider.credentialFromResult(result);
+        if (cred && cred.accessToken) cachedGoogleAccessToken = cred.accessToken;
+        return result.user.getIdToken().then(function (idToken) {
+          return api("POST", "auth/google", { firebaseIdToken: idToken }).then(function (r) {
+            if (myAttempt !== gAttempt) return;
+            if (r.ok) {
+              signedIn(r.d);
+            } else {
+              reset((r.d && r.d.error) || "Google sign-in failed.");
+            }
+          });
+        });
+      }).catch(function (e) {
+        window.removeEventListener("focus", onFocusBack);
+        if (myAttempt !== gAttempt) return;
+        var code = e && e.code ? String(e.code) : "";
+        var msg = e && e.message ? String(e.message) : "";
+        if (
+          code === "auth/popup-closed-by-user" ||
+          code === "auth/cancelled-popup-request" ||
+          /popup-closed-by-user|cancelled-popup-request|user_cancelled|access_denied/i.test(code + " " + msg)
+        ) {
+          return reset();
+        }
+        if (code === "auth/popup-blocked") {
+          return reset("Pop-up was blocked by your browser. Allow pop-ups and try again.");
+        }
+        if (code === "auth/unauthorized-domain") {
+          return reset("This domain (" + location.hostname + ") is not authorized for Google sign-in. Open the hosted preview URL or add it in Firebase Auth Authorized domains.");
+        }
+        reset("Could not sign in with Google. Please try again.");
+      });
+    };
+    if (fbState) return runPopup(fbState, PX.cfg);
+    setPending(true);
+    loadConfig(false).then(function (cfg) {
+      cfg = cfg || {};
+      if (cfg.firebaseConfig) {
+        return preloadFirebase(cfg.firebaseConfig).then(function (state) {
+          return runPopup(state, cfg);
+        }).catch(function (fbErr) {
+          console.warn("[PX Google] Firebase unavailable, falling back to OAuth:", fbErr && fbErr.message ? fbErr.message : fbErr);
+          if (cfg.googleClientId) return runGisFallback(cfg.googleClientId);
+          throw fbErr;
+        });
+      }
+      return runGisFallback(cfg.googleClientId);
+    }).catch(function (err) {
+      console.warn("[PX Google] Sign-in start failed:", err && err.message ? err.message : err);
+      window.removeEventListener("focus", onFocusBack);
+      reset("Could not start Google sign-in. Please try again.");
     });
   }
 
@@ -435,7 +642,15 @@
 
   PX.logout = function () {
     PX.clearPending();
-    api("POST", "auth/logout").then(function () { ls.del("px_user"); ls.del("px_guest"); location.reload(); });
+    cachedGoogleAccessToken = null;
+    var signOutFb = fbState ? fbState.mod.signOut(fbState.auth).catch(function () {}) : Promise.resolve();
+    signOutFb.then(function () {
+      return api("POST", "auth/logout");
+    }).then(function () {
+      ls.del("px_user");
+      ls.del("px_guest");
+      location.reload();
+    });
   };
 
   /* ---------- dialogs ---------- */
@@ -690,28 +905,53 @@
   /* ---------- boot ---------- */
   if (document.body) splash(); else document.addEventListener("DOMContentLoaded", splash);
   var domReady = new Promise(function (res) { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", res); else res(); });
-  Promise.all([domReady, fetch("/api/config").then(function (r) { return r.json(); }).catch(function () { return {}; }), api("GET", "me")]).then(function (a) {
-    PX.cfg = a[1] || {};
+  function bootTimeout(p, ms, fallback) {
+    return Promise.race([
+      p,
+      new Promise(function (res) { setTimeout(function () { res(fallback); }, ms); })
+    ]);
+  }
+  Promise.all([
+    domReady,
+    bootTimeout(loadConfig(false), 3500, {}),
+    bootTimeout(api("GET", "me"), 3500, { ok: false, status: 408, d: {} })
+  ]).then(function (a) {
+    if (a[1] && (a[1].firebaseConfig || a[1].googleClientId)) PX.cfg = a[1];
+    var scheduleFbPreload = function () {
+      loadConfig(false);
+    };
     var r = a[2];
-    if (r.ok && r.d && r.d.user) return signedIn(r.d);
+    if (r.ok && r.d && r.d.user) {
+      signedIn(r.d);
+      scheduleFbPreload();
+      return;
+    }
     var savedUser = ls.get("px_user");
     if (savedUser && savedUser.email) {
       PX.u = savedUser;
       PX.synced = true;
       hideGate();
       if (window.render) { try { render(); } catch (e) {} }
+      scheduleFbPreload();
       return;
     }
     if (r.status === 0) {
       var c = ls.get("px_user");
-      if (c) { PX.u = { id: c.id, name: c.name, email: c.email, handle: c.handle, headline: "", bio: "", phone: "", location: "", avatar: "" }; PX.offline = true; hideGate(); if (window.toast) toast("You're offline. Changes won't be saved."); return; }
+      if (c) {
+        PX.u = { id: c.id, name: c.name, email: c.email, handle: c.handle, headline: "", bio: "", phone: "", location: "", avatar: "" };
+        PX.offline = true;
+        hideGate();
+        if (window.toast) toast("You're offline. Changes won't be saved.");
+        return;
+      }
     }
-    if (r.status !== 0) {
-      PX.guest = true;
-      hideGate();
-      if (window.render) { try { render(); } catch (e) { console.error(e); } }
-      return;
-    }
-    showGate("You're offline. Connect to the internet to sign in.", "in");
+    PX.guest = true;
+    hideGate();
+    if (window.render) { try { render(); } catch (e) { console.error(e); } }
+    scheduleFbPreload();
+  }).catch(function () {
+    PX.guest = true;
+    hideGate();
+    if (window.render) { try { render(); } catch (e) { console.error(e); } }
   });
 })();

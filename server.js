@@ -201,10 +201,35 @@ const fileImageStore = {
   },
 };
 
+// Load Firebase & OAuth applet config if present
+let firebaseCfg = null;
+const firebaseCfgPath = path.join(__dirname, 'firebase-applet-config.json');
+if (fs.existsSync(firebaseCfgPath)) {
+  try {
+    const rawFirebaseCfg = JSON.parse(fs.readFileSync(firebaseCfgPath, 'utf-8'));
+    if (rawFirebaseCfg && rawFirebaseCfg.apiKey && rawFirebaseCfg.projectId) {
+      firebaseCfg = {
+        apiKey: String(rawFirebaseCfg.apiKey),
+        authDomain: String(rawFirebaseCfg.authDomain || `${rawFirebaseCfg.projectId}.firebaseapp.com`),
+        projectId: String(rawFirebaseCfg.projectId),
+        appId: String(rawFirebaseCfg.appId || ''),
+        storageBucket: String(rawFirebaseCfg.storageBucket || ''),
+        messagingSenderId: String(rawFirebaseCfg.messagingSenderId || ''),
+        oAuthClientId: String(rawFirebaseCfg.oAuthClientId || ''),
+      };
+    }
+  } catch (e) {
+    console.warn('[AI Studio] Could not read firebase-applet-config.json:', e.message);
+  }
+}
+
 const env = {
   DB: createD1(db),
   IMAGE_STORE: fileImageStore,
-  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || '',
+  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || (firebaseCfg && firebaseCfg.oAuthClientId) || '',
+  FIREBASE_API_KEY: process.env.FIREBASE_API_KEY || (firebaseCfg && firebaseCfg.apiKey) || '',
+  FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID || (firebaseCfg && firebaseCfg.projectId) || '',
+  FIREBASE_CONFIG: firebaseCfg,
   RESEND_API_KEY: process.env.RESEND_API_KEY || '',
   MAIL_FROM: process.env.MAIL_FROM || '',
   B2_APPLICATION_KEY_ID: process.env.B2_APPLICATION_KEY_ID || process.env.B2_KEY_ID || '',
@@ -412,4 +437,8 @@ app.listen(PORT, HOST, () => {
       console.warn('[Studies Sync] Scheduled refresh warning:', err?.message || err);
     });
   }, STUDIES_SYNC_INTERVAL_MS).unref();
+});
+
+process.on('unhandledRejection', (err) => {
+  console.warn('[Unhandled Rejection]', err && err.message ? err.message : err);
 });
