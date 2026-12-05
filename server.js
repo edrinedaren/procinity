@@ -207,9 +207,9 @@ const firebaseCfgPath = path.join(__dirname, 'firebase-applet-config.json');
 if (fs.existsSync(firebaseCfgPath)) {
   try {
     const rawFirebaseCfg = JSON.parse(fs.readFileSync(firebaseCfgPath, 'utf-8'));
-    if (rawFirebaseCfg && rawFirebaseCfg.apiKey && rawFirebaseCfg.projectId) {
+    if (rawFirebaseCfg && (process.env.FIREBASE_API_KEY || rawFirebaseCfg.apiKey) && rawFirebaseCfg.projectId) {
       firebaseCfg = {
-        apiKey: String(rawFirebaseCfg.apiKey),
+        apiKey: String(process.env.FIREBASE_API_KEY || rawFirebaseCfg.apiKey),
         authDomain: String(rawFirebaseCfg.authDomain || `${rawFirebaseCfg.projectId}.firebaseapp.com`),
         projectId: String(rawFirebaseCfg.projectId),
         appId: String(rawFirebaseCfg.appId || ''),
@@ -221,6 +221,9 @@ if (fs.existsSync(firebaseCfgPath)) {
   } catch (e) {
     console.warn('[AI Studio] Could not read firebase-applet-config.json:', e.message);
   }
+}
+if (firebaseCfg && process.env.FIREBASE_API_KEY) {
+  firebaseCfg.apiKey = String(process.env.FIREBASE_API_KEY);
 }
 
 const env = {
@@ -243,6 +246,7 @@ const env = {
   LINKEDIN_ACCESS_TOKEN: process.env.LINKEDIN_ACCESS_TOKEN || '',
   UPWORK_ACCESS_TOKEN: process.env.UPWORK_ACCESS_TOKEN || '',
   FIVERR_API_KEY: process.env.FIVERR_API_KEY || '',
+  ADMIN_BOOTSTRAP_EMAIL: process.env.ADMIN_BOOTSTRAP_EMAIL || '',
 };
 
 const app = express();

@@ -812,9 +812,13 @@ async function handle(request, env, url) {
   };
 
   if (path === "config" && method === "GET") {
+    let fbConfig = env.FIREBASE_CONFIG || null;
+    if (fbConfig && env.FIREBASE_API_KEY) {
+      fbConfig = { ...fbConfig, apiKey: env.FIREBASE_API_KEY };
+    }
     return json({
-      googleClientId: env.GOOGLE_CLIENT_ID || "",
-      firebaseConfig: env.FIREBASE_CONFIG || null,
+      googleClientId: env.GOOGLE_CLIENT_ID || (fbConfig && fbConfig.oAuthClientId) || "",
+      firebaseConfig: fbConfig,
       emailEnabled: !!(env.RESEND_API_KEY && env.MAIL_FROM),
     });
   }

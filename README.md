@@ -36,6 +36,8 @@ Also make sure `name = "procinity"` is exactly the name of your Worker.
 Worker > Settings > Variables and Secrets:
 - `GOOGLE_CLIENT_ID` (variable) for the Google button
 - `RESEND_API_KEY` (secret) and `MAIL_FROM` (variable, like `Procinity <no-reply@yourdomain.com>`) for password-reset emails
+- `ADMIN_BOOTSTRAP_EMAIL` (secret or variable, e.g. your administrator email) for securely bootstrapping the administrator account for Premium payment verification
+- `FIREBASE_API_KEY` (secret) to override or rotate the Firebase Browser API key without altering static config files
 
 `keep_vars = true` in `wrangler.toml` stops deploys from deleting variables you set in the dashboard.
 
