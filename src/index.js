@@ -12,6 +12,20 @@ import { syncJobs, getPublicJobs, isSyncInProgress, SYNC_INTERVAL_MS } from "./j
 import { syncCourses, getPublicCourses, getCourseLessons, getCourseLessonContent, isCourseSyncInProgress, COURSE_SYNC_INTERVAL_MS } from "./coursesSync.js";
 import { syncStudies, getPublicStudies, isStudiesSyncInProgress, STUDIES_SYNC_INTERVAL_MS, STUDY_TOPICS } from "./studiesSync.js";
 import { getRestaurantMenu, listRestaurantMenusMeta } from "./restaurantMenus.js";
+import staticFirebaseConfig from "../firebase-applet-config.json" with { type: "json" };
+
+function getFirebaseConfig(env) {
+  let cfg = (env && env.FIREBASE_CONFIG) || staticFirebaseConfig || null;
+  if (typeof cfg === "string") {
+    try { cfg = JSON.parse(cfg); } catch {}
+  }
+  if (!cfg) return null;
+  const apiKey = (env && env.FIREBASE_API_KEY) || cfg.apiKey || "";
+  return {
+    ...cfg,
+    apiKey,
+  };
+}
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -812,10 +826,7 @@ async function handle(request, env, url) {
   };
 
   if (path === "config" && method === "GET") {
-    let fbConfig = env.FIREBASE_CONFIG || null;
-    if (fbConfig && env.FIREBASE_API_KEY) {
-      fbConfig = { ...fbConfig, apiKey: env.FIREBASE_API_KEY };
-    }
+    const fbConfig = getFirebaseConfig(env);
     return json({
       googleClientId: env.GOOGLE_CLIENT_ID || (fbConfig && fbConfig.oAuthClientId) || "",
       firebaseConfig: fbConfig,
@@ -865,6 +876,8 @@ async function handle(request, env, url) {
   if (path === "auth/google" && method === "POST") {
     const b = await body();
     await limit(env, "google:" + ip, 30, 900);
+    const fbConfig = getFirebaseConfig(env);
+    const effectiveGoogleClientId = env.GOOGLE_CLIENT_ID || (fbConfig && fbConfig.oAuthClientId) || "";
     const firebaseIdToken = typeof b.firebaseIdToken === "string" ? b.firebaseIdToken.trim() : "";
     const accessToken = typeof b.accessToken === "string" ? b.accessToken.trim() : "";
     const credential = typeof b.credential === "string" ? b.credential.trim() : "";
@@ -874,7 +887,7 @@ async function handle(request, env, url) {
     let displayName = "";
 
     if (firebaseIdToken) {
-      const apiKey = env.FIREBASE_API_KEY || (env.FIREBASE_CONFIG && env.FIREBASE_CONFIG.apiKey) || "";
+      const apiKey = (fbConfig && fbConfig.apiKey) || env.FIREBASE_API_KEY || "";
       if (!apiKey) throw bad("Google sign-in is not set up.", 501);
       const r = await fetch(
         "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + encodeURIComponent(apiKey),
@@ -898,12 +911,12 @@ async function handle(request, env, url) {
       emailRaw = fbUser.email;
       displayName = fbUser.displayName || googleProvider.displayName || "";
     } else if (accessToken) {
-      if (!env.GOOGLE_CLIENT_ID) throw bad("Google sign-in is not set up.", 501);
+      if (!effectiveGoogleClientId) throw bad("Google sign-in is not set up.", 501);
       const tiRes = await fetch("https://www.googleapis.com/oauth2/v3/tokeninfo?access_token=" + encodeURIComponent(accessToken));
       if (!tiRes.ok) throw bad("Google sign-in failed.", 401);
       const ti = await tiRes.json().catch(() => ({}));
       const tokenAud = String(ti.aud || ti.azp || "");
-      if (tokenAud !== env.GOOGLE_CLIENT_ID || Number(ti.expires_in || 0) <= 0) {
+      if (tokenAud !== effectiveGoogleClientId || Number(ti.expires_in || 0) <= 0) {
         throw bad("Google sign-in failed.", 401);
       }
       const uiRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
@@ -918,18 +931,19 @@ async function handle(request, env, url) {
       emailRaw = ui.email;
       displayName = ui.name || "";
     } else if (credential) {
-      if (!env.GOOGLE_CLIENT_ID) throw bad("Google sign-in is not set up.", 501);
+      if (!effectiveGoogleClientId) throw bad("Google sign-in is not set up.", 501);
       const r = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(credential));
       if (!r.ok) throw bad("Google sign-in failed.", 401);
       const g = await r.json();
-      if (g.aud !== env.GOOGLE_CLIENT_ID || !/^(https:\/\/)?accounts\.google\.com$/.test(g.iss) || +g.exp * 1000 < Date.now())
+      if (g.aud !== effectiveGoogleClientId || !/^(https:\/\/)?accounts\.google\.com$/.test(g.iss) || +g.exp * 1000 < Date.now())
         throw bad("Google sign-in failed.", 401);
       if (String(g.email_verified) !== "true") throw bad("Your Google email is not verified.", 401);
       sub = g.sub;
       emailRaw = g.email;
       displayName = g.name || "";
     } else {
-      if (!env.FIREBASE_API_KEY && !env.GOOGLE_CLIENT_ID) throw bad("Google sign-in is not set up.", 501);
+      const apiKey = (fbConfig && fbConfig.apiKey) || env.FIREBASE_API_KEY || "";
+      if (!apiKey && !effectiveGoogleClientId) throw bad("Google sign-in is not set up.", 501);
       throw bad("Missing Google sign-in token.", 400);
     }
 
