@@ -4605,38 +4605,91 @@ function locView(){var cur=dlCur(),fl="",q=S._dq||"";DLALL.forEach(function(x){i
 window._premInfo = window._premInfo || null;
 window._adminPayments = window._adminPayments || [];
 window._premLoading = false;
+window._premUid = window._premUid || "";
+window._premErr = window._premErr || "";
+window._adminPayLoading = false;
+window._adminPayErr = window._adminPayErr || "";
+window._premSubmitting = false;
+window._adminVerifyingId = "";
 
-window.loadPremInfo = function(){
+function _premRequest(method, path, body){
+  if(window.PX && typeof PX.api === "function"){
+    return PX.api(method, path, body);
+  }
+  return fetch("/api/" + path, {
+    method: method,
+    credentials: "include",
+    headers: body ? { "content-type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined
+  }).then(function(res){
+    return res.json().catch(function(){ return {}; }).then(function(d){
+      return { ok: res.ok, status: res.status, d: d };
+    });
+  }, function(){
+    return { ok: false, status: 0, d: { error: "Network error. Please try again." } };
+  });
+}
+
+window.loadPremInfo = function(opts){
+  if(window._premLoading) return;
   window._premLoading = true;
-  render();
-  fetch("/api/premium/info", { credentials: "same-origin" })
-    .then(function(res){ return res.json(); })
+  window._premErr = "";
+  var uid = (window.PX && PX.u && PX.u.id) ? String(PX.u.id) : "";
+  window._premUid = uid;
+  if(!(opts && opts.fromRender)) render();
+  return _premRequest("GET", "premium/info")
     .then(function(res){
       window._premLoading = false;
-      if(res.d) window._premInfo = res.d;
-      if(res.d && res.d.is_admin){
-        loadAdminPayments();
+      if(res && res.ok && res.d){
+        window._premInfo = res.d;
+        window._premErr = "";
+        if(window.PX && PX.u){
+          PX.u.is_premium = !!res.d.is_premium;
+          PX.u.is_admin = !!res.d.is_admin;
+          if(window._biz){
+            window._biz.isPremium = !!res.d.is_premium;
+            window._biz.limit = res.d.is_premium ? 10 : 1;
+          }
+        }
+        if(res.d.is_admin){
+          return loadAdminPayments();
+        }
       } else {
-        render();
+        window._premErr = (res && res.d && res.d.error) || "Could not load payment status.";
       }
+      render();
     })
     .catch(function(){
       window._premLoading = false;
+      window._premErr = "Network error loading payment status.";
       render();
     });
 };
 
 window.loadAdminPayments = function(){
-  fetch("/api/admin/payments", { credentials: "same-origin" })
-    .then(function(res){ return res.json(); })
+  if(window._adminPayLoading) return;
+  window._adminPayLoading = true;
+  window._adminPayErr = "";
+  return _premRequest("GET", "admin/payments")
     .then(function(res){
-      if(res.d && res.d.payments) window._adminPayments = res.d.payments;
+      window._adminPayLoading = false;
+      if(res && res.ok && res.d && Array.isArray(res.d.payments)){
+        window._adminPayments = res.d.payments;
+        window._adminPayErr = "";
+      } else {
+        window._adminPayErr = (res && res.d && res.d.error) || "Could not load payment submissions.";
+      }
       render();
     })
-    .catch(function(){ render(); });
+    .catch(function(){
+      window._adminPayLoading = false;
+      window._adminPayErr = "Network error loading payment submissions.";
+      render();
+    });
 };
 
 window.submitAirtelRef = function(){
+  if(window._premSubmitting) return;
   var inp = document.getElementById("airtelRefVal");
   var errEl = document.getElementById("airtelErr");
   if(!inp || !errEl) return;
@@ -4646,24 +4699,24 @@ window.submitAirtelRef = function(){
     inp.focus();
     return;
   }
+  window._premSubmitting = true;
   errEl.textContent = "Submitting payment reference...";
-  fetch("/api/premium/pay-airtel", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    credentials: "same-origin",
-    body: JSON.stringify({ reference: ref })
-  })
-  .then(function(res){ return res.json().then(function(d){ return {ok: res.ok, d: d}; }); })
+  _premRequest("POST", "premium/pay-airtel", { reference: ref })
   .then(function(r){
-    if(!r.ok){
-      errEl.textContent = (r.d && r.d.error) || "Could not submit reference.";
+    window._premSubmitting = false;
+    if(!r || !r.ok){
+      errEl.textContent = (r && r.d && r.d.error) || "Could not submit reference.";
     } else {
       errEl.textContent = "";
+      if(window._premInfo && r.d && r.d.payment){
+        window._premInfo.latest_payment = r.d.payment;
+      }
       toast("Airtel transaction reference submitted successfully.");
       loadPremInfo();
     }
   })
   .catch(function(){
+    window._premSubmitting = false;
     errEl.textContent = "Network error. Please try again.";
   });
 };
@@ -4673,23 +4726,22 @@ window.tapCardPayment = function(){
 };
 
 window.adminVerifyPayment = function(id, action){
-  fetch("/api/admin/payments/" + encodeURIComponent(id) + "/verify", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    credentials: "same-origin",
-    body: JSON.stringify({ action: action })
-  })
-  .then(function(res){ return res.json().then(function(d){ return {ok: res.ok, d: d}; }); })
+  if(window._adminVerifyingId) return;
+  window._adminVerifyingId = String(id || "");
+  _premRequest("POST", "admin/payments/" + encodeURIComponent(id) + "/verify", { action: action })
   .then(function(r){
-    if(!r.ok){
-      toast((r.d && r.d.error) || "Action failed.");
+    window._adminVerifyingId = "";
+    if(!r || !r.ok){
+      toast((r && r.d && r.d.error) || "Action failed.");
     } else {
       toast(action === "verify" ? "Payment verified & Premium activated!" : "Payment rejected.");
       loadPremInfo();
-      loadAdminPayments();
     }
   })
-  .catch(function(){ toast("Network error."); });
+  .catch(function(){
+    window._adminVerifyingId = "";
+    toast("Network error.");
+  });
 };
 
 
@@ -4697,8 +4749,22 @@ function payView(){
   if(!window.PX || !PX.u){
     return '<div class="card pad" style="margin-top:8px"><div class="name" style="font-size:18px">Sign in to manage payments & Premium</div><p class="mu" style="margin:8px 0 16px">Sign in to upgrade to Procinity Premium or manage payment options.</p><button class="pri" onclick="authRun(\'Sign in to access payments and Premium.\',function(){render()})" style="width:100%">Sign in</button></div>';
   }
-  if(!window._premInfo && !window._premLoading){
-    loadPremInfo();
+  var uid = PX.u.id ? String(PX.u.id) : "";
+  if(window._premUid !== uid){
+    window._premUid = uid;
+    window._premInfo = null;
+    window._adminPayments = [];
+    window._premErr = "";
+    window._adminPayErr = "";
+    window._premLoading = false;
+    window._adminPayLoading = false;
+  }
+  if(!window._premInfo && !window._premLoading && !window._premErr){
+    setTimeout(function(){
+      if(!window._premInfo && !window._premLoading && !window._premErr){
+        loadPremInfo({ fromRender: true });
+      }
+    }, 0);
   }
   var pInfo = window._premInfo || { merchant_name: "BONENBIL procinity", merchant_code: "740179564", price: 5000, currency: "UGX", is_premium: PX.u.is_premium, is_admin: PX.u.is_admin };
   var latest = pInfo.latest_payment;
@@ -4708,6 +4774,8 @@ function payView(){
     if(st === "verified") statusBadge = '<div style="margin-top:12px;padding:10px 14px;border-radius:10px;background:rgba(46,255,185,0.1);border:1px solid rgba(46,255,185,0.3);color:var(--act);font-weight:600">● Verified — Procinity Premium Active</div>';
     else if(st === "rejected") statusBadge = '<div style="margin-top:12px;padding:10px 14px;border-radius:10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:#ef4444;font-weight:600">● Rejected — Please check your reference and resubmit</div>';
     else statusBadge = '<div style="margin-top:12px;padding:10px 14px;border-radius:10px;background:rgba(234,179,8,0.1);border:1px solid rgba(234,179,8,0.3);color:#eab308;font-weight:600">● Pending verification — Waiting for admin review</div>';
+  } else if(window._premErr && !window._premInfo){
+    statusBadge = '<div style="margin-top:12px;padding:10px 14px;border-radius:10px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25);color:#ef4444;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px"><span>'+esc(window._premErr)+'</span><button class="sec" onclick="loadPremInfo()" style="padding:4px 10px;font-size:12px">Retry</button></div>';
   }
 
   var adminSection = "";
@@ -4716,7 +4784,8 @@ function payView(){
     adminSection = '<div class="card pad" style="margin-top:16px;border-color:var(--act)">'
       +'<div class="row" style="margin-bottom:12px"><div class="name" style="font-size:17px">Admin Payment Review Dashboard</div><span style="font-size:12px;padding:3px 8px;border-radius:99px;background:rgba(46,255,185,0.15);color:var(--act);font-weight:600">Admin</span></div>'
       +'<p class="mu" style="margin-bottom:14px;font-size:13px">Review submitted transaction references, verify payments in the Airtel merchant account, and activate Premium entitlement.</p>'
-      +(pList.length === 0 ? '<p class="mu">No payment submissions yet.</p>' : pList.map(function(item){
+      +(window._adminPayErr ? '<div style="margin-bottom:10px;color:#ef4444;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px"><span>'+esc(window._adminPayErr)+'</span><button class="sec" onclick="loadAdminPayments()" style="padding:4px 10px;font-size:12px">Retry</button></div>' : '')
+      +(window._adminPayLoading && !pList.length ? '<p class="mu">Loading payment submissions...</p>' : (pList.length === 0 ? '<p class="mu">No payment submissions yet.</p>' : pList.map(function(item){
         var stCol = item.status==="verified"?"var(--act)":item.status==="rejected"?"#ef4444":"#eab308";
         return '<div class="card pad" style="margin-bottom:10px;background:#141416">'
           +'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">'
@@ -4730,7 +4799,7 @@ function payView(){
             +'<button class="sec" style="flex:1;padding:8px;font-size:13px;color:#ef4444;border-color:#ef4444" onclick="adminVerifyPayment(\''+esc(item.id)+'\',\'reject\')">Reject</button>'
           +'</div>':'')
         +'</div>';
-      }).join(""))
+      }).join("")))
     +'</div>';
   }
 

@@ -578,15 +578,61 @@ async function startSession(env, request, userId) {
   await env.DB.prepare("DELETE FROM sessions WHERE expires_at < ?").bind(now).run();
   return sessionCookie(request, token, SESSION_DAYS * 86400);
 }
-async function ensureAdminBootstrap(env, dbUser) {
-  if (!dbUser || !dbUser.email) return dbUser;
+async function ensureAdminBootstrap(env, dbUser, verifiedGoogle) {
+  if (
+    !dbUser ||
+    !dbUser.email ||
+    !verifiedGoogle ||
+    verifiedGoogle.verified !== true ||
+    typeof verifiedGoogle.sub !== "string" ||
+    !verifiedGoogle.sub.trim() ||
+    typeof verifiedGoogle.email !== "string"
+  ) {
+    return dbUser;
+  }
   try {
     const bootstrapEmail = (env.ADMIN_BOOTSTRAP_EMAIL || process.env.ADMIN_BOOTSTRAP_EMAIL || "").trim().toLowerCase();
-    if (bootstrapEmail && dbUser.email.trim().toLowerCase() === bootstrapEmail) {
-      if (!dbUser.is_admin) {
-        await env.DB.prepare("UPDATE users SET is_admin=1 WHERE id=?").bind(dbUser.id).run();
-        dbUser.is_admin = 1;
-      }
+    const userEmail = dbUser.email.trim().toLowerCase();
+    const tokenEmail = verifiedGoogle.email.trim().toLowerCase();
+    const tokenSub = verifiedGoogle.sub.trim();
+    if (!bootstrapEmail || userEmail !== bootstrapEmail || tokenEmail !== bootstrapEmail || dbUser.google_sub !== tokenSub) {
+      return dbUser;
+    }
+    await env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS admin_bootstrap_log (" +
+        "email TEXT PRIMARY KEY," +
+        "user_id TEXT NOT NULL," +
+        "bootstrapped_at INTEGER NOT NULL" +
+      ")"
+    ).run();
+    const now = Date.now();
+    if (dbUser.is_admin) {
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO admin_bootstrap_log(email, user_id, bootstrapped_at) " +
+          "SELECT ?, id, ? FROM users WHERE id=? AND is_admin=1"
+      ).bind(bootstrapEmail, now, dbUser.id).run();
+      return dbUser;
+    }
+    const batchRes = await env.DB.batch([
+      env.DB.prepare(
+        "UPDATE users SET is_admin=1 WHERE id=? AND lower(trim(email))=? " +
+          "AND NOT EXISTS (SELECT 1 FROM admin_bootstrap_log WHERE email=?)"
+      ).bind(dbUser.id, bootstrapEmail, bootstrapEmail),
+      env.DB.prepare(
+        "INSERT OR IGNORE INTO admin_bootstrap_log(email, user_id, bootstrapped_at) " +
+          "SELECT ?, id, ? FROM users WHERE id=? AND is_admin=1"
+      ).bind(bootstrapEmail, now, dbUser.id),
+    ]);
+    if (
+      batchRes &&
+      batchRes[0] &&
+      batchRes[0].meta &&
+      batchRes[0].meta.changes === 1 &&
+      batchRes[1] &&
+      batchRes[1].meta &&
+      batchRes[1].meta.changes === 1
+    ) {
+      dbUser.is_admin = 1;
     }
   } catch (err) {
     console.error('[Admin Bootstrap Error]', err && err.message ? err.message : err);
@@ -598,12 +644,9 @@ async function currentUser(env, request) {
   const token = cookies(request)[COOKIE];
   if (!token) return null;
   const id = await sha256hex(token);
-  let row = await env.DB.prepare(
+  const row = await env.DB.prepare(
     "SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>?"
   ).bind(id, Date.now()).first();
-  if (row) {
-    row = await ensureAdminBootstrap(env, row);
-  }
   return row || null;
 }
 async function requireUser(env, request) {
@@ -897,6 +940,7 @@ async function handle(request, env, url) {
     let sub = "";
     let emailRaw = "";
     let displayName = "";
+    let verifiedGoogleEmail = false;
 
     if (firebaseIdToken) {
       const apiKey = (fbConfig && fbConfig.apiKey) || env.FIREBASE_API_KEY || "";
@@ -912,23 +956,30 @@ async function handle(request, env, url) {
       if (!r.ok) throw bad("Google sign-in failed.", 401);
       const data = await r.json().catch(() => ({}));
       const fbUser = data && Array.isArray(data.users) ? data.users[0] : null;
-      if (!fbUser || !fbUser.email) throw bad("Google sign-in failed.", 401);
+      if (!fbUser || typeof fbUser.email !== "string" || !fbUser.email.trim()) throw bad("Google sign-in failed.", 401);
       if (fbUser.disabled) throw bad("This account is disabled.", 403);
       const googleProvider = Array.isArray(fbUser.providerUserInfo)
         ? fbUser.providerUserInfo.find((p) => p && p.providerId === "google.com")
         : null;
       if (!googleProvider) throw bad("Google sign-in failed.", 401);
-      if (!fbUser.emailVerified) throw bad("Your Google email is not verified.", 401);
-      sub = String(googleProvider.rawId || ("fb:" + fbUser.localId));
+      if (fbUser.emailVerified !== true) throw bad("Your Google email is not verified.", 401);
+      const rawSub = typeof googleProvider.rawId === "string" && googleProvider.rawId.trim()
+        ? googleProvider.rawId.trim()
+        : (typeof fbUser.localId === "string" && fbUser.localId.trim() ? "fb:" + fbUser.localId.trim() : "");
+      if (!rawSub) throw bad("Google sign-in failed.", 401);
+      sub = rawSub;
       emailRaw = fbUser.email;
-      displayName = fbUser.displayName || googleProvider.displayName || "";
+      displayName = typeof fbUser.displayName === "string"
+        ? fbUser.displayName
+        : (typeof googleProvider.displayName === "string" ? googleProvider.displayName : "");
+      verifiedGoogleEmail = true;
     } else if (accessToken) {
       if (!effectiveGoogleClientId) throw bad("Google sign-in is not set up.", 501);
       const tiRes = await fetch("https://www.googleapis.com/oauth2/v3/tokeninfo?access_token=" + encodeURIComponent(accessToken));
       if (!tiRes.ok) throw bad("Google sign-in failed.", 401);
       const ti = await tiRes.json().catch(() => ({}));
       const tokenAud = String(ti.aud || ti.azp || "");
-      if (tokenAud !== effectiveGoogleClientId || Number(ti.expires_in || 0) <= 0) {
+      if (tokenAud !== effectiveGoogleClientId || !Number.isFinite(Number(ti.expires_in)) || Number(ti.expires_in) <= 0) {
         throw bad("Google sign-in failed.", 401);
       }
       const uiRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
@@ -936,40 +987,70 @@ async function handle(request, env, url) {
       });
       if (!uiRes.ok) throw bad("Google sign-in failed.", 401);
       const ui = await uiRes.json().catch(() => ({}));
-      if (!ui || !ui.sub || !ui.email || !ui.email_verified) {
+      if (!ui || typeof ui.sub !== "string" || !ui.sub.trim() || typeof ui.email !== "string" || !ui.email.trim()) {
+        throw bad("Google sign-in failed.", 401);
+      }
+      if (ui.email_verified !== true) {
         throw bad("Your Google email is not verified.", 401);
       }
-      sub = String(ui.sub);
+      sub = ui.sub.trim();
       emailRaw = ui.email;
-      displayName = ui.name || "";
+      displayName = typeof ui.name === "string" ? ui.name : "";
+      verifiedGoogleEmail = true;
     } else if (credential) {
       if (!effectiveGoogleClientId) throw bad("Google sign-in is not set up.", 501);
       const r = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(credential));
       if (!r.ok) throw bad("Google sign-in failed.", 401);
-      const g = await r.json();
-      if (g.aud !== effectiveGoogleClientId || !/^(https:\/\/)?accounts\.google\.com$/.test(g.iss) || +g.exp * 1000 < Date.now())
+      const g = await r.json().catch(() => null);
+      if (
+        !g ||
+        g.aud !== effectiveGoogleClientId ||
+        !/^(https:\/\/)?accounts\.google\.com$/.test(String(g.iss || "")) ||
+        !Number.isFinite(+g.exp) ||
+        +g.exp * 1000 < Date.now()
+      ) {
         throw bad("Google sign-in failed.", 401);
-      if (String(g.email_verified) !== "true") throw bad("Your Google email is not verified.", 401);
-      sub = g.sub;
+      }
+      if (g.email_verified !== true && g.email_verified !== "true") {
+        throw bad("Your Google email is not verified.", 401);
+      }
+      if (typeof g.sub !== "string" || !g.sub.trim() || typeof g.email !== "string" || !g.email.trim()) {
+        throw bad("Google sign-in failed.", 401);
+      }
+      sub = g.sub.trim();
       emailRaw = g.email;
-      displayName = g.name || "";
+      displayName = typeof g.name === "string" ? g.name : "";
+      verifiedGoogleEmail = true;
     } else {
       const apiKey = (fbConfig && fbConfig.apiKey) || env.FIREBASE_API_KEY || "";
       if (!apiKey && !effectiveGoogleClientId) throw bad("Google sign-in is not set up.", 501);
       throw bad("Missing Google sign-in token.", 400);
     }
 
+    if (!verifiedGoogleEmail || !sub) throw bad("Google sign-in failed.", 401);
     const email = cleanEmail(emailRaw);
     let user = await env.DB.prepare("SELECT * FROM users WHERE google_sub=?").bind(sub).first();
     if (!user) user = await env.DB.prepare("SELECT * FROM users WHERE email=?").bind(email).first();
     if (user && !user.google_sub) {
-      await env.DB.prepare("UPDATE users SET google_sub=?, updated_at=? WHERE id=?").bind(sub, Date.now(), user.id).run();
+      const bootstrapEmail = (env.ADMIN_BOOTSTRAP_EMAIL || process.env.ADMIN_BOOTSTRAP_EMAIL || "").trim().toLowerCase();
+      if (bootstrapEmail && email === bootstrapEmail) {
+        await env.DB.prepare("UPDATE users SET google_sub=?, pw_hash=NULL, updated_at=? WHERE id=?").bind(sub, Date.now(), user.id).run();
+        await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(user.id).run();
+        await env.DB.prepare("DELETE FROM passkeys WHERE user_id=?").bind(user.id).run();
+      } else {
+        await env.DB.prepare("UPDATE users SET google_sub=?, updated_at=? WHERE id=?").bind(sub, Date.now(), user.id).run();
+      }
       user = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(user.id).first();
     }
     if (!user) {
       const id = await createUser(env, { email, name: displayName, googleSub: sub });
       user = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(id).first();
     }
+    user = await ensureAdminBootstrap(env, user, {
+      verified: verifiedGoogleEmail,
+      sub,
+      email,
+    });
     return json(
       { user: publicUser(user), state: JSON.parse(user.state || "{}"), passkeys: await passkeyList(env, user.id) },
       200,
@@ -1483,7 +1564,9 @@ async function handle(request, env, url) {
     if (!user.pw_hash) throw bad("Set a password first, then you can change your email.");
     if (!(await checkPw(String(b.password || ""), user.pw_hash))) throw bad("Incorrect password.", 401);
     if (await env.DB.prepare("SELECT 1 FROM users WHERE email=? AND id<>?").bind(email, user.id).first()) throw bad("That email is already in use.", 409);
-    await env.DB.prepare("UPDATE users SET email=?, updated_at=? WHERE id=?").bind(email, Date.now(), user.id).run();
+    if (email !== user.email) {
+      await env.DB.prepare("UPDATE users SET email=?, google_sub=NULL, updated_at=? WHERE id=?").bind(email, Date.now(), user.id).run();
+    }
     const fresh = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(user.id).first();
     return json({ user: publicUser(fresh) });
   }
@@ -1626,14 +1709,6 @@ async function handle(request, env, url) {
       const msg = String((err && err.message) || "");
       if (!msg.includes("duplicate column")) throw err;
     }
-    try {
-      const bootstrapEmail = env.ADMIN_BOOTSTRAP_EMAIL || process.env.ADMIN_BOOTSTRAP_EMAIL || "";
-      if (bootstrapEmail && typeof bootstrapEmail === "string" && bootstrapEmail.trim()) {
-        await env.DB.prepare("UPDATE users SET is_admin=1 WHERE lower(email)=lower(?)").bind(bootstrapEmail.trim()).run();
-      }
-    } catch (err) {
-      console.error('[Admin Bootstrap Startup Error]', err && err.message ? err.message : err);
-    }
     _paymentsReadyDbs.add(env.DB);
   }
 
@@ -1642,7 +1717,7 @@ async function handle(request, env, url) {
     const u = await currentUser(env, request);
     if (!u) throw bad("Please sign in.", 401);
     const latest = await env.DB.prepare(
-      "SELECT * FROM payments WHERE user_id=? ORDER BY created_at DESC LIMIT 1"
+      "SELECT id, user_id, amount, currency, method, reference, merchant_code, merchant_name, status, created_at, verified_at FROM payments WHERE user_id=? ORDER BY created_at DESC LIMIT 1"
     ).bind(u.id).first();
     return json({
       merchant_name: "BONENBIL procinity",
@@ -1658,27 +1733,44 @@ async function handle(request, env, url) {
   if (path === "premium/pay-airtel" && method === "POST") {
     await ensurePaymentsTable(env);
     const u = await requireUser(env, request);
+    await limit(env, "pay_airtel:" + u.id, 10, 3600);
     if (isPremiumUser(u)) {
       throw bad("Your account is already Procinity Premium.");
     }
+    const pending = await env.DB.prepare(
+      "SELECT id FROM payments WHERE user_id=? AND status='pending_verification' LIMIT 1"
+    ).bind(u.id).first();
+    if (pending) {
+      throw bad("You already have a payment pending verification. Please wait for admin review.", 409);
+    }
     const b = await body();
-    const reference = cleanText(b.reference, 60, "Transaction reference");
-    if (!reference || reference.length < 3) {
+    const rawRef = cleanText(b.reference, 60, "Transaction reference");
+    const reference = rawRef.replace(/\s+/g, "").toUpperCase();
+    if (!/^[A-Z0-9._-]{3,60}$/.test(reference)) {
       throw bad("Enter a valid Airtel transaction reference.");
     }
 
-    const existing = await env.DB.prepare("SELECT id FROM payments WHERE reference=?").bind(reference).first();
+    const existing = await env.DB.prepare("SELECT id FROM payments WHERE lower(reference)=lower(?)").bind(reference).first();
     if (existing) {
-      throw bad("This transaction reference has already been submitted or used.");
+      throw bad("This transaction reference has already been submitted or used.", 409);
     }
 
     const id = crypto.randomUUID();
     const now = Date.now();
-    await env.DB.prepare(
-      "INSERT INTO payments(id, user_id, amount, currency, method, reference, merchant_code, merchant_name, status, created_at) VALUES(?,?,?,?,?,?,?,?,?,?)"
-    ).bind(id, u.id, 5000, "UGX", "airtel_money", reference, "740179564", "BONENBIL procinity", "pending_verification", now).run();
+    try {
+      await env.DB.prepare(
+        "INSERT INTO payments(id, user_id, amount, currency, method, reference, merchant_code, merchant_name, status, created_at) VALUES(?,?,?,?,?,?,?,?,?,?)"
+      ).bind(id, u.id, 5000, "UGX", "airtel_money", reference, "740179564", "BONENBIL procinity", "pending_verification", now).run();
+    } catch (err) {
+      if (String((err && err.message) || "").includes("UNIQUE")) {
+        throw bad("This transaction reference has already been submitted or used.", 409);
+      }
+      throw err;
+    }
 
-    const created = await env.DB.prepare("SELECT * FROM payments WHERE id=?").bind(id).first();
+    const created = await env.DB.prepare(
+      "SELECT id, user_id, amount, currency, method, reference, merchant_code, merchant_name, status, created_at, verified_at FROM payments WHERE id=?"
+    ).bind(id).first();
     return json({ success: true, payment: created });
   }
 
@@ -1704,7 +1796,12 @@ async function handle(request, env, url) {
     if (!u.is_admin) {
       throw bad("Forbidden: Admin access required.", 403);
     }
-    const matchId = path.match(/^admin\/payments\/([^/]+)\/verify$/)[1];
+    let matchId = "";
+    try {
+      matchId = decodeURIComponent(path.match(/^admin\/payments\/([^/]+)\/verify$/)[1]);
+    } catch {
+      throw bad("Invalid payment ID.");
+    }
     const b = await body();
     const action = String(b.action || "").trim().toLowerCase();
     if (action !== "verify" && action !== "reject") {
@@ -1713,16 +1810,25 @@ async function handle(request, env, url) {
 
     const pay = await env.DB.prepare("SELECT * FROM payments WHERE id=?").bind(matchId).first();
     if (!pay) throw bad("Payment record not found.", 404);
+    if (pay.status !== "pending_verification") {
+      throw bad("This payment has already been reviewed.", 409);
+    }
 
     const now = Date.now();
     const newStatus = action === "verify" ? "verified" : "rejected";
+    const updatePayStmt = env.DB.prepare(
+      "UPDATE payments SET status=?, verified_at=?, verified_by=? WHERE id=? AND status='pending_verification'"
+    ).bind(newStatus, now, u.id, matchId);
 
-    await env.DB.prepare(
-      "UPDATE payments SET status=?, verified_at=?, verified_by=? WHERE id=?"
-    ).bind(newStatus, now, u.id, matchId).run();
+    const batchRes = newStatus === "verified"
+      ? await env.DB.batch([
+          updatePayStmt,
+          env.DB.prepare("UPDATE users SET is_premium=1 WHERE id=?").bind(pay.user_id),
+        ])
+      : await env.DB.batch([updatePayStmt]);
 
-    if (newStatus === "verified") {
-      await env.DB.prepare("UPDATE users SET is_premium=1 WHERE id=?").bind(pay.user_id).run();
+    if (!batchRes[0] || !batchRes[0].meta || batchRes[0].meta.changes !== 1) {
+      throw bad("This payment has already been reviewed.", 409);
     }
 
     const updated = await env.DB.prepare("SELECT * FROM payments WHERE id=?").bind(matchId).first();

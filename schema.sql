@@ -172,3 +172,8 @@ CREATE TABLE IF NOT EXISTS payments (
 CREATE INDEX IF NOT EXISTS idx_payments_user ON payments(user_id);
 CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status);
 
+CREATE TABLE IF NOT EXISTS admin_bootstrap_log (
+  email TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  bootstrapped_at INTEGER NOT NULL
+);

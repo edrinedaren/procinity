@@ -587,6 +587,11 @@
       window._prod.biz = null; window._prod.bizUid = null;
       window._prod.pub = null;
     }
+    window._premInfo = null;
+    window._adminPayments = [];
+    window._premUid = null;
+    window._premErr = "";
+    window._adminPayErr = "";
     lastSnap = snap(); PX.synced = true;
     hideGate();
     if (window.render) { try { render(); } catch (e) { console.error(e); } }
