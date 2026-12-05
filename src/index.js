@@ -15,15 +15,27 @@ import { getRestaurantMenu, listRestaurantMenusMeta } from "./restaurantMenus.js
 import staticFirebaseConfig from "../firebase-applet-config.json" with { type: "json" };
 
 function getFirebaseConfig(env) {
-  let cfg = (env && env.FIREBASE_CONFIG) || staticFirebaseConfig || null;
-  if (typeof cfg === "string") {
-    try { cfg = JSON.parse(cfg); } catch {}
+  const baseline =
+    staticFirebaseConfig && typeof staticFirebaseConfig === "object" && !Array.isArray(staticFirebaseConfig)
+      ? staticFirebaseConfig
+      : null;
+  let envCfg = env && env.FIREBASE_CONFIG ? env.FIREBASE_CONFIG : null;
+  if (typeof envCfg === "string") {
+    try { envCfg = JSON.parse(envCfg); } catch { envCfg = null; }
   }
-  if (!cfg) return null;
-  const apiKey = (env && env.FIREBASE_API_KEY) || cfg.apiKey || "";
+  if (!envCfg || typeof envCfg !== "object" || Array.isArray(envCfg)) {
+    envCfg = null;
+  }
+  if (!baseline && !envCfg) return null;
+  const merged = {
+    ...(baseline || {}),
+    ...(envCfg || {}),
+  };
+  const envApiKey = env && typeof env.FIREBASE_API_KEY === "string" ? env.FIREBASE_API_KEY.trim() : "";
+  const cfgApiKey = typeof merged.apiKey === "string" ? merged.apiKey.trim() : "";
   return {
-    ...cfg,
-    apiKey,
+    ...merged,
+    apiKey: envApiKey || cfgApiKey || "",
   };
 }
 
