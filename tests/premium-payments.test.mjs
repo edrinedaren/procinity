@@ -538,7 +538,8 @@ test("UI loadPremInfo, loadAdminPayments, and payView handle API responses witho
   const initialHtml = sandbox.render();
   assert.equal(reentrantRenders, 0, "payView() must not trigger synchronous re-entrant render()");
   assert.ok(initialHtml.includes("7333117"));
-  assert.ok(initialHtml.includes("BONENBIL procinity"));
+  assert.ok(!initialHtml.includes("BONENBIL procinity"));
+  assert.ok(!initialHtml.includes("Merchant Name"));
 
   // Allow scheduled loadPremInfo() + loadAdminPayments() to settle
   await new Promise((r) => setTimeout(r, 30));

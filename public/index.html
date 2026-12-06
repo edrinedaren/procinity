@@ -3640,33 +3640,15 @@ window.openServiceContact = function(id) {
   var html = '<div style="font-size:20px;font-weight:700;margin-bottom:4px">Contact '+esc(s.name)+'</div>' +
     '<div class="mu" style="font-size:14px;color:var(--ac);margin-bottom:4px">Provider: '+esc(s.provider)+'</div>' +
     '<div class="mu" style="margin-bottom:14px">'+esc(s.destination)+' · '+esc(s.type)+'</div>' +
-    '<div style="background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:14px">' +
-      '<div style="font-weight:600;margin-bottom:8px">Send a Message</div>' +
-      '<textarea id="srvContactMsg" rows="3" placeholder="Ask about availability, pricing, or custom requests..." style="font-size:15px"></textarea>' +
-    '</div>' +
     '<div style="display:flex;gap:10px">' +
-      '<button class="pri" onclick="sendServiceMessage(\''+s.id+'\')" style="flex:1">Send Message</button>' +
-      '<a class="sec" href="'+esc(s.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;padding:8px 14px">Official Site</a>' +
+      '<a class="pri" href="'+esc(s.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:1;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;padding:10px 14px">Official Site</a>' +
       '<button class="sec" onclick="document.getElementById(\'modal\').classList.remove(\'show\')">Close</button>' +
     '</div>';
   document.getElementById('sheet').innerHTML = html;
   document.getElementById('modal').classList.add('show');
 };
 
-window.sendServiceMessage = function(id) {
-  var s = window.PRO_SERVICES.find(function(x){return x.id === id});
-  if (!s) return;
-  var mInp = document.getElementById('srvContactMsg');
-  var msg = mInp ? mInp.value.trim() : "";
-  authRun("Sign in to message " + s.name + ".", function() {
-    if (!msg) {
-      toast("Enter a message first");
-      return;
-    }
-    document.getElementById('modal').classList.remove('show');
-    toast("Message sent to " + s.name + "!");
-  });
-};
+window.sendServiceMessage = function() {};
 
 window.serviceCardHTML = function(s) {
   return '<div class="card">' +
@@ -3887,7 +3869,7 @@ function authRun(msg,fn,which){if(window.PX&&typeof PX.requireAuth==="function")
 function openProfileOld(i){var b=BIZ[i],f=S.follow["b"+i];
 openModal('<div class="cover" style="background:'+COLORS[i%6]+';border-radius:12px;height:90px">'+b.e+'</div><div class="row"><div><div class="name" style="font-size:18px">'+esc(b.n)+'</div><div class="mu">'+b.c+' · ⭐ '+b.r+' · '+fmtD(b.d)+'</div><div class="mu" style="color:var(--ac2)">● Open · closes 9pm</div></div><button class="'+(f?'sec':'pri')+'" id="pf">'+(f?'Following':'Follow')+'</button></div><p style="margin:0">'+esc(fmtTextPrice(b.t))+'</p><div class="name">Menu</div>'+MENU[b.c].map(function(m,j){return '<div class="row"><span>'+m[0]+'</span><span><b>'+esc(fmtPrice(m[1]))+'</b> <button class="chip" data-mi="'+j+'" style="margin-left:12px;padding-top:2px;padding-bottom:2px">Add</button></span></div>'}).join("")+'<div class="name">Reviews</div>'+REV.map(function(r){return '<div class="mu"><b style="color:var(--tx)">'+r[0]+'</b> '+"★".repeat(r[2])+' · '+r[1]+'</div>'}).join("")+'<button class="sec" id="pm">Message business</button>');
 $("pf").onclick=function(){var wg=!(window.PX&&PX.u);authRun("Sign in to follow "+b.n+".",function(){S.follow=S.follow||{};S.likes=S.likes||{};S.follow["b"+i]=wg?true:!S.follow["b"+i];if(S.follow["b"+i])S.likes[b.c]=(S.likes[b.c]||0)+1;render();openProfile(i)})};
-$("pm").onclick=function(){authRun("Sign in to message "+b.n+".",function(){toast("Message sent to "+b.n)})};
+$("pm").onclick=function(){authRun("Sign in to message "+b.n+".",function(){openMessages()})};
 Array.prototype.forEach.call($("sheet").querySelectorAll("[data-mi]"),function(x){x.onclick=function(){authRun("Sign in to add items to your cart.",function(){var m=MENU[b.c][x.dataset.mi];if(!m)return;S.cart.push({n:m[0],p:m[1],e:b.e});$("cartN").textContent=S.cart.length;toast("Added to cart");render()})}})}
 function ordSteps(x){return x.mode==="Pickup"?["Placed","Preparing","Ready for pickup","Collected"]:["Placed","Preparing","Out for delivery","Delivered"]}
 function ordIdx(x){var e=(Date.now()-x.t0)/1e3;return e<15?0:e<40?1:e<80?2:3}
@@ -3930,7 +3912,7 @@ if(q("#bpQr"))q("#bpQr").onclick=function(){if(window.showQrCode)showQrCode({tit
 Array.prototype.forEach.call(o.querySelectorAll("[data-bt]"),function(x){x.onclick=function(){tab=x.dataset.bt;draw()}});
 window.bpRedraw=draw;
 q("#bpF").onclick=function(){var wg=!(window.PX&&PX.u);authRun("Sign in to follow "+b.n+".",function(){var k="b"+i;S.follow=S.follow||{};S.likes=S.likes||{};if(wg){if(!S.follow[k]){S.follow[k]=true;S.likes[b.c]=(S.likes[b.c]||0)+1}}else{S.follow[k]=!S.follow[k];if(S.follow[k])S.likes[b.c]=(S.likes[b.c]||0)+1}render();if(document.body.contains(o))draw()})};
-q("#bpM").onclick=function(){authRun("Sign in to message "+b.n+".",function(){toast("Message sent to "+b.n)})};
+q("#bpM").onclick=function(){authRun("Sign in to message "+b.n+".",function(){openMessages()})};
 Array.prototype.forEach.call(o.querySelectorAll("[data-mi]"),function(x){x.onclick=function(){authRun("Sign in to add items to your cart.",function(){var m=MENU[b.c]&&MENU[b.c][x.dataset.mi];if(!m)return;S.cart.push({n:m[0],p:m[1],e:b.e,by:b.n});render();toast("Added to cart")})}});
 Array.prototype.forEach.call(o.querySelectorAll("[data-it]"),function(x){x.onclick=function(){openItem(+x.dataset.it)}});
 Array.prototype.forEach.call(o.querySelectorAll("[data-st]"),function(x){x.onclick=function(){txt=q("#bpT").value;rate=+x.dataset.st;draw()}});
@@ -4196,7 +4178,7 @@ function syncHeart(){var w=S.wish||[],has=w.indexOf(it)>-1;if(!has){for(var j=0;
 o._pxRefresh=function(){syncHeart();var pr=$("ipPrice");if(pr)pr.textContent=fmtPrice(it.p,it.cur||"USD")};
 $("ipBack").onclick=function(){o.remove()};
 $("ipHeart").onclick=function(){var btn=this,wg=!(window.PX&&PX.u);authRun("Sign in to save items to your wishlist.",function(){S.wish=S.wish||[];var i=S.wish.indexOf(it);if(i<0){for(var j=0;j<S.wish.length;j++){if(S.wish[j]&&S.wish[j].n===it.n&&S.wish[j].by===it.by&&!S.wish[j].id){i=j;break}}}var on;if(wg){if(i<0)S.wish.unshift(it);on=true}else{if(i>-1)S.wish.splice(i,1);else S.wish.unshift(it);on=i<0}if(document.body.contains(o)){btn.style.color=on?"#ff1f3d":"#fff";var sv=btn.querySelector("svg");sv.setAttribute("fill",on?"currentColor":"none");sv.style.animation="none";void sv.getBoundingClientRect();if(on)sv.style.animation="hpop .38s ease-out"}toast(on?(wg&&i>-1?"Saved in wishlist":"Added to wishlist"):"Removed from wishlist");render()})};
-$("ic").onclick=function(){authRun("Sign in to message "+it.by+".",function(){if(document.body.contains(o))o.remove();toast("Chat opened with "+it.by)})};
+$("ic").onclick=function(){authRun("Sign in to message "+it.by+".",function(){if(document.body.contains(o))o.remove();openMessages()})};
 $("io").onclick=function(){authRun("Sign in to start your order.",function(){openCheckout(it)})};
 $("ia").onclick=function(){authRun("Sign in to add items to your cart.",function(){openVar(it,function(){if(document.body.contains(o))o.remove();render()})})};
 Array.prototype.forEach.call(o.querySelectorAll("[data-m]"),function(b){b.onclick=function(){openItem(+b.dataset.m)}})}
@@ -4747,7 +4729,7 @@ window.adminVerifyPayment = function(id, action){
 
 function payView(){
   if(!window.PX || !PX.u){
-    return '<div class="card pad" style="margin-top:8px"><div class="name" style="font-size:18px">Sign in to manage payments & Premium</div><p class="mu" style="margin:8px 0 16px">Sign in to upgrade to Procinity Premium or manage payment options.</p><button class="pri" onclick="authRun(\'Sign in to access payments and Premium.\',function(){render()})" style="width:100%">Sign in</button></div>';
+    return '<div class="card pad" style="margin-top:8px;padding:16px"><div class="name" style="font-size:20px">Sign in to manage payments & Premium</div><p class="mu" style="margin:8px 0 18px;font-size:16px;line-height:1.45">Sign in to upgrade to Procinity Premium or manage payment options.</p><button class="pri" onclick="authRun(\'Sign in to access payments and Premium.\',function(){render()})" style="width:100%;font-size:16px;padding:12px">Sign in</button></div>';
   }
   var uid = PX.u.id ? String(PX.u.id) : "";
   if(window._premUid !== uid){
@@ -4766,37 +4748,37 @@ function payView(){
       }
     }, 0);
   }
-  var pInfo = window._premInfo || { merchant_name: "BONENBIL procinity", merchant_code: "7333117", price: 5000, currency: "UGX", is_premium: PX.u.is_premium, is_admin: PX.u.is_admin };
+  var pInfo = window._premInfo || { merchant_code: "7333117", price: 5000, currency: "UGX", is_premium: PX.u.is_premium, is_admin: PX.u.is_admin };
   var latest = pInfo.latest_payment;
   var statusBadge = "";
   if(latest){
     var st = latest.status;
-    if(st === "verified") statusBadge = '<div style="margin-top:12px;padding:10px 14px;border-radius:10px;background:rgba(46,255,185,0.1);border:1px solid rgba(46,255,185,0.3);color:var(--act);font-weight:600">● Verified — Procinity Premium Active</div>';
-    else if(st === "rejected") statusBadge = '<div style="margin-top:12px;padding:10px 14px;border-radius:10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:#ef4444;font-weight:600">● Rejected — Please check your reference and resubmit</div>';
-    else statusBadge = '<div style="margin-top:12px;padding:10px 14px;border-radius:10px;background:rgba(234,179,8,0.1);border:1px solid rgba(234,179,8,0.3);color:#eab308;font-weight:600">● Pending verification — Waiting for admin review</div>';
+    if(st === "verified") statusBadge = '<div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:rgba(46,255,185,0.1);border:1px solid rgba(46,255,185,0.3);color:var(--act);font-size:15.5px;line-height:1.45;font-weight:600">● Verified — Procinity Premium Active</div>';
+    else if(st === "rejected") statusBadge = '<div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:#ef4444;font-size:15.5px;line-height:1.45;font-weight:600">● Rejected — Please check your reference and resubmit</div>';
+    else statusBadge = '<div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:rgba(234,179,8,0.1);border:1px solid rgba(234,179,8,0.3);color:#eab308;font-size:15.5px;line-height:1.45;font-weight:600">● Pending verification — Waiting for admin review</div>';
   } else if(window._premErr && !window._premInfo){
-    statusBadge = '<div style="margin-top:12px;padding:10px 14px;border-radius:10px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25);color:#ef4444;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px"><span>'+esc(window._premErr)+'</span><button class="sec" onclick="loadPremInfo()" style="padding:4px 10px;font-size:12px">Retry</button></div>';
+    statusBadge = '<div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25);color:#ef4444;font-size:15px;line-height:1.45;display:flex;align-items:center;justify-content:space-between;gap:8px"><span>'+esc(window._premErr)+'</span><button class="sec" onclick="loadPremInfo()" style="padding:6px 12px;font-size:14.5px">Retry</button></div>';
   }
 
   var adminSection = "";
   if(pInfo.is_admin){
     var pList = window._adminPayments || [];
-    adminSection = '<div class="card pad" style="margin-top:16px;border-color:var(--act)">'
-      +'<div class="row" style="margin-bottom:12px"><div class="name" style="font-size:17px">Admin Payment Review Dashboard</div><span style="font-size:12px;padding:3px 8px;border-radius:99px;background:rgba(46,255,185,0.15);color:var(--act);font-weight:600">Admin</span></div>'
-      +'<p class="mu" style="margin-bottom:14px;font-size:13px">Review submitted transaction references, verify payments in the Airtel merchant account, and activate Premium entitlement.</p>'
-      +(window._adminPayErr ? '<div style="margin-bottom:10px;color:#ef4444;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px"><span>'+esc(window._adminPayErr)+'</span><button class="sec" onclick="loadAdminPayments()" style="padding:4px 10px;font-size:12px">Retry</button></div>' : '')
-      +(window._adminPayLoading && !pList.length ? '<p class="mu">Loading payment submissions...</p>' : (pList.length === 0 ? '<p class="mu">No payment submissions yet.</p>' : pList.map(function(item){
+    adminSection = '<div style="margin-top:20px;padding-top:18px;border-top:1px solid var(--bd)">'
+      +'<div class="row" style="margin-bottom:12px"><div class="name" style="font-size:20px">Admin Payment Review Dashboard</div><span style="font-size:13px;padding:3px 9px;border-radius:99px;background:rgba(46,255,185,0.15);color:var(--act);font-weight:600">Admin</span></div>'
+      +'<p class="mu" style="margin-bottom:14px;font-size:15.5px;line-height:1.45">Review submitted transaction references, verify payments in the Airtel merchant account, and activate Premium entitlement.</p>'
+      +(window._adminPayErr ? '<div style="margin-bottom:12px;color:#ef4444;font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:8px"><span>'+esc(window._adminPayErr)+'</span><button class="sec" onclick="loadAdminPayments()" style="padding:6px 12px;font-size:14px">Retry</button></div>' : '')
+      +(window._adminPayLoading && !pList.length ? '<p class="mu" style="font-size:15.5px">Loading payment submissions...</p>' : (pList.length === 0 ? '<p class="mu" style="font-size:15.5px">No payment submissions yet.</p>' : pList.map(function(item){
         var stCol = item.status==="verified"?"var(--act)":item.status==="rejected"?"#ef4444":"#eab308";
-        return '<div class="card pad" style="margin-bottom:10px;background:#141416">'
+        return '<div style="padding:14px 0;border-bottom:1px solid var(--bd)">'
           +'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">'
-            +'<div><b>'+esc(item.name || item.email)+'</b><div class="mu" style="font-size:12px">'+esc(item.email)+'</div></div>'
-            +'<span style="font-size:12px;font-weight:600;color:'+stCol+'">'+esc(item.status)+'</span>'
+            +'<div><b style="font-size:16px">'+esc(item.name || item.email)+'</b><div class="mu" style="font-size:14px">'+esc(item.email)+'</div></div>'
+            +'<span style="font-size:14px;font-weight:600;color:'+stCol+'">'+esc(item.status)+'</span>'
           +'</div>'
-          +'<div style="margin-top:8px;font-size:13px">Ref: <b>'+esc(item.reference)+'</b> · Amount: <b>UGX '+esc(Number(item.amount).toLocaleString())+'</b></div>'
-          +'<div class="mu" style="font-size:11px;margin-top:2px">Submitted: '+new Date(item.created_at).toLocaleString()+'</div>'
-          +(item.status==="pending_verification"?'<div style="margin-top:10px;display:flex;gap:8px">'
-            +'<button class="pri" style="flex:1;padding:8px;font-size:13px;background:var(--act);color:#111" onclick="adminVerifyPayment(\''+esc(item.id)+'\',\'verify\')">Verify & Activate</button>'
-            +'<button class="sec" style="flex:1;padding:8px;font-size:13px;color:#ef4444;border-color:#ef4444" onclick="adminVerifyPayment(\''+esc(item.id)+'\',\'reject\')">Reject</button>'
+          +'<div style="margin-top:8px;font-size:15.5px">Ref: <b>'+esc(item.reference)+'</b> · Amount: <b>UGX '+esc(Number(item.amount).toLocaleString())+'</b></div>'
+          +'<div class="mu" style="font-size:13.5px;margin-top:4px">Submitted: '+new Date(item.created_at).toLocaleString()+'</div>'
+          +(item.status==="pending_verification"?'<div style="margin-top:12px;display:flex;gap:8px">'
+            +'<button class="pri" style="flex:1;padding:10px;font-size:15px;background:var(--act);color:#111" onclick="adminVerifyPayment(\''+esc(item.id)+'\',\'verify\')">Verify & Activate</button>'
+            +'<button class="sec" style="flex:1;padding:10px;font-size:15px;color:#ef4444;border-color:#ef4444" onclick="adminVerifyPayment(\''+esc(item.id)+'\',\'reject\')">Reject</button>'
           +'</div>':'')
         +'</div>';
       }).join("")))
@@ -4804,43 +4786,55 @@ function payView(){
   }
 
   return '<div style="padding-top:8px">'
-    +'<div class="card pad" style="margin-bottom:16px;background:linear-gradient(135deg, #18181b 0%, #111113 100%);border:1px solid rgba(46,255,185,0.25)">'
+    +'<div class="card pad" style="margin-bottom:18px;padding:16px;background:linear-gradient(135deg, #18181b 0%, #111113 100%);border:1px solid rgba(46,255,185,0.25)">'
       +'<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">'
-        +'<div><div class="name" style="font-size:20px">Procinity Premium</div><div class="mu" style="margin-top:4px">Unlock up to 10 businesses, priority listings, and advanced tools.</div></div>'
-        +'<div style="text-align:right;flex:none"><div style="font-size:22px;font-weight:700;color:var(--act)">UGX 5,000</div><div class="mu" style="font-size:12px">UGX / account</div></div>'
+        +'<div>'
+          +'<div style="font-size:19px;font-weight:500;color:var(--act);line-height:1.2">Procinity</div>'
+          +'<div style="font-size:23px;font-weight:700;margin-top:2px;line-height:1.2;color:#d4af37;background:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent">Premium</div>'
+        +'</div>'
+        +'<div style="text-align:right;flex:none"><div style="font-size:24px;font-weight:700;color:var(--act)">UGX 5,000</div><div class="mu" style="font-size:13.5px;margin-top:2px">per month</div></div>'
       +'</div>'
-      +(pInfo.is_premium ? '<div style="margin-top:14px;padding:12px;background:rgba(46,255,185,0.12);border-radius:10px;color:var(--act);font-weight:600;text-align:center">● Active Premium Subscription</div>' : '')
+      +(pInfo.is_premium ? '<div style="margin-top:14px;padding:12px;background:rgba(46,255,185,0.12);border-radius:10px;color:var(--act);font-size:15.5px;font-weight:600;text-align:center">● Active Premium Subscription</div>' : '')
     +'</div>'
 
-    +(!pInfo.is_premium ? ('<div class="card pad" style="margin-bottom:16px">'
-      +'<div class="name" style="font-size:17px;margin-bottom:8px">1. Airtel Money (Available Now)</div>'
-      +'<div class="mu" style="margin-bottom:14px;font-size:13px;line-height:1.5">'
+    +'<ul style="margin:0 0 18px;padding:0 0 16px 20px;border-bottom:1px solid var(--bd);font-size:15.5px;line-height:1.6;display:grid;gap:8px">'
+      +'<li>Get exclusive coupons</li>'
+      +'<li>Access to exclusive shopping deals and promotions</li>'
+      +'<li>Get 2x business boost in the algorithm</li>'
+      +'<li>Register up to 10 businesses on the same account</li>'
+      +'<li>Global visibility; Make your business visible to users outside your country</li>'
+      +'<li>Access to discounted booking offers for flight tickets, hotel and restaurant reservations.</li>'
+      +'<li>Filter feed or search results by pricing</li>'
+    +'</ul>'
+
+    +(!pInfo.is_premium ? ('<div style="padding:8px 0 20px;border-bottom:1px solid var(--bd)">'
+      +'<div class="name" style="font-size:20px;margin-bottom:10px">1. Airtel Money (Available Now)</div>'
+      +'<div class="mu" style="margin-bottom:16px;font-size:16px;line-height:1.55">'
         +'Pay securely to our official Airtel merchant account and submit your transaction reference below.<br><br>'
-        +'<b>Merchant Name:</b> ' + esc(pInfo.merchant_name) + '<br>'
-        +'<b>Merchant Code:</b> <span style="color:var(--act);font-size:15px;font-weight:700">' + esc(pInfo.merchant_code) + '</span><br>'
+        +'<b>Merchant Code:</b> <span style="color:var(--act);font-size:18px;font-weight:700">' + esc(pInfo.merchant_code) + '</span><br>'
         +'<b>Exact Price:</b> <b>UGX 5,000</b>'
       +'</div>'
-      +'<div style="background:#151518;padding:12px;border-radius:10px;margin-bottom:14px;font-size:13px;line-height:1.45">'
+      +'<div style="margin-bottom:16px;font-size:15.5px;line-height:1.6">'
         +'<b>Payment Instructions:</b><br>'
         +'1. Dial <b>*185#</b> or open Airtel Money on your phone.<br>'
         +'2. Select Send Money / Pay Merchant.<br>'
-        +'3. Enter Merchant Code: <b>' + esc(pInfo.merchant_code) + '</b> (' + esc(pInfo.merchant_name) + ').<br>'
+        +'3. Enter Merchant Code: <b>' + esc(pInfo.merchant_code) + '</b>.<br>'
         +'4. Enter Amount: <b>UGX 5,000</b>.<br>'
         +'5. Enter your Airtel PIN to complete payment.<br>'
         +'6. Copy the transaction reference / ID from your SMS receipt and enter it below.'
       +'</div>'
       +'<div style="display:flex;gap:8px;margin-bottom:8px">'
-        +'<input id="airtelRefVal" placeholder="Enter Airtel Transaction Reference (e.g. TX987654)" value="' + esc(latest && latest.status !== 'verified' ? latest.reference : '') + '" style="flex:1;font-size:14px">'
-        +'<button class="pri" onclick="submitAirtelRef()" style="flex:none;padding:0 16px">Submit Reference</button>'
+        +'<input id="airtelRefVal" placeholder="Enter Airtel Transaction Reference (e.g. TX987654)" value="' + esc(latest && latest.status !== 'verified' ? latest.reference : '') + '" style="flex:1;font-size:16px">'
+        +'<button class="pri" onclick="submitAirtelRef()" style="flex:none;padding:0 18px;font-size:16px">Submit Reference</button>'
       +'</div>'
-      +'<div id="airtelErr" style="color:#ef4444;font-size:13px;min-height:18px"></div>'
+      +'<div id="airtelErr" style="color:#ef4444;font-size:15px;min-height:20px"></div>'
       +statusBadge
     +'</div>'
 
-    +'<div class="card pad" style="margin-bottom:16px;opacity:0.65">'
-      +'<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">2. Card Payments</div><span style="font-size:11px;padding:2px 8px;border-radius:99px;background:#2b2b2e;color:var(--mu);font-weight:600">Coming Soon</span></div>'
-      +'<p class="mu" style="margin-bottom:12px;font-size:13px">Direct credit and debit card processing.</p>'
-      +'<button class="sec" onclick="tapCardPayment()" style="width:100%">Pay with Card</button>'
+    +'<div style="padding:20px 0 8px;opacity:0.65">'
+      +'<div class="row" style="margin-bottom:8px"><div class="name" style="font-size:20px">2. Card Payments</div><span style="font-size:13px;padding:3px 10px;border-radius:99px;background:#2b2b2e;color:var(--mu);font-weight:600">Coming Soon</span></div>'
+      +'<p class="mu" style="margin-bottom:14px;font-size:15.5px;line-height:1.45">Direct credit and debit card processing.</p>'
+      +'<button class="sec" onclick="tapCardPayment()" style="width:100%;font-size:16px;padding:12px">Pay with Card</button>'
     +'</div>') : '')
 
     +adminSection
@@ -5604,7 +5598,7 @@ function openPrivacy(){
   var tg=function(P2,k,l,d){var on=P2[k];return '<div data-t="'+k+'" style="'+rs+'">'+tx(l,d)+'<span style="flex:none;width:46px;height:28px;border-radius:99px;background:'+(on?'var(--ac)':'#2b2b2e')+';position:relative"><span style="position:absolute;top:3px;left:'+(on?'21':'3')+'px;width:22px;height:22px;border-radius:50%;background:'+(on?'#111':'#a1a1aa')+'"></span></span></div>'};
   var ch=function(k,l,d,v){return '<div data-c="'+k+'" style="'+rs+'">'+tx(l,d)+'<span class="mu" style="flex:none;font-size:16px;display:flex;align-items:center;gap:4px">'+v+chev+'</span></div>'};
   var ac=function(k,l,d){return '<div data-x="'+k+'" style="'+rs+'">'+tx(l,d)+chev+'</div>'};
-  var MSGS={blocked:"No blocked accounts",clear:"Search history cleared",dl:"Data download requested"};
+  var MSGS={blocked:"No blocked accounts",clear:"Search history cleared"};
   function draw(){
     var P2=(S.priv&&typeof S.priv==="object")?S.priv:def;
     o.innerHTML='<div style="max-width:520px;margin:0 auto"><div style="display:flex;align-items:center;gap:12px;padding:12px 14px"><button id="pvBack" aria-label="Back" style="border:0;background:none;color:var(--tx);padding:4px;line-height:0"><svg viewBox="0 0 24 24" width="27" height="27" style="flex:none;display:block"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill="currentColor"/></svg></button><div style="font-size:20px;font-weight:600">Privacy</div></div>'
@@ -5623,7 +5617,7 @@ function openPrivacy(){
     o.querySelector("#pvBack").onclick=function(){o.remove()};
     Array.prototype.forEach.call(o.querySelectorAll("[data-t]"),function(x){x.onclick=function(){var key=x.dataset.t;authRun("Sign in to update privacy settings.",function(){var t=o.scrollTop;S.priv=(S.priv&&typeof S.priv==="object")?S.priv:Object.assign({},def);S.priv[key]=!S.priv[key];draw();o.scrollTop=t})}});
     Array.prototype.forEach.call(o.querySelectorAll("[data-c]"),function(x){x.onclick=function(){var k=x.dataset.c;authRun("Sign in to update privacy settings.",function(){var t=o.scrollTop;S.priv=(S.priv&&typeof S.priv==="object")?S.priv:Object.assign({},def);S.priv[k]=((S.priv[k]||0)+1)%3;draw();o.scrollTop=t})}});
-    Array.prototype.forEach.call(o.querySelectorAll("[data-x]"),function(x){x.onclick=function(){var k=x.dataset.x;authRun("Sign in to manage account privacy and data.",function(){toast(MSGS[k])})}});
+    Array.prototype.forEach.call(o.querySelectorAll("[data-x]"),function(x){x.onclick=function(){var k=x.dataset.x;authRun("Sign in to manage account privacy and data.",function(){if(k==="clear"){S.q="";if($("q"))$("q").value="";render()}if(MSGS[k])toast(MSGS[k])})}});
   }
   o._pxRefresh=draw;
   draw();document.body.appendChild(o);
@@ -6035,7 +6029,7 @@ function render(){
       render();
     });
   }});
-  Array.prototype.forEach.call(v.querySelectorAll("[data-ct]"),function(b){b.onclick=function(e){e.stopPropagation();var biz=BIZ[+b.dataset.ct];if(!biz)return;authRun("Sign in to message "+biz.n+".",function(){toast("Message sent to "+biz.n)})}});
+  Array.prototype.forEach.call(v.querySelectorAll("[data-ct]"),function(b){b.onclick=function(e){e.stopPropagation();var biz=BIZ[+b.dataset.ct];if(!biz)return;authRun("Sign in to message "+biz.n+".",function(){openMessages()})}});
   Array.prototype.forEach.call(v.querySelectorAll("[data-sh]"),function(b){b.onclick=function(e){e.stopPropagation();var n=BIZ[+b.dataset.sh].n;try{if(navigator.share){navigator.share({title:n,url:location.href}).catch(function(){})}else{navigator.clipboard.writeText(location.href);toast("Link copied")}}catch(x){toast("Link copied")}}});
   Array.prototype.forEach.call(v.querySelectorAll("[data-a]"),function(b){b.onclick=function(){var idx=b.dataset.a;authRun("Sign in to add items to your cart.",function(){var item=ITEMS[idx];if(!item)return;S.cart.push(item);toast("Added to cart");render()})}});
   Array.prototype.forEach.call(v.querySelectorAll("[data-vp]"),function(b){var bar=b.querySelector(".vbar"),btn=b.querySelector(".vbtn"),tm=null;function stop(){clearTimeout(tm);bar.style.transition="none";bar.style.width="0";btn.style.display="flex";b.dataset.on=""}b.onclick=function(){if(b.dataset.on){stop();return}b.dataset.on="1";btn.style.display="none";bar.style.transition="none";bar.style.width="0";void bar.offsetWidth;bar.style.transition="width "+b.dataset.vp+"s linear";bar.style.width="100%";tm=setTimeout(stop,b.dataset.vp*1000)}});
@@ -6086,7 +6080,7 @@ function render(){
   Array.prototype.forEach.call(v.querySelectorAll("[data-d]"),function(b){b.onclick=function(){openItem(+b.dataset.d)}});
   Array.prototype.forEach.call(v.querySelectorAll("[data-rp]"),function(b){b.onclick=function(){if(window.openRegisteredProduct)openRegisteredProduct(b.dataset.rp)}});
   Array.prototype.forEach.call(v.querySelectorAll("[data-l]"),function(b){b.onclick=function(){var k=b.dataset.l,biz=BIZ[k],wg=!(window.PX&&PX.u);if(!biz)return;authRun("Sign in to like items.",function(){S.liked=S.liked||{};S.likes=S.likes||{};if(wg){if(!S.liked[k]){S.liked[k]=true;S.likes[biz.c]=(S.likes[biz.c]||0)+1}}else{S.liked[k]=!S.liked[k];S.likes[biz.c]=(S.likes[biz.c]||0)+(S.liked[k]?1:-1)}render()})}});
-  Array.prototype.forEach.call(v.querySelectorAll("[data-m]"),function(b){b.onclick=function(){var person=PEOPLE[b.dataset.m];if(!person)return;authRun("Sign in to message "+person.n+".",function(){toast("Message sent to "+person.n)})}});
+  Array.prototype.forEach.call(v.querySelectorAll("[data-m]"),function(b){b.onclick=function(){var person=PEOPLE[b.dataset.m];if(!person)return;authRun("Sign in to message "+person.n+".",function(){openMessages()})}});
 }
 
 var RAT=[4.7,4.9,4.5,4.6,4.4,4.8];
@@ -6686,7 +6680,7 @@ window.openMessages=function(){
       q("#mgList").innerHTML=rows.map(function(c){
         var av='<div style="width:56px;height:56px;flex:none;border-radius:50%;overflow:hidden;background:#fff;display:flex;align-items:center;justify-content:center;font-size:28px">'+(c.av?'<img src="'+c.av+'" alt="" style="width:100%;height:100%;object-fit:cover;object-position:50% 22%;display:block">':c.em)+'</div>';
         return '<div data-c="'+CV.indexOf(c)+'" style="display:flex;gap:14px;align-items:flex-start;padding:14px 14px 14px;cursor:pointer">'+av+'<div style="flex:1;min-width:0"><div class="row" style="align-items:baseline"><span style="font-size:17px;font-weight:'+(c.un?'700':'500')+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(c.n)+'</span><span class="mu" style="flex:none;font-size:14px">'+c.t+'</span></div><div class="mu" style="font-size:15px;line-height:1.35;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#a3a3a3;font-family:Inter Tight,system-ui,-apple-system,sans-serif;font-weight:'+(c.un?'400':'300')+'">'+esc(c.pv)+'</div></div>'+(c.un?'<span style="flex:none;width:10px;height:10px;border-radius:50%;background:var(--ac);margin-top:8px"></span>':'')+'</div>'}).join("");
-      Array.prototype.forEach.call(o.querySelectorAll("[data-c]"),function(r){r.onclick=function(){toast("Chat with "+CV[+r.dataset.c].n)}});
+      Array.prototype.forEach.call(o.querySelectorAll("[data-c]"),function(r){r.onclick=function(){}});
     }else if(qs.trim()){
       q("#mgList").innerHTML='<p class="mu" style="padding:16px 14px">No messages found.</p>';
     }else{
@@ -6710,9 +6704,9 @@ window.openMessages=function(){
     m.setAttribute("data-nav-skip","1");bg._navClose=close;
     bg.onclick=close;bg.ontouchmove=close;bg.onwheel=close;m.ontouchmove=function(e){e.preventDefault()};
     document.body.appendChild(bg);document.body.appendChild(m);
-    Array.prototype.forEach.call(m.querySelectorAll("[data-mm]"),function(x){x.onclick=function(){close();toast(x.dataset.mm==="Privacy"?"Privacy settings go here":"Manage chats")}});
+    Array.prototype.forEach.call(m.querySelectorAll("[data-mm]"),function(x){x.onclick=function(){close();if(x.dataset.mm==="Privacy")openPrivacy()}});
   };
-  q("#mgNew").onclick=function(){toast("New message")};
+  q("#mgNew").onclick=function(){};
 };
 window.listItem=function(){
   if(window.PX&&!PX.u){authRun("Sign in to publish a listing.",function(){listItem()});return}
@@ -7817,7 +7811,7 @@ $("cartBtn").onclick=function(){
       o.querySelector("#ic").onclick = function () {
         authRun("Sign in to message " + p.business_name + ".", function () {
           if (document.body.contains(o)) o.remove();
-          toast("Chat opened with " + p.business_name);
+          openMessages();
         });
       };
       o.querySelector("#ia").onclick = function () {
