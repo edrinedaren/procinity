@@ -1687,7 +1687,7 @@ async function handle(request, env, url) {
           "currency TEXT NOT NULL DEFAULT 'USD'," +
           "method TEXT NOT NULL DEFAULT 'airtel_money'," +
           "reference TEXT NOT NULL UNIQUE," +
-          "merchant_code TEXT NOT NULL DEFAULT '740179564'," +
+          "merchant_code TEXT NOT NULL DEFAULT '7333117'," +
           "merchant_name TEXT NOT NULL DEFAULT 'BONENBIL procinity'," +
           "status TEXT NOT NULL DEFAULT 'pending_verification'," +
           "created_at INTEGER NOT NULL," +
@@ -1721,7 +1721,7 @@ async function handle(request, env, url) {
     ).bind(u.id).first();
     return json({
       merchant_name: "BONENBIL procinity",
-      merchant_code: "740179564",
+      merchant_code: "7333117",
       price: 5000,
       currency: "UGX",
       is_premium: isPremiumUser(u),
@@ -1760,7 +1760,7 @@ async function handle(request, env, url) {
     try {
       await env.DB.prepare(
         "INSERT INTO payments(id, user_id, amount, currency, method, reference, merchant_code, merchant_name, status, created_at) VALUES(?,?,?,?,?,?,?,?,?,?)"
-      ).bind(id, u.id, 5000, "UGX", "airtel_money", reference, "740179564", "BONENBIL procinity", "pending_verification", now).run();
+      ).bind(id, u.id, 5000, "UGX", "airtel_money", reference, "7333117", "BONENBIL procinity", "pending_verification", now).run();
     } catch (err) {
       if (String((err && err.message) || "").includes("UNIQUE")) {
         throw bad("This transaction reference has already been submitted or used.", 409);

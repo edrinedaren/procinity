@@ -270,7 +270,7 @@ test("purchase flow, tampering resistance, validation, replay protection, and st
   assert.equal(info.data.price, 5000);
   assert.equal(info.data.currency, "UGX");
   assert.equal(info.data.merchant_name, "BONENBIL procinity");
-  assert.equal(info.data.merchant_code, "740179564");
+  assert.equal(info.data.merchant_code, "7333117");
   assert.equal(info.data.is_premium, false);
 
   // Tampered payload ignored
@@ -296,7 +296,7 @@ test("purchase flow, tampering resistance, validation, replay protection, and st
   assert.equal(pay1.data.payment.currency, "UGX");
   assert.equal(pay1.data.payment.status, "pending_verification");
   assert.equal(pay1.data.payment.user_id, user.data.user.id);
-  assert.equal(pay1.data.payment.merchant_code, "740179564");
+  assert.equal(pay1.data.payment.merchant_code, "7333117");
   assert.equal("verified_by" in pay1.data.payment, false);
 
   // Still not premium while pending, and 2nd business blocked
@@ -477,7 +477,7 @@ test("UI loadPremInfo, loadAdminPayments, and payView handle API responses witho
             status: 200,
             d: {
               merchant_name: "BONENBIL procinity",
-              merchant_code: "740179564",
+              merchant_code: "7333117",
               price: 5000,
               currency: "UGX",
               is_premium: false,
@@ -537,7 +537,7 @@ test("UI loadPremInfo, loadAdminPayments, and payView handle API responses witho
 
   const initialHtml = sandbox.render();
   assert.equal(reentrantRenders, 0, "payView() must not trigger synchronous re-entrant render()");
-  assert.ok(initialHtml.includes("740179564"));
+  assert.ok(initialHtml.includes("7333117"));
   assert.ok(initialHtml.includes("BONENBIL procinity"));
 
   // Allow scheduled loadPremInfo() + loadAdminPayments() to settle
@@ -579,7 +579,7 @@ test("UI loadPremInfo, loadAdminPayments, and payView handle API responses witho
   sandbox.document = {
     getElementById: (id) => (id === "airtelRefVal" ? fakeInput : id === "airtelErr" ? fakeErr : null),
   };
-  sandbox._premInfo = { merchant_name: "BONENBIL procinity", merchant_code: "740179564", price: 5000, currency: "UGX", is_premium: false, is_admin: true, latest_payment: null };
+  sandbox._premInfo = { merchant_name: "BONENBIL procinity", merchant_code: "7333117", price: 5000, currency: "UGX", is_premium: false, is_admin: true, latest_payment: null };
   sandbox._premErr = "";
   sandbox.PX.api = (method, apiPath) => {
     if (method === "POST" && apiPath === "premium/pay-airtel") {
@@ -595,7 +595,7 @@ test("UI loadPremInfo, loadAdminPayments, and payView handle API responses witho
       return Promise.resolve({
         ok: true,
         status: 200,
-        d: { merchant_name: "BONENBIL procinity", merchant_code: "740179564", price: 5000, currency: "UGX", is_premium: false, is_admin: false, latest_payment: { id: "pay-ui", reference: "TXUI777", status: "pending_verification" } },
+        d: { merchant_name: "BONENBIL procinity", merchant_code: "7333117", price: 5000, currency: "UGX", is_premium: false, is_admin: false, latest_payment: { id: "pay-ui", reference: "TXUI777", status: "pending_verification" } },
       });
     }
     return Promise.resolve({ ok: true, status: 200, d: { payments: [] } });

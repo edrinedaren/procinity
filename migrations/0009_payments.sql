@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS payments (
   currency TEXT NOT NULL DEFAULT 'USD',
   method TEXT NOT NULL DEFAULT 'airtel_money',
   reference TEXT NOT NULL UNIQUE,
-  merchant_code TEXT NOT NULL DEFAULT '740179564',
+  merchant_code TEXT NOT NULL DEFAULT '7333117',
   merchant_name TEXT NOT NULL DEFAULT 'BONENBIL procinity',
   status TEXT NOT NULL DEFAULT 'pending_verification', -- pending_verification, verified, rejected
   created_at INTEGER NOT NULL,
