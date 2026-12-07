@@ -31,7 +31,7 @@ const GENERIC_PLACE_NAMES = new Set([
   "car rental", "attraction", "park", "office", "supermarket",
 ]);
 
-const VERIFIED_OFFICIAL_RESTAURANTS = [
+export const VERIFIED_OFFICIAL_RESTAURANTS = [
   {
     id: "res_1",
     name: "Café Javas (CJ's)",
@@ -593,6 +593,10 @@ const VERIFIED_OFFICIAL_RESTAURANTS = [
     source: "Official Restaurant Website (karvelifood.com)"
   }
 ];
+
+export function findVerifiedRestaurant(id) {
+  return VERIFIED_OFFICIAL_RESTAURANTS.find((r) => r.id === id) || null;
+}
 
 const VERIFIED_UGANDA_HOTELS = [
   {

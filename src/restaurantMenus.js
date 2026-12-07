@@ -1,4 +1,5 @@
 const MENU_CACHE_TTL_MS = 30 * 60 * 1000;
+const MENU_CACHE_VERSION = 2;
 const memCache = new Map();
 let tableReady = false;
 
@@ -40,7 +41,7 @@ async function ensureMenuCacheTable(env) {
   }
 }
 
-async function fetchHtml(url, timeoutMs = 4500) {
+async function fetchHtml(url, timeoutMs = 7500) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -102,9 +103,9 @@ function parseRootsJsonLd(html) {
 
 function parseWpCafeMenu(html) {
   if (!html) return null;
-  const headingMatches = [...html.matchAll(/<h[23][^>]*class="[^"]*(?:wpcafe|title|heading)[^"]*"[^>]*>([\s\S]*?)<\/h[23]>([\s\S]{0,450}?)(?=<h[23]|$)/gi)];
+  const headingMatches = [...html.matchAll(/<h[23][^>]*class="[^"]*(?:elementor-heading-title|wpc-post-title|wpcafe|title|heading)[^"]*"[^>]*>([\s\S]*?)<\/h[23]>([\s\S]*?)(?=<h[23][^>]*class="[^"]*(?:elementor-heading-title|wpc-post-title|wpcafe|title|heading)[^"]*"|$)/gi)];
   const map = new Map();
-  let curCat = "Mains & Grills";
+  let curCat = "Breakfast";
   for (const m of headingMatches) {
     const rawHeading = decodeEntities(m[1].replace(/<[^>]+>/g, " "));
     if (!rawHeading || /cart|checkout|search|total|subtotal/i.test(rawHeading)) continue;
@@ -113,7 +114,12 @@ function parseWpCafeMenu(html) {
       if (rawHeading.length <= 42 && !/\d/.test(rawHeading)) {
         curCat = rawHeading
           .replace(/^Break\s*Fast$/i, "Breakfast")
-          .replace(/^Starter$/i, "Starters");
+          .replace(/^Starter[​\s]*$/i, "Starters")
+          .replace(/^Soup$/i, "Soups")
+          .replace(/^DELICIOUS DESSERT$/i, "Desserts")
+          .replace(/^Wok\s*&\s*Curries$/i, "Wok & Curries")
+          .replace(/^Burgers\s*&\s*wraps$/i, "Burgers & Wraps")
+          .replace(/^Platter\s*to\s*Share$/i, "Platters to Share");
       }
       continue;
     }
@@ -121,6 +127,10 @@ function parseWpCafeMenu(html) {
     const price = parseNumPrice(priceMatch[1]);
     const pMatch = m[2].match(/<p[^>]*>([\s\S]*?)<\/p>/i);
     let desc = pMatch ? decodeEntities(pMatch[1].replace(/<[^>]+>/g, " ")) : "";
+    if (!desc) {
+      const dMatch = m[2].match(/class="[^"]*(?:desc|wpc-item-desc|description)[^"]*"[^>]*>([\s\S]*?)<\/(?:div|p)>/i);
+      if (dMatch) desc = decodeEntities(dMatch[1].replace(/<[^>]+>/g, " "));
+    }
     if (/no products in the cart/i.test(desc)) desc = "";
     if (name && price && name.length <= 95) {
       if (!map.has(curCat)) map.set(curCat, []);
@@ -190,6 +200,88 @@ function parsePiatoMenu(html) {
   const total = categories.reduce((sum, c) => sum + c.items.length, 0);
   if (categories.length < 3 || total < 12) return null;
   return categories.slice(0, 12);
+}
+
+function parseCafeRezeMenu(html) {
+  if (!html) return null;
+  const blocks = html.split(/<div class="home-category-block-header[^"]*">/i);
+  const categories = [];
+  for (let i = 1; i < blocks.length; i++) {
+    const catM = blocks[i].match(/<h3[^>]*>([\s\S]*?)<\/h3>/i);
+    const catName = catM ? decodeEntities(catM[1].replace(/<[^>]+>/g, " ")) : "";
+    if (!catName) continue;
+    const cards = [...blocks[i].matchAll(/<article[^>]*class="[^"]*home-bestseller-card[^"]*"[^>]*>([\s\S]*?)<\/article>/gi)];
+    const items = [];
+    for (const c of cards) {
+      const nM = c[1].match(/<h4[^>]*class="[^"]*home-bestseller-name[^"]*"[^>]*>([\s\S]*?)<\/h4>/i);
+      const pM = c[1].match(/class="price-badge-desktop"[^>]*>([\s\S]*?)<\/span>/i);
+      const name = nM ? decodeEntities(nM[1].replace(/<[^>]+>/g, " ")) : "";
+      const price = pM ? parseNumPrice(pM[1]) : null;
+      if (name && price) items.push({ name, price, desc: "" });
+    }
+    if (items.length) categories.push({ name: catName, items: items.slice(0, 14) });
+  }
+  const total = categories.reduce((sum, c) => sum + c.items.length, 0);
+  if (categories.length < 2 || total < 6) return null;
+  return categories.slice(0, 12);
+}
+
+function parseAntoniosMenu(html) {
+  if (!html) return null;
+  const catChunks = html.split(/<h3[^>]*class="menu-cat-heading"[^>]*>/i);
+  const categories = [];
+  for (let i = 1; i < catChunks.length; i++) {
+    const endH3 = catChunks[i].indexOf("</h3>");
+    if (endH3 < 0) continue;
+    const catName = decodeEntities(catChunks[i].slice(0, endH3).replace(/<[^>]+>/g, " "));
+    const rest = catChunks[i].slice(endH3);
+    const matches = [...rest.matchAll(/<article[^>]*class="menu-item"[^>]*>([\s\S]*?)<\/article>/gi)];
+    const items = [];
+    for (const m of matches) {
+      const nM = m[1].match(/<p[^>]*class="menu-item-name"[^>]*>([\s\S]*?)<\/p>/i);
+      const pM = m[1].match(/<strong[^>]*>([\s\S]*?)<\/strong>/i);
+      const dM = m[1].match(/<\/p>\s*<p[^>]*>([\s\S]*?)<\/p>/i);
+      const name = nM ? decodeEntities(nM[1].replace(/<[^>]+>/g, " ")) : "";
+      const price = pM ? parseNumPrice(pM[1]) : null;
+      const desc = dM ? decodeEntities(dM[1].replace(/<[^>]+>/g, " ")) : "";
+      if (name && price) items.push({ name, price, desc });
+    }
+    if (catName && items.length) categories.push({ name: catName, items: items.slice(0, 14) });
+  }
+  const total = categories.reduce((sum, c) => sum + c.items.length, 0);
+  if (categories.length < 3 || total < 10) return null;
+  return categories.slice(0, 14);
+}
+
+function parseShopifyProductsMenu(raw) {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    const products = Array.isArray(parsed && parsed.products) ? parsed.products : [];
+    const map = new Map();
+    for (const p of products) {
+      const name = decodeEntities(p.title || "");
+      const rawType = decodeEntities(p.product_type || "Delicatessen");
+      const cat = rawType
+        ? rawType.replace(/\b\w/g, (ch) => ch.toUpperCase())
+        : "Delicatessen";
+      const v = Array.isArray(p.variants) ? p.variants[0] : null;
+      const price = parseNumPrice(v && v.price);
+      const desc = decodeEntities(String(p.body_html || "").replace(/<[^>]+>/g, " ")).slice(0, 180);
+      if (name && price) {
+        if (!map.has(cat)) map.set(cat, []);
+        map.get(cat).push({ name, price, desc });
+      }
+    }
+    const categories = [...map.entries()]
+      .filter(([, items]) => items.length > 0)
+      .map(([name, items]) => ({ name, items: items.slice(0, 14) }));
+    const total = categories.reduce((s, c) => s + c.items.length, 0);
+    if (categories.length < 2 || total < 8) return null;
+    return categories.slice(0, 12);
+  } catch {
+    return null;
+  }
 }
 
 const RESTAURANT_MENUS = {
@@ -654,6 +746,31 @@ const RESTAURANT_MENUS = {
         ]
       }
     ]
+  },
+  res_16: {
+    id: "res_16",
+    name: "Café Reze",
+    currency: "UGX",
+    menuUrl: "https://cafereze.com/menu/",
+    liveParser: "cafereze",
+    categories: []
+  },
+  res_17: {
+    id: "res_17",
+    name: "Antonio's Restaurant & Takeaway",
+    currency: "UGX",
+    menuUrl: "https://antonios247.com/",
+    liveParser: "antonios",
+    categories: []
+  },
+  res_27: {
+    id: "res_27",
+    name: "Le Gourmet Delicatessen",
+    currency: "UGX",
+    menuUrl: "https://legourmetkampala.com/",
+    liveUrl: "https://legourmetkampala.com/products.json?limit=60",
+    liveParser: "shopify_json",
+    categories: []
   }
 };
 
@@ -676,7 +793,7 @@ export async function getRestaurantMenu(env, id, { refresh = false } = {}) {
   const now = Date.now();
   if (!refresh) {
     const mem = memCache.get(key);
-    if (mem && now - mem.fetchedAt < MENU_CACHE_TTL_MS) {
+    if (mem && mem.v === MENU_CACHE_VERSION && now - mem.fetchedAt < MENU_CACHE_TTL_MS) {
       return mem;
     }
     await ensureMenuCacheTable(env);
@@ -687,8 +804,10 @@ export async function getRestaurantMenu(env, id, { refresh = false } = {}) {
         ).bind(key).first();
         if (row && row.payload && now - Number(row.fetched_at || 0) < MENU_CACHE_TTL_MS) {
           const parsed = JSON.parse(row.payload);
-          memCache.set(key, parsed);
-          return parsed;
+          if (parsed && parsed.v === MENU_CACHE_VERSION && Array.isArray(parsed.categories) && parsed.categories.length > 0) {
+            memCache.set(key, parsed);
+            return parsed;
+          }
         }
       } catch {
         // fallback cleanly
@@ -700,13 +819,17 @@ export async function getRestaurantMenu(env, id, { refresh = false } = {}) {
   let liveSynced = false;
   let sourceLabel = "Verified Official Menu";
 
-  if (base.liveParser && base.menuUrl) {
-    const html = await fetchHtml(base.menuUrl, 4500);
+  const targetUrl = base.liveUrl || base.menuUrl;
+  if (base.liveParser && targetUrl) {
+    const html = await fetchHtml(targetUrl, 7500);
     if (html) {
       let liveCats = null;
       if (base.liveParser === "roots_jsonld") liveCats = parseRootsJsonLd(html);
       else if (base.liveParser === "wpcafe") liveCats = parseWpCafeMenu(html);
       else if (base.liveParser === "piato") liveCats = parsePiatoMenu(html);
+      else if (base.liveParser === "cafereze") liveCats = parseCafeRezeMenu(html);
+      else if (base.liveParser === "antonios") liveCats = parseAntoniosMenu(html);
+      else if (base.liveParser === "shopify_json") liveCats = parseShopifyProductsMenu(html);
 
       if (liveCats && liveCats.length >= 2) {
         categories = liveCats;
@@ -716,8 +839,17 @@ export async function getRestaurantMenu(env, id, { refresh = false } = {}) {
     }
   }
 
+  if (!Array.isArray(categories) || categories.length === 0) {
+    return null;
+  }
+
   const totalItems = categories.reduce((sum, c) => sum + c.items.length, 0);
+  if (totalItems === 0) {
+    return null;
+  }
+
   const result = {
+    v: MENU_CACHE_VERSION,
     id: base.id,
     name: base.name,
     currency: base.currency,

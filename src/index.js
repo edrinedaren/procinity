@@ -19,6 +19,7 @@ import {
   getLiveTrips,
   getLiveServices,
   getLiveFlights,
+  findVerifiedRestaurant,
 } from "./bookingsProvider.js";
 import staticFirebaseConfig from "../firebase-applet-config.json" with { type: "json" };
 
@@ -1444,7 +1445,20 @@ async function handle(request, env, url) {
       await limit(env, "rest_menu_refresh:" + ip, 30, 600);
     }
     const menu = await getRestaurantMenu(env, restId, { refresh });
-    if (!menu) throw bad("Restaurant menu not found.", 404);
+    if (!menu) {
+      const rest = findVerifiedRestaurant(restId);
+      if (rest) {
+        return json({
+          ok: false,
+          unavailable: true,
+          id: restId,
+          name: rest.name,
+          officialUrl: rest.bookingUrl || "",
+          message: "Digital menu details are currently unavailable for this restaurant."
+        }, 404);
+      }
+      throw bad("Restaurant menu not found.", 404);
+    }
     return json({ ok: true, menu });
   }
 
