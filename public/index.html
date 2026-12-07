@@ -711,8 +711,182 @@ window.onStayImgError = function(img, id, isDetail) {
   }
 };
 
+window._bkLive = window._bkLive || {};
+window._bkLiveFind = function(buckets, id) {
+  var list = Array.isArray(buckets) ? buckets : [buckets];
+  for (var i = 0; i < list.length; i++) {
+    var st = window._bkLive && window._bkLive[list[i]];
+    if (st && Array.isArray(st.items)) {
+      var hit = st.items.find(function(x){ return x && x.id === id; });
+      if (hit) return hit;
+    }
+  }
+  return null;
+};
+
+window.bkStatusCardHTML = function(opts) {
+  opts = opts || {};
+  return '<div class="card pad" style="text-align:center;padding:24px 16px">' +
+    (opts.title ? '<div class="name" style="font-size:16px;margin-bottom:6px">' + esc(opts.title) + '</div>' : '') +
+    (opts.msg ? '<div class="mu" style="font-size:13px;line-height:1.45;' + (opts.btnHtml ? 'margin-bottom:12px' : '') + '">' + esc(opts.msg) + '</div>' : '') +
+    (opts.btnHtml || '') +
+  '</div>';
+};
+
+window.bkBuildQuery = function(bucket) {
+  var S = window.S || {};
+  var p = new URLSearchParams();
+  var coords = S._userCoords;
+  if (coords && isFinite(coords.lat) && isFinite(coords.lng)) {
+    p.set("lat", String(coords.lat));
+    p.set("lng", String(coords.lng));
+  }
+  if (S.dloc) p.set("dloc", String(S.dloc));
+  if (bucket === "hotels") {
+    var ss = S.staySearch || {};
+    if (ss.q) p.set("q", ss.q);
+    if (ss.checkin) p.set("checkin", ss.checkin);
+    if (ss.checkout) p.set("checkout", ss.checkout);
+    if (ss.guests) p.set("guests", ss.guests);
+  } else if (bucket === "rentals_A") {
+    var rsA = S.staySearch || {};
+    p.set("tab", "A");
+    if (rsA.q) p.set("q", rsA.q);
+    if (rsA.checkin) p.set("checkin", rsA.checkin);
+    if (rsA.checkout) p.set("checkout", rsA.checkout);
+    if (rsA.guests) p.set("guests", rsA.guests);
+  } else if (bucket === "rentals_V") {
+    var vs = S.vehSearch || {};
+    p.set("tab", "V");
+    if (vs.q) p.set("q", vs.q);
+    if (vs.vtype) p.set("vtype", vs.vtype);
+    if (vs.pickup) p.set("pickup", vs.pickup);
+    if (vs.ret) p.set("ret", vs.ret);
+  } else if (bucket === "restaurants") {
+    var rs = S.resSearch || {};
+    if (rs.q) p.set("q", rs.q);
+    if (rs.location) p.set("location", rs.location);
+    if (rs.cat && rs.cat !== "All") p.set("category", rs.cat);
+  } else if (bucket === "trips") {
+    var ts = S.tripSearch || {};
+    if (ts.q) p.set("q", ts.q);
+    if (ts.start) p.set("start", ts.start);
+    if (ts.end) p.set("end", ts.end);
+    if (ts.travelers) p.set("travelers", ts.travelers);
+  } else if (bucket === "services") {
+    var srvs = S.srvSearch || {};
+    if (srvs.q) p.set("q", srvs.q);
+    if (srvs.location) p.set("location", srvs.location);
+    if (srvs.cat && srvs.cat !== "All") p.set("category", srvs.cat);
+    if (srvs.minRating && srvs.minRating !== "Any rating") p.set("minRating", srvs.minRating);
+  } else if (bucket === "flights") {
+    var fs = S.flightSearch || {};
+    var hub = window.detectFlightOrigin ? window.detectFlightOrigin() : { code: "EBB", city: "Entebbe" };
+    p.set("from", fs.from || (hub.city + " (" + hub.code + ")"));
+    if (fs.to) p.set("to", fs.to);
+    if (fs.depart) p.set("depart", fs.depart);
+    if (fs.ret && (S.ft || 0) !== 2) p.set("return", fs.ret);
+  }
+  return p.toString();
+};
+
+window.bkEndpointForBucket = function(bucket) {
+  if (bucket === "rentals_A" || bucket === "rentals_V") return "/api/bookings/rentals";
+  return "/api/bookings/" + bucket;
+};
+
+window.bkRepaintBucket = function(bucket) {
+  if (bucket === "hotels" || bucket === "rentals_A") {
+    if (window.refreshStayCards) window.refreshStayCards(bucket === "rentals_A" ? "rentals" : "hotels");
+  } else if (bucket === "rentals_V") {
+    if (window.refreshVehCards) window.refreshVehCards();
+  } else if (bucket === "restaurants") {
+    if (window.refreshRestaurantCards) window.refreshRestaurantCards();
+  } else if (bucket === "trips") {
+    if (window.refreshTripCards) window.refreshTripCards();
+  } else if (bucket === "services") {
+    if (window.refreshServiceCards) window.refreshServiceCards();
+  } else if (bucket === "flights") {
+    var flWrap = document.getElementById("flightSugWrap");
+    if (flWrap && window.flightSug) flWrap.outerHTML = window.flightSug();
+  }
+};
+
+window.fetchBkCategory = function(bucket, force) {
+  window._bkLive = window._bkLive || {};
+  var qs = window.bkBuildQuery(bucket);
+  var key = bucket + "|" + qs;
+  var cur = window._bkLive[bucket];
+  if (!force && cur && cur.key === key && (cur.loading || cur.fetchedAt)) return;
+  if (cur && cur.loading && cur.key === key && !force) return;
+
+  var st = {
+    key: key,
+    loading: true,
+    error: "",
+    items: (cur && cur.key === key && Array.isArray(cur.items)) ? cur.items : [],
+    provider: "",
+    areaLabel: "",
+    configured: true,
+    requiredEnv: [],
+    message: "",
+    ratingNotice: "",
+    fetchedAt: 0
+  };
+  window._bkLive[bucket] = st;
+  window.bkRepaintBucket(bucket);
+
+  var url = window.bkEndpointForBucket(bucket) + (qs ? "?" + qs : "");
+  if (force) url += (url.indexOf("?") === -1 ? "?" : "&") + "refresh=1";
+
+  fetch(url, { credentials: "same-origin" })
+    .then(function(r) {
+      return r.json().catch(function(){ return {}; }).then(function(d){ return { ok: r.ok, status: r.status, d: d }; });
+    })
+    .then(function(res) {
+      var latest = window._bkLive[bucket];
+      if (!latest || latest.key !== key) return;
+      latest.loading = false;
+      latest.fetchedAt = Date.now();
+      var d = res.d || {};
+      if (!res.ok || (d.ok === false && bucket !== "flights")) {
+        latest.error = d.error || ("Could not load live " + bucket + " (HTTP " + res.status + ").");
+        latest.items = [];
+      } else if (bucket === "flights") {
+        latest.configured = d.configured !== false;
+        latest.requiredEnv = Array.isArray(d.requiredEnv) ? d.requiredEnv : [];
+        latest.error = d.configured === false ? (d.error || "Flight API credentials required.") : (d.ok === false ? (d.error || "Could not load flights.") : "");
+        latest.message = d.message || "";
+        latest.provider = d.provider || "";
+        latest.items = Array.isArray(d.flights) ? d.flights : (Array.isArray(d.items) ? d.items : []);
+      } else {
+        latest.items = Array.isArray(d.items) ? d.items : [];
+        latest.provider = d.provider || "";
+        latest.areaLabel = d.areaLabel || "";
+        latest.ratingNotice = d.ratingNotice || "";
+      }
+      window.bkRepaintBucket(bucket);
+    })
+    .catch(function() {
+      var latest = window._bkLive[bucket];
+      if (!latest || latest.key !== key) return;
+      latest.loading = false;
+      latest.error = "Network error while loading live listings. Please try again.";
+      latest.items = [];
+      window.bkRepaintBucket(bucket);
+    });
+};
+
+window.ensureBkCategory = function(bucket) {
+  var st = window._bkLive && window._bkLive[bucket];
+  var key = bucket + "|" + window.bkBuildQuery(bucket);
+  if (!st || st.key !== key) {
+    setTimeout(function(){ window.fetchBkCategory(bucket, false); }, 0);
+  }
+};
+
 window.openStayDetail = function(id) {
-  var s = window.PRO_STAYS.find(function(x){return x.id === id});
+  var s = window._bkLiveFind(["hotels", "rentals_A"], id);
   if (!s) return;
   var hasRating = s.rating != null && s.reviews != null;
   var hasImg = Array.isArray(s.images) && s.images.length > 0;
@@ -728,15 +902,15 @@ window.openStayDetail = function(id) {
   var bookBtnText = s.isDirect ? 'Book on Official Site' : 'Book on Booking.com';
   var bUrl = window.getStaysBookingUrl(s, window.S && window.S.staySearch);
   var rateBlock = s.price != null
-    ? '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Estimated Rate per night</div><div style="font-size:17px;font-weight:700;color:var(--pc)">$' + s.price + ' <span class="mu" style="font-weight:400;font-size:12px">/night</span></div></div><div class="mu" style="text-align:right;max-width:55%;font-size:11px">'+esc(s.source)+'</div></div>'
-    : '';
+    ? '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Estimated Rate per night</div><div style="font-size:17px;font-weight:700;color:var(--pc)">$' + s.price + ' <span class="mu" style="font-weight:400;font-size:12px">/night</span></div></div><div class="mu" style="text-align:right;max-width:55%;font-size:11px">'+esc(s.source||"")+'</div></div>'
+    : '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Live Rates &amp; Availability</div><div style="font-size:13px;font-weight:600">Check live nightly rates via booking link</div></div><div class="mu" style="text-align:right;max-width:48%;font-size:11px">'+esc(s.source||"")+'</div></div>';
 
+  var ams = Array.isArray(s.amenities) ? s.amenities : [];
   var html = imageHtml +
     '<div style="font-size:20px;font-weight:700;margin-bottom:4px">'+esc(s.name)+'</div>' +
     '<div class="mu" style="margin-bottom:10px">'+esc(s.destination)+' · '+esc(s.type)+'</div>' +
-    '<p style="line-height:1.5;margin:0 0 14px">'+esc(s.desc)+'</p>' +
-    '<div style="font-weight:600;margin-bottom:8px">Top Amenities</div>' +
-    '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">'+s.amenities.map(function(a){return '<span class="chip" style="cursor:default">'+esc(a)+'</span>'}).join('')+'</div>' +
+    (s.desc ? '<p style="line-height:1.5;margin:0 0 14px">'+esc(s.desc)+'</p>' : '') +
+    (ams.length ? '<div style="font-weight:600;margin-bottom:8px">Top Amenities</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">'+ams.map(function(a){return '<span class="chip" style="cursor:default">'+esc(a)+'</span>'}).join('')+'</div>' : '') +
     rateBlock +
     '<div style="display:flex;gap:10px"><a class="pri" href="'+esc(bUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">'+bookBtnText+'</a><button class="sec" onclick="document.getElementById(\'modal\').classList.remove(\'show\')">Close</button></div>';
   document.getElementById('sheet').innerHTML = html;
@@ -750,16 +924,17 @@ window.stayCardHTML = function(s, ss) {
   var hasImg = Array.isArray(s.images) && s.images.length > 0;
   var topRightBadge = hasRating
     ? '<div style="position:absolute;top:10px;right:10px;background:rgba(0,0,0,.72);color:#fff;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600">★ '+s.rating+' ('+s.reviews+')</div>'
-    : '';
+    : (s.stars ? '<div style="position:absolute;top:10px;right:10px;background:rgba(0,0,0,.72);color:#fff;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600">'+s.stars+' ★</div>' : '');
 
   var imageCardHtml = hasImg ?
-    '<div class="stay-card-media" style="position:relative;aspect-ratio:16/9;cursor:pointer;background:#141416" onclick="openStayDetail(\''+s.id+'\')">' +
+    '<div class="stay-card-media" style="position:relative;aspect-ratio:16/9;cursor:pointer;background:#141416" onclick="openStayDetail(\''+esc(s.id)+'\')">' +
       '<img src="'+esc(s.images[0])+'" alt="'+esc(s.name)+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block" onerror="onStayImgError(this,\''+esc(s.id)+'\',false)">' +
       topRightBadge +
     '</div>' :
-    '<div style="background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:16/9;padding:16px;text-align:center;color:var(--mu);cursor:pointer" onclick="openStayDetail(\''+s.id+'\')">' +
+    '<div style="background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:16/9;padding:16px;text-align:center;color:var(--mu);cursor:pointer;position:relative" onclick="openStayDetail(\''+esc(s.id)+'\')">' +
       '<div style="font-size:28px;margin-bottom:4px">🏨</div>' +
-      '<div style="font-size:12px;font-weight:600;color:var(--tx)">Photograph Unavailable</div>' +
+      '<div style="font-size:12px;font-weight:600;color:var(--tx)">'+esc(s.type || "Property")+'</div>' +
+      topRightBadge +
     '</div>';
 
   var priceHtml = s.price != null
@@ -769,15 +944,15 @@ window.stayCardHTML = function(s, ss) {
   return '<div class="card">' +
     imageCardHtml +
     '<div class="pad">' +
-      '<div class="row" style="gap:8px;align-items:baseline"><span class="name" style="cursor:pointer" onclick="openStayDetail(\''+s.id+'\')">'+esc(s.name)+'</span>'+priceHtml+'</div>' +
+      '<div class="row" style="gap:8px;align-items:baseline"><span class="name" style="cursor:pointer" onclick="openStayDetail(\''+esc(s.id)+'\')">'+esc(s.name)+'</span>'+priceHtml+'</div>' +
       '<div class="mu" style="display:flex;align-items:center;gap:4px;margin-top:2px">' +
         '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>' +
         '<span>'+esc(s.destination)+'</span>' +
       '</div>' +
-      '<div class="mu" style="font-size:12px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(s.desc)+'</div>' +
+      '<div class="mu" style="font-size:12px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(s.desc || s.source || "")+'</div>' +
       '<div style="display:flex;gap:8px;margin-top:10px">' +
         '<a class="pri" href="'+esc(bUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:1;padding:6px 12px;font-size:13px;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">'+bookBtnText+'</a>' +
-        '<button class="sec" style="padding:6px 12px;font-size:13px" onclick="openStayDetail(\''+s.id+'\')">Details</button>' +
+        '<button class="sec" style="padding:6px 12px;font-size:13px" onclick="openStayDetail(\''+esc(s.id)+'\')">Details</button>' +
       '</div>' +
     '</div>' +
   '</div>';
@@ -785,25 +960,33 @@ window.stayCardHTML = function(s, ss) {
 
 window.stayResultsHTML = function(mode) {
   var ss = window.S.staySearch || {};
-  var isRentals = mode === "rentals";
-  var filtered = window.PRO_STAYS.filter(function(s){
-    if (!window.stayHasVerifiedPhoto(s)) return false;
-    if (isRentals) {
-      if (s.type !== "Apartment" && s.type !== "BnB") return false;
-    } else {
-      if (s.type !== "Hotel" && s.type !== "Resort" && s.type !== "Lodge") return false;
-    }
-    if (ss.q) {
-      var q = ss.q.toLowerCase();
-      if (s.name.toLowerCase().indexOf(q) === -1 && s.destination.toLowerCase().indexOf(q) === -1 && s.desc.toLowerCase().indexOf(q) === -1) return false;
-    }
-    return true;
-  });
-  var list = window.sortStaysPrioritized(filtered, mode);
+  var bucket = mode === "rentals" ? "rentals_A" : "hotels";
+  window.ensureBkCategory(bucket);
+  var st = (window._bkLive && window._bkLive[bucket]) || { loading: true, items: [] };
 
-  if (list.length === 0) {
-    return '<div class="card pad" style="text-align:center;padding:30px"><div class="mu">No matching listings found.</div></div>';
+  if (st.loading && (!st.items || !st.items.length)) {
+    return window.bkStatusCardHTML({ title: "Loading live properties...", msg: "Fetching real hotels and accommodations from OpenStreetMap & Procinity Business Directory." });
   }
+  if (st.error) {
+    return window.bkStatusCardHTML({
+      title: "Unable to load live listings",
+      msg: st.error,
+      btnHtml: '<button type="button" class="sec" onclick="fetchBkCategory(\''+bucket+'\',true)">Try again</button>'
+    });
+  }
+  var rawList = Array.isArray(st.items) ? st.items : [];
+  if (rawList.length === 0) {
+    return window.bkStatusCardHTML({
+      title: "No matching listings found",
+      msg: ss.q ? ('No live properties returned for "' + ss.q + '".') : "No properties found in this area.",
+      btnHtml: '<button type="button" class="sec" onclick="fetchBkCategory(\''+bucket+'\',true)">Refresh</button>'
+    });
+  }
+  var list = rawList.slice().sort(function(a, b) {
+    var ai = (a.images && a.images.length) ? 1 : 0;
+    var bi = (b.images && b.images.length) ? 1 : 0;
+    return bi - ai;
+  });
 
   return '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">' +
     list.map(function(s){ return window.stayCardHTML(s, ss); }).join('') +
@@ -1108,7 +1291,7 @@ window.fmtVehLocation = function(loc) {
 };
 
 window.openVehicleDetail = function(id) {
-  var v = window.PRO_VEHICLES.find(function(x){return x.id === id;});
+  var v = window._bkLiveFind("rentals_V", id);
   if (!v) return;
   var md = document.getElementById('modal');
   if (md) md.classList.remove('show');
@@ -1140,16 +1323,16 @@ window.openVehicleDetail = function(id) {
     ? ('<div class="mu" style="font-size:12px;margin-top:4px">' + days + ' ' + (days === 1 ? 'day' : 'days') + ' (' + esc(vs.pickup) + ' → ' + esc(vs.ret) + ') · Est. total <b>' + esc(totalStr) + '</b></div>')
     : (v.rentalTerms ? '<div class="mu" style="font-size:12px;margin-top:4px">'+esc(v.rentalTerms)+'</div>' : '');
   var rateBlock = v.price != null
-    ? '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Listed Daily Rate</div><div class="price" style="font-size:17px;font-weight:700">'+esc(priceStr)+' <span class="mu" style="font-weight:400;font-size:13px;font-family:inherit">/day</span></div>'+periodNote+'</div><div class="mu" style="text-align:right;max-width:45%;font-size:11px">'+esc(v.source)+'</div></div>'
-    : '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Rental Period &amp; Quote</div><div style="font-size:14px;font-weight:600">'+(days > 0 ? (days + ' ' + (days === 1 ? 'day' : 'days') + ' (' + esc(vs.pickup) + ' → ' + esc(vs.ret) + ')') : esc(v.rentalTerms || 'Check live period rates on provider site'))+'</div></div><div class="mu" style="text-align:right;max-width:45%;font-size:11px">'+esc(v.source)+'</div></div>';
+    ? '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Listed Daily Rate</div><div class="price" style="font-size:17px;font-weight:700">'+esc(priceStr)+' <span class="mu" style="font-weight:400;font-size:13px;font-family:inherit">/day</span></div>'+periodNote+'</div><div class="mu" style="text-align:right;max-width:45%;font-size:11px">'+esc(v.source||"")+'</div></div>'
+    : '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Rental Period &amp; Quote</div><div style="font-size:14px;font-weight:600">'+(days > 0 ? (days + ' ' + (days === 1 ? 'day' : 'days') + ' (' + esc(vs.pickup) + ' → ' + esc(vs.ret) + ')') : esc(v.rentalTerms || 'Check live period rates on provider site'))+'</div></div><div class="mu" style="text-align:right;max-width:45%;font-size:11px">'+esc(v.source||"")+'</div></div>';
 
+  var specs = Array.isArray(v.specs) ? v.specs : [];
   var bodyHtml = '<div style="padding:16px 14px 10px">' +
     (v.imageAttribution ? '<div class="mu" style="font-size:11px;margin-bottom:8px;text-align:right">'+esc(v.imageAttribution)+'</div>' : '') +
     '<div style="font-size:22px;font-weight:700;line-height:1.25;margin-bottom:4px">'+esc(v.name)+'</div>' +
     '<div class="mu" style="font-size:14px;margin-bottom:6px">'+window.fmtVehLocation(v.location)+' · <span style="color:var(--ac);font-weight:600">'+esc(v.category)+'</span></div>' +
-    '<p style="line-height:1.55;margin:0 0 16px;color:var(--tx)">'+esc(v.desc)+'</p>' +
-    '<div style="font-weight:600;margin-bottom:8px">Specifications</div>' +
-    '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">'+v.specs.map(function(sp){return '<span class="chip" style="cursor:default">'+esc(sp)+'</span>';}).join('')+'</div>' +
+    '<p style="line-height:1.55;margin:0 0 16px;color:var(--tx)">'+esc(v.desc||"")+'</p>' +
+    (specs.length ? '<div style="font-weight:600;margin-bottom:8px">Details</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">'+specs.map(function(sp){return '<span class="chip" style="cursor:default">'+esc(sp)+'</span>';}).join('')+'</div>' : '') +
     rateBlock +
     '<a class="pri" href="'+esc(v.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;width:100%;padding:12px;font-size:15px;font-weight:600;text-decoration:none;border-radius:99px">Rent Vehicle</a>' +
   '</div>';
@@ -1167,12 +1350,20 @@ window.vehCardHTML = function(v) {
   var totalStr = (v.price != null && days > 0) ? (window.fmtPrice ? fmtPrice(v.price * days) : ('$' + (v.price * days))) : '';
   var priceWidget = v.price != null
     ? ('<div style="flex:1.15;display:flex;flex-direction:column;justify-content:center"><div class="price" style="font-size:17px;font-weight:700;line-height:1.2">'+esc(priceStr)+'<span class="mu" style="font-weight:400;font-size:13px;font-family:inherit"> /day</span></div>'+(days > 0 ? '<div class="mu" style="font-size:11px;margin-top:2px">'+days+'d · '+esc(totalStr)+' total</div>' : '')+'</div>')
-    : ('<div style="flex:1.15;display:flex;align-items:center"><span class="mu" style="font-size:13px">'+(days > 0 ? days+' '+(days===1?'day':'days') : (v.rentalTerms || ''))+'</span></div>');
+    : ('<div style="flex:1.15;display:flex;align-items:center"><span class="mu" style="font-size:13px">'+(days > 0 ? days+' '+(days===1?'day':'days') : (v.rentalTerms || 'Live agency rates'))+'</span></div>');
   var periodLine = v.rentalTerms ? '<div class="mu" style="font-size:14px;margin-top:4px">'+esc(v.rentalTerms)+'</div>' : '';
+  var hasImg = Array.isArray(v.images) && v.images.length > 0;
+  var mediaHtml = hasImg
+    ? '<div class="veh-card-media" style="position:relative;aspect-ratio:16/9;cursor:pointer;background:#141416" onclick="openVehicleDetail(\''+esc(v.id)+'\')">' +
+        '<img src="'+esc(v.images[0])+'" alt="'+esc(v.name)+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block" onerror="onVehImgError(this,\''+esc(v.id)+'\',false)">' +
+      '</div>'
+    : '<div style="background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:16/9;padding:16px;text-align:center;color:var(--mu);cursor:pointer" onclick="openVehicleDetail(\''+esc(v.id)+'\')">' +
+        '<div style="font-size:28px;margin-bottom:4px">🚙</div>' +
+        '<div style="font-size:12px;font-weight:600;color:var(--tx)">'+esc(v.category || "Car Rental")+'</div>' +
+      '</div>';
+
   return '<div class="card">' +
-    '<div class="veh-card-media" style="position:relative;aspect-ratio:16/9;cursor:pointer;background:#141416" onclick="openVehicleDetail(\''+esc(v.id)+'\')">' +
-      '<img src="'+esc(v.images[0])+'" alt="'+esc(v.name)+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block" onerror="onVehImgError(this,\''+esc(v.id)+'\',false)">' +
-    '</div>' +
+    mediaHtml +
     '<div class="pad">' +
       '<div class="row" style="gap:8px;align-items:flex-start;cursor:pointer" onclick="openVehicleDetail(\''+esc(v.id)+'\')"><span class="name" style="font-size:18px;font-weight:700">'+esc(v.name)+'</span></div>' +
       '<div class="mu" style="display:flex;align-items:center;gap:4px;margin-top:3px;font-size:14px">' +
@@ -1180,7 +1371,7 @@ window.vehCardHTML = function(v) {
         '<span>'+window.fmtVehLocation(v.location)+'</span>' +
       '</div>' +
       periodLine +
-      '<div class="mu" style="font-size:14px;margin-top:4px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(v.desc)+'</div>' +
+      '<div class="mu" style="font-size:14px;margin-top:4px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(v.desc||v.source||"")+'</div>' +
       '<div style="display:flex;gap:12px;margin-top:10px;align-items:center">' +
         priceWidget +
         '<a class="pri" href="'+esc(v.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:0.85;padding:10px 12px;font-size:13px;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Rent Vehicle</a>' +
@@ -1190,18 +1381,26 @@ window.vehCardHTML = function(v) {
 };
 
 window.vehResultsHTML = function() {
+  window.ensureBkCategory("rentals_V");
   var vs = (window.S && window.S.vehSearch) || {};
-  var q = String(vs.q || "").toLowerCase().trim();
-  var vt = String(vs.vtype || "").toLowerCase().trim();
-  var list = window.PRO_VEHICLES.filter(function(v) {
-    if (!window.vehHasVerifiedPhoto(v)) return false;
-    var hay = (v.name + " " + v.location + " " + v.category + " " + v.desc + " " + v.specs.join(" ")).toLowerCase();
-    if (q && hay.indexOf(q) === -1) return false;
-    if (vt && hay.indexOf(vt) === -1) return false;
-    return true;
-  });
+  var st = (window._bkLive && window._bkLive.rentals_V) || { loading: true, items: [] };
+  if (st.loading && (!st.items || !st.items.length)) {
+    return window.bkStatusCardHTML({ title: "Loading live vehicle rental providers...", msg: "Searching OpenStreetMap car rental agencies in your area." });
+  }
+  if (st.error) {
+    return window.bkStatusCardHTML({
+      title: "Unable to load vehicle rentals",
+      msg: st.error,
+      btnHtml: '<button type="button" class="sec" onclick="fetchBkCategory(\'rentals_V\',true)">Try again</button>'
+    });
+  }
+  var list = Array.isArray(st.items) ? st.items : [];
   if (!list.length) {
-    return '<div class="card pad" style="text-align:center;padding:30px"><div class="mu">No matching vehicle rentals found.</div></div>';
+    return window.bkStatusCardHTML({
+      title: "No matching vehicle rental agencies found",
+      msg: (vs.q || vs.vtype) ? "Try clearing the vehicle type filter or searching a major city." : "No car rental agencies found in this area.",
+      btnHtml: '<button type="button" class="sec" onclick="fetchBkCategory(\'rentals_V\',true)">Refresh</button>'
+    });
   }
   return '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">' +
     list.map(function(v){ return window.vehCardHTML(v); }).join('') +
@@ -1402,22 +1601,26 @@ window.onTripImgError = function(img, id, isDetail) {
 };
 
 window.openTripDetail = function(id) {
-  var t = window.PRO_TRIPS.find(function(x){return x.id === id;});
+  var t = window._bkLiveFind("trips", id);
   if (!t) return;
   var priceStr = t.price != null ? (window.fmtPrice ? fmtPrice(t.price) : ('$' + t.price)) : '';
   var rateBlock = t.price != null
-    ? '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Listed Tour Price</div><div style="font-size:17px;font-weight:700;color:var(--pc)">'+esc(priceStr)+' <span class="mu" style="font-weight:400;font-size:12px">per person</span></div></div><div class="mu" style="text-align:right;max-width:48%;font-size:11px">'+esc(t.source)+'</div></div>'
-    : '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Itinerary &amp; Quote</div><div style="font-size:14px;font-weight:600">Check live departure dates on operator site</div></div><div class="mu" style="text-align:right;max-width:48%;font-size:11px">'+esc(t.source)+'</div></div>';
+    ? '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Listed Tour Price</div><div style="font-size:17px;font-weight:700;color:var(--pc)">'+esc(priceStr)+' <span class="mu" style="font-weight:400;font-size:12px">per person</span></div></div><div class="mu" style="text-align:right;max-width:48%;font-size:11px">'+esc(t.source||"")+'</div></div>'
+    : '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Destination Info</div><div style="font-size:14px;font-weight:600">Open full guide &amp; live local attractions</div></div><div class="mu" style="text-align:right;max-width:48%;font-size:11px">'+esc(t.source||"")+'</div></div>';
 
-  var html =
-    '<div class="trip-img-wrap" style="position:relative;border-radius:12px;overflow:hidden;margin-bottom:10px">' +
-      '<img src="'+esc(t.images[0])+'" alt="'+esc(t.name)+'" referrerpolicy="no-referrer" style="width:100%;aspect-ratio:16/9;object-fit:cover;display:block" onerror="onTripImgError(this,\''+esc(t.id)+'\',true)">' +
-    '</div>' +
+  var hasImg = Array.isArray(t.images) && t.images.length > 0;
+  var imgHtml = hasImg
+    ? '<div class="trip-img-wrap" style="position:relative;border-radius:12px;overflow:hidden;margin-bottom:10px">' +
+        '<img src="'+esc(t.images[0])+'" alt="'+esc(t.name)+'" referrerpolicy="no-referrer" style="width:100%;aspect-ratio:16/9;object-fit:cover;display:block" onerror="onTripImgError(this,\''+esc(t.id)+'\',true)">' +
+      '</div>'
+    : '<div style="background:var(--bd);border-radius:12px;padding:24px;text-align:center;margin-bottom:12px"><div style="font-size:36px;margin-bottom:6px">🗺️</div><div style="font-weight:600;font-size:15px">'+esc(t.name)+'</div></div>';
+
+  var hl = Array.isArray(t.highlights) ? t.highlights : [];
+  var html = imgHtml +
     '<div style="font-size:20px;font-weight:700;margin-bottom:4px">'+esc(t.name)+'</div>' +
     '<div class="mu" style="margin-bottom:10px">'+esc(t.location)+' · '+esc(t.duration)+'</div>' +
-    '<p style="line-height:1.5;margin:0 0 14px">'+esc(t.desc)+'</p>' +
-    '<div style="font-weight:600;margin-bottom:8px">Highlights</div>' +
-    '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">'+t.highlights.map(function(sp){return '<span class="chip" style="cursor:default">'+esc(sp)+'</span>';}).join('')+'</div>' +
+    '<p style="line-height:1.5;margin:0 0 14px">'+esc(t.desc||"")+'</p>' +
+    (hl.length ? '<div style="font-weight:600;margin-bottom:8px">Highlights</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">'+hl.map(function(sp){return '<span class="chip" style="cursor:default">'+esc(sp)+'</span>';}).join('')+'</div>' : '') +
     rateBlock +
     '<div style="display:flex;gap:10px"><a class="pri" href="'+esc(t.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">View Trip</a><button class="sec" onclick="document.getElementById(\'modal\').classList.remove(\'show\')">Close</button></div>';
   document.getElementById('sheet').innerHTML = html;
@@ -1429,17 +1632,25 @@ window.tripCardHTML = function(t) {
   var priceHtml = t.price != null
     ? ('<span style="font-weight:700;color:var(--pc);white-space:nowrap">From '+esc(priceStr)+'</span>')
     : '<span class="mu" style="font-size:12px;white-space:nowrap">'+esc(t.duration)+'</span>';
+  var hasImg = Array.isArray(t.images) && t.images.length > 0;
+  var mediaHtml = hasImg
+    ? '<div class="trip-card-media" style="position:relative;aspect-ratio:16/9;cursor:pointer;background:#141416" onclick="openTripDetail(\''+esc(t.id)+'\')">' +
+        '<img src="'+esc(t.images[0])+'" alt="'+esc(t.name)+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block" onerror="onTripImgError(this,\''+esc(t.id)+'\',false)">' +
+      '</div>'
+    : '<div style="background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:16/9;padding:16px;text-align:center;color:var(--mu);cursor:pointer" onclick="openTripDetail(\''+esc(t.id)+'\')">' +
+        '<div style="font-size:28px;margin-bottom:4px">🗺️</div>' +
+        '<div style="font-size:12px;font-weight:600;color:var(--tx)">'+esc(t.duration || "Destination")+'</div>' +
+      '</div>';
+
   return '<div class="card">' +
-    '<div class="trip-card-media" style="position:relative;aspect-ratio:16/9;cursor:pointer;background:#141416" onclick="openTripDetail(\''+esc(t.id)+'\')">' +
-      '<img src="'+esc(t.images[0])+'" alt="'+esc(t.name)+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block" onerror="onTripImgError(this,\''+esc(t.id)+'\',false)">' +
-    '</div>' +
+    mediaHtml +
     '<div class="pad">' +
       '<div class="row" style="gap:8px;align-items:baseline"><span class="name" style="cursor:pointer" onclick="openTripDetail(\''+esc(t.id)+'\')">'+esc(t.name)+'</span>'+priceHtml+'</div>' +
       '<div class="mu" style="display:flex;align-items:center;gap:4px;margin-top:2px">' +
         '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>' +
         '<span>'+esc(t.location)+' · '+esc(t.duration)+'</span>' +
       '</div>' +
-      '<div class="mu" style="font-size:12px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(t.desc)+'</div>' +
+      '<div class="mu" style="font-size:12px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(t.desc||t.source||"")+'</div>' +
       '<div style="display:flex;gap:8px;margin-top:10px">' +
         '<a class="pri" href="'+esc(t.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:1;padding:6px 12px;font-size:13px;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">View Trip</a>' +
         '<button class="sec" style="padding:6px 12px;font-size:13px" onclick="openTripDetail(\''+esc(t.id)+'\')">Details</button>' +
@@ -1449,20 +1660,22 @@ window.tripCardHTML = function(t) {
 };
 
 window.tripResultsHTML = function() {
+  window.ensureBkCategory("trips");
   var ts = (window.S && window.S.tripSearch) || {};
-  var q = String(ts.q || "").toLowerCase().trim();
-  if (q === "turkey") q = "türkiye";
-  var list = window.PRO_TRIPS.filter(function(t) {
-    if (!q) return true;
-    var hay = (t.name + " " + t.location + " " + t.country + " " + t.desc + " " + t.highlights.join(" ")).toLowerCase();
-    if (hay.indexOf(q) !== -1) return true;
-    if (q === "türkiye" && hay.indexOf("turkey") !== -1) return true;
-    if (q === "zanzibar" && t.country.toLowerCase() === "tanzania") return true;
-    if ((q === "kampala" || q === "entebbe") && t.country.toLowerCase() === "uganda") return true;
-    return false;
-  });
+  var st = (window._bkLive && window._bkLive.trips) || { loading: true, items: [] };
+  if (st.loading && (!st.items || !st.items.length)) {
+    return window.bkStatusCardHTML({ title: "Loading live trip guides & attractions...", msg: "Pulling Wikivoyage destination guides and OpenStreetMap attractions." });
+  }
+  if (st.error) {
+    return window.bkStatusCardHTML({
+      title: "Unable to load live trips",
+      msg: st.error,
+      btnHtml: '<button type="button" class="sec" onclick="fetchBkCategory(\'trips\',true)">Try again</button>'
+    });
+  }
+  var list = Array.isArray(st.items) ? st.items : [];
   if (!list.length) {
-    return '<div class="card pad" style="text-align:center;padding:24px"><div class="mu" style="margin-bottom:10px">No curated trips match "'+esc(ts.q||"")+'" yet.</div><button type="button" class="sec" onclick="clearTripSearch()">Show all trips</button></div>';
+    return '<div class="card pad" style="text-align:center;padding:24px"><div class="mu" style="margin-bottom:10px">No live destinations match "'+esc(ts.q||"")+'" yet.</div><button type="button" class="sec" onclick="clearTripSearch()">Show all trips</button></div>';
   }
   return '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">' +
     list.map(function(t){ return window.tripCardHTML(t); }).join('') +
@@ -1477,7 +1690,7 @@ window.clearTripSearch = function() {
   if (sel) sel.textContent = "Tap a country";
   var tm = document.getElementById("tm");
   if (tm) tm.querySelectorAll(".tmc.on").forEach(function(x){ x.classList.remove("on"); });
-  if (window.refreshTripCards) window.refreshTripCards();
+  window.fetchBkCategory("trips", true);
 };
 
 window.refreshTripCards = function() {
@@ -1500,7 +1713,7 @@ window.pickTripDest = function(city, country) {
       if (sel) sel.textContent = country;
     }
   }
-  if (window.refreshTripCards) window.refreshTripCards();
+  window.fetchBkCategory("trips", true);
   var wrap = document.getElementById("tripSugWrap");
   if (wrap && wrap.scrollIntoView) wrap.scrollIntoView({ behavior: "smooth", block: "start" });
 };
@@ -1903,7 +2116,16 @@ window.pickFlightDest = function(city, code) {
   if (flWrap && window.flightSug) flWrap.outerHTML = flightSug();
 };
 
-window.bkClick=function(i,b){var j=[].indexOf.call(b.parentNode.children,b),sl=b.parentNode.scrollLeft;if(S.staySearch)S.staySearch.q="";if(S.vehSearch)S.vehSearch.q="";S.bkc=S.bkc===i?-1:i;render();var r=document.querySelector('.bkrow');if(!r)return;r.scrollLeft=sl;var nb=r.children[j],nx=nb&&nb.nextElementSibling,pv=nb&&nb.previousElementSibling;var rr=r.getBoundingClientRect();if(nx){var n=nx.getBoundingClientRect();if(n.right>rr.right-1){r.scrollTo({left:r.scrollLeft+(n.right-rr.right)+12,behavior:'smooth'});return}}if(pv){var q=pv.getBoundingClientRect();if(q.left<rr.left+1){r.scrollTo({left:Math.max(0,r.scrollLeft-(rr.left-q.left)-12),behavior:'smooth'})}}};window.fmtD=function(x){var k=parseFloat(x);return k<1?Math.round(k*1000)+' m':k.toFixed(1)+' km'};try{var cv=document.createElement("canvas");function ic(n){cv.width=cv.height=n;var x=cv.getContext("2d");x.fillStyle="#000";x.fillRect(0,0,n,n);x.fillStyle="#2effb9";x.font="700 "+Math.round(n*.45)+"px system-ui,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("P",n/2,n/2);return cv.toDataURL("image/png")}var mf={name:"Procinity",short_name:"Procinity",start_url:location.href.split("#")[0],display:"standalone",background_color:"#000000",theme_color:"#000000",icons:[{src:ic(192),sizes:"192x192",type:"image/png"},{src:ic(512),sizes:"512x512",type:"image/png"}]};var lk=document.createElement("link");lk.rel="manifest";lk.href=URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:"application/manifest+json"}));document.head.appendChild(lk);var ai=document.createElement("link");ai.rel="apple-touch-icon";ai.href=ic(180);document.head.appendChild(ai)}catch(e){}</script><script>try{if(self!==top)document.documentElement.classList.add("framed")}catch(e){document.documentElement.classList.add("framed")}</script><script src="auth.js"></script><div id="app">
+window.bkBucketForCatIndex = function(catIdx) {
+  if (catIdx === 0) return "flights";
+  if (catIdx === 1) return "hotels";
+  if (catIdx === 2) return (window.S && window.S.rentalTab === "V") ? "rentals_V" : "rentals_A";
+  if (catIdx === 3) return "trips";
+  if (catIdx === 4) return "services";
+  if (catIdx === 5) return "restaurants";
+  return "";
+};
+window.bkClick=function(i,b){var j=[].indexOf.call(b.parentNode.children,b),sl=b.parentNode.scrollLeft;if(S.staySearch)S.staySearch.q="";if(S.vehSearch)S.vehSearch.q="";S.bkc=S.bkc===i?-1:i;if(S.bkc!==-1&&window.fetchBkCategory){var bkBucket=window.bkBucketForCatIndex(S.bkc);if(bkBucket)window.fetchBkCategory(bkBucket,true);}render();var r=document.querySelector('.bkrow');if(!r)return;r.scrollLeft=sl;var nb=r.children[j],nx=nb&&nb.nextElementSibling,pv=nb&&nb.previousElementSibling;var rr=r.getBoundingClientRect();if(nx){var n=nx.getBoundingClientRect();if(n.right>rr.right-1){r.scrollTo({left:r.scrollLeft+(n.right-rr.right)+12,behavior:'smooth'});return}}if(pv){var q=pv.getBoundingClientRect();if(q.left<rr.left+1){r.scrollTo({left:Math.max(0,r.scrollLeft-(rr.left-q.left)-12),behavior:'smooth'})}}};window.fmtD=function(x){var k=parseFloat(x);return k<1?Math.round(k*1000)+' m':k.toFixed(1)+' km'};try{var cv=document.createElement("canvas");function ic(n){cv.width=cv.height=n;var x=cv.getContext("2d");x.fillStyle="#000";x.fillRect(0,0,n,n);x.fillStyle="#2effb9";x.font="700 "+Math.round(n*.45)+"px system-ui,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("P",n/2,n/2);return cv.toDataURL("image/png")}var mf={name:"Procinity",short_name:"Procinity",start_url:location.href.split("#")[0],display:"standalone",background_color:"#000000",theme_color:"#000000",icons:[{src:ic(192),sizes:"192x192",type:"image/png"},{src:ic(512),sizes:"512x512",type:"image/png"}]};var lk=document.createElement("link");lk.rel="manifest";lk.href=URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:"application/manifest+json"}));document.head.appendChild(lk);var ai=document.createElement("link");ai.rel="apple-touch-icon";ai.href=ic(180);document.head.appendChild(ai)}catch(e){}</script><script>try{if(self!==top)document.documentElement.classList.add("framed")}catch(e){document.documentElement.classList.add("framed")}</script><script src="auth.js"></script><div id="app">
 <header>
 <h1><button class="chip" id="msgBtn" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 0 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMenu()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="setBtn" aria-label="Settings" title="Settings" style="display:none;order:-1;padding:4px;margin:4px 4px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="S.mt='Settings';window.scrollTo(0,0);render()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="12" r="2.9"/><path d="M9.75 4.70 L10.05 2.40 L13.95 2.40 L14.25 4.70 L15.57 5.25 L17.41 3.83 L20.17 6.59 L18.75 8.43 L19.30 9.75 L21.60 10.05 L21.60 13.95 L19.30 14.25 L18.75 15.57 L20.17 17.41 L17.41 20.17 L15.57 18.75 L14.25 19.30 L13.95 21.60 L10.05 21.60 L9.75 19.30 L8.43 18.75 L6.59 20.17 L3.83 17.41 L5.25 15.57 L4.70 14.25 L2.40 13.95 L2.40 10.05 L4.70 9.75 L5.25 8.43 L3.83 6.59 L6.59 3.83 L8.43 5.25Z"/></svg></button><div id="logo">Procinity</div><div style="display:flex;gap:6px;margin-left:auto"><button id="bkBtn" class="chip" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="bkMenu(this)"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="reloadAppBtn" aria-label="Reload app" title="Reload app (clear cache)" style="display:none;padding:4px;margin:4px 6px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="window.hardReloadApp&&hardReloadApp()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button class="chip" id="meMsgBtn" aria-label="Messages" title="Messages" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMessages()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M7.5 9h9M7.5 12.5h5"/></svg></button><button class="chip" id="menuBtn" aria-label="Messages" title="Messages" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMessages()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M7.5 9h9M7.5 12.5h5"/></svg></button><button class="chip" id="qrBtn" aria-label="Scan QR code" title="Scan QR code" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openQrScanner()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="5.6" y="5.6" width="5.4" height="5.4" rx="1.1" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="8" y="8" width="1" height="1" fill="currentColor"/><rect x="13" y="5.6" width="5.4" height="5.4" rx="1.1" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="15.4" y="8" width="1" height="1" fill="currentColor"/><rect x="5.6" y="13" width="5.4" height="5.4" rx="1.1" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="8" y="15.4" width="1" height="1" fill="currentColor"/><rect x="13" y="13" width="2" height="2" fill="currentColor" stroke="none"/><rect x="16" y="13" width="2" height="2" fill="currentColor" stroke="none"/><rect x="13" y="16" width="2" height="2" fill="currentColor" stroke="none"/><rect x="16" y="16" width="2" height="2" fill="currentColor" stroke="none"/></svg></button><button class="chip" id="shopMenuBtn" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 2px 0 0;border:0;background:none;color:var(--tx);line-height:0"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="locBtn" aria-label="Show businesses closest to me" title="Closest to me"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button><button class="chip" id="cartBtn">🛒 <span id="cartN">0</span></button></div></h1>
 <div style="position:relative"><input id="q" placeholder="Search businesses, personnel, items…"><button id="qClear" aria-label="Clear search" title="Clear" style="display:none;position:absolute;right:46px;top:50%;transform:translateY(-50%);width:28px;height:28px;border:0;border-radius:50%;background:none;color:var(--mu);align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button id="qCam" aria-label="Search by photo" title="Search by photo" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:36px;height:28px;border:0;border-radius:50%;background:none;color:var(--mu);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer" onclick="toast('Search by photo')"><svg viewBox="0 0 28 22" width="28" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4.5l1-2h6l1 2h4a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3h4z"/><circle cx="14" cy="12" r="4"/><circle cx="21.5" cy="8" r=".5" fill="currentColor"/></svg></button></div>
@@ -2304,10 +2526,10 @@ window.resRegionRank = function(region) {
 };
 
 window.onRestaurantImgError = function(img, id, isDetail) {
-  var r = window.PRO_RESTAURANTS.find(function(x){return x.id === id});
+  var r = window._bkLiveFind("restaurants", id);
   var icon = (r && r.icon) || "🍽️";
   if (!img) return;
-  img.outerHTML = '<div style="width:100%;height:100%;min-height:'+(isDetail?'180px':'0')+';aspect-ratio:16/9;background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--mu)"><div style="font-size:44px;margin-bottom:4px">'+icon+'</div><div style="font-size:12px;font-weight:600;color:var(--tx)">'+esc((r&&r.name)||"Verified Restaurant")+'</div></div>';
+  img.outerHTML = '<div style="width:100%;height:100%;min-height:'+(isDetail?'180px':'0')+';aspect-ratio:16/9;background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--mu)"><div style="font-size:44px;margin-bottom:4px">'+icon+'</div><div style="font-size:12px;font-weight:600;color:var(--tx)">'+esc((r&&r.name)||"Restaurant")+'</div></div>';
 };
 
 window._restMenuCache = window._restMenuCache || {};
@@ -2478,7 +2700,7 @@ window.loadRestaurantMenu = function(id, forceRefresh) {
 };
 
 window.openRestaurantDetail = function(id) {
-  var r = window.PRO_RESTAURANTS.find(function(x){return x.id === id});
+  var r = window._bkLiveFind("restaurants", id);
   if (!r) return;
   var md = document.getElementById('modal');
   if (md) md.classList.remove('show');
@@ -2503,14 +2725,21 @@ window.openRestaurantDetail = function(id) {
   var backBtn = '<button id="rpBack" aria-label="Back" style="position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 12px);left:12px;width:42px;height:42px;border:0;border-radius:50%;background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer">'+backSvg+'</button>';
 
   var hasImg = Array.isArray(r.images) && r.images.length > 0;
+  var hasRating = r.rating != null && r.reviews != null;
+  var hasPrice = r.price != null;
   var heroHtml = '<div style="position:relative;aspect-ratio:16/9;overflow:hidden;background:#141416">' +
     (hasImg
       ? '<img src="'+esc(r.images[0])+'" alt="'+esc(r.name)+'" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block" onerror="onRestaurantImgError(this,\''+esc(r.id)+'\',true)">'
       : '<div style="width:100%;height:100%;background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--mu)"><div style="font-size:44px;margin-bottom:4px">'+(r.icon||"🍽️")+'</div><div style="font-size:12px;font-weight:600;color:var(--tx)">'+esc(r.name)+'</div></div>') +
     backBtn +
-    '<div style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);right:12px;background:rgba(0,0,0,.75);color:#fff;padding:4px 12px;border-radius:99px;font-weight:600;font-size:13px">★ '+r.rating+' ('+r.reviews.toLocaleString()+')</div>' +
-    '<div style="position:absolute;bottom:12px;right:12px;background:rgba(0,0,0,.78);color:var(--ac);padding:4px 12px;border-radius:99px;font-size:14px;font-weight:700;white-space:nowrap">'+esc(r.priceTier||"$$")+' · ~$'+r.price+'<span style="color:#d4d4d8;font-weight:400;font-size:11px"> avg</span></div>' +
+    (hasRating ? '<div style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);right:12px;background:rgba(0,0,0,.75);color:#fff;padding:4px 12px;border-radius:99px;font-weight:600;font-size:13px">★ '+r.rating+' ('+r.reviews.toLocaleString()+')</div>' : '') +
+    (hasPrice ? '<div style="position:absolute;bottom:12px;right:12px;background:rgba(0,0,0,.78);color:var(--ac);padding:4px 12px;border-radius:99px;font-size:14px;font-weight:700;white-space:nowrap">'+esc(r.priceTier||"$$")+' · ~$'+r.price+'<span style="color:#d4d4d8;font-weight:400;font-size:11px"> avg</span></div>' : '') +
   '</div>';
+
+  var dishes = Array.isArray(r.dishes) ? r.dishes : [];
+  var spendBlock = hasPrice
+    ? '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Typical Spend per person</div><div style="font-size:17px;font-weight:700;color:var(--pc)">~$' + r.price + ' <span class="mu" style="font-weight:400;font-size:12px">(' + esc(r.priceTier||"$$") + ')</span></div></div><div class="mu" style="text-align:right;max-width:55%;font-size:11px">'+esc(r.source||"")+'</div></div>'
+    : '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Listing Source</div><div style="font-size:13px;font-weight:600">'+esc(r.source||"Live Restaurant Directory")+'</div></div></div>';
 
   var bodyHtml = '<div style="padding:16px 14px 10px">' +
     (r.imageAttribution ? '<div class="mu" style="font-size:11px;margin-bottom:8px;text-align:right">'+esc(r.imageAttribution)+'</div>' : '') +
@@ -2520,11 +2749,10 @@ window.openRestaurantDetail = function(id) {
       '<span style="display:inline-flex;align-items:center;height:1.4em;flex:none"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>' +
       '<span>'+esc(r.destination)+'</span>' +
     '</div>' +
-    '<div class="mu" style="font-size:13px;margin-bottom:12px">Hours: '+window.fmtRestHoursHTML(r.hours)+'</div>' +
-    '<p style="line-height:1.55;margin:0 0 16px;color:var(--tx)">'+esc(r.desc)+'</p>' +
-    '<div style="font-weight:600;margin-bottom:8px">Signature Dishes & Highlights</div>' +
-    '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">'+r.dishes.map(function(d){return '<span class="chip" style="cursor:default">'+esc(d)+'</span>'}).join('')+'</div>' +
-    '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Typical Spend per person</div><div style="font-size:17px;font-weight:700;color:var(--pc)">~$' + r.price + ' <span class="mu" style="font-weight:400;font-size:12px">(' + esc(r.priceTier||"$$") + ')</span></div></div><div class="mu" style="text-align:right;max-width:55%;font-size:11px">'+esc(r.source)+'</div></div>' +
+    (r.hours ? '<div class="mu" style="font-size:13px;margin-bottom:12px">Hours: '+window.fmtRestHoursHTML(r.hours)+'</div>' : '<div style="margin-bottom:12px"></div>') +
+    (r.desc ? '<p style="line-height:1.55;margin:0 0 16px;color:var(--tx)">'+esc(r.desc)+'</p>' : '') +
+    (dishes.length ? '<div style="font-weight:600;margin-bottom:8px">Cuisine &amp; Highlights</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">'+dishes.map(function(d){return '<span class="chip" style="cursor:default">'+esc(d)+'</span>'}).join('')+'</div>' : '') +
+    spendBlock +
     '<div id="restMenuBox" style="background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:16px"></div>' +
     '<div style="background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:16px">' +
       '<div style="font-weight:600;margin-bottom:10px">Reserve a Table</div>' +
@@ -2538,8 +2766,8 @@ window.openRestaurantDetail = function(id) {
       '</div>' +
     '</div>' +
     '<div style="display:flex;gap:10px">' +
-      '<button class="pri" onclick="confirmTableBooking(\''+r.id+'\')" style="flex:1 1 0;min-width:0;padding:12px 10px;font-size:15px;white-space:nowrap">Confirm Table</button>' +
-      '<a class="sec" href="'+esc(r.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:1 1 0;min-width:0;padding:12px 10px;font-size:15px;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Official Site</a>' +
+      '<button class="pri" onclick="confirmTableBooking(\''+esc(r.id)+'\')" style="flex:1 1 0;min-width:0;padding:12px 10px;font-size:15px;white-space:nowrap">Confirm Table</button>' +
+      (r.bookingUrl ? '<a class="sec" href="'+esc(r.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:1 1 0;min-width:0;padding:12px 10px;font-size:15px;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Official Site</a>' : '') +
     '</div>' +
   '</div>';
 
@@ -2547,11 +2775,22 @@ window.openRestaurantDetail = function(id) {
   document.body.appendChild(o);
   var bk = document.getElementById('rpBack');
   if (bk) bk.onclick = function() { o.remove(); };
-  window.loadRestaurantMenu(r.id, false);
+  var menuTargetId = r.menuId || (/^res_\d+$/.test(r.id) ? r.id : "");
+  if (menuTargetId) {
+    o.dataset.restId = menuTargetId;
+    window.loadRestaurantMenu(menuTargetId, false);
+  } else {
+    var mBox = document.getElementById('restMenuBox');
+    if (mBox) {
+      mBox.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div style="font-weight:700;font-size:18px">Menu</div>' +
+        (r.bookingUrl ? '<a href="'+esc(r.bookingUrl)+'" target="_blank" rel="noopener noreferrer" class="mu" style="font-size:14px;color:var(--ac);text-decoration:none">Check Website ↗</a>' : '') +
+      '</div><div class="mu" style="font-size:13px;margin-top:6px">Online dish pricing is not exposed via the OpenStreetMap directory for this venue.</div>';
+    }
+  }
 };
 
 window.confirmTableBooking = function(id) {
-  var r = window.PRO_RESTAURANTS.find(function(x){return x.id === id});
+  var r = window._bkLiveFind("restaurants", id);
   if (!r) return;
   var dInp = document.getElementById('bkResDate');
   var tInp = document.getElementById('bkResTime');
@@ -2581,57 +2820,66 @@ window.confirmTableBooking = function(id) {
 };
 
 window.restaurantCardHTML = function(r) {
+  var hasImg = Array.isArray(r.images) && r.images.length > 0;
+  var hasRating = r.rating != null && r.reviews != null;
+  var hasPrice = r.price != null;
+  var topRightBadge = hasRating ? '<div style="position:absolute;top:10px;right:10px;background:rgba(0,0,0,.72);color:#fff;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600">★ '+r.rating+' ('+r.reviews.toLocaleString()+')</div>' : '';
+  var bottomRightBadge = hasPrice ? '<div style="position:absolute;bottom:10px;right:10px;background:rgba(0,0,0,.78);color:var(--ac);padding:3px 10px;border-radius:99px;font-size:13px;font-weight:700;white-space:nowrap">'+esc(r.priceTier||"$$")+' · ~$'+r.price+'<span style="color:#d4d4d8;font-weight:400;font-size:11px"> avg</span></div>' : '';
+  var mediaHtml = hasImg
+    ? '<div style="position:relative;aspect-ratio:16/9;cursor:pointer;background:#141416" onclick="openRestaurantDetail(\''+esc(r.id)+'\')">' +
+        '<img src="'+esc(r.images[0])+'" alt="'+esc(r.name)+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block" onerror="onRestaurantImgError(this,\''+esc(r.id)+'\',false)">' +
+        topRightBadge + bottomRightBadge +
+      '</div>'
+    : '<div style="position:relative;background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:16/9;padding:16px;text-align:center;color:var(--mu);cursor:pointer" onclick="openRestaurantDetail(\''+esc(r.id)+'\')">' +
+        '<div style="font-size:28px;margin-bottom:4px">'+(r.icon||"🍽️")+'</div>' +
+        '<div style="font-size:12px;font-weight:600;color:var(--tx)">'+esc(r.cuisine || "Restaurant")+'</div>' +
+        topRightBadge + bottomRightBadge +
+      '</div>';
+
   return '<div class="card">' +
-    '<div style="position:relative;aspect-ratio:16/9;cursor:pointer;background:#141416" onclick="openRestaurantDetail(\''+r.id+'\')">' +
-      '<img src="'+esc(r.images[0])+'" alt="'+esc(r.name)+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block" onerror="onRestaurantImgError(this,\''+esc(r.id)+'\',false)">' +
-      '<div style="position:absolute;top:10px;right:10px;background:rgba(0,0,0,.72);color:#fff;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600">★ '+r.rating+' ('+r.reviews.toLocaleString()+')</div>' +
-      '<div style="position:absolute;bottom:10px;right:10px;background:rgba(0,0,0,.78);color:var(--ac);padding:3px 10px;border-radius:99px;font-size:13px;font-weight:700;white-space:nowrap">'+esc(r.priceTier||"$$")+' · ~$'+r.price+'<span style="color:#d4d4d8;font-weight:400;font-size:11px"> avg</span></div>' +
-    '</div>' +
+    mediaHtml +
     '<div class="pad">' +
-      '<div style="cursor:pointer" onclick="openRestaurantDetail(\''+r.id+'\')">' +
+      '<div style="cursor:pointer" onclick="openRestaurantDetail(\''+esc(r.id)+'\')">' +
         '<div class="name">'+esc(r.name)+'</div>' +
         '<div class="mu" style="font-size:13px;color:var(--ac);margin-top:4px">'+esc(r.cuisine)+'</div>' +
         '<div class="mu" style="display:flex;align-items:flex-start;gap:4px;margin-top:4px">' +
           '<span style="display:inline-flex;align-items:center;height:1.4em;flex:none"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>' +
           '<span>'+esc(r.destination)+'</span>' +
         '</div>' +
-        '<div class="mu" style="font-size:12px;margin-top:4px">'+window.fmtRestHoursHTML(r.hours)+'</div>' +
-        '<div class="mu" style="font-size:13px;line-height:1.4;margin-top:5px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(r.desc)+'</div>' +
+        (r.hours ? '<div class="mu" style="font-size:12px;margin-top:4px">'+window.fmtRestHoursHTML(r.hours)+'</div>' : '') +
+        '<div class="mu" style="font-size:13px;line-height:1.4;margin-top:5px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(r.desc||r.source||"")+'</div>' +
       '</div>' +
       '<div style="display:flex;gap:8px;margin-top:10px">' +
-        '<a class="sec" href="'+esc(r.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:1;padding:6px 14px;font-size:13px;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Official Site</a>' +
-        '<button class="pri" style="flex:1;padding:6px 14px;font-size:13px" onclick="openRestaurantDetail(\''+r.id+'\')">Reserve Table</button>' +
+        (r.bookingUrl ? '<a class="sec" href="'+esc(r.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:1;padding:6px 14px;font-size:13px;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Official Site</a>' : '') +
+        '<button class="pri" style="flex:1;padding:6px 14px;font-size:13px" onclick="openRestaurantDetail(\''+esc(r.id)+'\')">Reserve Table</button>' +
       '</div>' +
     '</div>' +
   '</div>';
 };
 
 window.restaurantResultsHTML = function() {
-  var rs = (window.S && window.S.resSearch) || {};
-  var cat = rs.cat || "All";
-  var q = (rs.q || "").toLowerCase().trim();
-  var loc = (rs.location || "").toLowerCase().trim();
-
-  var filtered = window.PRO_RESTAURANTS.filter(function(r) {
-    if (cat !== "All" && r.category !== cat) return false;
-    if (q) {
-      var hay = (r.name + " " + r.cuisine + " " + r.category + " " + r.destination + " " + r.desc + " " + (r.dishes || []).join(" ")).toLowerCase();
-      if (hay.indexOf(q) === -1) return false;
-    }
-    if (loc) {
-      var lhay = (r.destination + " " + r.region).toLowerCase();
-      if (lhay.indexOf(loc) === -1) return false;
-    }
-    return true;
-  }).slice().sort(function(a, b) {
-    return window.resRegionRank(b.region) - window.resRegionRank(a.region);
-  });
-
-  if (filtered.length === 0) {
-    return '<div class="card pad" style="text-align:center;padding:30px"><div class="mu">No matching verified restaurants found.</div></div>';
+  window.ensureBkCategory("restaurants");
+  var st = (window._bkLive && window._bkLive.restaurants) || { loading: true, items: [] };
+  if (st.loading && (!st.items || !st.items.length)) {
+    return window.bkStatusCardHTML({ title: "Loading live restaurants...", msg: "Searching OpenStreetMap restaurants & Procinity dining venues." });
+  }
+  if (st.error) {
+    return window.bkStatusCardHTML({
+      title: "Unable to load live restaurants",
+      msg: st.error,
+      btnHtml: '<button type="button" class="sec" onclick="fetchBkCategory(\'restaurants\',true)">Try again</button>'
+    });
+  }
+  var list = Array.isArray(st.items) ? st.items : [];
+  if (list.length === 0) {
+    return window.bkStatusCardHTML({
+      title: "No matching restaurants found",
+      msg: "Try another cuisine, category, or city.",
+      btnHtml: '<button type="button" class="sec" onclick="fetchBkCategory(\'restaurants\',true)">Refresh</button>'
+    });
   }
   return '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">' +
-    filtered.map(function(r){ return window.restaurantCardHTML(r); }).join('') +
+    list.map(function(r){ return window.restaurantCardHTML(r); }).join('') +
   '</div>';
 };
 
@@ -2650,7 +2898,7 @@ window.setRestaurantCategory = function(cat) {
       b.classList.toggle("on", b.dataset.cat === cat);
     });
   }
-  window.refreshRestaurantCards();
+  window.fetchBkCategory("restaurants", false);
 };
 
 window.resSug = function() {
@@ -3543,14 +3791,14 @@ window.SRV_CATS = [
 ];
 
 window.onServiceImgError = function(img, id, isDetail) {
-  var s = window.PRO_SERVICES.find(function(x){return x.id === id});
+  var s = window._bkLiveFind("services", id);
   var icon = (s && s.icon) || "🛠️";
   if (!img) return;
-  img.outerHTML = '<div style="width:100%;height:100%;min-height:'+(isDetail?'180px':'0')+';aspect-ratio:16/9;background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--mu)"><div style="font-size:44px;margin-bottom:4px">'+icon+'</div><div style="font-size:12px;font-weight:600;color:var(--tx)">'+esc((s&&s.type)||"Verified Service")+'</div></div>';
+  img.outerHTML = '<div style="width:100%;height:100%;min-height:'+(isDetail?'180px':'0')+';aspect-ratio:16/9;background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--mu)"><div style="font-size:44px;margin-bottom:4px">'+icon+'</div><div style="font-size:12px;font-weight:600;color:var(--tx)">'+esc((s&&s.type)||"Service Provider")+'</div></div>';
 };
 
 window.openServiceDetail = function(id) {
-  var s = window.PRO_SERVICES.find(function(x){return x.id === id});
+  var s = window._bkLiveFind("services", id);
   if (!s) return;
   var md = document.getElementById('modal');
   if (md) md.classList.remove('show');
@@ -3565,14 +3813,21 @@ window.openServiceDetail = function(id) {
   var backBtn = '<button id="spBack" aria-label="Back" style="position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 12px);left:12px;width:42px;height:42px;border:0;border-radius:50%;background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer">'+backSvg+'</button>';
 
   var hasImg = Array.isArray(s.images) && s.images.length > 0;
+  var hasRating = s.rating != null && s.reviews != null;
+  var hasPrice = s.price != null;
   var heroHtml = '<div style="position:relative;aspect-ratio:16/9;overflow:hidden;background:#141416">' +
     (hasImg
       ? '<img src="'+esc(s.images[0])+'" alt="'+esc(s.type)+'" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block" onerror="onServiceImgError(this,\''+esc(s.id)+'\',true)">'
       : '<div style="width:100%;height:100%;background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--mu)"><div style="font-size:44px;margin-bottom:4px">'+(s.icon||"🛠️")+'</div><div style="font-size:12px;font-weight:600;color:var(--tx)">'+esc(s.type)+'</div></div>') +
     backBtn +
-    '<div style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);right:12px;background:rgba(0,0,0,.75);color:#fff;padding:4px 12px;border-radius:99px;font-weight:600;font-size:13px">★ '+s.rating+' ('+s.reviews+')</div>' +
-    '<div style="position:absolute;bottom:12px;right:12px;background:rgba(0,0,0,.78);color:var(--ac);padding:4px 12px;border-radius:99px;font-size:14px;font-weight:700;white-space:nowrap">$' + s.price + '<span style="color:#d4d4d8;font-weight:400;font-size:11px"> avg</span></div>' +
+    (hasRating ? '<div style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);right:12px;background:rgba(0,0,0,.75);color:#fff;padding:4px 12px;border-radius:99px;font-weight:600;font-size:13px">★ '+s.rating+' ('+s.reviews+')</div>' : '') +
+    (hasPrice ? '<div style="position:absolute;bottom:12px;right:12px;background:rgba(0,0,0,.78);color:var(--ac);padding:4px 12px;border-radius:99px;font-size:14px;font-weight:700;white-space:nowrap">$' + s.price + '<span style="color:#d4d4d8;font-weight:400;font-size:11px"> avg</span></div>' : '') +
   '</div>';
+
+  var ams = Array.isArray(s.amenities) ? s.amenities : [];
+  var rateRow = hasPrice
+    ? '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Rate / Price</div><div style="font-size:17px;font-weight:700;color:var(--pc)">$' + s.price + ' <span class="mu" style="font-weight:400;font-size:12px">per session / job</span></div></div><div class="mu" style="text-align:right;max-width:55%;font-size:11px">'+esc(s.source||"")+'</div></div>'
+    : '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Quotes &amp; Pricing</div><div style="font-size:13px;font-weight:600">Request quote directly from provider</div></div><div class="mu" style="text-align:right;max-width:48%;font-size:11px">'+esc(s.source||"")+'</div></div>';
 
   var bodyHtml = '<div style="padding:16px 14px 10px">' +
     '<div style="font-size:22px;font-weight:700;line-height:1.25;margin-bottom:6px">'+esc(s.type)+'</div>' +
@@ -3582,10 +3837,9 @@ window.openServiceDetail = function(id) {
       '<span>'+esc(s.destination)+'</span>' +
     '</div>' +
     '<div style="font-size:16px;font-weight:600;color:#fff;margin-top:5px;margin-bottom:12px">'+esc(s.name)+'</div>' +
-    '<p style="line-height:1.55;margin:0 0 16px;color:var(--tx)">'+esc(s.desc)+'</p>' +
-    '<div style="font-weight:600;margin-bottom:8px">Included Amenities & Features</div>' +
-    '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">'+s.amenities.map(function(a){return '<span class="chip" style="cursor:default">'+esc(a)+'</span>'}).join('')+'</div>' +
-    '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:14px"><div><div class="mu">Rate / Price</div><div style="font-size:17px;font-weight:700;color:var(--pc)">$' + s.price + ' <span class="mu" style="font-weight:400;font-size:12px">per session / job</span></div></div><div class="mu" style="text-align:right;max-width:55%;font-size:11px">'+esc(s.source)+'</div></div>' +
+    (s.desc ? '<p style="line-height:1.55;margin:0 0 16px;color:var(--tx)">'+esc(s.desc)+'</p>' : '') +
+    (ams.length ? '<div style="font-weight:600;margin-bottom:8px">Details</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">'+ams.map(function(a){return '<span class="chip" style="cursor:default">'+esc(a)+'</span>'}).join('')+'</div>' : '') +
+    rateRow +
     '<div style="background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:16px">' +
       '<div style="font-weight:600;margin-bottom:10px">Book This Service</div>' +
       '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px">' +
@@ -3595,8 +3849,8 @@ window.openServiceDetail = function(id) {
       '<div><div class="mu" style="font-size:11px;margin-bottom:4px">Special Instructions</div><input type="text" id="bkSrvNotes" placeholder="Location details, preferences..." style="width:100%;box-sizing:border-box"></div>' +
     '</div>' +
     '<div style="display:flex;gap:10px">' +
-      '<button class="pri" onclick="confirmServiceBooking(\''+s.id+'\')" style="flex:1 1 0;min-width:0;padding:12px 10px;font-size:15px;white-space:nowrap">Confirm Booking</button>' +
-      '<a class="sec" href="'+esc(s.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:1 1 0;min-width:0;padding:12px 10px;font-size:15px;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Official Site</a>' +
+      '<button class="pri" onclick="confirmServiceBooking(\''+esc(s.id)+'\')" style="flex:1 1 0;min-width:0;padding:12px 10px;font-size:15px;white-space:nowrap">Confirm Booking</button>' +
+      (s.bookingUrl ? '<a class="sec" href="'+esc(s.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:1 1 0;min-width:0;padding:12px 10px;font-size:15px;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Official Site</a>' : '') +
     '</div>' +
   '</div>';
 
@@ -3607,7 +3861,7 @@ window.openServiceDetail = function(id) {
 };
 
 window.confirmServiceBooking = function(id) {
-  var s = window.PRO_SERVICES.find(function(x){return x.id === id});
+  var s = window._bkLiveFind("services", id);
   if (!s) return;
   var dInp = document.getElementById('bkSrvDate');
   var tInp = document.getElementById('bkSrvTime');
@@ -3635,13 +3889,13 @@ window.confirmServiceBooking = function(id) {
 };
 
 window.openServiceContact = function(id) {
-  var s = window.PRO_SERVICES.find(function(x){return x.id === id});
+  var s = window._bkLiveFind("services", id);
   if (!s) return;
   var html = '<div style="font-size:20px;font-weight:700;margin-bottom:4px">Contact '+esc(s.name)+'</div>' +
     '<div class="mu" style="font-size:14px;color:var(--ac);margin-bottom:4px">Provider: '+esc(s.provider)+'</div>' +
     '<div class="mu" style="margin-bottom:14px">'+esc(s.destination)+' · '+esc(s.type)+'</div>' +
     '<div style="display:flex;gap:10px">' +
-      '<a class="pri" href="'+esc(s.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:1;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;padding:10px 14px">Official Site</a>' +
+      (s.bookingUrl ? '<a class="pri" href="'+esc(s.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:1;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;padding:10px 14px">Official Site</a>' : '') +
       '<button class="sec" onclick="document.getElementById(\'modal\').classList.remove(\'show\')">Close</button>' +
     '</div>';
   document.getElementById('sheet').innerHTML = html;
@@ -3651,14 +3905,26 @@ window.openServiceContact = function(id) {
 window.sendServiceMessage = function() {};
 
 window.serviceCardHTML = function(s) {
+  var hasImg = Array.isArray(s.images) && s.images.length > 0;
+  var hasRating = s.rating != null && s.reviews != null;
+  var hasPrice = s.price != null;
+  var topRightBadge = hasRating ? '<div style="position:absolute;top:10px;right:10px;background:rgba(0,0,0,.72);color:#fff;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600">★ '+s.rating+' ('+s.reviews+')</div>' : '';
+  var bottomRightBadge = hasPrice ? '<div style="position:absolute;bottom:10px;right:10px;background:rgba(0,0,0,.78);color:var(--ac);padding:3px 10px;border-radius:99px;font-size:13px;font-weight:700;white-space:nowrap">$' + s.price + '<span style="color:#d4d4d8;font-weight:400;font-size:11px"> avg</span></div>' : '';
+  var mediaHtml = hasImg
+    ? '<div style="position:relative;aspect-ratio:16/9;cursor:pointer;background:#141416" onclick="openServiceDetail(\''+esc(s.id)+'\')">' +
+        '<img src="'+esc(s.images[0])+'" alt="'+esc(s.type)+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block" onerror="onServiceImgError(this,\''+esc(s.id)+'\',false)">' +
+        topRightBadge + bottomRightBadge +
+      '</div>'
+    : '<div style="position:relative;background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:16/9;padding:16px;text-align:center;color:var(--mu);cursor:pointer" onclick="openServiceDetail(\''+esc(s.id)+'\')">' +
+        '<div style="font-size:28px;margin-bottom:4px">'+(s.icon||"🛠️")+'</div>' +
+        '<div style="font-size:12px;font-weight:600;color:var(--tx)">'+esc(s.type || "Local Service")+'</div>' +
+        topRightBadge + bottomRightBadge +
+      '</div>';
+
   return '<div class="card">' +
-    '<div style="position:relative;aspect-ratio:16/9;cursor:pointer;background:#141416" onclick="openServiceDetail(\''+s.id+'\')">' +
-      '<img src="'+esc(s.images[0])+'" alt="'+esc(s.type)+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block" onerror="onServiceImgError(this,\''+esc(s.id)+'\',false)">' +
-      '<div style="position:absolute;top:10px;right:10px;background:rgba(0,0,0,.72);color:#fff;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600">★ '+s.rating+' ('+s.reviews+')</div>' +
-      '<div style="position:absolute;bottom:10px;right:10px;background:rgba(0,0,0,.78);color:var(--ac);padding:3px 10px;border-radius:99px;font-size:13px;font-weight:700;white-space:nowrap">$' + s.price + '<span style="color:#d4d4d8;font-weight:400;font-size:11px"> avg</span></div>' +
-    '</div>' +
+    mediaHtml +
     '<div class="pad">' +
-      '<div style="cursor:pointer" onclick="openServiceDetail(\''+s.id+'\')">' +
+      '<div style="cursor:pointer" onclick="openServiceDetail(\''+esc(s.id)+'\')">' +
         '<div class="name">'+esc(s.type)+'</div>' +
         '<div class="mu" style="font-size:13px;color:var(--ac);margin-top:4px">Provider: '+esc(s.provider)+'</div>' +
         '<div class="mu" style="display:flex;align-items:flex-start;gap:4px;margin-top:4px">' +
@@ -3666,42 +3932,39 @@ window.serviceCardHTML = function(s) {
           '<span>'+esc(s.destination)+'</span>' +
         '</div>' +
         '<div style="font-size:15px;font-weight:600;color:#fff;margin-top:5px">'+esc(s.name)+'</div>' +
-        '<div class="mu" style="font-size:13px;line-height:1.4;margin-top:5px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(s.desc)+'</div>' +
+        '<div class="mu" style="font-size:13px;line-height:1.4;margin-top:5px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(s.desc||s.source||"")+'</div>' +
       '</div>' +
       '<div style="display:flex;gap:8px;margin-top:10px">' +
-        '<button class="sec" style="flex:1;padding:6px 16px;font-size:13px" onclick="openServiceContact(\''+s.id+'\')">Contact</button>' +
-        '<button class="pri" style="flex:1;padding:6px 16px;font-size:13px" onclick="openServiceDetail(\''+s.id+'\')">Book Service</button>' +
+        '<button class="sec" style="flex:1;padding:6px 16px;font-size:13px" onclick="openServiceContact(\''+esc(s.id)+'\')">Contact</button>' +
+        '<button class="pri" style="flex:1;padding:6px 16px;font-size:13px" onclick="openServiceDetail(\''+esc(s.id)+'\')">Book Service</button>' +
       '</div>' +
     '</div>' +
   '</div>';
 };
 
 window.serviceResultsHTML = function() {
-  var ss = (window.S && window.S.srvSearch) || {};
-  var cat = ss.cat || "All";
-  var q = (ss.q || "").toLowerCase().trim();
-  var loc = (ss.location || "").toLowerCase().trim();
-  var minR = 0;
-  if (ss.minRating === "4 ★ minimum") minR = 4;
-  else if (ss.minRating === "4.5 ★ minimum") minR = 4.5;
-  else if (ss.minRating === "5 ★ only") minR = 5;
-
-  var filtered = window.PRO_SERVICES.filter(function(s) {
-    if (cat !== "All" && s.category !== cat) return false;
-    if (minR && s.rating < minR) return false;
-    if (q) {
-      var hay = (s.type + " " + s.name + " " + s.provider + " " + s.category + " " + s.desc + " " + (s.amenities || []).join(" ")).toLowerCase();
-      if (hay.indexOf(q) === -1) return false;
-    }
-    if (loc && s.destination.toLowerCase().indexOf(loc) === -1) return false;
-    return true;
-  });
-
-  if (filtered.length === 0) {
-    return '<div class="card pad" style="text-align:center;padding:30px"><div class="mu">No matching verified services found.</div></div>';
+  window.ensureBkCategory("services");
+  var st = (window._bkLive && window._bkLive.services) || { loading: true, items: [] };
+  if (st.loading && (!st.items || !st.items.length)) {
+    return window.bkStatusCardHTML({ title: "Loading live service providers...", msg: "Searching OpenStreetMap & Procinity Business Directory for local providers." });
+  }
+  if (st.error) {
+    return window.bkStatusCardHTML({
+      title: "Unable to load live services",
+      msg: st.error,
+      btnHtml: '<button type="button" class="sec" onclick="fetchBkCategory(\'services\',true)">Try again</button>'
+    });
+  }
+  var list = Array.isArray(st.items) ? st.items : [];
+  if (list.length === 0) {
+    return window.bkStatusCardHTML({
+      title: "No matching service providers found",
+      msg: st.ratingNotice || "Try another service keyword, category, or city.",
+      btnHtml: '<button type="button" class="sec" onclick="fetchBkCategory(\'services\',true)">Refresh</button>'
+    });
   }
   return '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">' +
-    filtered.map(function(s){ return window.serviceCardHTML(s); }).join('') +
+    list.map(function(s){ return window.serviceCardHTML(s); }).join('') +
   '</div>';
 };
 
@@ -3720,7 +3983,7 @@ window.setServiceCategory = function(cat) {
       b.classList.toggle("on", b.dataset.cat === cat);
     });
   }
-  window.refreshServiceCards();
+  window.fetchBkCategory("services", false);
 };
 
 window.svcSug = function() {
@@ -3734,7 +3997,7 @@ window.svcSug = function() {
   '</div>';
 
   return '<div class="hSug" style="margin-top:18px">' +
-    '<div style="font-weight:650;font-size:18px;margin:0 2px 10px">Verified Direct Services & Professionals</div>' +
+    '<div style="font-weight:650;font-size:18px;margin:0 2px 10px">Services &amp; Professionals</div>' +
     chipsHtml +
     '<div id="srvCardsWrap">' + window.serviceResultsHTML() + '</div>' +
   '</div>';
@@ -3749,8 +4012,8 @@ window.tmPick=function(e){var p=e.target.closest&&e.target.closest('.tmc');if(!p
 var box=document.getElementById('tm');box.querySelectorAll('.tmc.on').forEach(function(x){x.classList.remove('on')});p.classList.add('on');
 document.getElementById('tmSel').textContent=n;
 var card=box.previousElementSibling,inp=card&&card.querySelector('input');
-if(inp){inp.value=n;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}))}
-window.S.tripSearch=window.S.tripSearch||{};window.S.tripSearch.q=n;if(window.refreshTripCards)window.refreshTripCards();};
+if(inp){inp.value=n;}
+window.S.tripSearch=window.S.tripSearch||{};window.S.tripSearch.q=n;if(window.fetchBkCategory)window.fetchBkCategory("trips",true);};
 })();
 </script>
 <script>
@@ -4469,33 +4732,49 @@ function dirList(){
   }).join("");
 }
 window.bkMenu=function(btn){var old=document.getElementById("bkPop");if(old){old.remove();return}var r=btn.getBoundingClientRect(),m=document.createElement("div");m.id="bkPop";m.style.cssText="position:fixed;z-index:40;top:"+(r.bottom+4)+"px;right:14px;min-width:190px;background:#141416;border:1px solid #2b2b2e;border-radius:12px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.6)";m.innerHTML='<div style="padding:14px 16px;font-size:16px;cursor:pointer">'+(S.bko?"Hide my bookings":"My bookings")+'</div>';m.onclick=function(){m.remove();S.bko=!S.bko;render()};document.body.appendChild(m);setTimeout(function(){document.addEventListener("click",function f(){var p=document.getElementById("bkPop");if(p)p.remove();document.removeEventListener("click",f)})},0)};
-window.toggleRentalTab=function(which,btn){S.rentalTab=which;var p=btn&&btn.parentNode&&btn.parentNode.children,c=btn&&btn.closest&&btn.closest('.card');if(p&&p.length>=2){p[0].classList.toggle('on',which==='A');p[1].classList.toggle('on',which==='V')}if(c){var ra=c.querySelector('.rA'),rv=c.querySelector('.rV');if(ra)ra.hidden=(which!=='A');if(rv)rv.hidden=(which!=='V')}var rs=document.querySelector('.rSug'),rvs=document.querySelector('.rVSug');if(rs)rs.hidden=(which!=='A');if(rvs)rvs.hidden=(which!=='V')};
-window.handleBkSearch=function(btn,i){var T=["flights","hotels","rentals","trips","services","restaurants"];var card=btn&&btn.closest&&btn.closest(".card");if(i===0){var fr=document.getElementById("flFrom"),to=document.getElementById("flTo");S.flightSearch=S.flightSearch||{};var fv=fr?fr.value.trim():"",tv=to?to.value.trim():"";var mh=window.matchFlightHub?matchFlightHub(fv):null;S.flightSearch.from=fv;S.flightSearch.to=tv;S.flightSearch.fromHub=mh?mh.code:(fv?"":S.flightSearch.fromHub);S.flightSearch.searched=true;var dates=card?card.querySelectorAll('input[type="date"]'):[];S.flightSearch.depart=dates[0]?dates[0].value:"";S.flightSearch.ret=dates[1]?dates[1].value:"";var flWrap=document.getElementById("flightSugWrap"),dsWrap=document.getElementById("destSugWrap");if(flWrap&&window.flightSug)flWrap.outerHTML=flightSug();if(dsWrap&&window.destSug)dsWrap.outerHTML=destSug();var nFl=document.getElementById("flightSugWrap");if(nFl&&nFl.scrollIntoView)nFl.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===3){var trInp=document.getElementById("trDest");var trDates=card?card.querySelectorAll('input[type="date"]'):[];var trNum=card?card.querySelector('input[type="number"]'):null;S.tripSearch={q:trInp?trInp.value.trim():"",start:trDates[0]?trDates[0].value:"",end:trDates[1]?trDates[1].value:"",travelers:trNum&&trNum.value?trNum.value:"1"};if(window.refreshTripCards)refreshTripCards();var tw=document.getElementById("tripSugWrap");if(tw&&tw.scrollIntoView)tw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===4){var sInputs=card?card.querySelectorAll('input'):[];var sSel=card?card.querySelector('select'):null;S.srvSearch=S.srvSearch||{q:"",location:"",minRating:"Any rating",cat:"All"};if(sInputs[0])S.srvSearch.q=sInputs[0].value.trim();if(sInputs[1])S.srvSearch.location=sInputs[1].value.trim();if(sSel)S.srvSearch.minRating=sSel.value;if(window.refreshServiceCards)refreshServiceCards();var sw=document.getElementById("srvCardsWrap");if(sw&&sw.scrollIntoView)sw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===5){var inputs=card?card.querySelectorAll('input'):[];S.resSearch=S.resSearch||{q:"",location:"",date:"",time:"7:00 PM",guests:"2"};if(inputs[0])S.resSearch.q=inputs[0].value.trim();if(inputs[1])S.resSearch.location=inputs[1].value.trim();if(inputs[2])S.resSearch.date=inputs[2].value;if(inputs[3])S.resSearch.time=inputs[3].value.trim();if(inputs[4])S.resSearch.guests=inputs[4].value;refreshRestaurantCards();var rw=document.getElementById("restCardsWrap");if(rw&&rw.scrollIntoView)rw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i!==1&&i!==2){toast("Searching "+T[i]);return}if(!card){toast("Searching "+T[i]);return}if(i===2){var rv=card.querySelector(".rV");if(rv&&!rv.hidden){var vqEl=card.querySelector('input[type="text"]');var vDates=rv.querySelectorAll('input[type="date"]');var vtEl=rv.querySelector('input[type="text"]');S.vehSearch={q:vqEl?vqEl.value.trim():"",pickup:vDates[0]?vDates[0].value:"",ret:vDates[1]?vDates[1].value:"",vtype:vtEl?vtEl.value.trim():""};if(window.refreshVehCards)refreshVehCards();var vw=document.getElementById("vehCardsWrap");if(vw&&vw.scrollIntoView)vw.scrollIntoView({behavior:"smooth",block:"start"});return}}var qEl=card.querySelector('input[type="text"]');var scope=i===2?(card.querySelector(".rA")||card):card;var dates=scope.querySelectorAll('input[type="date"]');var num=scope.querySelector('input[type="number"]');S.staySearch=S.staySearch||{q:"",checkin:"",checkout:"",guests:"2"};if(qEl)S.staySearch.q=qEl.value.trim();if(dates[0])S.staySearch.checkin=dates[0].value;if(dates[1])S.staySearch.checkout=dates[1].value;if(num&&num.value)S.staySearch.guests=num.value;refreshStayCards(i===2?"rentals":"hotels");var wrap=document.getElementById("stayCardsWrap");if(wrap&&wrap.scrollIntoView)wrap.scrollIntoView({behavior:"smooth",block:"start"})};
-function bkForm(i){if(i===undefined||i<0||i>5)return '';var f=function(l,t,ph,val,id,extra){return '<div style="margin-bottom:10px;position:relative">'+(l?'<div class="mu" style="margin-bottom:4px">'+l+'</div>':'')+'<input'+(id?' id="'+id+'"':'')+' type="'+(t||'text')+'" placeholder="'+(ph||'')+'"'+(val!==undefined?' value="'+esc(String(val))+'"':'')+(extra?' '+extra:'')+'>'+(t==="date"?'<svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>':'')+'</div>'},two=function(a,b){return '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">'+a+b+'</div>'};var ss=S.staySearch||{};var vs=S.vehSearch||{};var fs=S.flightSearch||{};var ts=S.tripSearch||{};var rs=S.resSearch||{};var srvs=S.srvSearch||{};var hub=window.detectFlightOrigin?detectFlightOrigin():{code:"EBB",city:"Entebbe"};var fromVal=fs.from!==undefined&&fs.from!==""?fs.from:(hub.city+" ("+hub.code+")");var isV=S.rentalTab==="V";var fromField='<div style="margin-bottom:10px;position:relative"><input id="flFrom" type="text" placeholder="City or airport" value="'+esc(fromVal)+'" style="padding-right:42px"><button type="button" onclick="ensureFlightLocation(true)" aria-label="Use current location" title="Use current location" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;border-radius:50%;background:none;color:'+(S._userCoords?'var(--ac)':'var(--mu)')+';display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button></div>';var T=["flights","hotels","rentals","trips","services","restaurants"],F=[fromField+f("To","text","City or airport",fs.to||"","flTo")+'<div style="display:flex;gap:8px;margin:15px 0 14px">'+["Round Trip","Multi City","One way"].map(function(b,n){var on=(S.ft||0)===n;return '<button class="chip'+(on?' on':'')+'" style="flex:1;padding:3px 4px;font-size:13px" onclick="S.ft='+n+';render()">'+b+'</button>'}).join("")+'</div>'+((S.ft||0)===2?f("Depart","date","",fs.depart||""):two(f("Depart","date","",fs.depart||""),f("Return","date","",fs.ret||"")))+two(f("Travelers","number","1"),'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Class</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px"><option>Economy</option><option>Premium</option><option>Business</option><option>First class</option></select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>'),f("","text","City or hotel name",ss.q||"")+two(f("Check-in","date","",ss.checkin||""),f("Check-out","date","",ss.checkout||""))+f("Guests","number","2",ss.guests||"2"),f("","text","City or area",(isV?(vs.q||""):(ss.q||"")))+'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px"><button type="button" class="chip'+(isV?'':' on')+'" onclick="toggleRentalTab(\'A\',this)">Accommodation</button><button type="button" class="chip'+(isV?' on':'')+'" onclick="toggleRentalTab(\'V\',this)">Vehicles</button></div><div class="rA"'+(isV?' hidden':'')+'>'+two(f("Check-in","date","",ss.checkin||""),f("Check-out","date","",ss.checkout||""))+two(f("Guests","number","2",ss.guests||"2"),f("Bedrooms","number","1"))+'</div><div class="rV"'+(isV?'':' hidden')+'>'+two(f("Pick-up","date","",vs.pickup||"","","onchange=\"syncVehPeriod(this)\""),f("Return","date","",vs.ret||"","","onchange=\"syncVehPeriod(this)\""))+f("Vehicle type","text","SUV, Prado, van, bus",vs.vtype||"","","oninput=\"syncVehPeriod(this)\"")+'</div>',f("","text","Where to?",ts.q||"","trDest","oninput=\"S.tripSearch=S.tripSearch||{};S.tripSearch.q=this.value.trim();if(window.refreshTripCards)refreshTripCards()\"")+two(f("Start","date","",ts.start||""),f("End","date","",ts.end||""))+f("Travelers","number","1",ts.travelers||"1"),f("","text","What do you need? (e.g. tattoo, rat exterminator, locksmith, plumber)",srvs.q||"")+f("Location","text","City or area",srvs.location||"")+'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Rating</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px">'+["Any rating","4 ★ minimum","4.5 ★ minimum","5 ★ only"].map(function(opt){return '<option'+((srvs.minRating||"Any rating")===opt?' selected':'')+'>'+opt+'</option>'}).join("")+'</select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>',f("","text","Restaurant or cuisine",rs.q||"")+f("Location","text","City or area",rs.location||"")+two(f("Date","date","",rs.date||""),f("Time","text","7:00 PM",rs.time||"7:00 PM"))+f("Guests","number","2",rs.guests||"2")];return '<div class="card pad" style="margin-top:8px"><div class="row" style="margin-bottom:10px"><span class="mu">'+["From","Destination","Location","Destination","Service","Restaurant"][i]+'</span><span class="name" style="margin-right:4px">Search '+T[i]+'</span></div>'+F[i]+'<button class="pri" style="width:100%" onclick="handleBkSearch(this,'+i+')">Search</button></div>'+(i===3&&window.tripMapHTML?window.tripMapHTML():'')}
+window.toggleRentalTab=function(which,btn){S.rentalTab=which;var p=btn&&btn.parentNode&&btn.parentNode.children,c=btn&&btn.closest&&btn.closest('.card');if(p&&p.length>=2){p[0].classList.toggle('on',which==='A');p[1].classList.toggle('on',which==='V')}if(c){var ra=c.querySelector('.rA'),rv=c.querySelector('.rV');if(ra)ra.hidden=(which!=='A');if(rv)rv.hidden=(which!=='V')}var rs=document.querySelector('.rSug'),rvs=document.querySelector('.rVSug');if(rs)rs.hidden=(which!=='A');if(rvs)rvs.hidden=(which!=='V');if(window.fetchBkCategory)window.fetchBkCategory(which==='V'?'rentals_V':'rentals_A',true)};
+window.handleBkSearch=function(btn,i){var T=["flights","hotels","rentals","trips","services","restaurants"];var card=btn&&btn.closest&&btn.closest(".card");if(i===0){var fr=document.getElementById("flFrom"),to=document.getElementById("flTo");S.flightSearch=S.flightSearch||{};var fv=fr?fr.value.trim():"",tv=to?to.value.trim():"";var mh=window.matchFlightHub?matchFlightHub(fv):null;S.flightSearch.from=fv;S.flightSearch.to=tv;S.flightSearch.fromHub=mh?mh.code:(fv?"":S.flightSearch.fromHub);S.flightSearch.searched=true;var dates=card?card.querySelectorAll('input[type="date"]'):[];S.flightSearch.depart=dates[0]?dates[0].value:"";S.flightSearch.ret=dates[1]?dates[1].value:"";if(window.fetchBkCategory)window.fetchBkCategory("flights",true);var nFl=document.getElementById("flightSugWrap");if(nFl&&nFl.scrollIntoView)nFl.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===3){var trInp=document.getElementById("trDest");var trDates=card?card.querySelectorAll('input[type="date"]'):[];var trNum=card?card.querySelector('input[type="number"]'):null;S.tripSearch={q:trInp?trInp.value.trim():"",start:trDates[0]?trDates[0].value:"",end:trDates[1]?trDates[1].value:"",travelers:trNum&&trNum.value?trNum.value:"1"};if(window.fetchBkCategory)window.fetchBkCategory("trips",true);var tw=document.getElementById("tripSugWrap");if(tw&&tw.scrollIntoView)tw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===4){var sInputs=card?card.querySelectorAll('input'):[];var sSel=card?card.querySelector('select'):null;S.srvSearch=S.srvSearch||{q:"",location:"",minRating:"Any rating",cat:"All"};if(sInputs[0])S.srvSearch.q=sInputs[0].value.trim();if(sInputs[1])S.srvSearch.location=sInputs[1].value.trim();if(sSel)S.srvSearch.minRating=sSel.value;if(window.fetchBkCategory)window.fetchBkCategory("services",true);var sw=document.getElementById("srvCardsWrap");if(sw&&sw.scrollIntoView)sw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===5){var inputs=card?card.querySelectorAll('input'):[];S.resSearch=S.resSearch||{q:"",location:"",date:"",time:"7:00 PM",guests:"2"};if(inputs[0])S.resSearch.q=inputs[0].value.trim();if(inputs[1])S.resSearch.location=inputs[1].value.trim();if(inputs[2])S.resSearch.date=inputs[2].value;if(inputs[3])S.resSearch.time=inputs[3].value.trim();if(inputs[4])S.resSearch.guests=inputs[4].value;if(window.fetchBkCategory)window.fetchBkCategory("restaurants",true);var rw=document.getElementById("restCardsWrap");if(rw&&rw.scrollIntoView)rw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i!==1&&i!==2){toast("Searching "+T[i]);return}if(!card){toast("Searching "+T[i]);return}if(i===2){var rv=card.querySelector(".rV");if(rv&&!rv.hidden){var vqEl=card.querySelector('input[type="text"]');var vDates=rv.querySelectorAll('input[type="date"]');var vtEl=rv.querySelector('input[type="text"]');S.vehSearch={q:vqEl?vqEl.value.trim():"",pickup:vDates[0]?vDates[0].value:"",ret:vDates[1]?vDates[1].value:"",vtype:vtEl?vtEl.value.trim():""};if(window.fetchBkCategory)window.fetchBkCategory("rentals_V",true);var vw=document.getElementById("vehCardsWrap");if(vw&&vw.scrollIntoView)vw.scrollIntoView({behavior:"smooth",block:"start"});return}}var qEl=card.querySelector('input[type="text"]');var scope=i===2?(card.querySelector(".rA")||card):card;var dates=scope.querySelectorAll('input[type="date"]');var num=scope.querySelector('input[type="number"]');S.staySearch=S.staySearch||{q:"",checkin:"",checkout:"",guests:"2"};if(qEl)S.staySearch.q=qEl.value.trim();if(dates[0])S.staySearch.checkin=dates[0].value;if(dates[1])S.staySearch.checkout=dates[1].value;if(num&&num.value)S.staySearch.guests=num.value;window.S.stayMode=i===2?"rentals":"hotels";if(window.fetchBkCategory)window.fetchBkCategory(i===2?"rentals_A":"hotels",true);var wrap=document.getElementById("stayCardsWrap");if(wrap&&wrap.scrollIntoView)wrap.scrollIntoView({behavior:"smooth",block:"start"})};
+function bkForm(i){if(i===undefined||i<0||i>5)return '';var f=function(l,t,ph,val,id,extra){return '<div style="margin-bottom:10px;position:relative">'+(l?'<div class="mu" style="margin-bottom:4px">'+l+'</div>':'')+'<input'+(id?' id="'+id+'"':'')+' type="'+(t||'text')+'" placeholder="'+(ph||'')+'"'+(val!==undefined?' value="'+esc(String(val))+'"':'')+(extra?' '+extra:'')+'>'+(t==="date"?'<svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>':'')+'</div>'},two=function(a,b){return '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">'+a+b+'</div>'};var ss=S.staySearch||{};var vs=S.vehSearch||{};var fs=S.flightSearch||{};var ts=S.tripSearch||{};var rs=S.resSearch||{};var srvs=S.srvSearch||{};var hub=window.detectFlightOrigin?detectFlightOrigin():{code:"EBB",city:"Entebbe"};var fromVal=fs.from!==undefined&&fs.from!==""?fs.from:(hub.city+" ("+hub.code+")");var isV=S.rentalTab==="V";var fromField='<div style="margin-bottom:10px;position:relative"><input id="flFrom" type="text" placeholder="City or airport" value="'+esc(fromVal)+'" style="padding-right:42px"><button type="button" onclick="ensureFlightLocation(true)" aria-label="Use current location" title="Use current location" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;border-radius:50%;background:none;color:'+(S._userCoords?'var(--ac)':'var(--mu)')+';display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button></div>';var T=["flights","hotels","rentals","trips","services","restaurants"],F=[fromField+f("To","text","City or airport",fs.to||"","flTo")+'<div style="display:flex;gap:8px;margin:15px 0 14px">'+["Round Trip","Multi City","One way"].map(function(b,n){var on=(S.ft||0)===n;return '<button class="chip'+(on?' on':'')+'" style="flex:1;padding:3px 4px;font-size:13px" onclick="S.ft='+n+';render()">'+b+'</button>'}).join("")+'</div>'+((S.ft||0)===2?f("Depart","date","",fs.depart||""):two(f("Depart","date","",fs.depart||""),f("Return","date","",fs.ret||"")))+two(f("Travelers","number","1"),'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Class</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px"><option>Economy</option><option>Premium</option><option>Business</option><option>First class</option></select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>'),f("","text","City or hotel name",ss.q||"")+two(f("Check-in","date","",ss.checkin||""),f("Check-out","date","",ss.checkout||""))+f("Guests","number","2",ss.guests||"2"),f("","text","City or area",(isV?(vs.q||""):(ss.q||"")))+'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px"><button type="button" class="chip'+(isV?'':' on')+'" onclick="toggleRentalTab(\'A\',this)">Accommodation</button><button type="button" class="chip'+(isV?' on':'')+'" onclick="toggleRentalTab(\'V\',this)">Vehicles</button></div><div class="rA"'+(isV?' hidden':'')+'>'+two(f("Check-in","date","",ss.checkin||""),f("Check-out","date","",ss.checkout||""))+two(f("Guests","number","2",ss.guests||"2"),f("Bedrooms","number","1"))+'</div><div class="rV"'+(isV?'':' hidden')+'>'+two(f("Pick-up","date","",vs.pickup||"","","onchange=\"syncVehPeriod(this)\""),f("Return","date","",vs.ret||"","","onchange=\"syncVehPeriod(this)\""))+f("Vehicle type","text","SUV, Prado, van, bus",vs.vtype||"","","oninput=\"syncVehPeriod(this)\"")+'</div>',f("","text","Where to?",ts.q||"","trDest","oninput=\"S.tripSearch=S.tripSearch||{};S.tripSearch.q=this.value.trim();clearTimeout(window._trDeb);window._trDeb=setTimeout(function(){if(window.fetchBkCategory)fetchBkCategory('trips',false)},450)\"")+two(f("Start","date","",ts.start||""),f("End","date","",ts.end||""))+f("Travelers","number","1",ts.travelers||"1"),f("","text","What do you need? (e.g. tattoo, rat exterminator, locksmith, plumber)",srvs.q||"")+f("Location","text","City or area",srvs.location||"")+'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Rating</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px">'+["Any rating","4 ★ minimum","4.5 ★ minimum","5 ★ only"].map(function(opt){return '<option'+((srvs.minRating||"Any rating")===opt?' selected':'')+'>'+opt+'</option>'}).join("")+'</select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>',f("","text","Restaurant or cuisine",rs.q||"")+f("Location","text","City or area",rs.location||"")+two(f("Date","date","",rs.date||""),f("Time","text","7:00 PM",rs.time||"7:00 PM"))+f("Guests","number","2",rs.guests||"2")];return '<div class="card pad" style="margin-top:8px"><div class="row" style="margin-bottom:10px"><span class="mu">'+["From","Destination","Location","Destination","Service","Restaurant"][i]+'</span><span class="name" style="margin-right:4px">Search '+T[i]+'</span></div>'+F[i]+'<button class="pri" style="width:100%" onclick="handleBkSearch(this,'+i+')">Search</button></div>'+(i===3&&window.tripMapHTML?window.tripMapHTML():'')}
 function flightSug(){
   if(window.ensureFlightLocation)ensureFlightLocation(false);
+  if(window.ensureBkCategory)ensureBkCategory("flights");
   var hub=window.detectFlightOrigin?detectFlightOrigin():window.FLIGHT_HUBS[0];
   var fs=(window.S&&window.S.flightSearch)||{};
   var toQ=String(fs.to||"").toLowerCase().trim();
-  var routes=hub.routes||[];
-  if(toQ){
-    var matched=routes.filter(function(r){
-      return r.toCity.toLowerCase().indexOf(toQ)!==-1||r.toCode.toLowerCase().indexOf(toQ)!==-1||toQ.indexOf(r.toCity.toLowerCase())!==-1||toQ.indexOf(r.toCode.toLowerCase())!==-1;
+  var qParts=["Flights"];
+  if(toQ)qParts.push("to "+(fs.to||""));
+  qParts.push("from "+(fs.from||(hub.city+" "+hub.code)));
+  if(fs.depart)qParts.push("on "+fs.depart);
+  if(fs.ret&&(S.ft||0)!==2)qParts.push("returning "+fs.ret);
+  var gfUrl="https://www.google.com/travel/flights?q="+encodeURIComponent(qParts.join(" "));
+  var gfCta='<a class="pri" href="'+esc(gfUrl)+'" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;width:100%;text-decoration:none;margin-bottom:12px">Search live flights on Google Flights</a>';
+
+  var st=(window._bkLive&&window._bkLive.flights)||{loading:true,items:[]};
+  var bodyHtml='';
+  if(st.loading&&(!st.items||!st.items.length)){
+    bodyHtml=window.bkStatusCardHTML({title:"Checking live flight offers...",msg:"Querying flight provider API for "+esc(hub.city+" ("+hub.code+")")+"."});
+  }else if(st.configured===false){
+    bodyHtml=window.bkStatusCardHTML({
+      title:"Live flight API credentials not configured",
+      msg:(st.error||"Live airline schedules and ticket fares require server-side Amadeus Flight Offers API credentials (AMADEUS_CLIENT_ID and AMADEUS_CLIENT_SECRET). Use Google Flights above to search live flights."),
     });
-    if(matched.length)routes=matched;
+  }else if(st.error){
+    bodyHtml=window.bkStatusCardHTML({
+      title:"Unable to load live flights",
+      msg:st.error,
+      btnHtml:'<button type="button" class="sec" onclick="fetchBkCategory(\'flights\',true)">Try again</button>'
+    });
+  }else if(!st.items||!st.items.length){
+    bodyHtml=window.bkStatusCardHTML({
+      title:"No flight offers loaded yet",
+      msg:st.message||"Enter a destination city or airport code and tap Search to query live flights."
+    });
+  }else{
+    bodyHtml='<div style="display:grid;gap:12px">'+st.items.map(function(f){
+      return '<a class="card" href="'+esc(f.url||gfUrl)+'" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 14px;text-decoration:none;color:inherit"><div><div style="font-size:28px;font-weight:700;line-height:1.1">'+esc(f.fromCode)+'</div><div class="mu" style="margin-top:4px">'+esc((f.departAt||"").slice(11,16)||hub.city)+'</div></div><div style="text-align:center;color:var(--mu)"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" style="display:block;margin:0 auto 6px"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg><span style="font-size:14px;display:block">'+esc((f.duration||"")+(f.stops?" · "+f.stops:""))+'</span><span style="font-size:12px;color:var(--pc);display:block;margin-top:2px">'+esc(f.airline)+(f.priceTotal!=null?(" · "+esc(f.currency)+" "+f.priceTotal):"")+'</span></div><div style="text-align:right"><div style="font-size:28px;font-weight:700;line-height:1.1">'+esc(f.toCode)+'</div><div class="mu" style="margin-top:4px">'+esc((f.arriveAt||"").slice(11,16)||fs.to||"")+'</div></div></a>';
+    }).join("")+'</div>';
   }
-  routes=routes.slice(0,3);
-  var gfCta="";
-  if(fs.searched||toQ){
-    var qParts=["Flights"];
-    if(toQ)qParts.push("to "+(fs.to||""));
-    qParts.push("from "+(fs.from||(hub.city+" "+hub.code)));
-    if(fs.depart)qParts.push("on "+fs.depart);
-    if(fs.ret&&(S.ft||0)!==2)qParts.push("returning "+fs.ret);
-    var gfUrl="https://www.google.com/travel/flights?q="+encodeURIComponent(qParts.join(" "));
-    gfCta='<a class="pri" href="'+esc(gfUrl)+'" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;width:100%;text-decoration:none;margin-bottom:12px">Search live flights on Google Flights</a>';
-  }
-  return '<div id="flightSugWrap"><div class="name" style="font-size:18px;margin:22px 0 12px">Popular flights from '+esc(hub.city)+'</div>'+gfCta+'<div style="display:grid;gap:12px">'+routes.map(function(f){return '<a class="card" href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 14px;text-decoration:none;color:inherit"><div><div style="font-size:28px;font-weight:700;line-height:1.1">'+esc(hub.code)+'</div><div class="mu" style="margin-top:4px">'+esc(hub.city)+'</div></div><div style="text-align:center;color:var(--mu)"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" style="display:block;margin:0 auto 6px"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg><span style="font-size:14px;display:block">'+esc(f.info)+'</span><span style="font-size:12px;color:var(--pc);display:block;margin-top:2px">'+esc(f.airline)+'</span></div><div style="text-align:right"><div style="font-size:28px;font-weight:700;line-height:1.1">'+esc(f.toCode)+'</div><div class="mu" style="margin-top:4px">'+esc(f.toCity)+'</div></div></a>'}).join("")+'</div></div>';
+  return '<div id="flightSugWrap"><div class="name" style="font-size:18px;margin:22px 0 12px">Live flights from '+esc(hub.city)+'</div>'+gfCta+bodyHtml+'</div>';
 }
 function destSug(){
   var hub=window.detectFlightOrigin?detectFlightOrigin():window.FLIGHT_HUBS[0];
@@ -4841,7 +5120,7 @@ function payView(){
   +'</div>';
 }
 function shipView(){if(window.PX&&!PX.u)return '<div class="card pad" style="margin-top:8px"><div class="name" style="font-size:18px">Sign in to manage shipping address</div><p class="mu" style="margin:8px 0 16px">Save your delivery details to your account for faster checkout.</p><button class="pri" onclick="authRun(\'Sign in to manage your shipping address.\',function(){render()})" style="width:100%">Sign in</button></div>';var a=S.ship||{};function f(k,p){return '<input placeholder="'+p+'" value="'+esc(a[k]||"")+'" onchange="S.ship=S.ship||{};S.ship[\''+k+'\']=this.value">'}return '<div style="padding-top:8px;display:grid;gap:12px">'+f("n","Full name")+f("s","Street address")+f("c","City or town")+f("p","Phone number")+'<button class="pri" onclick="toast(&quot;Shipping address saved&quot;)">Save address</button></div>'}
-window.goMe=function(t){S.from="profile";S.tab="me";S.mt=t;if(t==="Learning"){S.learnCourseId="";S.learnViewMode="";S.learnStudyId="";}window.scrollTo(0,0);render()};
+window.goMe=function(t){S.from="profile";S.tab="me";S.mt=t;if(t==="Learning"){S.learnCourseId="";S.learnViewMode="";S.learnStudyId="";}if(t==="Bookings"&&window.fetchBkCategory){var bkc=S.bkc===undefined?1:S.bkc;var bkBucket=window.bkBucketForCatIndex?window.bkBucketForCatIndex(bkc):"";if(bkBucket)window.fetchBkCategory(bkBucket,true);}window.scrollTo(0,0);render()};
 function profileView(){var I=function(p,k){return '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="0.89" stroke-linecap="round" stroke-linejoin="round" style="display:block'+(k==="ShipAddr"?';width:31px;height:31px;margin:-2.5px':'')+'">'+p+'</svg>'},P={ShipAddr:'<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12.60 8.91 11.84 9 11.84 16.87 12.60 16.71ZM14.19 8.69 13.46 8.78 13.46 16.49 14.19 16.33ZM15.77 8.43 15.07 8.56 15.07 16.14 15.77 15.98ZM17.29 8.21 16.60 8.34 16.60 15.79 17.29 15.63ZM18.75 7.99 18.09 8.12 18.12 15.44 18.69 15.31 18.78 15.25ZM20.18 7.80 19.54 7.89 19.54 15.09 19.96 15.03 20.21 14.93ZM21.57 7.58 20.94 7.67 20.94 14.77 21.57 14.65 21.61 14.55ZM22.94 6.44 22.81 6.28 22.59 6.18 18.78 5.90 13.90 5.45 13.27 5.45 3.06 6.60 1.51 6.72 1.22 6.82 1.10 6.94 1 7.17 1 8.21 1.16 8.50 1.44 8.62 1.44 15.85 1.22 15.91 1.06 16.07 1 16.23 1 17.25 1.10 17.50 1.22 17.63 1.51 17.72 2.39 17.75 2.59 17.63 6.96 18.07 9.59 18.29 9.97 18.45 10.95 18.51 11.14 18.45 11.24 18.36 21.80 15.79 22.11 15.85 22.75 15.69 22.90 15.57 22.97 15.41 22.97 14.65 22.87 14.52 22.87 7.48 22.97 7.36ZM10.38 17.09 10.67 17.15 10.83 17.31 10.89 17.47 10.80 17.79 10.51 17.94 10.26 17.88 10.07 17.66 10.10 17.31 10.29 17.12ZM6.33 16.74 6.45 16.71 7.50 16.80 7.59 17.15 7.72 17.21 7.94 17.15 8.04 16.87 9.59 16.99 9.62 17.60 9.34 17.63 7.69 17.44 6.36 17.34ZM2.65 16.42 2.84 16.39 3.95 16.52 4.33 16.52 4.39 16.58 4.39 16.83 4.52 16.96 4.68 16.96 4.77 16.90 4.84 16.58 5.76 16.64 5.88 16.71 5.88 17.25 5.66 17.28 2.68 16.99ZM1.79 16.36 2.01 16.42 2.17 16.58 2.24 16.74 2.17 17.02 1.92 17.21 1.67 17.18 1.51 17.06 1.44 16.93 1.48 16.58 1.63 16.42ZM22.24 14.84 22.46 14.87 22.62 15.12 22.52 15.34 22.40 15.44 22.18 15.41 22.02 15.22 22.05 15ZM8.04 8.94 9.18 8.97 10.07 9.07 10.07 16.58 9.84 16.68 8.07 16.55 8.01 16.49 8.01 14.71 8.96 14.71 9.08 14.55 9.08 14.43 8.96 14.27 8.23 14.23 8.01 14.17 8.01 10.15 8.16 10.08 8.23 9.99 8.23 9.57 8.13 9.48 8.01 9.45ZM6.36 8.88 6.96 8.88 7.53 8.94 7.53 9.42 7.40 9.45 7.31 9.54 7.31 9.99 7.40 10.08 7.53 10.11 7.53 14.14 7.05 14.17 6.93 14.33 6.96 14.52 7.02 14.58 7.53 14.65 7.50 16.49 6.61 16.42 6.33 16.36ZM4.87 8.78 5.85 8.85 5.91 8.97 5.91 16.26 5.85 16.33 5.15 16.30 4.84 16.23 4.84 14.52 5.25 14.52 5.37 14.39 5.37 14.20 5.31 14.11 4.96 14.08 4.84 14.01 4.84 9.99 5.03 9.92 5.06 9.86 5.06 9.45 4.99 9.35 4.84 9.29ZM2.14 8.69 4.11 8.75 4.39 8.81 4.39 9.26 4.33 9.32 4.20 9.32 4.14 9.42 4.14 9.83 4.20 9.92 4.39 9.99 4.39 13.98 3.47 13.98 3.31 14.14 3.35 14.33 3.47 14.43 4.33 14.46 4.39 14.52 4.39 16.11 4.33 16.23 2.52 16.07 2.33 15.95 2.11 15.91ZM6.33 8.02 6.99 7.99 9.59 8.12 9.62 8.66 9.31 8.69 8.04 8.62 7.97 8.34 7.78 8.21 7.59 8.28 7.50 8.59 6.36 8.56ZM2.59 8.34 2.65 8.24 2.68 7.83 5.25 7.93 5.88 7.99 5.85 8.53 4.87 8.50 4.80 8.18 4.61 8.05 4.49 8.09 4.39 8.18 4.33 8.47 2.71 8.40ZM10.41 7.74 10.67 7.80 10.83 7.96 10.89 8.12 10.80 8.43 10.57 8.59 10.29 8.56 10.07 8.31 10.10 7.96 10.26 7.80ZM1.82 7.23 2.01 7.29 2.17 7.45 2.24 7.61 2.17 7.89 1.92 8.09 1.73 8.09 1.60 8.02 1.44 7.80 1.48 7.45 1.63 7.29ZM21.64 6.72 21.67 7.20 21.73 7.42 21.95 7.58 22.33 7.61 22.37 8.69 22.37 14.27 22.30 14.49 22.02 14.49 21.86 14.55 21.73 14.68 21.67 14.90 21.70 15.22 17.33 16.30 15.96 16.58 12.89 17.34 12.60 17.37 11.75 17.60 11.71 17.69 11.62 17.75 11.40 17.75 11.33 16.93 11.18 16.74 10.86 16.64 10.86 9.10 11.05 9.07 11.30 8.88 11.37 8.66 11.37 8.21 11.43 8.15ZM22.30 6.60 22.49 6.66 22.62 6.88 22.56 7.10 22.40 7.23 22.18 7.20 22.02 7.01 22.02 6.85 22.08 6.72ZM20.31 6.50 19.70 6.63 17.74 6.85 17.52 6.91 11.37 7.70 11.27 7.48 11.08 7.32 10.45 7.26 9.94 7.26 9.75 7.36 9.62 7.51 8.67 7.45 4.52 7.29 3.47 7.29 2.65 7.23 2.68 7.10 13.30 5.96 19.96 6.44Z"/>',PayM:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',DelLoc:'<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',ShopCur:'<circle cx="12" cy="12" r="9"/><path d="M14.5 9.2c-.4-1-1.3-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.2 0-2.1-.6-2.5-1.5M12 6v1.7M12 16.3V18"/>',Notifications:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',Premium:'<path d="M4.5 7.5l3 2.5L12 5.5l4.5 4.5 3-2.5V15.5h-15z"/><path d="M5.5 18.5h13"/>',Bookings:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',BizProfile:'<path d="M3 9l1.6-4.5h14.8L21 9"/><path d="M3 9a2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0"/><path d="M4.5 11.1V20h15v-8.9"/><path d="M3 20h18"/><path d="M9.5 20v-5h5v5"/>',Work:'<path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/><rect x="3" y="7" width="18" height="12.5" rx="2"/><path d="M3 12.5c3 1.7 6 2.5 9 2.5s6-.8 9-2.5"/>',Listings:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',Learning:'<path d="M22 10v6"/><path d="M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 2 2.7 3.5 6 3.5s6-1.5 6-3.5v-5"/>',Settings:'<circle cx="12" cy="12" r="2.9"/><path d="M9.75 4.70 L10.05 2.40 L13.95 2.40 L14.25 4.70 L15.57 5.25 L17.41 3.83 L20.17 6.59 L18.75 8.43 L19.30 9.75 L21.60 10.05 L21.60 13.95 L19.30 14.25 L18.75 15.57 L20.17 17.41 L17.41 20.17 L15.57 18.75 L14.25 19.30 L13.95 21.60 L10.05 21.60 L9.75 19.30 L8.43 18.75 L6.59 20.17 L3.83 17.41 L5.25 15.57 L4.70 14.25 L2.40 13.95 L2.40 10.05 L4.70 9.75 L5.25 8.43 L3.83 6.59 L6.59 3.83 L8.43 5.25Z"/>'},row=function(k,l){var nCt=(k==="Notifications"&&Array.isArray(S.notifications))?S.notifications.filter(function(n){return n&&!n.read}).length:0;return '<div onclick="goMe(\'' +k+ '\')" style="display:flex;align-items:center;gap:14px;padding:16px 2px;cursor:pointer;min-width:0">'+I(P[k],k)+'<span style="font-size:17px;flex:none">'+l+'</span>'+(k==="ShopCur"||k==="DelLoc"?'<span class="mu" style="font-size:15px;flex:1;min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(k==="DelLoc"?(S.dloc||"Uganda"):esc(getCurCode()))+'</span>':'<span style="flex:1"></span>')+(nCt?'<span style="min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:99px;background:var(--ac);color:#111;font-size:13px;font-weight:600;display:inline-flex;align-items:center;justify-content:center">'+nCt+'</span>':'')+'<span class="mu" style="font-size:22px;flex:none">\u203a</span></div>'},stat=function(v,l,fn){return '<div onclick="'+fn+'" style="flex:none;text-align:center;cursor:pointer"><div style="font-size:24px;font-weight:600">'+v+'</div><div style="font-size:14px;margin-top:2px">'+l+'</div></div>'},sep='<div style="width:1px;height:44px;background:#2b2b2e"></div>',guestBanner=(!window.PX||!PX.u?'<div class="card pad" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px"><div style="min-width:0"><div class="name" style="font-size:15px">Browsing as guest</div><div class="mu" style="font-size:13px">Sign in to register and manage businesses</div></div><button class="pri" onclick="PX&&PX.showGate(\'\',\'in\')" style="flex:none;padding:8px 14px">Sign in</button></div>':'');return guestBanner+'<div style="display:flex;align-items:center;justify-content:space-evenly;margin:0;padding:4px 0 20px">'+stat(S.cart.length,"Cart","goMe(\'Cart\')")+sep+stat((S.orders||[]).length,"Orders","openShopPage(\'Orders\')")+sep+stat((S.wish||[]).length,"Wishlist","openShopPage(\'Wishlist\')")+sep+stat(5,"Coupons","openShopPage(\'Coupons\')")+'</div>'+row("BizProfile","My business")+row("Work","Work")+row("Bookings","Bookings")+row("Listings","My listings")+row("Learning","Learning")+row("Notifications","Notifications")+row("Premium","Premium")+row("DelLoc","Delivery location")+row("ShopCur","Shopping currency")+row("PayM","Cards and payments")}
 
 function wkSafeUrl(u){if(typeof u!=="string")return "";var s=u.trim();return /^https?:\/\//i.test(s)?s:""}
@@ -6765,7 +7044,8 @@ $("cartBtn").onclick=function(){
 
   function loadPublicBusinesses(force) {
     var key = (_biz.cat || "All") + "|" + (_biz.q || "").trim();
-    if (!force && _biz.dir !== null && _biz.dirKey === key) return;
+    var now = Date.now();
+    if (!force && _biz.dir !== null && _biz.dirKey === key && _biz.dirTime && (now - _biz.dirTime < 30000)) return;
     if (_biz.dirLoading && _biz.dirKey === key) return;
     _biz.dirLoading = true;
     _biz.dirErr = "";
@@ -6778,18 +7058,20 @@ $("cartBtn").onclick=function(){
       .then(function (res) {
         if (_biz.dirKey !== key) return;
         _biz.dirLoading = false;
-        if (!res.ok) { _biz.dirErr = (res.d && res.d.error) || "Could not load businesses."; }
-        else { _biz.dir = (res.d && res.d.businesses) || []; }
+        if (!res.ok) { _biz.dirErr = (res.d && res.d.error) || "Could not load businesses."; _biz.dir = []; }
+        else { _biz.dir = (res.d && res.d.businesses) || []; _biz.dirTime = Date.now(); }
         var el = $("bizDirList");
         if (el) el.innerHTML = renderDirListHTML();
       }, function () {
         if (_biz.dirKey !== key) return;
         _biz.dirLoading = false;
         _biz.dirErr = "No connection. Could not load businesses.";
+        _biz.dir = [];
         var el = $("bizDirList");
         if (el) el.innerHTML = renderDirListHTML();
       });
   }
+  window.loadPublicBusinesses = loadPublicBusinesses;
 
   function loadMyBusinesses(force) {
     var uid = window.PX && PX.u ? PX.u.id : null;

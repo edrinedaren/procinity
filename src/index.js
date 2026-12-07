@@ -12,6 +12,14 @@ import { syncJobs, getPublicJobs, isSyncInProgress, SYNC_INTERVAL_MS } from "./j
 import { syncCourses, getPublicCourses, getCourseLessons, getCourseLessonContent, isCourseSyncInProgress, COURSE_SYNC_INTERVAL_MS } from "./coursesSync.js";
 import { syncStudies, getPublicStudies, isStudiesSyncInProgress, STUDIES_SYNC_INTERVAL_MS, STUDY_TOPICS } from "./studiesSync.js";
 import { getRestaurantMenu, listRestaurantMenusMeta } from "./restaurantMenus.js";
+import {
+  getLiveHotels,
+  getLiveRentals,
+  getLiveRestaurants,
+  getLiveTrips,
+  getLiveServices,
+  getLiveFlights,
+} from "./bookingsProvider.js";
 import staticFirebaseConfig from "../firebase-applet-config.json" with { type: "json" };
 
 function getFirebaseConfig(env) {
@@ -1438,6 +1446,72 @@ async function handle(request, env, url) {
     const menu = await getRestaurantMenu(env, restId, { refresh });
     if (!menu) throw bad("Restaurant menu not found.", 404);
     return json({ ok: true, menu });
+  }
+
+  // --- public live Bookings category search endpoints (server-side providers, short-TTL cached) ---
+  if (path.startsWith("bookings/") && method === "GET") {
+    const sub = path.slice("bookings/".length);
+    const sp = url.searchParams;
+    const common = {
+      q: sp.get("q") || "",
+      location: sp.get("location") || "",
+      dloc: sp.get("dloc") || "",
+      lat: sp.get("lat"),
+      lng: sp.get("lng"),
+      refresh: sp.get("refresh") === "1",
+    };
+    try {
+      if (sub === "hotels") {
+        return json(await getLiveHotels(env, {
+          ...common,
+          checkin: sp.get("checkin") || "",
+          checkout: sp.get("checkout") || "",
+          guests: sp.get("guests") || "",
+        }));
+      }
+      if (sub === "rentals") {
+        return json(await getLiveRentals(env, {
+          ...common,
+          tab: sp.get("tab") || "A",
+          vtype: sp.get("vtype") || "",
+          checkin: sp.get("checkin") || "",
+          checkout: sp.get("checkout") || "",
+          guests: sp.get("guests") || "",
+        }));
+      }
+      if (sub === "restaurants") {
+        return json(await getLiveRestaurants(env, {
+          ...common,
+          category: sp.get("category") || "All",
+        }));
+      }
+      if (sub === "trips") {
+        return json(await getLiveTrips(env, {
+          ...common,
+        }));
+      }
+      if (sub === "services") {
+        return json(await getLiveServices(env, {
+          ...common,
+          category: sp.get("category") || "All",
+          minRating: sp.get("minRating") || "Any rating",
+        }));
+      }
+      if (sub === "flights") {
+        return json(await getLiveFlights(env, {
+          from: sp.get("from") || "",
+          to: sp.get("to") || "",
+          depart: sp.get("depart") || "",
+          ret: sp.get("return") || sp.get("ret") || "",
+          travelers: sp.get("travelers") || "1",
+          cabin: sp.get("cabin") || "ECONOMY",
+          refresh: sp.get("refresh") === "1",
+        }));
+      }
+    } catch (err) {
+      console.error("[Bookings Provider Error]", sub, err && err.message ? err.message : err);
+      return json({ ok: false, category: sub, error: "Could not load live listings right now. Please try again." }, 502);
+    }
   }
 
   // ===== everything below needs a session =====
