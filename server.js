@@ -11,10 +11,8 @@ import { syncStudies, STUDIES_SYNC_INTERVAL_MS } from './src/studiesSync.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = process.env.APP_PORT
-  ? parseInt(process.env.APP_PORT, 10)
-  : (process.env.PORT && process.env.PORT !== '8080' ? parseInt(process.env.PORT, 10) : 3000);
-const HOST = process.env.HOST || '0.0.0.0';
+const PORT = 3000;
+const HOST = '0.0.0.0';
 
 // Load local .env if present
 const envFilePath = path.join(__dirname, '.env');
