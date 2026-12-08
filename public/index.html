@@ -9769,7 +9769,7 @@ function render(){
   $("cartN").textContent=S.cart.length;
   if(!window._discBuildCardsForList){
     window._discBuildCardsForList=function(list){
-      if(!S.seed)S.seed=Math.floor(Math.random()*100000)+1;
+      S.seed=Math.floor(Math.random()*1000000)+1;
       function rnd(j){var x=Math.sin((S.seed+j*97)*12.9898)*43758.5453;return x-Math.floor(x)}
       function bizLogoHTML(b,i2){
         var appIcon='/assets/aistudio/icon-maskable-512_ea8ee004.png';
