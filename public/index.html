@@ -7206,8 +7206,20 @@ window._discNormalizeRealItem=function(item){
     contact:item.contact&&typeof item.contact==="object"?Object.assign({},item.contact):{}
   };
 };
+window._discShuffleArray=function(arr,seedNum){
+  var out=arr.slice();
+  var s=Number(seedNum)||Math.floor(Math.random()*1000000)+1;
+  for(var i=out.length-1;i>0;i--){
+    var x=Math.sin((s+i*97)*12.9898)*43758.5453;
+    var r=x-Math.floor(x);
+    var j=Math.floor(r*(i+1));
+    var tmp=out[i]; out[i]=out[j]; out[j]=tmp;
+  }
+  return out;
+};
 window._discDefaultRealList=function(){
-  return REAL_BIZ.concat(EXTRA_REAL_POSTS).map(window._discNormalizeRealItem).filter(Boolean);
+  var list=REAL_BIZ.concat(EXTRA_REAL_POSTS).map(window._discNormalizeRealItem).filter(Boolean);
+  return window._discShuffleArray(list,Math.floor(Math.random()*1000000)+1);
 };
 window._discLoadCache=function(){
   try{
@@ -7217,7 +7229,7 @@ window._discLoadCache=function(){
     if(!parsed||!Array.isArray(parsed.items))return null;
     var norm=parsed.items.map(window._discNormalizeRealItem).filter(Boolean);
     if(norm.length<5)return null;
-    return {items:norm,fetchedAt:Number(parsed.fetchedAt)||0};
+    return {items:window._discShuffleArray(norm,Math.floor(Math.random()*1000000)+1),fetchedAt:Number(parsed.fetchedAt)||0};
   }catch(e){return null}
 };
 window._discSaveCache=function(items,fetchedAt){
@@ -9824,8 +9836,9 @@ function render(){
         '<div style="display:none;position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.25)"><div class="vbar" style="height:100%;width:0;background:var(--ac)"></div></div></div>'+
         '<div style="order:3;padding:6px 14px 14px"><p style="margin:0;font-size:15px;line-height:1.45">'+esc(fmtTextPrice(b.t))+'</p></div></div>';
       }
+      var listShuffled=window._discShuffleArray(list,S.seed);
       var out=[];
-      list.forEach(function(b){
+      listShuffled.forEach(function(b){
         var i2=BIZ.indexOf(b),bk=window._discBizKey(b),pKeys=[i2];
         if(GAL[i2+"_2"])pKeys.push(i2+"_2");
         pKeys.forEach(function(gKey){
@@ -9855,11 +9868,11 @@ function render(){
         }
         return res.map(function(x){return x.h});
       };
-      list.slice().sort(function(x,y){return rnd(BIZ.indexOf(x)+500)-rnd(BIZ.indexOf(y)+500)}).forEach(function(b,j){var i2=BIZ.indexOf(b),vs=discImgs(i2).vid;if(!vs)return;var pos=Math.floor(rnd(300+j)*(out.length+1));out.splice(pos,0,{h:videoPost(b,j,vs),t:"vid",b:i2})});
+      listShuffled.slice().sort(function(x,y){return rnd(BIZ.indexOf(x)+500)-rnd(BIZ.indexOf(y)+500)}).forEach(function(b,j){var i2=BIZ.indexOf(b),vs=discImgs(i2).vid;if(!vs)return;var pos=Math.floor(rnd(300+j)*(out.length+1));out.splice(pos,0,{h:videoPost(b,j,vs),t:"vid",b:i2})});
       var totalPosts=out.length;
       var targetBizCount=Math.max(1,Math.round(totalPosts/9));
-      var realBizs=list.filter(function(b){return !b.noCard&&b.real;});
-      var phBizs=list.filter(function(b){return !b.noCard&&!b.real;});
+      var realBizs=listShuffled.filter(function(b){return !b.noCard&&b.real;});
+      var phBizs=listShuffled.filter(function(b){return !b.noCard&&!b.real;});
       var shuffledReal=realBizs.slice().sort(function(x,y){return rnd(BIZ.indexOf(x))-rnd(BIZ.indexOf(y));});
       var shuffledPh=phBizs.slice().sort(function(x,y){return rnd(BIZ.indexOf(x)+100)-rnd(BIZ.indexOf(y)+100);});
       var selectedBizs=shuffledReal.slice(0,targetBizCount);
