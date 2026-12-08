@@ -598,7 +598,7 @@ export function findVerifiedRestaurant(id) {
   return VERIFIED_OFFICIAL_RESTAURANTS.find((r) => r.id === id) || null;
 }
 
-const VERIFIED_UGANDA_HOTELS = [
+export const VERIFIED_UGANDA_HOTELS = [
   {
     id: "stay_1",
     name: "Kampala Serena Hotel",
@@ -1007,7 +1007,7 @@ const VERIFIED_UGANDA_HOTELS = [
   }
 ];
 
-const VERIFIED_UGANDA_ACCOMMODATION_RENTALS = [
+export const VERIFIED_UGANDA_ACCOMMODATION_RENTALS = [
   {
     id: "stay_4",
     name: "Méstil Hotel & Residences",
@@ -1290,7 +1290,7 @@ const VERIFIED_UGANDA_ACCOMMODATION_RENTALS = [
   }
 ];
 
-const VERIFIED_UGANDA_VEHICLE_RENTALS = [
+export const VERIFIED_UGANDA_VEHICLE_RENTALS = [
   {
     id: "veh_2",
     name: "Toyota Land Cruiser Prado TX",
@@ -1565,7 +1565,7 @@ const VERIFIED_UGANDA_VEHICLE_RENTALS = [
   }
 ];
 
-const VERIFIED_UGANDA_TRIPS = [
+export const VERIFIED_UGANDA_TRIPS = [
   {
     id: "tr_1",
     name: "Uganda Gorilla & Wildlife Safari",
@@ -1868,7 +1868,7 @@ const VERIFIED_UGANDA_TRIPS = [
   }
 ];
 
-const VERIFIED_UGANDA_SERVICES = [
+export const VERIFIED_UGANDA_SERVICES = [
   {
     id: "srv_ug_kampalahosp",
     name: "Kampala Hospital",

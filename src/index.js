@@ -1536,6 +1536,9 @@ async function handle(request, env, url) {
         exclude: sp.get("exclude") || "",
         seed: sp.get("seed") || "",
         limit: sp.get("limit") || "",
+        page: sp.get("page") || "",
+        offset: sp.get("offset") || "",
+        category: sp.get("category") || "",
       }));
     } catch (err) {
       console.error("[Discover Provider Error]", err && err.message ? err.message : err);
