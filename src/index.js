@@ -21,6 +21,7 @@ import {
   getLiveFlights,
   findVerifiedRestaurant,
 } from "./bookingsProvider.js";
+import { getLiveDiscoverReal } from "./discoverProvider.js";
 import staticFirebaseConfig from "../firebase-applet-config.json" with { type: "json" };
 
 function getFirebaseConfig(env) {
@@ -1525,6 +1526,20 @@ async function handle(request, env, url) {
     } catch (err) {
       console.error("[Bookings Provider Error]", sub, err && err.message ? err.message : err);
       return json({ ok: false, category: sub, error: "Could not load live listings right now. Please try again." }, 502);
+    }
+  }
+
+  if (path === "discover/real" && method === "GET") {
+    const sp = url.searchParams;
+    try {
+      return json(await getLiveDiscoverReal(env, {
+        exclude: sp.get("exclude") || "",
+        seed: sp.get("seed") || "",
+        limit: sp.get("limit") || "",
+      }));
+    } catch (err) {
+      console.error("[Discover Provider Error]", err && err.message ? err.message : err);
+      return json({ ok: false, error: "Could not load Discover businesses right now." }, 502);
     }
   }
 
