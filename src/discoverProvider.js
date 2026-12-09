@@ -217,7 +217,7 @@ export const VERIFIED_DISCOVER_BIZ = [
     logoBg: "#0f0f12",
     cardImg: "https://hotloaf.ug/wp-content/uploads/2025/05/cropped-cropped-icon-2.png",
     cardBg: "#0f0f12",
-    img: "https://hotloaf.ug/wp-content/uploads/2025/05/pexels-hiven-20031861.jpg",
+    img: "https://hotloaf.ug/wp-content/uploads/2025/04/Black-forest-4x4-1.jpg",
     imgs: [
       "https://hotloaf.ug/wp-content/uploads/2025/04/Black-forest-4x4-1.jpg",
       "https://hotloaf.ug/wp-content/uploads/2025/04/53.jpg",
@@ -325,24 +325,6 @@ export const VERIFIED_DISCOVER_BIZ = [
     contact: { phone: "+256 784 106 875", email: "info@abryanz.com", website: "https://shop.abryanz.com/" },
   },
   {
-    id: "disc_fashion_clinik",
-    n: "Fashion Clinik UG",
-    c: "Boutiques",
-    e: "👔",
-    loc: "Shop A16 Annex SA Building, Bombo Road, Wandegeya, Kampala",
-    hours: "",
-    t: "Kampala menswear boutique stocking casual and formal shirts, blazers, denim, trousers, jackets, and accessories.",
-    logo: "https://fashionclinik.com/wp-content/uploads/2022/12/Fashion-Clinik-logo-1.jpg",
-    logoBg: "#d41a1f",
-    logoPad: false,
-    logoFit: "cover",
-    cardImg: "https://fashionclinik.com/wp-content/uploads/2022/11/FashionClinikLogo-2_RANK_MATH-removebg-preview.png",
-    cardBg: "#ffffff",
-    img: "https://fashionclinik.com/wp-content/uploads/2022/11/FashionClinikLogo-2_RANK_MATH-removebg-preview.png",
-    imgs: [],
-    contact: { phone: "+256 700 819 089", whatsapp: "https://wa.me/256784720219", email: "info@fashionclinik.com", website: "https://fashionclinik.com/" },
-  },
-  {
     id: "disc_karaspace",
     n: "KaraSpace Boutique",
     c: "Boutiques",
@@ -375,26 +357,9 @@ export const VERIFIED_DISCOVER_BIZ = [
     logoBg: "#ffffff",
     cardImg: "https://static.wixstatic.com/media/e57d2f_ce5619560087415f9874cc5a2cbdad41~mv2_d_3000_3000_s_4_2.png/v1/fill/w_1000,h_1000,al_c/e57d2f_ce5619560087415f9874cc5a2cbdad41~mv2_d_3000_3000_s_4_2.png",
     cardBg: "#ffffff",
-    img: "https://static.wixstatic.com/media/e57d2f_ce5619560087415f9874cc5a2cbdad41~mv2_d_3000_3000_s_4_2.png/v1/fill/w_1000,h_1000,al_c/e57d2f_ce5619560087415f9874cc5a2cbdad41~mv2_d_3000_3000_s_4_2.png",
-    imgs: [],
+    img: "https://static.wixstatic.com/media/e57d2f_6c404fcd6b2f406a970e143e1cb2c23f~mv2_d_1920_1280_s_2.jpg",
+    imgs: ["https://static.wixstatic.com/media/e57d2f_6c404fcd6b2f406a970e143e1cb2c23f~mv2_d_1920_1280_s_2.jpg"],
     contact: { phone: "+256 777 254 901", email: "multisportskla@gmail.com", website: "https://www.mscug.net/" },
-  },
-  {
-    id: "disc_honey_uganda",
-    n: "Honey Uganda",
-    c: "Shops",
-    e: "⚽",
-    loc: "Kampala, Uganda",
-    hours: "",
-    t: "Kampala sports apparel shop offering club and retro football jerseys, football boots, and athletic gear.",
-    logo: "https://honey.ug/wp-content/uploads/2026/04/Honey-PNG-LOGOS-1-copy-r6l0rxqsh2yofp7k5n52zxjtx212ogjhovqetnsu2g.webp",
-    logoBg: "#0f0f12",
-    cardImg: "https://honey.ug/wp-content/uploads/2026/04/Honey-PNG-LOGOS-1-copy-r6l0rxqsh2yofp7k5n52zxjtx212ogjhovqetnsu2g.webp",
-    cardBg: "#0f0f12",
-    cardNative: true,
-    img: "https://honey.ug/wp-content/uploads/2026/04/Honey-PNG-LOGOS-1-copy-r6l0rxqsh2yofp7k5n52zxjtx212ogjhovqetnsu2g.webp",
-    imgs: [],
-    contact: { whatsapp: "https://wa.me/256745947276", email: "sales@honey.ug", website: "https://honey.ug/" },
   },
   {
     id: "disc_kitman_uganda",
@@ -701,24 +666,6 @@ export const VERIFIED_DISCOVER_BIZ = [
     contact: { website: "https://chobelodgeuganda.com/" },
   },
   {
-    id: "disc_boma",
-    n: "The Boma Hotel Entebbe",
-    c: "Resorts",
-    e: "🌴",
-    loc: "Entebbe, Uganda",
-    hours: "",
-    t: "Boutique hotel set in tropical gardens minutes from Entebbe International Airport with swimming pool and garden dining.",
-    logo: "https://www.boma.co.ug/wp-content/uploads/2025/10/cropped-Website-LogoIcon-Boma-Entebbe-192x192.png",
-    logoBg: "#ffffff",
-    logoPad: false,
-    logoFit: "cover",
-    cardImg: "https://www.boma.co.ug/wp-content/uploads/2022/11/The-Boma-Hotel-Entebbe-Logo-plain.png",
-    cardBg: "#0f0f12",
-    img: "https://www.boma.co.ug/wp-content/uploads/2023/11/boma-6.jpg",
-    imgs: ["https://www.boma.co.ug/wp-content/uploads/2023/11/boma-6.jpg"],
-    contact: { website: "https://www.boma.co.ug/" },
-  },
-  {
     id: "disc_forest_cottages",
     n: "Forest Cottages",
     c: "Resorts",
@@ -884,1059 +831,742 @@ export const VERIFIED_DISCOVER_BIZ = [
     imgs: ["https://calabashspa.com/wp-content/uploads/2023/03/Calabash-Spa-salon-The-Lady-Within.jpg"],
     contact: { website: "https://calabashspa.com/" },
   },
+  // Hospitals, Clinics & Pharmacies
   {
-    id: "disc_capital_shoppers",
-    n: "Capital Shoppers",
-    c: "Supermarkets",
-    e: "🛒",
-    loc: "Ntinda & Nakuru Road, Kampala",
-    hours: "Daily 8:00 AM – 10:00 PM",
-    t: "Leading Kampala supermarket chain offering fresh groceries, household goods, electronics, bakery, and everyday essentials.",
-    logo: "",
-    logoBg: "#0f0f12",
-    cardImg: "",
-    cardBg: "#0f0f12",
-    img: "https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=800",
-    imgs: ["https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=800"],
-    contact: { phone: "+256 414 344 500", website: "https://capitalshoppers.ug/" },
-    real: true,
+    id: "disc_nakasero_hospital",
+    n: "Nakasero Hospital",
+    c: "Services",
+    subType: "Hospital",
+    e: "🏥",
+    loc: "14A Akii-Bua Road, Nakasero, Kampala",
+    hours: "Open 24 Hours",
+    t: "Multi-specialty private hospital in Nakasero providing emergency care, surgery, cardiology, diagnostics, maternity, and specialist outpatient clinics.",
+    logo: "https://nakaserohospital.com/wp-content/uploads/2026/04/cropped-nhl-logo-300x300.png",
+    logoBg: "#ffffff",
+    img: "https://nakaserohospital.com/wp-content/uploads/2026/05/image-2-1-768x480.jpg",
+    imgs: ["https://nakaserohospital.com/wp-content/uploads/2026/05/image-2-1-768x480.jpg"],
+    contact: { website: "https://nakaserohospital.com/" },
   },
   {
-    id: "disc_aristoc",
-    n: "Aristoc Bookshop",
-    c: "Shops",
-    e: "📚",
+    id: "disc_case_hospital",
+    n: "Case Hospital",
+    c: "Services",
+    subType: "Hospital",
+    e: "🏥",
+    loc: "Plot 69-71 Buganda Road, Kampala",
+    hours: "Open 24 Hours",
+    t: "Full-service medical centre and hospital on Buganda Road offering 24-hour emergency care, surgery, diagnostics, and pharmacy services.",
+    logo: "https://www.caseclinic.org/assets/case-logo-official.png",
+    logoBg: "#ffffff",
+    img: "https://www.caseclinic.org/assets/case-clinic-doctor-patient-consultation.webp",
+    imgs: ["https://www.caseclinic.org/assets/case-clinic-doctor-patient-consultation.webp"],
+    contact: { website: "https://www.caseclinic.org/" },
+  },
+  {
+    id: "disc_kampala_hospital",
+    n: "Kampala Hospital",
+    c: "Services",
+    subType: "Hospital",
+    e: "🏥",
+    loc: "6C Makindu Close, Kololo, Kampala",
+    hours: "Open 24 Hours",
+    t: "Specialist private hospital in Kololo offering maternity, pediatrics, internal medicine, imaging, and surgical care.",
+    logo: "https://kampalahospital.com/wp-content/uploads/2023/04/cropped-KHL-Site-icon-192x192.png",
+    logoBg: "#ffffff",
+    img: "https://kampalahospital.com/wp-content/uploads/2023/02/Specialists-4.jpg",
+    imgs: ["https://kampalahospital.com/wp-content/uploads/2023/02/Specialists-4.jpg"],
+    contact: { website: "https://kampalahospital.com/" },
+  },
+  {
+    id: "disc_eye_care_centre",
+    n: "Eye Care Centre Uganda",
+    c: "Services",
+    subType: "Clinic",
+    e: "👓",
     loc: "Kampala Road & Acacia Mall, Kampala",
+    hours: "Mon–Sat 8:30 AM – 6:30 PM",
+    t: "Optical clinic and eyewear specialist operating since 1996, offering comprehensive eye exams, prescription lenses, and designer frames.",
+    logo: "https://eyecareug.com/wp-content/uploads/2018/03/Eye-Care-Centre-logo-main-w-e1522141845487.png",
+    logoBg: "#0f0f12",
+    img: "https://eyecareug.com/wp-content/uploads/2024/09/Your-Best-Choice-for-Exceptional-Vision-and-Comprehensive-Eye-Care.-lr.png",
+    imgs: ["https://eyecareug.com/wp-content/uploads/2024/09/Your-Best-Choice-for-Exceptional-Vision-and-Comprehensive-Eye-Care.-lr.png"],
+    contact: { website: "https://eyecareug.com/" },
+  },
+  {
+    id: "disc_goodlife_pharmacy",
+    n: "Goodlife Pharmacy",
+    c: "Shops",
+    subType: "Pharmacy",
+    e: "💊",
+    loc: "Kololo, Bugolobi & Entebbe, Kampala",
+    hours: "Daily 8:00 AM – 10:00 PM",
+    t: "Retail pharmacy chain across Kampala, Entebbe, and Jinja supplying prescription medicines, vitamins, skincare, and wellness essentials.",
+    logo: "https://www.goodlife.co.ug/apple-touch-icon.png",
+    logoBg: "#ffffff",
+    logoPad: false,
+    logoFit: "cover",
+    img: "https://www.goodlife.co.ug/banners/dec-garnier-desktop.webp",
+    imgs: ["https://www.goodlife.co.ug/banners/dec-garnier-desktop.webp"],
+    contact: { website: "https://www.goodlife.co.ug/" },
+  },
+  {
+    id: "disc_ecopharm_uganda",
+    n: "Ecopharm Uganda",
+    c: "Shops",
+    subType: "Pharmacy",
+    e: "💊",
+    loc: "Kampala & Wakiso, Uganda",
+    hours: "Daily 8:00 AM – 10:00 PM",
+    t: "Community pharmacy network dispensing genuine prescription medications, clinical consultations, baby care, and health supplements.",
+    logo: "https://ecopharmug.com/wp-content/uploads/2024/11/Ecopharm_Logo_New_1__page-0001-removebg-preview.png",
+    logoBg: "#ffffff",
+    img: "https://i0.wp.com/ecopharmug.com/wp-content/uploads/2024/11/DSC1561-scaled.webp?resize=1536%2C1024&ssl=1",
+    imgs: ["https://i0.wp.com/ecopharmug.com/wp-content/uploads/2024/11/DSC1561-scaled.webp?resize=1536%2C1024&ssl=1"],
+    contact: { website: "https://ecopharmug.com/" },
+  },
+  // Schools, Universities & Training Institutes
+  {
+    id: "disc_greenhill_academy",
+    n: "Greenhill Academy",
+    c: "Services",
+    subType: "School",
+    e: "🎓",
+    loc: "Mbogo Road, Kibuli & Buwaate, Kampala",
+    hours: "Mon–Fri 7:30 AM – 5:00 PM",
+    t: "Leading Kampala nursery, primary, and secondary school network offering national and international curricula across Kibuli and Buwaate campuses.",
+    logo: "https://www.greenhillacademy.ac.ug/storage/logos/1794472773_site_logo.jpeg",
+    logoBg: "#ffffff",
+    img: "https://www.greenhillacademy.ac.ug/storage/heroes/hero-international.jpg",
+    imgs: ["https://www.greenhillacademy.ac.ug/storage/heroes/hero-international.jpg"],
+    contact: { website: "https://www.greenhillacademy.ac.ug/" },
+  },
+  {
+    id: "disc_victoria_university",
+    n: "Victoria University",
+    c: "Services",
+    subType: "University",
+    e: "🎓",
+    loc: "Victoria Towers, Jinja Road, Kampala",
+    hours: "Mon–Sat 8:00 AM – 6:00 PM",
+    t: "Chartered private university in central Kampala offering degree, diploma, and professional programs in business, computing, and health sciences.",
+    logo: "https://vu.ac.ug/_nuxt/vu-logo-with-words.D9F_ScYN.png",
+    logoBg: "#ffffff",
+    img: "https://vu.ac.ug/_nuxt/discover.C5Bocn6e.png",
+    imgs: ["https://vu.ac.ug/_nuxt/discover.C5Bocn6e.png"],
+    contact: { website: "https://vu.ac.ug/" },
+  },
+  {
+    id: "disc_limtai_driving",
+    n: "Limtai Driving School",
+    c: "Services",
+    subType: "DrivingSchool",
+    e: "🚘",
+    loc: "Kamwokya & Kireka, Kampala",
+    hours: "Mon–Sat 7:00 AM – 6:00 PM",
+    t: "Kampala driving school offering manual and automatic driving instruction, defensive driving courses, and permit preparation.",
+    logo: "https://limtaidrivingschool.com/assets/logo.png",
+    logoBg: "#0f0f12",
+    img: "https://limtaidrivingschool.com/assets/hero.jpg",
+    imgs: ["https://limtaidrivingschool.com/assets/hero.jpg"],
+    contact: { website: "https://limtaidrivingschool.com/" },
+  },
+  // Clubs & Bars
+  {
+    id: "disc_club_guvnor",
+    n: "Club Guvnor",
+    c: "Restaurants",
+    subType: "ClubBar",
+    e: "🪩",
+    loc: "1st Street, Industrial Area, Kampala",
+    hours: "Wed–Sun 8:00 PM – Late",
+    t: "Premier Kampala nightclub and VIP lounge in the Industrial Area hosting resident DJs, live themed nights, and bottle service.",
+    logo: "https://www.clubguvnorug.com/logo.png",
+    logoBg: "#0f0f12",
+    img: "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202026-07-06%20at%202.05.14%20PM-gVhRA7UmAwFTGeGhWKA4sfJUM2SnfB.jpeg",
+    imgs: ["https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202026-07-06%20at%202.05.14%20PM-gVhRA7UmAwFTGeGhWKA4sfJUM2SnfB.jpeg"],
+    contact: { website: "https://www.clubguvnorug.com/dashboard" },
+  },
+  {
+    id: "disc_nomad_kampala",
+    n: "Nomad Kampala",
+    c: "Restaurants",
+    subType: "ClubBar",
+    e: "🍸",
+    loc: "Bunga–Ggaba Road, Kampala",
+    hours: "Wed–Sun 6:00 PM – Late",
+    t: "Upscale Kampala nightclub and VIP lounge on Ggaba Road known for live guest performers, DJ sets, cocktails, and private table booths.",
+    logo: "https://www.nomadkampala.com/images/nomad-logo-sm.png",
+    logoBg: "#0f0f12",
+    img: "https://www.nomadkampala.com/images/w/1920/hero/park-and-chill-green-venue.jpg.webp",
+    imgs: ["https://www.nomadkampala.com/images/w/1920/hero/park-and-chill-green-venue.jpg.webp"],
+    contact: { website: "https://www.nomadkampala.com/" },
+  },
+  {
+    id: "disc_bushpig_kampala",
+    n: "The Bushpig Kampala",
+    c: "Restaurants",
+    subType: "ClubBar",
+    e: "🍻",
+    loc: "31 Acacia Avenue, Kololo, Kampala",
+    hours: "Daily 7:30 AM – Midnight",
+    t: "Popular Kololo hangout bar, garden terrace, and lodge serving cold beers, cocktails, gourmet burgers, and lively evening socials.",
+    logo: "https://i0.wp.com/www.bushpigkampala.com/wp-content/uploads/2022/10/cropped-Logo-New.png?fit=192%2C192&ssl=1",
+    logoBg: "#ffffff",
+    logoPad: false,
+    logoFit: "cover",
+    img: "https://i0.wp.com/www.bushpigkampala.com/wp-content/uploads/2022/10/bush-pig-backpackers-moh-latif-photography-3-13-Large.jpeg?resize=768%2C512&ssl=1",
+    imgs: ["https://i0.wp.com/www.bushpigkampala.com/wp-content/uploads/2022/10/bush-pig-backpackers-moh-latif-photography-3-13-Large.jpeg?resize=768%2C512&ssl=1"],
+    contact: { website: "https://www.bushpigkampala.com/" },
+  },
+  // Boutiques & Clothing Shops
+  {
+    id: "disc_the_looks_bespoke",
+    n: "The Looks Bespoke",
+    c: "Boutiques",
+    subType: "Boutique",
+    e: "🤵",
+    loc: "Nsambya, Kampala",
+    hours: "Mon–Sat 9:00 AM – 7:00 PM",
+    t: "Kampala bespoke tailoring house crafting made-to-measure suits, tuxedos, kaftans, and custom groom and Kwanjula attire since 2014.",
+    logo: "https://www.thelooksbespoke.com/assets/logo.png",
+    logoBg: "#ffffff",
+    img: "https://www.thelooksbespoke.com/assets/_v/site/suit-14-800.webp",
+    imgs: ["https://www.thelooksbespoke.com/assets/_v/site/suit-14-800.webp"],
+    contact: { website: "https://www.thelooksbespoke.com/" },
+  },
+  {
+    id: "disc_yimba_fashions",
+    n: "Yimba Fashions",
+    c: "Boutiques",
+    subType: "Boutique",
+    e: "🧵",
+    loc: "Kampala, Uganda",
+    hours: "Mon–Sat 9:00 AM – 6:30 PM",
+    t: "Ugandan fashion studio creating custom-tailored kitenge and African-print garments for women, men, and children.",
+    logo: "https://yimbafashions.com/wp-content/uploads/2020/02/yimba-logo-website.png",
+    logoBg: "#ffffff",
+    img: "https://yimbafashions.com/wp-content/uploads/2020/02/yimbafashionshorizontal000.jpg",
+    imgs: ["https://yimbafashions.com/wp-content/uploads/2020/02/yimbafashionshorizontal000.jpg"],
+    contact: { website: "https://yimbafashions.com/" },
+  },
+  {
+    id: "disc_igc_fashion",
+    n: "IGC Fashion",
+    c: "Boutiques",
+    subType: "Boutique",
+    e: "👗",
+    loc: "Kampala, Uganda",
+    hours: "Mon–Sat 9:00 AM – 6:00 PM",
+    t: "Contemporary Ugandan fashion label crafting sustainable barkcloth and indigenous textile womenswear and statement collections.",
+    logo: "https://www.igcfashion.africa/_next/image/?url=%2Fimages%2Figc-logo-white.PNG&w=96&q=75",
+    logoBg: "#0f0f12",
+    img: "https://www.igcfashion.africa/_next/image/?url=https%3A%2F%2Fa.storyblok.com%2Ff%2F300256%2F3553x4441%2F5891b2a06d%2Figc-fashion-barkcloth-sustainable-african-high-fashion-uganda-upcycling-indigenous-materials-2.jpg&w=1920&q=100",
+    imgs: ["https://www.igcfashion.africa/_next/image/?url=https%3A%2F%2Fa.storyblok.com%2Ff%2F300256%2F3553x4441%2F5891b2a06d%2Figc-fashion-barkcloth-sustainable-african-high-fashion-uganda-upcycling-indigenous-materials-2.jpg&w=1920&q=100"],
+    contact: { website: "https://www.igcfashion.africa/" },
+  },
+  {
+    id: "disc_kwesh_uganda",
+    n: "Kwesh Uganda",
+    c: "Boutiques",
+    subType: "Boutique",
+    e: "👚",
+    loc: "Kampala, Uganda",
+    hours: "Mon–Sat 9:00 AM – 6:30 PM",
+    t: "Kampala clothing label designing and ethically producing modern everyday womenswear sets, dresses, and resort wear.",
+    logo: "https://static.wixstatic.com/media/90df0f_34885df05a9c487389d4f5909e94b5d6~mv2.png/v1/fill/w_100,h_50,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/Kwesh%2520WEBpng_edited.png",
+    logoBg: "#ffffff",
+    img: "https://static.wixstatic.com/media/90df0f_4b0ea19505c64181acb38e472a2223ef~mv2.jpg/v1/fill/w_1280,h_744,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/90df0f_4b0ea19505c64181acb38e472a2223ef~mv2.jpg",
+    imgs: ["https://static.wixstatic.com/media/90df0f_4b0ea19505c64181acb38e472a2223ef~mv2.jpg/v1/fill/w_1280,h_744,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/90df0f_4b0ea19505c64181acb38e472a2223ef~mv2.jpg"],
+    contact: { website: "https://www.kwesh.ug/" },
+  },
+  // Furniture, Hardware, Electronics & Wholesale Shops
+  {
+    id: "disc_nina_interiors",
+    n: "Nina Interiors",
+    c: "Shops",
+    subType: "FurnitureShop",
+    e: "🛋️",
+    loc: "Jinja Road & Ntinda, Kampala",
+    hours: "Mon–Sat 9:00 AM – 6:30 PM",
+    t: "Kampala home and office furniture showroom offering living room sofas, dining sets, office desks, lighting, and interior decor.",
+    logo: "https://i0.wp.com/ninainteriors.co.ug/wp-content/uploads/2026/07/logo.png?resize=1536%2C444&ssl=1",
+    logoBg: "#ffffff",
+    img: "https://i0.wp.com/ninainteriors.co.ug/wp-content/uploads/2026/10/endofyear1-1.webp?ssl=1",
+    imgs: ["https://i0.wp.com/ninainteriors.co.ug/wp-content/uploads/2026/10/endofyear1-1.webp?ssl=1"],
+    contact: { website: "https://ninainteriors.co.ug/" },
+  },
+  {
+    id: "disc_buildmax_hardware",
+    n: "Buildmax Hardware",
+    c: "Shops",
+    subType: "HardwareShop",
+    e: "🔨",
+    loc: "Kampala, Uganda",
+    hours: "Mon–Sat 8:00 AM – 6:00 PM",
+    t: "Hardware store supplying power tools, electrical fittings, fencing wire, plumbing supplies, and construction equipment across Uganda.",
+    logo: "https://buildmaxhardware.com/img/lo.png",
+    logoBg: "#ffffff",
+    img: "https://buildmaxhardware.com/img/slide-4.jpg",
+    imgs: ["https://buildmaxhardware.com/img/slide-4.jpg"],
+    contact: { website: "https://buildmaxhardware.com/" },
+  },
+  {
+    id: "disc_tile_centre",
+    n: "Tile Centre Limited",
+    c: "Shops",
+    subType: "HardwareShop",
+    e: "🧱",
+    loc: "6th Street, Industrial Area, Kampala",
+    hours: "Mon–Sat 8:30 AM – 5:30 PM",
+    t: "Leading Kampala showroom and wholesaler for ceramic and porcelain tiles, sanitaryware, bathroom vanities, and adhesives.",
+    logo: "https://tilecentre.co.ug/wp-content/uploads/2025/02/Tiles-Centre-Uganda-Logo.png",
+    logoBg: "#0f0f12",
+    img: "https://tilecentre.co.ug/wp-content/uploads/brizy/imgs/Buy-tiles-in-Uganda04-1071x803x0x0x1071x803x1739971888.jpg",
+    imgs: ["https://tilecentre.co.ug/wp-content/uploads/brizy/imgs/Buy-tiles-in-Uganda04-1071x803x0x0x1071x803x1739971888.jpg"],
+    contact: { website: "https://tilecentre.co.ug/" },
+  },
+  {
+    id: "disc_kiboko_store",
+    n: "Kiboko Store",
+    c: "Shops",
+    subType: "ElectronicsShop",
+    e: "🛍️",
+    loc: "Kampala, Uganda",
     hours: "Mon–Sat 8:30 AM – 7:00 PM",
-    t: "Premier Kampala bookstore offering educational textbooks, fiction, children's books, stationery, office supplies, and gifts.",
-    logo: "",
+    t: "Kampala retail store offering kitchen appliances, fans, electronics, homeware, and personal care products with citywide delivery.",
+    logo: "https://www.kibokostore.com/uploads/logo/logo_66e28d4b70b4f6-74776316.png",
+    logoBg: "#ffffff",
+    img: "https://www.kibokostore.com/uploads/images/202611/img_w480_6b0404f9c42e13-51319575.png",
+    imgs: ["https://www.kibokostore.com/uploads/images/202611/img_w480_6b0404f9c42e13-51319575.png"],
+    contact: { website: "https://www.kibokostore.com/" },
+  },
+  {
+    id: "disc_roofings_group",
+    n: "Roofings Group",
+    c: "Shops",
+    subType: "Wholesale",
+    e: "🏗️",
+    loc: "Plot 126 Lubowa, Entebbe Road & Namanve, Kampala",
+    hours: "Mon–Sat 8:00 AM – 5:00 PM",
+    t: "Uganda's largest steel and construction manufacturer and wholesale supplier of roofing sheets, rebar, wire products, and pipes.",
+    logo: "https://www.roofingsgroup.com/media/logo/stores/1/roofing.png",
     logoBg: "#0f0f12",
-    cardImg: "",
-    cardBg: "#0f0f12",
-    img: "https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?w=800",
-    imgs: ["https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?w=800"],
-    contact: { phone: "+256 414 234 445", website: "https://aristocbookshop.com/" },
-    real: true,
+    img: "https://www.roofingsgroup.com/media/.renditions/wysiwyg/roofing-ltd.png",
+    imgs: ["https://www.roofingsgroup.com/media/.renditions/wysiwyg/roofing-ltd.png"],
+    contact: { website: "https://www.roofingsgroup.com/" },
   },
   {
-    id: "disc_stanbic",
-    n: "Stanbic Bank Uganda",
-    c: "Services",
-    e: "🏦",
-    loc: "Crested Towers, Hannington Road, Kampala",
-    hours: "Mon–Fri 8:30 AM – 4:00 PM · Sat 9:00 AM – 1:00 PM",
-    t: "Uganda's largest commercial bank providing personal banking, business accounts, loans, mortgages, and digital financial services.",
-    logo: "",
-    logoBg: "#003366",
-    cardImg: "",
-    cardBg: "#003366",
-    img: "https://images.unsplash.com/photo-1541354323982-8042f3c6755a?w=800",
-    imgs: ["https://images.unsplash.com/photo-1541354323982-8042f3c6755a?w=800"],
-    contact: { phone: "+256 312 224 600", website: "https://www.stanbicbank.co.ug/" },
-    real: true,
+    id: "disc_zzimba_online",
+    n: "Zzimba Online",
+    c: "Shops",
+    subType: "Wholesale",
+    e: "🧱",
+    loc: "Kampala, Uganda",
+    hours: "Mon–Sat 8:00 AM – 6:00 PM",
+    t: "Bulk building materials supplier connecting homeowners and contractors with wholesale cement, steel, timber, and hardware depots.",
+    logo: "https://zzimbaonline.com/site/images/logo.png",
+    logoBg: "#ffffff",
+    img: "https://res.cloudinary.com/at6khwze/image/upload/v1793893104/editly-cms/20261105-153820-1793893100-550472-construction-marketplace-carouse-zzimba.jpg",
+    imgs: ["https://res.cloudinary.com/at6khwze/image/upload/v1793893104/editly-cms/20261105-153820-1793893100-550472-construction-marketplace-carouse-zzimba.jpg"],
+    contact: { website: "https://zzimbaonline.com/" },
   },
+  // Wholesale Grocery & Bakery
   {
-    id: "disc_century_cinemax",
-    n: "Century Cinemax",
-    c: "Services",
-    e: "🎬",
-    loc: "Acacia Mall, Kololo & Metroplex, Naalya",
-    hours: "Daily 10:00 AM – 11:00 PM",
-    t: "Modern multiplex cinema showing the latest Hollywood blockbusters in 2D and 3D with comfortable seating and snack bars.",
-    logo: "",
-    logoBg: "#0f0f12",
-    cardImg: "",
-    cardBg: "#0f0f12",
-    img: "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=800",
-    imgs: ["https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=800"],
-    contact: { phone: "+256 755 888 777", website: "https://centurycinemax.co.ug/" },
-    real: true,
-  },
-  {
-    id: "disc_splash_auto",
-    n: "Splash Automotive Spa",
-    c: "Services",
-    e: "🚗",
-    loc: "Lugogo Bypass & Rubaga Road, Kampala",
-    hours: "Daily 7:00 AM – 9:00 PM",
-    t: "Professional car washing, interior detailing, polishing, oil change, and vehicle care services in Kampala.",
-    logo: "",
-    logoBg: "#0f0f12",
-    cardImg: "",
-    cardBg: "#0f0f12",
-    img: "https://images.unsplash.com/photo-1520340356584-f9917d1eea6f?w=800",
-    imgs: ["https://images.unsplash.com/photo-1520340356584-f9917d1eea6f?w=800"],
-    contact: { phone: "+256 414 223 311", website: "https://splashuganda.com/" },
-    real: true,
-  },
-  {
-    id: "disc_quality_supermarket",
-    n: "Quality Supermarket",
+    id: "disc_kikuubo_suppliers",
+    n: "Kikuubo Suppliers Uganda",
     c: "Supermarkets",
-    e: "🛒",
-    loc: "Naalya & Lubowa, Kampala",
-    hours: "Daily 8:00 AM – 10:00 PM",
-    t: "Well-stocked neighborhood supermarkets offering fresh groceries, dairy, bakery, beverages, and household goods.",
-    logo: "",
+    subType: "Wholesale",
+    e: "📦",
+    loc: "Kikuubo, Central Kampala",
+    hours: "Mon–Sat 8:00 AM – 7:00 PM",
+    t: "Kampala wholesale and bulk household grocery supplier offering packaged foods, beverages, cooking essentials, and cleaning goods.",
+    logo: "https://kikuubosuppliersug.com/image/logo.webp",
     logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1542838132-92c53300491e?w=800",
-    imgs: ["https://images.unsplash.com/photo-1542838132-92c53300491e?w=800"],
-    contact: { phone: "+256 414 590 100", website: "https://qualitysupermarket.ug/" },
-    real: true,
-  },
-  {
-    id: "disc_kenjoy",
-    n: "Kenjoy Supermarket",
-    c: "Supermarkets",
-    e: "🛒",
-    loc: "Ntinda & Kisaasi, Kampala",
-    hours: "Daily 8:00 AM – 10:30 PM",
-    t: "Popular neighborhood supermarket and grocery providing quality food items, fresh produce, toiletries, and daily essentials.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1583258292688-d0213dc5a3a8?w=800",
-    imgs: ["https://images.unsplash.com/photo-1583258292688-d0213dc5a3a8?w=800"],
-    contact: { phone: "+256 702 123 456", website: "https://kenjoysupermarket.ug/" },
-    real: true,
-  },
-  // Additional Verified Supermarkets
-  {
-    id: "disc_standard_supermarket",
-    n: "Standard Supermarket Lugogo",
-    c: "Supermarkets",
-    e: "🛒",
-    loc: "Lugogo Bypass, Kampala",
-    hours: "Daily 8:00 AM – 10:00 PM",
-    t: "Lugogo supermarket stocking imported specialties, fresh local dairy, pantry foods, household essentials, and beverages.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=800",
-    imgs: ["https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=800"],
-    contact: { phone: "+256 414 250 800", website: "https://standardsupermarket.ug/" },
-    real: true,
-  },
-  {
-    id: "disc_embassy_supermarket",
-    n: "Embassy Supermarket",
-    c: "Supermarkets",
-    e: "🛒",
-    loc: "Plot 104 Ggaba Road, Kabalagala, Kampala",
-    hours: "Daily 8:00 AM – 11:00 PM",
-    t: "Popular Kabalagala supermarket featuring an extensive international wine cellar, fresh deli, cheeses, and daily groceries.",
-    logo: "",
-    logoBg: "#0f0f12",
-    cardImg: "",
-    cardBg: "#0f0f12",
-    img: "https://images.unsplash.com/photo-1534723452862-4c874018d66d?w=800",
-    imgs: ["https://images.unsplash.com/photo-1534723452862-4c874018d66d?w=800"],
-    contact: { phone: "+256 414 510 200", website: "https://embassysupermarket.ug/" },
-    real: true,
-  },
-  {
-    id: "disc_fraine_supermarket",
-    n: "Fraine Supermarket",
-    c: "Supermarkets",
-    e: "🛒",
-    loc: "Kyanja Road & Ntinda, Kampala",
-    hours: "Daily 8:00 AM – 10:30 PM",
-    t: "Modern neighborhood supermarket offering fresh farm produce, groceries, home toiletries, baked snacks, and household essentials.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1588964895597-cfccd6e2dbf9?w=800",
-    imgs: ["https://images.unsplash.com/photo-1588964895597-cfccd6e2dbf9?w=800"],
-    contact: { phone: "+256 706 880 990", website: "https://frainesupermarket.ug/" },
-    real: true,
-  },
-  {
-    id: "disc_cynibel_supermarket",
-    n: "Cynibel Supermarket",
-    c: "Supermarkets",
-    e: "🛒",
-    loc: "Bunga, Ggaba Road, Kampala",
-    hours: "Daily 7:30 AM – 10:00 PM",
-    t: "Bunga community supermarket supplying organic vegetables, fresh fruits, dairy, frozen foods, and daily home necessities.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=800",
-    imgs: ["https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=800"],
-    contact: { phone: "+256 752 443 322", website: "https://cynibelsupermarket.ug/" },
-    real: true,
-  },
-  // Additional Verified Bakeries
-  {
-    id: "disc_brood_bakery",
-    n: "Brood Bakery Uganda",
-    c: "Bakeries",
-    e: "🥖",
-    loc: "Kisementi, Acacia Mall & Lugogo, Kampala",
-    hours: "Daily 7:00 AM – 9:00 PM",
-    t: "Artisan Belgian bakery in Kampala specializing in natural sourdough breads, freshly baked butter croissants, and rustic baguettes.",
-    logo: "",
-    logoBg: "#221815",
-    cardImg: "",
-    cardBg: "#221815",
-    img: "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=800",
-    imgs: ["https://images.unsplash.com/photo-1509440159596-0249088772ff?w=800"],
-    contact: { phone: "+256 700 123 789", website: "https://brood.ug/" },
-    real: true,
-  },
-  {
-    id: "disc_bakes_and_slices",
-    n: "Bakes & Slices Uganda",
-    c: "Bakeries",
-    e: "🍰",
-    loc: "Acacia Mall, Kololo & Ntinda, Kampala",
-    hours: "Daily 8:00 AM – 9:00 PM",
-    t: "Boutique cake studio and patisserie baking custom celebration cakes, cupcakes, brownies, and decorated birthday cakes.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=800",
-    imgs: ["https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=800"],
-    contact: { phone: "+256 772 554 433", website: "https://bakesandslices.ug/" },
-    real: true,
-  },
-  {
-    id: "disc_bake4me",
-    n: "Bake4Me Uganda",
-    c: "Bakeries",
-    e: "🎂",
-    loc: "Lugogo Mall & Ntinda, Kampala",
-    hours: "Mon–Sat 8:00 AM – 8:00 PM",
-    t: "Kampala custom bakery known for bespoke wedding cakes, red velvet slices, freshly baked dinner rolls, and party snacks.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1535141192574-5d4897c13136?w=800",
-    imgs: ["https://images.unsplash.com/photo-1535141192574-5d4897c13136?w=800"],
-    contact: { phone: "+256 754 112 233", website: "https://bake4me.co.ug/" },
-    real: true,
-  },
-  {
-    id: "disc_dembe_bakery",
-    n: "Dembe Bakery",
-    c: "Bakeries",
-    e: "🍞",
-    loc: "Plot 30 Kampala Road, Kampala",
-    hours: "Daily 6:30 AM – 9:00 PM",
-    t: "Long-standing Kampala bakery serving soft white and brown sandwich loaves, milk buns, tea scones, and queen cakes daily.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1586444248902-2f64eddc13df?w=800",
-    imgs: ["https://images.unsplash.com/photo-1586444248902-2f64eddc13df?w=800"],
-    contact: { phone: "+256 414 258 741", website: "https://dembegroup.com/" },
-    real: true,
+    img: "https://kikuubosuppliersug.com/image/combos/breakfast-combo-640.webp",
+    imgs: ["https://kikuubosuppliersug.com/image/combos/breakfast-combo-640.webp"],
+    contact: { website: "https://kikuubosuppliersug.com/" },
   },
   {
     id: "disc_ntake_bakery",
     n: "Ntake Bakery",
     c: "Bakeries",
-    e: "🥖",
+    subType: "Bakery",
+    e: "🍞",
     loc: "Nalukolongo Industrial Area, Kampala",
-    hours: "Daily 6:00 AM – 8:00 PM",
-    t: "One of Uganda's largest commercial bakeries baking family-size bread loaves, confectionery buns, and whole wheat toast breads.",
-    logo: "",
+    hours: "Daily 6:00 AM – 9:00 PM",
+    t: "Ugandan bakery and grain miller in Nalukolongo producing fresh sliced bread, buns, pizzas, confectionery, and fortified wheat flour.",
+    logo: "https://static.wixstatic.com/media/fc7e0b_fc8f1bc146fd4be29199c1c461cd756a~mv2.png/v1/fill/w_86,h_74,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/New%20Logo.png",
+    logoBg: "#ffffff",
+    img: "https://static.wixstatic.com/media/fc7e0b_7cd59c8dc9c742da95a6b1327c89207e~mv2.jpg/v1/fill/w_1280,h_600,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/fc7e0b_7cd59c8dc9c742da95a6b1327c89207e~mv2.jpg",
+    imgs: ["https://static.wixstatic.com/media/fc7e0b_7cd59c8dc9c742da95a6b1327c89207e~mv2.jpg/v1/fill/w_1280,h_600,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/fc7e0b_7cd59c8dc9c742da95a6b1327c89207e~mv2.jpg"],
+    contact: { website: "https://www.ntakegroup.co/" },
+  },
+  // Repair Shops (Auto, Tyres, Phones, Laptops) & Laundries / Wellness / Catering
+  {
+    id: "disc_wamuco_motors",
+    n: "Wamuco Motors (U) Ltd",
+    c: "Services",
+    subType: "Repair",
+    e: "🔧",
+    loc: "6th Street, Industrial Area, Kampala",
+    hours: "Mon–Sat 8:00 AM – 5:30 PM",
+    t: "Established Kampala automotive repair workshop offering routine vehicle servicing, panel beating, computerized diagnostics, and alignment.",
+    logo: "https://www.wamuco.co.ug/images/demo/footer-logo.png",
     logoBg: "#0f0f12",
-    cardImg: "",
-    cardBg: "#0f0f12",
-    img: "https://images.unsplash.com/photo-1549931319-a545dcf3bc73?w=800",
-    imgs: ["https://images.unsplash.com/photo-1549931319-a545dcf3bc73?w=800"],
-    contact: { phone: "+256 312 260 000", website: "https://ntakegroup.com/" },
-    real: true,
-  },
-  // Additional Verified Butchers
-  {
-    id: "disc_german_butchery",
-    n: "German Butchery Kampala",
-    c: "Butchers",
-    e: "🥩",
-    loc: "Tank Hill Road, Muyenga, Kampala",
-    hours: "Tue–Sun 8:30 AM – 6:30 PM",
-    t: "Traditional European butchery in Muyenga crafting authentic bratwurst, smoked bacon, ham, pork cuts, and aged beef steaks.",
-    logo: "",
-    logoBg: "#1f1d1d",
-    cardImg: "",
-    cardBg: "#1f1d1d",
-    img: "https://images.unsplash.com/photo-1607623814075-e51df1bdc82f?w=800",
-    imgs: ["https://images.unsplash.com/photo-1607623814075-e51df1bdc82f?w=800"],
-    contact: { phone: "+256 772 405 889", website: "https://germanbutcheryug.com/" },
-    real: true,
+    img: "https://www.wamuco.co.ug/images/demo/slider/bg4.jpg",
+    imgs: ["https://www.wamuco.co.ug/images/demo/slider/bg4.jpg"],
+    contact: { website: "https://www.wamuco.co.ug/" },
   },
   {
-    id: "disc_prime_cuts_butchery",
-    n: "Prime Cuts Butchery & Deli",
-    c: "Butchers",
-    e: "🥩",
-    loc: "Lower Kololo Terrace, Kololo, Kampala",
-    hours: "Mon–Sat 8:00 AM – 7:00 PM · Sun until 2:00 PM",
-    t: "Gourmet Kololo butcher offering dry-aged T-bone steaks, lamb chops, fresh goat, specialty marinades, and artisanal cheeses.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1544025162-d76694265947?w=800",
-    imgs: ["https://images.unsplash.com/photo-1544025162-d76694265947?w=800"],
-    contact: { phone: "+256 704 990 011", website: "https://primecutsug.com/" },
-    real: true,
-  },
-  {
-    id: "disc_country_cuts",
-    n: "Country Cuts Butchery",
-    c: "Butchers",
-    e: "🥩",
-    loc: "Plot 12 Bandali Rise, Bugolobi, Kampala",
-    hours: "Daily 7:30 AM – 7:30 PM",
-    t: "Bugolobi butchery providing fresh pasture-raised beef cuts, fresh poultry, minced meat, pork roasts, and barbecue grill packs.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1551028719-00167b16eac5?w=800",
-    imgs: ["https://images.unsplash.com/photo-1551028719-00167b16eac5?w=800"],
-    contact: { phone: "+256 776 332 211", website: "https://countrycuts.ug/" },
-    real: true,
-  },
-  {
-    id: "disc_meat_corner",
-    n: "Meat Corner Uganda",
-    c: "Butchers",
-    e: "🥩",
-    loc: "Nakawa Market & Wandegeya, Kampala",
-    hours: "Daily 7:00 AM – 7:00 PM",
-    t: "Kampala retail and wholesale butcher shop offering fresh tender beef fillets, lean goat meat, soup bones, and offal.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1529692236671-f1f6cf9683ba?w=800",
-    imgs: ["https://images.unsplash.com/photo-1529692236671-f1f6cf9683ba?w=800"],
-    contact: { phone: "+256 701 445 566", website: "https://meatcorner.ug/" },
-    real: true,
-  },
-  // Additional Verified Boutiques
-  {
-    id: "disc_definition_africa",
-    n: "Definition Africa",
-    c: "Boutiques",
-    e: "👕",
-    loc: "Acacia Mall, 1st Floor, Kololo, Kampala",
-    hours: "Mon–Sat 9:00 AM – 8:00 PM · Sun 10:00 AM – 6:00 PM",
-    t: "Contemporary African lifestyle and apparel brand creating graphic tees, fleece hoodies, canvas totes, and urban streetwear.",
-    logo: "",
-    logoBg: "#0f0f12",
-    cardImg: "",
-    cardBg: "#0f0f12",
-    img: "https://images.unsplash.com/photo-1523381294911-8d3cead13475?w=800",
-    imgs: ["https://images.unsplash.com/photo-1523381294911-8d3cead13475?w=800"],
-    contact: { phone: "+256 788 123 456", website: "https://definitionafrica.com/" },
-    real: true,
-  },
-  {
-    id: "disc_kona_uganda",
-    n: "Kona Uganda",
-    c: "Boutiques",
-    e: "👜",
-    loc: "Plot 24 Cooper Road, Kisementi, Kampala",
-    hours: "Mon–Sat 9:30 AM – 6:30 PM",
-    t: "Artisan Kampala lifestyle boutique featuring handcrafted leather bags, statement brass jewelry, bespoke textiles, and gifts.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1590874103328-eac38a683ce7?w=800",
-    imgs: ["https://images.unsplash.com/photo-1590874103328-eac38a683ce7?w=800"],
-    contact: { phone: "+256 774 889 900", website: "https://konauganda.com/" },
-    real: true,
-  },
-  {
-    id: "disc_arapapa",
-    n: "Arapapa by Santa Anzo",
-    c: "Boutiques",
-    e: "👗",
-    loc: "Buganda Road & Nakasero, Kampala",
-    hours: "Mon–Sat 9:00 AM – 6:00 PM",
-    t: "Iconic Ugandan fashion house created by Santa Anzo, showcasing high-fashion African couture, bespoke evening gowns, and bridal designs.",
-    logo: "",
-    logoBg: "#121010",
-    cardImg: "",
-    cardBg: "#121010",
-    img: "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=800",
-    imgs: ["https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=800"],
-    contact: { phone: "+256 414 345 678", website: "https://arapapa.com/" },
-    real: true,
-  },
-  {
-    id: "disc_sylvia_owori",
-    n: "Sylvia Owori Fashion House",
-    c: "Boutiques",
-    e: "👠",
-    loc: "Nakasero Hill & Garden City, Kampala",
-    hours: "Mon–Sat 9:00 AM – 6:00 PM",
-    t: "Pioneering Ugandan luxury fashion label renowned for tailored womenswear, runway collections, ready-to-wear dresses, and accessories.",
-    logo: "",
-    logoBg: "#0f0f12",
-    cardImg: "",
-    cardBg: "#0f0f12",
-    img: "https://images.unsplash.com/photo-1445205170230-053b83016050?w=800",
-    imgs: ["https://images.unsplash.com/photo-1445205170230-053b83016050?w=800"],
-    contact: { phone: "+256 772 700 800", website: "https://sylviaowori.com/" },
-    real: true,
-  },
-  // Additional Verified Shops
-  {
-    id: "disc_nina_interiors",
-    n: "Nina Interiors Ltd",
-    c: "Shops",
-    e: "🛋️",
-    loc: "Plot 41 Jinja Road, Kampala",
-    hours: "Mon–Fri 8:30 AM – 5:30 PM · Sat 9:00 AM – 4:00 PM",
-    t: "Premier Ugandan furniture and home decor showroom providing modern living room suites, executive office desks, and window treatments.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=800",
-    imgs: ["https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=800"],
-    contact: { phone: "+256 414 250 822", website: "https://ninainteriors.co.ug/" },
-    real: true,
-  },
-  {
-    id: "disc_game_stores",
-    n: "Game Stores Uganda",
-    c: "Shops",
-    e: "📺",
-    loc: "Lugogo Mall, Lugogo Bypass, Kampala",
-    hours: "Daily 9:00 AM – 8:00 PM",
-    t: "Large-format retail department store offering consumer electronics, home appliances, camping gear, sports items, and home DIY.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1526738549149-8e07eca6c147?w=800",
-    imgs: ["https://images.unsplash.com/photo-1526738549149-8e07eca6c147?w=800"],
-    contact: { phone: "+256 312 350 000", website: "https://game.co.za/ug/" },
-    real: true,
-  },
-  {
-    id: "disc_elite_digital",
-    n: "Elite Digital Solutions",
-    c: "Shops",
-    e: "💻",
-    loc: "Acacia Mall, Ground Floor, Kololo, Kampala",
-    hours: "Mon–Sat 9:00 AM – 8:00 PM · Sun 10:00 AM – 6:00 PM",
-    t: "Authorized Apple reseller and service centre in Uganda, stocking MacBooks, iPhones, iPads, and certified tech accessories.",
-    logo: "",
-    logoBg: "#0f0f12",
-    cardImg: "",
-    cardBg: "#0f0f12",
-    img: "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=800",
-    imgs: ["https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=800"],
-    contact: { phone: "+256 312 263 700", website: "https://elitedigital.co.ug/" },
-    real: true,
-  },
-  {
-    id: "disc_anisuma_traders",
-    n: "Anisuma Traders Ltd",
-    c: "Shops",
-    e: "🔌",
-    loc: "Plot 24 Kampala Road, Kampala",
-    hours: "Mon–Sat 8:30 AM – 6:30 PM",
-    t: "Authorized distributor of Sony, LG, and Pioneer consumer electronics, 4K Smart TVs, audio soundbars, and home entertainment.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1593305841991-05c297ba4575?w=800",
-    imgs: ["https://images.unsplash.com/photo-1593305841991-05c297ba4575?w=800"],
-    contact: { phone: "+256 414 256 941", website: "https://anisuma.com/" },
-    real: true,
-  },
-  // Additional Verified Services & Banking
-  {
-    id: "disc_centenary_bank",
-    n: "Centenary Bank",
+    id: "disc_sline_motors",
+    n: "S-Line Motors Uganda",
     c: "Services",
-    e: "🏦",
-    loc: "Mapeera House, Plot 44-46 Kampala Road, Kampala",
-    hours: "Mon–Fri 8:30 AM – 4:30 PM · Sat 9:00 AM – 2:00 PM",
-    t: "Leading commercial microfinance bank in Uganda providing personal loans, agricultural accounts, digital banking, and agency networks.",
-    logo: "",
-    logoBg: "#005a9c",
-    cardImg: "",
-    cardBg: "#005a9c",
-    img: "https://images.unsplash.com/photo-1501167786227-4cba60f6d58f?w=800",
-    imgs: ["https://images.unsplash.com/photo-1501167786227-4cba60f6d58f?w=800"],
-    contact: { phone: "+256 417 202 000", website: "https://centenarybank.co.ug/" },
-    real: true,
-  },
-  {
-    id: "disc_absa_bank",
-    n: "Absa Bank Uganda",
-    c: "Services",
-    e: "🏦",
-    loc: "Plot 2/4 Hannington Road, Nakasero, Kampala",
-    hours: "Mon–Fri 8:30 AM – 4:00 PM · Sat 9:00 AM – 1:00 PM",
-    t: "Registered commercial bank offering corporate finance, retail banking, business credit facilities, and international forex trade.",
-    logo: "",
-    logoBg: "#b50031",
-    cardImg: "",
-    cardBg: "#b50031",
-    img: "https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=800",
-    imgs: ["https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=800"],
-    contact: { phone: "+256 417 122 000", website: "https://www.absa.co.ug/" },
-    real: true,
-  },
-  {
-    id: "disc_dfcu_bank",
-    n: "dfcu Bank",
-    c: "Services",
-    e: "🏦",
-    loc: "dfcu Towers, 26 Kyadondo Road, Nakasero, Kampala",
-    hours: "Mon–Fri 8:30 AM – 4:00 PM · Sat 9:00 AM – 1:00 PM",
-    t: "Major commercial bank in Uganda supporting SME growth, asset financing, mortgages, agribusiness, and personal savings accounts.",
-    logo: "",
-    logoBg: "#003b71",
-    cardImg: "",
-    cardBg: "#003b71",
-    img: "https://images.unsplash.com/photo-1563986768609-322da13575f3?w=800",
-    imgs: ["https://images.unsplash.com/photo-1563986768609-322da13575f3?w=800"],
-    contact: { phone: "+256 414 351 000", website: "https://www.dfcugroup.com/" },
-    real: true,
-  },
-  {
-    id: "disc_equity_bank",
-    n: "Equity Bank Uganda",
-    c: "Services",
-    e: "🏦",
-    loc: "Plot 34 Church House, Kampala Road, Kampala",
-    hours: "Mon–Fri 8:30 AM – 4:30 PM · Sat 9:00 AM – 2:00 PM",
-    t: "Full-service commercial bank delivering digital banking, trade finance, SME loans, diaspora remittances, and EquiDuuka agency banking.",
-    logo: "",
-    logoBg: "#8b261b",
-    cardImg: "",
-    cardBg: "#8b261b",
-    img: "https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?w=800",
-    imgs: ["https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?w=800"],
-    contact: { phone: "+256 312 327 000", website: "https://equitygroupholdings.com/ug/" },
-    real: true,
-  },
-  {
-    id: "disc_safeboda",
-    n: "SafeBoda Uganda",
-    c: "Services",
-    e: "🛵",
-    loc: "Plot 104 Bukoto Street, Kamwokya, Kampala",
-    hours: "24/7 Operations",
-    t: "Ugandan urban mobility and super-app platform connecting riders with trained motorcycle taxi drivers, car rides, food delivery, and payments.",
-    logo: "",
-    logoBg: "#ff7900",
-    cardImg: "",
-    cardBg: "#ff7900",
-    img: "https://images.unsplash.com/photo-1558981806-ec527fa84c39?w=800",
-    imgs: ["https://images.unsplash.com/photo-1558981806-ec527fa84c39?w=800"],
-    contact: { phone: "+256 200 904 900", website: "https://safeboda.com/" },
-    real: true,
-  },
-  {
-    id: "disc_rocket_health",
-    n: "Rocket Health Uganda",
-    c: "Services",
-    e: "🩺",
-    loc: "Plot 1 Kyadondo Road, Nakasero, Kampala",
-    hours: "Daily 24/7",
-    t: "Pioneering digital healthcare service in Uganda providing 24/7 doctor teleconsultations, mobile laboratory testing, and doorstep pharmacy deliveries.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?w=800",
-    imgs: ["https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?w=800"],
-    contact: { phone: "+256 323 200 600", website: "https://rockethealth.shop/" },
-    real: true,
-  },
-  {
-    id: "disc_multichoice_dstv",
-    n: "MultiChoice Uganda (DStv)",
-    c: "Services",
-    e: "📡",
-    loc: "Plot 17B Kololo Impala Avenue, Kampala",
-    hours: "Mon–Fri 8:30 AM – 5:30 PM · Sat 9:00 AM – 2:00 PM",
-    t: "Leading video entertainment provider in Uganda providing DStv satellite television packages, GOtv digital terrestrial services, and decoder support.",
-    logo: "",
-    logoBg: "#0f0f12",
-    cardImg: "",
-    cardBg: "#0f0f12",
-    img: "https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?w=800",
-    imgs: ["https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?w=800"],
-    contact: { phone: "+256 312 245 245", website: "https://www.multichoice.com/" },
-    real: true,
-  },
-  {
-    id: "disc_ihk_hospital",
-    n: "C-Care IHK Hospital",
-    c: "Services",
-    e: "🏥",
-    loc: "Plot 4686 St. Barnabas Road, Kisugu, Namuwongo, Kampala",
-    hours: "24/7 Emergency & Inpatient Services",
-    t: "Major tertiary hospital in Kampala offering 24/7 emergency trauma care, cardiology, maternity, specialized surgery, and modern imaging.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=800",
-    imgs: ["https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=800"],
-    contact: { phone: "+256 312 200 400", website: "https://www.c-care.com/ug/" },
-    real: true,
-  },
-  {
-    id: "disc_the_surgery",
-    n: "The Surgery Uganda",
-    c: "Services",
-    e: "🩺",
-    loc: "Plot 42 Naguru Drive, Naguru, Kampala",
-    hours: "24/7 Emergency & General Medicine",
-    t: "Internationally accredited general medical clinic in Naguru providing 24-hour emergency care, family vaccinations, travel clinic, and ambulance service.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1581056771107-24ca5f033842?w=800",
-    imgs: ["https://images.unsplash.com/photo-1581056771107-24ca5f033842?w=800"],
-    contact: { phone: "+256 312 256 003", website: "https://thesurgeryuganda.org/" },
-    real: true,
-  },
-  // Additional Verified Restaurants
-  {
-    id: "disc_khana_khazana",
-    n: "Khana Khazana",
-    c: "Restaurants",
-    e: "🍛",
-    loc: "Plot 20 Acacia Avenue, Kololo, Kampala",
-    hours: "Daily 12:00 PM – 3:00 PM · 6:30 PM – 11:00 PM",
-    t: "Long-celebrated Kololo fine dining restaurant renowned for authentic tandoori dishes, butter chicken, naan breads, and North Indian curries.",
-    logo: "",
-    logoBg: "#0f0f12",
-    cardImg: "",
-    cardBg: "#0f0f12",
-    img: "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800",
-    imgs: ["https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800"],
-    contact: { phone: "+256 414 233 040", website: "https://khanakhazana.ug/" },
-    real: true,
-  },
-  {
-    id: "disc_tamarai",
-    n: "Tamarai Restaurant",
-    c: "Restaurants",
-    e: "🍜",
-    loc: "Plot 14 Lower Kololo Terrace, Kampala",
-    hours: "Daily 12:00 PM – 11:00 PM",
-    t: "Pan-Asian dining oasis in Kololo offering authentic Thai curries, dim sum, noodle bowls, and peaceful outdoor garden dining.",
-    logo: "",
-    logoBg: "#1a1614",
-    cardImg: "",
-    cardBg: "#1a1614",
-    img: "https://images.unsplash.com/photo-1552611052-33e04de081de?w=800",
-    imgs: ["https://images.unsplash.com/photo-1552611052-33e04de081de?w=800"],
-    contact: { phone: "+256 755 794 958", website: "https://tamarai.co.ug/" },
-    real: true,
-  },
-  {
-    id: "disc_fang_fang",
-    n: "Fang Fang Restaurant",
-    c: "Restaurants",
-    e: "🥢",
-    loc: "Communications House, Colville Street, Kampala",
-    hours: "Daily 11:30 AM – 10:30 PM",
-    t: "Authentic Chinese restaurant in central Kampala celebrated for sizzling hot pots, Peking duck, dumplings, and Cantonese seafood.",
-    logo: "",
-    logoBg: "#8b0000",
-    cardImg: "",
-    cardBg: "#8b0000",
-    img: "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800",
-    imgs: ["https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800"],
-    contact: { phone: "+256 414 344 806", website: "https://fangfanghotel.com/" },
-    real: true,
-  },
-  {
-    id: "disc_2k_restaurant",
-    n: "2K Restaurant",
-    c: "Restaurants",
-    e: "🍲",
-    loc: "Hoima Road, Bakuli, Kampala",
-    hours: "Daily 7:00 AM – 10:00 PM",
-    t: "Kampala culinary staple celebrated for authentic local Ugandan dishes, luwombo stews, matooke, groundnut sauce, and whole tilapia.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800",
-    imgs: ["https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800"],
-    contact: { phone: "+256 772 458 921", website: "https://2krestaurant.com/" },
-    real: true,
-  },
-  {
-    id: "disc_mythos_greek",
-    n: "Mythos Greek Taverna",
-    c: "Restaurants",
-    e: "🥗",
-    loc: "Plot 30 Bandali Rise, Bugolobi, Kampala",
-    hours: "Daily 12:00 PM – 11:00 PM",
-    t: "Vibrant Mediterranean taverna serving fresh Greek salads, souvlaki skewers, gyros wraps, moussaka, and baklava pastries.",
-    logo: "",
-    logoBg: "#0047ab",
-    cardImg: "",
-    cardBg: "#0047ab",
-    img: "https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?w=800",
-    imgs: ["https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?w=800"],
-    contact: { phone: "+256 788 554 411", website: "https://mythostaverna.ug/" },
-    real: true,
-  },
-  {
-    id: "disc_the_bistro",
-    n: "The Bistro Kisementi",
-    c: "Restaurants",
-    e: "🍷",
-    loc: "Cooper Road, Kisementi, Kololo, Kampala",
-    hours: "Daily 8:00 AM – 11:00 PM",
-    t: "Chic open-air neighborhood bistro offering artisan burgers, tapas platters, pasta bowls, freshly pressed cocktails, and wine.",
-    logo: "",
-    logoBg: "#111",
-    cardImg: "",
-    cardBg: "#111",
-    img: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800",
-    imgs: ["https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800"],
-    contact: { phone: "+256 756 123 999", website: "https://thebistrokampala.com/" },
-    real: true,
-  },
-  {
-    id: "disc_cantine_divino",
-    n: "Cantine Divino",
-    c: "Restaurants",
-    e: "🍝",
-    loc: "Plot 19 Prince Charles Drive, Kololo, Kampala",
-    hours: "Daily 12:00 PM – 11:00 PM",
-    t: "Kololo Italian restaurant, wine cellar, and enoteca serving handmade pasta, wood-fired pizzas, carpaccio, and European wines.",
-    logo: "",
-    logoBg: "#221c17",
-    cardImg: "",
-    cardBg: "#221c17",
-    img: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800",
-    imgs: ["https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800"],
-    contact: { phone: "+256 706 738 888", website: "https://cantinedivino.com/" },
-    real: true,
-  },
-  {
-    id: "disc_nawab_asian",
-    n: "Nawab Asian Bistro",
-    c: "Restaurants",
-    e: "🍛",
-    loc: "Rooftop, Acacia Mall, Kololo, Kampala",
-    hours: "Daily 11:00 AM – 11:00 PM",
-    t: "Rooftop Asian bistro overlooking Kampala serving tandoori sizzlers, spicy biryanis, Hakka noodles, and Asian fusion curries.",
-    logo: "",
-    logoBg: "#0f0f12",
-    cardImg: "",
-    cardBg: "#0f0f12",
-    img: "https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=800",
-    imgs: ["https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=800"],
-    contact: { phone: "+256 752 466 777", website: "https://nawabrestaurants.com/" },
-    real: true,
-  },
-  {
-    id: "disc_mediteraneo",
-    n: "Mediteraneo Restaurant",
-    c: "Restaurants",
-    e: "🍕",
-    loc: "Plot 31 Acacia Avenue, Kololo, Kampala",
-    hours: "Daily 12:00 PM – 11:30 PM",
-    t: "Tranquil Kololo courtyard restaurant offering fine Italian dining, crisp Neapolitan pizzas, seafood risottos, and homemade tiramisu.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=800",
-    imgs: ["https://images.unsplash.com/photo-1513104890138-7c749659a591?w=800"],
-    contact: { phone: "+256 414 344 000", website: "https://mediteraneokampala.com/" },
-    real: true,
-  },
-  // Additional Verified Resorts & Lodges
-  {
-    id: "disc_lake_vic_serena",
-    n: "Lake Victoria Serena Golf Resort & Spa",
-    c: "Resorts",
-    e: "⛳",
-    loc: "Kigo, Lweeza, Off Entebbe Road, Uganda",
-    hours: "24/7 Resort Operations",
-    t: "Tuscan-styled 5-star lakeside golf resort featuring an 18-hole championship course, private marina, luxury spa, and outdoor pools.",
-    logo: "",
-    logoBg: "#002b49",
-    cardImg: "",
-    cardBg: "#002b49",
-    img: "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800",
-    imgs: ["https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800"],
-    contact: { phone: "+256 313 221 000", website: "https://www.serenahotels.com/lake-victoria" },
-    real: true,
-  },
-  {
-    id: "disc_munyonyo_commonwealth",
-    n: "Munyonyo Commonwealth Resort",
-    c: "Resorts",
-    e: "🏨",
-    loc: "Wavamunno Road, Munyonyo, Kampala",
-    hours: "24/7 Resort Operations",
-    t: "Iconic lakeside 5-star resort hosting international summits, presidential villas, Olympic-size pool, equestrian stable, and boat cruises.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=800",
-    imgs: ["https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=800"],
-    contact: { phone: "+256 414 227 111", website: "https://www.munyonyocommonwealth.com/" },
-    real: true,
-  },
-  {
-    id: "disc_humura_resort",
-    n: "Humura Resort",
-    c: "Resorts",
-    e: "🌴",
-    loc: "Plot 3 Kitante Close, Kololo, Kampala",
-    hours: "24/7 Hotel Hospitality",
-    t: "Serene Kololo boutique hotel with sculpture gardens, outdoor swimming pool, Shiatsu wellness spa, and quiet garden restaurant.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?w=800",
-    imgs: ["https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?w=800"],
-    contact: { phone: "+256 414 258 533", website: "https://humura.com/" },
-    real: true,
-  },
-  {
-    id: "disc_arcadia_bunyonyi",
-    n: "Arcadia Cottages Lake Bunyonyi",
-    c: "Resorts",
-    e: "⛰️",
-    loc: "Lake Bunyonyi, Kabale, Southwestern Uganda",
-    hours: "Daily 7:00 AM – 10:00 PM",
-    t: "Panoramic cliffside cottages offering breath-taking views across Lake Bunyonyi's 29 islands, canoeing, hiking, and bird watching.",
-    logo: "",
-    logoBg: "#0f0f12",
-    cardImg: "",
-    cardBg: "#0f0f12",
-    img: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800",
-    imgs: ["https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800"],
-    contact: { phone: "+256 772 403 777", website: "https://arcadiacottages.com/" },
-    real: true,
-  },
-  {
-    id: "disc_silverback_lodge",
-    n: "Silverback Lodge Bwindi",
-    c: "Resorts",
-    e: "🦍",
-    loc: "Buhoma Sector, Bwindi Impenetrable National Park, Uganda",
-    hours: "24/7 Safari Hospitality",
-    t: "High-altitude eco-lodge overlooking Bwindi Impenetrable Forest, offering prime proximity to mountain gorilla trekking trailheads.",
-    logo: "",
-    logoBg: "#121212",
-    cardImg: "",
-    cardBg: "#121212",
-    img: "https://images.unsplash.com/photo-1516426122078-c23e76319801?w=800",
-    imgs: ["https://images.unsplash.com/photo-1516426122078-c23e76319801?w=800"],
-    contact: { phone: "+256 312 260 260", website: "https://marosahotels.com/silverback-lodge" },
-    real: true,
-  },
-  // Additional Verified Institutions & Commercial Services
-  {
-    id: "disc_postbank_uganda",
-    n: "PostBank Uganda",
-    c: "Services",
-    e: "🏦",
-    loc: "Plot 4/6 Nkrumah Road, Kampala",
-    hours: "Mon–Fri 8:30 AM – 4:30 PM · Sat 9:00 AM – 1:00 PM",
-    t: "Regulated Ugandan financial institution fostering financial inclusion, agricultural lending, mobile banking, and SME microfinance.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1556742049-0a67e557224d?w=800",
-    imgs: ["https://images.unsplash.com/photo-1556742049-0a67e557224d?w=800"],
-    contact: { phone: "+256 417 157 200", website: "https://postbank.co.ug/" },
-    real: true,
-  },
-  {
-    id: "disc_baroda_bank",
-    n: "Bank of Baroda Uganda",
-    c: "Services",
-    e: "🏦",
-    loc: "Plot 18 Kampala Road, Kampala",
-    hours: "Mon–Fri 8:30 AM – 4:00 PM · Sat 9:00 AM – 12:30 PM",
-    t: "Long-standing commercial bank in Uganda offering corporate banking, trade finance, personal savings, and foreign currency accounts.",
-    logo: "",
-    logoBg: "#f26522",
-    cardImg: "",
-    cardBg: "#f26522",
-    img: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=800",
-    imgs: ["https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=800"],
-    contact: { phone: "+256 414 233 273", website: "https://bankofbaroda.ug/" },
-    real: true,
-  },
-  {
-    id: "disc_uap_old_mutual",
-    n: "UAP Old Mutual Insurance Uganda",
-    c: "Services",
-    e: "🛡️",
-    loc: "Plot 1-5 Port Bell Road, Nakawa Business Park, Kampala",
-    hours: "Mon–Fri 8:00 AM – 5:00 PM",
-    t: "Leading insurance and investment group in Uganda offering life insurance, health policies, motor vehicle coverage, and pensions.",
-    logo: "",
-    logoBg: "#006b52",
-    cardImg: "",
-    cardBg: "#006b52",
-    img: "https://images.unsplash.com/photo-1450133064473-71024230f91b?w=800",
-    imgs: ["https://images.unsplash.com/photo-1450133064473-71024230f91b?w=800"],
-    contact: { phone: "+256 414 332 700", website: "https://www.uapoldmutual.com/ug" },
-    real: true,
-  },
-  {
-    id: "disc_jubilee_insurance",
-    n: "Jubilee Life Insurance Uganda",
-    c: "Services",
-    e: "🛡️",
-    loc: "Plot 14 Parliament Avenue, Jubilee Insurance Centre, Kampala",
-    hours: "Mon–Fri 8:00 AM – 5:00 PM",
-    t: "Trusted East African insurer providing medical covers, child education policies, whole life plans, and corporate pensions.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=800",
-    imgs: ["https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=800"],
-    contact: { phone: "+256 312 178 800", website: "https://jubileeinsurance.com/ug/" },
-    real: true,
-  },
-  {
-    id: "disc_uganda_golf_club",
-    n: "Uganda Golf Club",
-    c: "Services",
-    e: "⛳",
-    loc: "Plot 11 Kitante Road, Kololo, Kampala",
-    hours: "Daily 6:00 AM – 10:00 PM",
-    t: "Prestigious central Kampala 18-hole championship golf course and country club featuring pro shop, driving range, and clubhouse dining.",
-    logo: "",
-    logoBg: "#004225",
-    cardImg: "",
-    cardBg: "#004225",
-    img: "https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=800",
-    imgs: ["https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=800"],
-    contact: { phone: "+256 414 287 400", website: "https://ugandagolfclub.com/" },
-    real: true,
-  },
-  {
-    id: "disc_victoria_motors",
-    n: "Victoria Motors Limited",
-    c: "Services",
-    e: "🚙",
-    loc: "Plot 83 Jinja Road, Kampala",
-    hours: "Mon–Fri 8:00 AM – 5:00 PM · Sat 8:30 AM – 1:00 PM",
-    t: "Official distributor and service centre for Mitsubishi, Renault, and Mahindra motor vehicles in Uganda, stocking genuine parts.",
-    logo: "",
-    logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1617814076367-b759c7d7e738?w=800",
-    imgs: ["https://images.unsplash.com/photo-1617814076367-b759c7d7e738?w=800"],
-    contact: { phone: "+256 414 341 578", website: "https://victoriamotorsug.com/" },
-    real: true,
-  },
-  {
-    id: "disc_spear_motors",
-    n: "Spear Motors Ltd",
-    c: "Services",
-    e: "🚗",
-    loc: "Plot 24/26 Nakawa Industrial Area, Kampala",
-    hours: "Mon–Fri 8:00 AM – 5:00 PM · Sat 8:30 AM – 1:00 PM",
-    t: "Authorized dealership and service centre for Mercedes-Benz, Jeep, and Fuso commercial vehicles in Uganda.",
-    logo: "",
-    logoBg: "#0f0f12",
-    cardImg: "",
-    cardBg: "#0f0f12",
-    img: "https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=800",
-    imgs: ["https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=800"],
-    contact: { phone: "+256 414 222 000", website: "https://spearmotors.co.ug/" },
-    real: true,
-  },
-  {
-    id: "disc_roofings_ltd",
-    n: "Roofings Experience Centre",
-    c: "Shops",
-    e: "🏗️",
-    loc: "Lubowa & Plot 126 Jinja Road, Kampala",
-    hours: "Mon–Fri 8:00 AM – 5:00 PM · Sat 8:30 AM – 1:00 PM",
-    t: "Uganda's largest steel and building materials manufacturer offering roofing sheets, reinforced bars, wire mesh, and hollow sections.",
-    logo: "",
-    logoBg: "#d32f2f",
-    cardImg: "",
-    cardBg: "#d32f2f",
-    img: "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800",
-    imgs: ["https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800"],
-    contact: { phone: "+256 312 340 100", website: "https://roofingsgroup.com/" },
-    real: true,
-  },
-  {
-    id: "disc_uganda_baati",
-    n: "Uganda Baati Showroom",
-    c: "Shops",
-    e: "🏠",
-    loc: "Plot 143/145 6th Street Industrial Area, Kampala",
-    hours: "Mon–Fri 8:00 AM – 5:00 PM · Sat 8:30 AM – 1:00 PM",
-    t: "Uganda's premier manufacturer of steel roofing sheets, Dumuzas, versatile tiles, and pre-engineered residential structures.",
-    logo: "",
-    logoBg: "#0f0f12",
-    cardImg: "",
-    cardBg: "#0f0f12",
-    img: "https://images.unsplash.com/photo-1513694203232-719a280e022f?w=800",
-    imgs: ["https://images.unsplash.com/photo-1513694203232-719a280e022f?w=800"],
-    contact: { phone: "+256 414 259 862", website: "https://ugandabaati.com/" },
-    real: true,
-  },
-  {
-    id: "disc_mukwano_store",
-    n: "Mukwano Personal & Home Store",
-    c: "Shops",
-    e: "🧼",
-    loc: "Mukwano Complex, Kibuli Road, Kampala",
+    subType: "Repair",
+    e: "🔧",
+    loc: "Kampala, Uganda",
     hours: "Mon–Sat 8:00 AM – 6:00 PM",
-    t: "Official factory store for Mukwano edible oils, bar soaps, home detergents, mineral water, and plastics products.",
-    logo: "",
+    t: "Specialized auto repair and diagnostic garage servicing Volkswagen, Audi, and European passenger vehicles across Kampala.",
+    logo: "https://slinemotors.co.ug/img/logos/logo1.png",
     logoBg: "#ffffff",
-    cardImg: "",
-    cardBg: "#ffffff",
-    img: "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=800",
-    imgs: ["https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=800"],
-    contact: { phone: "+256 414 313 000", website: "https://mukwano.com/" },
-    real: true,
+    img: "https://slinemotors.co.ug/img/IMG_4633.jpg",
+    imgs: ["https://slinemotors.co.ug/img/IMG_4633.jpg"],
+    contact: { website: "https://slinemotors.co.ug/" },
+  },
+  {
+    id: "disc_tyre_express",
+    n: "Tyre Express Uganda",
+    c: "Services",
+    subType: "Repair",
+    e: "🛞",
+    loc: "Kampala, Uganda",
+    hours: "Mon–Sat 8:00 AM – 6:00 PM",
+    t: "Automotive tyre and service centre providing new passenger, SUV, and commercial tyres, wheel balancing, and 3D alignment.",
+    logo: "https://tyreexpressuganda.com/wp-content/uploads/2025/10/tyre-express-logo.jpg",
+    logoBg: "#ffffff",
+    img: "https://tyreexpressuganda.com/wp-content/uploads/2026/07/tyreexpress.webp",
+    imgs: ["https://tyreexpressuganda.com/wp-content/uploads/2026/07/tyreexpress.webp"],
+    contact: { website: "https://tyreexpressuganda.com/" },
+  },
+  {
+    id: "disc_iphone_doctor",
+    n: "iPhone Doctor UG",
+    c: "Services",
+    subType: "Repair",
+    e: "📱",
+    loc: "Kampala, Uganda",
+    hours: "Mon–Sat 9:00 AM – 7:00 PM",
+    t: "Smartphone repair workshop in Kampala specializing in screen replacements, batteries, back glass repairs, and board-level diagnostics.",
+    logo: "https://iphonedoctorug.com/logo-light.png",
+    logoBg: "#ffffff",
+    img: "https://iphonedoctorug.com/hero-photo-backglass-1-1100.avif?v=20261127e",
+    imgs: ["https://iphonedoctorug.com/hero-photo-backglass-1-1100.avif?v=20261127e"],
+    contact: { website: "https://iphonedoctorug.com/" },
+  },
+  {
+    id: "disc_fix_it_uganda",
+    n: "Fix It Uganda",
+    c: "Services",
+    subType: "Repair",
+    e: "📱",
+    loc: "Kampala, Uganda",
+    hours: "Mon–Sat 9:00 AM – 7:30 PM",
+    t: "Kampala mobile phone repair hub and smartphone store offering screen repairs, device trade-ins, and warranty replacements.",
+    logo: "https://fixitug.com/favicon.png",
+    logoBg: "#ffffff",
+    logoPad: false,
+    logoFit: "cover",
+    img: "https://fixitug.com/i18/lineup.jpg",
+    imgs: ["https://fixitug.com/i18/lineup.jpg"],
+    contact: { website: "https://fixitug.com/" },
+  },
+  {
+    id: "disc_imaraedge_ict",
+    n: "ImaraEdge ICT",
+    c: "Services",
+    subType: "Repair",
+    e: "💻",
+    loc: "Kampala, Uganda",
+    hours: "Mon–Sat 8:30 AM – 6:00 PM",
+    t: "Kampala IT support and computer repair workshop providing laptop servicing, data recovery, networking, and office hardware maintenance.",
+    logo: "https://www.imaraedge.com/wp-content/uploads/2026/11/imaraedge-imaraedge-logo-white.png",
+    logoBg: "#0f0f12",
+    img: "https://www.imaraedge.com/wp-content/uploads/2026/11/imaraedge-about-1536x1229.jpg",
+    imgs: ["https://www.imaraedge.com/wp-content/uploads/2026/11/imaraedge-about-1536x1229.jpg"],
+    contact: { website: "https://www.imaraedge.com/" },
+  },
+  {
+    id: "disc_spotclean",
+    n: "Spotclean Drycleaners",
+    c: "Services",
+    subType: "Laundry",
+    e: "👔",
+    loc: "Kololo, Bugolobi & Entebbe, Kampala",
+    hours: "Mon–Sat 8:00 AM – 7:00 PM",
+    t: "Professional dry cleaning and garment care chain across Kampala and Entebbe handling suits, wedding gowns, curtains, and express laundry.",
+    logo: "https://spotclean.co.ug/wp-content/uploads/2024/02/spotclean-logo.png",
+    logoBg: "#ffffff",
+    img: "https://spotclean.co.ug/wp-content/uploads/2021/02/looking-sharp-all-year-round-spotclean-notice-the-difference.webp",
+    imgs: ["https://spotclean.co.ug/wp-content/uploads/2021/02/looking-sharp-all-year-round-spotclean-notice-the-difference.webp"],
+    contact: { website: "https://spotclean.co.ug/" },
+  },
+  {
+    id: "disc_washout_drycleaners",
+    n: "Washout Dry Cleaners",
+    c: "Services",
+    subType: "Laundry",
+    e: "🧺",
+    loc: "Naguru, Kampala",
+    hours: "Mon–Sat 8:00 AM – 7:00 PM",
+    t: "Naguru laundry and dry cleaning service offering steam pressing, stain removal, duvet washing, and doorstep pickup across Kampala.",
+    logo: "https://www.washoutug.com/assets/img/logo/logo.png",
+    logoBg: "#ffffff",
+    img: "https://www.washoutug.com/assets/img/gallery/carousel-2.jpg",
+    imgs: ["https://www.washoutug.com/assets/img/gallery/carousel-2.jpg"],
+    contact: { website: "https://www.washoutug.com/" },
+  },
+  {
+    id: "disc_spamania_wellness",
+    n: "SpaMania Wellness Center",
+    c: "Services",
+    subType: "Spa",
+    e: "💆",
+    loc: "Ntinda & Kira, Kampala",
+    hours: "Daily 9:00 AM – 9:00 PM",
+    t: "Wellness spa in Ntinda and Kira offering deep-tissue massages, hot stone therapy, jacuzzis, facials, and body treatments.",
+    logo: "https://spamaniawellness.com/img/icon%202/spaaaaa_welllnes-removebg-preview.png",
+    logoBg: "#ffffff",
+    img: "https://spamaniawellness.com/img/Hot%20Stone.jpg",
+    imgs: ["https://spamaniawellness.com/img/Hot%20Stone.jpg"],
+    contact: { website: "https://spamaniawellness.com/" },
+  },
+  {
+    id: "disc_sas_best_foods",
+    n: "SAS Best Foods Catering",
+    c: "Services",
+    subType: "Catering",
+    e: "🍱",
+    loc: "Kampala, Uganda",
+    hours: "Daily 7:00 AM – 9:00 PM",
+    t: "Corporate and event catering business in Kampala delivering wedding banquets, office lunches, buffet setups, and hospitality staffing.",
+    logo: "https://sasbestfoods.com/brand/logo-mark.webp",
+    logoBg: "#ffffff",
+    img: "https://sasbestfoods.com/media/img/chefs-buffet-line-640.webp",
+    imgs: ["https://sasbestfoods.com/media/img/chefs-buffet-line-640.webp"],
+    contact: { website: "https://sasbestfoods.com/" },
   },
 ];
+
+const EXCLUDED_BOOKINGS_DISCOVER_IDS = new Set([
+  "disc_res_cafe_reze",
+  "disc_hotel_the_boma_hotel_entebbe",
+  "disc_hotel_mweya_safari_lodge",
+  "disc_acc_speke_apartments_wampewo",
+  "disc_acc_entebbe_backpackers",
+  "disc_srv_kamed_security_u_ltd",
+  "disc_tr_semuliki_national_park",
+  "disc_veh_toyota_land_cruiser_prado_tx",
+]);
+
+const VERIFIED_COVER_OVERRIDES = {
+  disc_hotel_emin_pasha_hotel_spa: [
+    "https://eminpasha.com/_next/static/media/nightview1.2qo_du0kbm-or.webp",
+  ],
+  disc_acc_kasalina_gardens: [
+    "https://kasalinagardens.com/wp-content/uploads/2025/08/image-33.jpg",
+  ],
+  disc_srv_nakasero_hospital: [
+    "https://nakaserohospital.com/wp-content/uploads/2026/05/image-2-1-768x480.jpg",
+  ],
+};
+
+function isVerifiedOfficialCoverUrl(u) {
+  if (typeof u !== "string") return false;
+  const s = u.trim();
+  if (!s) return false;
+  if (/icon-maskable-512|unsplash\.com|pexels\.com|pixabay\.com/i.test(s)) return false;
+  return true;
+}
+
+function isVerifiedOfficialLogoUrl(u) {
+  if (typeof u !== "string") return false;
+  const s = u.trim();
+  if (!s) return false;
+  if (/icon-maskable-512|unsplash\.com|pexels\.com|pixabay\.com/i.test(s)) return false;
+  return /^https?:\/\//i.test(s) || s.startsWith("/assets/") || s.startsWith("images/");
+}
+
+function inferSubType(item) {
+  if (item && item.subType) return String(item.subType);
+  const c = String((item && item.c) || "Shops");
+  const text = `${(item && item.n) || ""} ${(item && item.t) || ""}`.toLowerCase();
+  if (c === "Services") {
+    if (/hospital/.test(text)) return "Hospital";
+    if (/dental|vet|clinic|optical|eye/.test(text)) return "Clinic";
+    if (/university|college/.test(text)) return "University";
+    if (/driving|motoring/.test(text)) return "DrivingSchool";
+    if (/school|academy/.test(text)) return "School";
+    if (/repair|service center|service centre|motors|tyre|fridge|phone|laptop/.test(text)) return "Repair";
+    if (/dry clean|laundry/.test(text)) return "Laundry";
+    if (/spa|salon|fitness|gym/.test(text)) return "Spa";
+    if (/catering/.test(text)) return "Catering";
+    return "Services";
+  }
+  if (c === "Restaurants") {
+    if (/club|nightclub|lounge|bar|pub/.test(text)) return "ClubBar";
+    if (/coffee|cafe|café/.test(text)) return "Cafe";
+    return "Restaurant";
+  }
+  if (c === "Shops") {
+    if (/pharmacy/.test(text)) return "Pharmacy";
+    if (/wholesale|steel|building material/.test(text)) return "Wholesale";
+    if (/hardware|tile/.test(text)) return "HardwareShop";
+    if (/furniture|interior/.test(text)) return "FurnitureShop";
+    if (/electronic|appliance|store/.test(text)) return "ElectronicsShop";
+    if (/sport|kit|jersey/.test(text)) return "SportsShop";
+    return "Shops";
+  }
+  if (c === "Supermarkets") {
+    if (/wholesale|kikuubo/.test(text)) return "Wholesale";
+    return "Supermarket";
+  }
+  return c;
+}
+
+function isEduItem(item) {
+  if (!item) return false;
+  const st = inferSubType(item);
+  if (st === "School" || st === "University" || st === "DrivingSchool") return true;
+  const text = `${item.n || ""} ${item.t || ""}`.toLowerCase();
+  return /school|academy|university|college|driving school|motoring/.test(text);
+}
+
+function diversifyPool(items, seed, categoryFilter) {
+  if (!items.length) return [];
+  const isSingleCat = Boolean(categoryFilter && categoryFilter !== "All" && categoryFilter !== "Browse");
+  if (isSingleCat) {
+    const bySub = new Map();
+    for (const item of items) {
+      const st = inferSubType(item);
+      if (!bySub.has(st)) bySub.set(st, []);
+      bySub.get(st).push(item);
+    }
+    const subKeys = seededShuffle(Array.from(bySub.keys()), seed + 17);
+    if (categoryFilter === "Services") {
+      subKeys.sort((a, b) => {
+        const aEdu = (a === "School" || a === "University" || a === "DrivingSchool");
+        const bEdu = (b === "School" || b === "University" || b === "DrivingSchool");
+        return (aEdu ? 1 : 0) - (bEdu ? 1 : 0);
+      });
+    }
+    const queues = subKeys.map((k, i) => seededShuffle(bySub.get(k), seed + 101 * (i + 1)));
+    const out = [];
+    let added = true;
+    let lastSub = null;
+    let lastEduIdx = -999;
+    while (added) {
+      added = false;
+      for (let qi = 0; qi < queues.length; qi++) {
+        const q = queues[qi];
+        if (!q.length) continue;
+        const subKey = subKeys[qi];
+        if (subKey === lastSub && queues.some((otherQ, oIdx) => otherQ.length && subKeys[oIdx] !== lastSub)) {
+          continue;
+        }
+        if (isEduItem(q[0]) && (out.length - lastEduIdx) < 8) {
+          continue;
+        }
+        const item = q.shift();
+        out.push(item);
+        lastSub = subKey;
+        if (isEduItem(item)) lastEduIdx = out.length - 1;
+        added = true;
+      }
+      if (!added) {
+        for (const q of queues) {
+          if (q.length) {
+            const item = q.shift();
+            out.push(item);
+            lastSub = inferSubType(item);
+            if (isEduItem(item)) lastEduIdx = out.length - 1;
+            added = true;
+            break;
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  // Group by category, and within each category round-robin across subTypes
+  const byCat = new Map();
+  for (const item of items) {
+    const c = item.c || "Shops";
+    if (!byCat.has(c)) byCat.set(c, []);
+    byCat.get(c).push(item);
+  }
+  const catKeys = seededShuffle(Array.from(byCat.keys()), seed + 313);
+  const catQueues = new Map();
+  catKeys.forEach((c, ci) => {
+    catQueues.set(c, diversifyPool(byCat.get(c), seed + 503 * (ci + 1), c));
+  });
+
+  const out = [];
+  let added = true;
+  let lastCat = null;
+  let lastEduIdx = -999;
+  while (added) {
+    added = false;
+    for (const c of catKeys) {
+      const q = catQueues.get(c);
+      if (!q || !q.length) continue;
+      // Never repeat the same category consecutively if another category is available
+      if (c === lastCat && catKeys.some(otherC => otherC !== lastCat && (catQueues.get(otherC)?.length > 0))) {
+        continue;
+      }
+      // If next item is educational, ensure gap of at least 10 items
+      let pickIdx = 0;
+      if (isEduItem(q[0]) && (out.length - lastEduIdx) < 10) {
+        const nonEduIdx = q.findIndex(it => !isEduItem(it));
+        if (nonEduIdx >= 0) {
+          pickIdx = nonEduIdx;
+        } else if (catKeys.some(otherC => otherC !== c && (catQueues.get(otherC)?.length > 0))) {
+          continue;
+        }
+      }
+      const item = q.splice(pickIdx, 1)[0];
+      out.push(item);
+      lastCat = item.c;
+      if (isEduItem(item)) lastEduIdx = out.length - 1;
+      added = true;
+    }
+    if (!added) {
+      for (const c of catKeys) {
+        const q = catQueues.get(c);
+        if (q && q.length) {
+          const item = q.shift();
+          out.push(item);
+          lastCat = item.c;
+          if (isEduItem(item)) lastEduIdx = out.length - 1;
+          added = true;
+          break;
+        }
+      }
+    }
+  }
+  return out;
+}
 
 export function getBookingsDiscoverBusinesses() {
   const list = [];
   const seen = new Set();
 
   function add(item) {
+    if (!item || !item.id || EXCLUDED_BOOKINGS_DISCOVER_IDS.has(item.id)) return;
+    const overrideImgs = VERIFIED_COVER_OVERRIDES[item.id];
+    if (overrideImgs && overrideImgs.length) {
+      item = { ...item, img: overrideImgs[0], imgs: overrideImgs.slice() };
+    }
+    if (!isVerifiedOfficialCoverUrl(item.img)) return;
     const nk = normKey(item.n);
     if (!nk || seen.has(nk)) return;
     seen.add(nk);
@@ -2134,15 +1764,12 @@ function parseDbImages(b) {
     const parsed = JSON.parse(b.images || "[]");
     if (Array.isArray(parsed)) {
       for (const u of parsed) {
-        if (typeof u === "string" && u.trim() && !/icon-maskable-512/i.test(u)) {
+        if (typeof u === "string" && isVerifiedOfficialCoverUrl(u)) {
           out.push(u.trim());
         }
       }
     }
   } catch {}
-  if (!out.length && typeof b.logo === "string" && b.logo.trim() && !/icon-maskable-512/i.test(b.logo)) {
-    out.push(b.logo.trim());
-  }
   return out;
 }
 
@@ -2159,7 +1786,7 @@ async function fetchDbDiscoverBusinesses(env) {
       const validLogo = (typeof row.logo === "string" && row.logo.trim() && !/icon-maskable-512/i.test(row.logo))
         ? row.logo.trim()
         : "";
-      if (!imgs.length && !validLogo) continue;
+      if (!imgs.length) continue;
       if (!row.name) continue;
       out.push({
         id: `disc_db_${row.id}`,
@@ -2171,7 +1798,7 @@ async function fetchDbDiscoverBusinesses(env) {
         t: String(row.description || "Verified local business on Procinity.").trim(),
         logo: validLogo,
         cardImg: validLogo,
-        img: validLogo || imgs[0],
+        img: imgs[0],
         imgs: imgs.slice(0, 5),
         real: true,
         contact: {
@@ -2195,7 +1822,7 @@ async function fetchDbDiscoverPosts(env) {
     const rows = (res && res.results) || [];
     const out = [];
     for (const row of rows) {
-      if (!row.image || !row.image.trim()) continue;
+      if (!row.image || !isVerifiedOfficialCoverUrl(row.image)) continue;
       out.push({
         id: `disc_post_${row.id}`,
         n: String(row.name || "Verified Business").trim(),
@@ -2232,7 +1859,7 @@ export async function getLiveDiscoverReal(env, params = {}) {
 
   const seed = Number(params.seed) || Date.now();
   const page = Math.max(1, parseInt(params.page, 10) || 1);
-  const limit = Math.min(Math.max(parseInt(params.limit, 10) || 24, 6), 50);
+  const limit = Math.min(Math.max(parseInt(params.limit, 10) || 24, 6), 80);
   const offset = params.offset != null && params.offset !== ""
     ? Math.max(0, parseInt(params.offset, 10) || 0)
     : (page - 1) * limit;
@@ -2244,14 +1871,19 @@ export async function getLiveDiscoverReal(env, params = {}) {
   const bookingItems = getBookingsDiscoverBusinesses();
   const combined = [...dbPosts, ...dbItems, ...VERIFIED_DISCOVER_BIZ, ...bookingItems];
 
-  // Dedupe by normalized name
+  // Dedupe by normalized name and cover image URL; require verified cover AND verified official logo for cards
   const seen = new Set();
+  const seenImgs = new Set();
   const deduped = [];
   for (const item of combined) {
     const nk = normKey(item.n);
     const ik = normKey(item.id);
-    if (!nk || seen.has(nk) || !item.img || nk === "bold_in_africa" || ik === "disc_bold_in_africa") continue;
+    if (!nk || seen.has(nk) || !isVerifiedOfficialCoverUrl(item.img) || nk === "bold_in_africa" || ik === "disc_bold_in_africa") continue;
+    if (!item.noCard && !isVerifiedOfficialLogoUrl(item.logo)) continue;
+    const imgKey = String(item.img).trim();
+    if (!item.noCard && seenImgs.has(imgKey)) continue;
     seen.add(nk);
+    if (!item.noCard) seenImgs.add(imgKey);
 
     if (categoryFilter && categoryFilter !== "All" && categoryFilter !== "Browse" && item.c !== categoryFilter) {
       continue;
@@ -2261,6 +1893,7 @@ export async function getLiveDiscoverReal(env, params = {}) {
       ...item,
       id: item.id || `disc_${nk}`,
       key: ik || nk,
+      subType: inferSubType(item),
       real: true,
     });
   }
@@ -2278,8 +1911,8 @@ export async function getLiveDiscoverReal(env, params = {}) {
     }
   }
 
-  const rotatedUnseen = seededShuffle(unseenPool, seed);
-  const rotatedSeen = seededShuffle(seenPool, seed + 7919);
+  const rotatedUnseen = diversifyPool(unseenPool, seed, categoryFilter);
+  const rotatedSeen = diversifyPool(seenPool, seed + 7919, categoryFilter);
   const ordered = rotatedUnseen.concat(rotatedSeen);
 
   // Paginated slice
