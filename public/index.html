@@ -1405,7 +1405,7 @@ window.bkEndpointForBucket = function(bucket) {
   return "/api/bookings/" + bucket;
 };
 
-window._bkCacheKeyLS = "px_bk_cache_v1";
+window._bkCacheKeyLS = "px_bk_cache_v2";
 window._bkBrokenImgUrls = window._bkBrokenImgUrls || {};
 window._bkLastDefaultKeyByBucket = window._bkLastDefaultKeyByBucket || {};
 window._bkViewState = window._bkViewState || { wasOnBookings: false, bucket: "", maxSeenIdxByBucket: {}, seenIdsByBucket: {}, renderedKeyByBucket: {} };
@@ -1471,12 +1471,13 @@ window._bkLoadPersistentCache = function() {
 
 window._bkSavePersistentCache = function() {
   try {
+    try { localStorage.removeItem("px_bk_cache_v1"); } catch (e0) {}
     var entries = window._bkValidCache || {};
     var keys = Object.keys(entries);
-    if (keys.length > 24) {
+    if (keys.length > 10) {
       keys.sort(function(a, b) { return (entries[b].fetchedAt || 0) - (entries[a].fetchedAt || 0); });
       var trimmed = {};
-      keys.slice(0, 24).forEach(function(k) { trimmed[k] = entries[k]; });
+      keys.slice(0, 10).forEach(function(k) { trimmed[k] = entries[k]; });
       window._bkValidCache = trimmed;
     }
     localStorage.setItem(window._bkCacheKeyLS, JSON.stringify({
@@ -2371,43 +2372,30 @@ window.bkGetDefaultUgandaItems = function(bucket) {
   if (window.bkHasActiveFilter(bucket)) return [];
   var S = window.S || {};
   if (bucket === "hotels") {
-    var hotelIds = {
-      stay_1: 1, stay_2: 1, stay_3: 1, stay_5: 1, stay_11: 1, stay_12: 1, stay_13: 1,
-      stay_25: 1, stay_26: 1, stay_27: 1, stay_28: 1, stay_29: 1
-    };
     var list = (window.PRO_STAYS || []).filter(function(s) {
-      return s && (hotelIds[s.id] || (s.id && s.id.indexOf("htl_") === 0));
+      return s && /hotel|resort|lodge/i.test(s.type || "");
     }).map(function(s) {
-      return Object.assign({}, s, { price: null, rating: null, reviews: null });
+      return Object.assign({}, s, { price: s.price || null, rating: s.rating || null, reviews: s.reviews || null });
     });
     return window.bkFilterVerifiedItems(list);
   }
   if (bucket === "rentals_A") {
-    var accIds = {
-      stay_4: 1, stay_18: 1, stay_19: 1, stay_20: 1, stay_30: 1, stay_31: 1
-    };
     var aList = (window.PRO_STAYS || []).filter(function(s) {
-      return s && (accIds[s.id] || (s.id && s.id.indexOf("acc_") === 0));
+      return s && !/hotel|resort|lodge/i.test(s.type || "");
     }).map(function(s) {
-      return Object.assign({}, s, { price: null, rating: null, reviews: null });
+      return Object.assign({}, s, { price: s.price || null, rating: s.rating || null, reviews: s.reviews || null });
     });
     return window.bkFilterVerifiedItems(aList);
   }
   if (bucket === "rentals_V") {
-    var vehIds = { veh_2: 1, veh_6: 1, veh_10: 1 };
-    var vList = (window.PRO_VEHICLES || []).filter(function(v) {
-      return v && (vehIds[v.id] || (v.id && v.id.indexOf("veh_ug_") === 0));
-    }).map(function(v) {
-      return Object.assign({}, v, { price: null });
+    var vList = (window.PRO_VEHICLES || []).map(function(v) {
+      return Object.assign({}, v, { price: v.price || null });
     });
     return window.bkFilterVerifiedItems(vList);
   }
   if (bucket === "trips") {
-    var trIds = { tr_1: 1, tr_5: 1 };
-    var tList = (window.PRO_TRIPS || []).filter(function(t) {
-      return t && (trIds[t.id] || (t.country === "Uganda" && t.id && t.id.indexOf("tr_") === 0));
-    }).map(function(t) {
-      return Object.assign({}, t, { price: null });
+    var tList = (window.PRO_TRIPS || []).map(function(t) {
+      return Object.assign({}, t, { price: t.price || null });
     });
     return window.bkFilterVerifiedItems(tList);
   }
@@ -2525,9 +2513,43 @@ window._bkOnRenderCheck = function() {
   }
 };
 
+window._bkLoadMoreLabel = function(bucket, shown, total) {
+  var noun = bucket === "rentals_V" ? "vehicles"
+    : bucket === "trips" ? "trips"
+    : bucket === "restaurants" ? "restaurants"
+    : bucket === "services" ? "services"
+    : "listings";
+  return "Load more " + noun + " (" + shown + " of " + total + ")";
+};
+
+window._bkSyncLoadMoreBtn = function(info, bucket, shown, total) {
+  if (!info || !info.wrap || !info.grid || bucket === "flights") return;
+  var footer = info.grid.nextElementSibling;
+  var hasFooter = !!(footer && footer.querySelector && footer.querySelector('button[onclick*="bkLoadMoreBucket"]'));
+  if (shown < total) {
+    var label = window._bkLoadMoreLabel(bucket, shown, total);
+    if (hasFooter) {
+      var btn = footer.querySelector('button');
+      if (btn) {
+        btn.setAttribute("onclick", "bkLoadMoreBucket('" + bucket + "')");
+        btn.textContent = label;
+      }
+    } else {
+      var div = document.createElement("div");
+      div.style.textAlign = "center";
+      div.style.padding = "16px";
+      div.innerHTML = '<button type="button" class="sec" onclick="bkLoadMoreBucket(\'' + bucket + '\')">' + esc(label) + '</button>';
+      info.wrap.appendChild(div);
+    }
+  } else if (hasFooter && footer.parentNode === info.wrap) {
+    info.wrap.removeChild(footer);
+  }
+};
+
 window.bkRepaintBucket = function(bucket) {
   var S = window.S || {};
   if (S.tab !== "me" || S.mt !== "Bookings" || S.bko) return;
+  var prevY = window.scrollY || window.pageYOffset || 0;
   var bkc = S.bkc === undefined ? 1 : S.bkc;
   if (bucket === "hotels") {
     if (bkc === 1 && window.refreshStayCards) window.refreshStayCards("hotels");
@@ -2546,6 +2568,10 @@ window.bkRepaintBucket = function(bucket) {
       var flWrap = document.getElementById("flightSugWrap");
       if (flWrap && window.flightSug) flWrap.outerHTML = window.flightSug();
     }
+  }
+  if (prevY > 0) {
+    var afterY = window.scrollY || window.pageYOffset || 0;
+    if (Math.abs(afterY - prevY) > 2) window.scrollTo(0, prevY);
   }
   setTimeout(window._bkUpdateSeenForActiveBucket, 0);
 };
@@ -2650,7 +2676,8 @@ window._bkApplyFreshResult = function(bucket, freshPayload, isManual, forceFullR
     return;
   }
 
-  // Background refresh while user is actively viewing existing cards: protect visible & scrolled-past cards.
+  // Background refresh while user is actively viewing existing cards: protect visible & scrolled-past cards,
+  // while ALWAYS merging newly discovered listings into latest.items and updating incremental pagination.
   window._bkUpdateSeenForActiveBucket();
   var prevScrollY = window.scrollY || window.pageYOffset || 0;
   var displayedItems = Array.isArray(latest.items) ? latest.items.slice() : [];
@@ -2683,57 +2710,43 @@ window._bkApplyFreshResult = function(bucket, freshPayload, isManual, forceFullR
   }
 
   var unseenFreshTail = freshItems.filter(function(it) { return it && it.id && !lockedIds[it.id]; });
-  var existingTail = displayedItems.slice(lockedCount);
-  var hasUnseenLowerSlots = lockedCount < displayedItems.length;
+  var mergedItems = window.bkFilterVerifiedItems(lockedItems.concat(unseenFreshTail));
 
-  var tailChanged = false;
-  if (hasUnseenLowerSlots) {
-    if (existingTail.length !== unseenFreshTail.length) {
-      tailChanged = true;
-    } else {
-      for (var k = 0; k < existingTail.length; k++) {
-        if (window._bkItemFingerprint(existingTail[k]) !== window._bkItemFingerprint(unseenFreshTail[k])) {
-          tailChanged = true;
-          break;
-        }
-      }
-    }
-  }
+  latest.items = mergedItems;
+  latest.provider = cacheEntry.provider;
+  latest.areaLabel = cacheEntry.areaLabel;
+  latest.ratingNotice = cacheEntry.ratingNotice;
+  latest.fetchedAt = cacheEntry.fetchedAt;
+  latest.isDefault = false;
+  latest.pendingRefresh = false;
+  latest.waitingConnection = false;
+  latest.error = "";
+  latest.pendingDeferred = hasVisibleChange ? cacheEntry : null;
 
-  if (hasUnseenLowerSlots && tailChanged && info && info.grid && info.cardHtml) {
-    // Keep DOM nodes 0..lockedCount-1 untouched in exact order/position; update only unseen lower cards >= lockedCount.
+  if (info && info.grid && info.cardHtml) {
     var domCards = Array.prototype.slice.call(info.grid.querySelectorAll(':scope > .card[data-bk-id]'));
     for (var rm = domCards.length - 1; rm >= lockedCount; rm--) {
       if (domCards[rm] && domCards[rm].parentNode === info.grid) {
         info.grid.removeChild(domCards[rm]);
       }
     }
-    if (unseenFreshTail.length > 0) {
+    window._bkPageLimits = window._bkPageLimits || {};
+    var limit = window._bkPageLimits[bucket] || 20;
+    var targetShown = Math.max(lockedCount, Math.min(limit, mergedItems.length));
+    var toRender = mergedItems.slice(lockedCount, targetShown);
+    if (toRender.length > 0) {
       var tmp = document.createElement("div");
-      tmp.innerHTML = unseenFreshTail.map(function(it) { return info.cardHtml(it); }).join("");
+      tmp.innerHTML = toRender.map(function(it) { return info.cardHtml(it); }).join("");
       while (tmp.firstElementChild) {
         info.grid.appendChild(tmp.firstElementChild);
       }
     }
-    latest.items = lockedItems.concat(unseenFreshTail);
-    latest.fetchedAt = cacheEntry.fetchedAt;
-    latest.pendingRefresh = false;
-    latest.waitingConnection = false;
-    latest.error = "";
-    if (hasVisibleChange) {
-      latest.pendingDeferred = cacheEntry;
-    }
+    var actualShown = info.grid.querySelectorAll(':scope > .card[data-bk-id]').length;
+    window._bkSyncLoadMoreBtn(info, bucket, actualShown, mergedItems.length);
     var afterScrollY = window.scrollY || window.pageYOffset || 0;
     if (Math.abs(afterScrollY - prevScrollY) > 1) {
       window.scrollTo(0, prevScrollY);
     }
-  } else {
-    // No unseen lower listings to update (or lower tail unchanged): keep current list untouched until user leaves Bookings or searches.
-    latest.fetchedAt = cacheEntry.fetchedAt;
-    latest.pendingRefresh = false;
-    latest.waitingConnection = false;
-    latest.error = "";
-    latest.pendingDeferred = cacheEntry;
   }
 };
 
@@ -3098,7 +3111,7 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
 
   var startedAt = Date.now();
   var ctrl = typeof AbortController === "function" ? new AbortController() : null;
-  var reqTimeoutMs = hasFallback ? 10000 : 8000;
+  var reqTimeoutMs = hasFallback ? 15000 : 12000;
   var abortTimer = ctrl ? setTimeout(function() { ctrl.abort(); }, reqTimeoutMs) : null;
 
   fetch(url, { credentials: "same-origin", signal: ctrl ? ctrl.signal : undefined })
@@ -3257,11 +3270,14 @@ window.stayResultsHTML = function(mode) {
     window._bkViewState.renderedKeyByBucket[bucket] = st.key || "";
   }
   var rawList = window.bkFilterVerifiedItems(Array.isArray(st.items) ? st.items : []);
+  window._bkPageLimits = window._bkPageLimits || {};
+  var limit = window._bkPageLimits[bucket] || 20;
+  var sliced = rawList.slice(0, limit);
 
   if (rawList.length > 0) {
     return '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">' +
-      rawList.map(function(s){ return window.stayCardHTML(s, ss); }).join('') +
-      '</div>';
+      sliced.map(function(s){ return window.stayCardHTML(s, ss); }).join('') +
+      '</div>' + (sliced.length < rawList.length ? '<div style="text-align:center;padding:16px"><button type="button" class="sec" onclick="bkLoadMoreBucket(\''+bucket+'\')">Load more listings ('+sliced.length+' of '+rawList.length+')</button></div>' : '');
   }
   if (st.loading) {
     return window.bkStatusCardHTML({ title: "Loading live properties...", msg: "Fetching real hotels and accommodations from OpenStreetMap & Procinity Business Directory." });
@@ -3850,10 +3866,13 @@ window.vehResultsHTML = function() {
     window._bkViewState.renderedKeyByBucket["rentals_V"] = st.key || "";
   }
   var list = window.bkFilterVerifiedItems(Array.isArray(st.items) ? st.items : []);
+  window._bkPageLimits = window._bkPageLimits || {};
+  var limit = window._bkPageLimits["rentals_V"] || 20;
+  var sliced = list.slice(0, limit);
   if (list.length > 0) {
     return '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">' +
-      list.map(function(v){ return window.vehCardHTML(v); }).join('') +
-      '</div>';
+      sliced.map(function(v){ return window.vehCardHTML(v); }).join('') +
+      '</div>' + (sliced.length < list.length ? '<div style="text-align:center;padding:16px"><button type="button" class="sec" onclick="bkLoadMoreBucket(\'rentals_V\')">Load more vehicles ('+sliced.length+' of '+list.length+')</button></div>' : '');
   }
   if (st.loading) {
     return window.bkStatusCardHTML({ title: "Loading live vehicle rental providers...", msg: "Searching OpenStreetMap car rental agencies in your area." });
@@ -4415,10 +4434,13 @@ window.tripResultsHTML = function() {
     window._bkViewState.renderedKeyByBucket["trips"] = st.key || "";
   }
   var list = window.bkFilterVerifiedItems(Array.isArray(st.items) ? st.items : []);
+  window._bkPageLimits = window._bkPageLimits || {};
+  var limit = window._bkPageLimits["trips"] || 20;
+  var sliced = list.slice(0, limit);
   if (list.length > 0) {
     return '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">' +
-      list.map(function(t){ return window.tripCardHTML(t); }).join('') +
-      '</div>';
+      sliced.map(function(t){ return window.tripCardHTML(t); }).join('') +
+      '</div>' + (sliced.length < list.length ? '<div style="text-align:center;padding:16px"><button type="button" class="sec" onclick="bkLoadMoreBucket(\'trips\')">Load more trips ('+sliced.length+' of '+list.length+')</button></div>' : '');
   }
   if (st.loading) {
     return window.bkStatusCardHTML({ title: "Loading live trip guides & attractions...", msg: "Pulling Wikivoyage destination guides and OpenStreetMap attractions." });
@@ -5032,7 +5054,60 @@ window._edgeScroll=(function(){
     hasPending:function(){return !!_pending;}
   };
 })();
-window.bkClick=function(i,b){if(S.staySearch)S.staySearch.q="";if(S.vehSearch)S.vehSearch.q="";var prevBucket=(S.bkc!==-1&&window.bkBucketForCatIndex)?window.bkBucketForCatIndex(S.bkc):"";S.bkc=S.bkc===i?-1:i;var nextBucket=(S.bkc!==-1&&window.bkBucketForCatIndex)?window.bkBucketForCatIndex(S.bkc):"";if(prevBucket&&prevBucket!==nextBucket&&window.bkFlushDeferred){window.bkFlushDeferred([prevBucket]);}if(nextBucket&&window._bkResetSeenForBucket){window._bkResetSeenForBucket(nextBucket);}if(S.bkc!==-1&&window.fetchBkCategory){if(nextBucket)window.fetchBkCategory(nextBucket,{background:true});}render();};window.fmtD=function(x){var k=parseFloat(x);return k<1?Math.round(k*1000)+' m':k.toFixed(1)+' km'};try{var cv=document.createElement("canvas");function ic(n){cv.width=cv.height=n;var x=cv.getContext("2d");x.fillStyle="#000";x.fillRect(0,0,n,n);x.fillStyle="#2effb9";x.font="700 "+Math.round(n*.45)+"px system-ui,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("P",n/2,n/2);return cv.toDataURL("image/png")}var mf={name:"Procinity",short_name:"Procinity",start_url:location.href.split("#")[0],display:"standalone",background_color:"#000000",theme_color:"#000000",icons:[{src:ic(192),sizes:"192x192",type:"image/png"},{src:ic(512),sizes:"512x512",type:"image/png"}]};var lk=document.createElement("link");lk.rel="manifest";lk.href=URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:"application/manifest+json"}));document.head.appendChild(lk);var ai=document.createElement("link");ai.rel="apple-touch-icon";ai.href=ic(180);document.head.appendChild(ai)}catch(e){}</script><script>try{if(self!==top)document.documentElement.classList.add("framed")}catch(e){document.documentElement.classList.add("framed")}</script><script src="auth.js"></script><div id="app">
+window.bkClick=function(i,b){var curBkc=(S.bkc===undefined||S.bkc===-1)?1:S.bkc;if(curBkc===i)return;if(S.staySearch)S.staySearch.q="";if(S.vehSearch)S.vehSearch.q="";var prevBucket=(curBkc!==-1&&window.bkBucketForCatIndex)?window.bkBucketForCatIndex(curBkc):"";S.bkc=i;var nextBucket=(window.bkBucketForCatIndex)?window.bkBucketForCatIndex(S.bkc):"";if(prevBucket&&prevBucket!==nextBucket&&window.bkFlushDeferred){window.bkFlushDeferred([prevBucket]);}if(nextBucket&&window._bkResetSeenForBucket){window._bkResetSeenForBucket(nextBucket);}if(window.fetchBkCategory){if(nextBucket)window.fetchBkCategory(nextBucket,{background:true});}render();};window.fmtD=function(x){var k=parseFloat(x);return k<1?Math.round(k*1000)+' m':k.toFixed(1)+' km'};try{var cv=document.createElement("canvas");function ic(n){cv.width=cv.height=n;var x=cv.getContext("2d");x.fillStyle="#000";x.fillRect(0,0,n,n);x.fillStyle="#2effb9";x.font="700 "+Math.round(n*.45)+"px system-ui,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("P",n/2,n/2);return cv.toDataURL("image/png")}var mf={name:"Procinity",short_name:"Procinity",start_url:location.href.split("#")[0],display:"standalone",background_color:"#000000",theme_color:"#000000",icons:[{src:ic(192),sizes:"192x192",type:"image/png"},{src:ic(512),sizes:"512x512",type:"image/png"}]};var lk=document.createElement("link");lk.rel="manifest";lk.href=URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:"application/manifest+json"}));document.head.appendChild(lk);var ai=document.createElement("link");ai.rel="apple-touch-icon";ai.href=ic(180);document.head.appendChild(ai)}catch(e){}
+window._bkAppendMoreCards = function(bucket) {
+  if (!bucket || bucket === "flights") return;
+  var st = window.bkGetBucketState(bucket);
+  var list = window.bkFilterVerifiedItems(Array.isArray(st && st.items) ? st.items : []);
+  var limit = (window._bkPageLimits && window._bkPageLimits[bucket]) || 20;
+  var info = window.bkGetWrapInfo ? window.bkGetWrapInfo(bucket) : null;
+  if (!info || !info.grid || !info.cardHtml) {
+    if (window.bkRepaintBucket) window.bkRepaintBucket(bucket);
+    return;
+  }
+  var domCards = info.grid.querySelectorAll(':scope > .card[data-bk-id]');
+  var renderedCount = domCards ? domCards.length : 0;
+  var targetCount = Math.min(limit, list.length);
+  if (targetCount > renderedCount) {
+    var slice = list.slice(renderedCount, targetCount);
+    if (slice.length > 0) {
+      var tmp = document.createElement("div");
+      tmp.innerHTML = slice.map(function(it) { return info.cardHtml(it); }).join("");
+      while (tmp.firstElementChild) {
+        info.grid.appendChild(tmp.firstElementChild);
+      }
+    }
+  }
+  var finalShown = info.grid.querySelectorAll(':scope > .card[data-bk-id]').length;
+  window._bkSyncLoadMoreBtn(info, bucket, finalShown, list.length);
+  setTimeout(window._bkUpdateSeenForActiveBucket, 0);
+};
+window.bkLoadMoreBucket = function(bucket) {
+  if (!bucket) return;
+  window._bkPageLimits = window._bkPageLimits || {};
+  window._bkPageLimits[bucket] = (window._bkPageLimits[bucket] || 20) + 20;
+  window._bkAppendMoreCards(bucket);
+};
+window.addEventListener("scroll", function() {
+  var S = window.S || {};
+  if (S.tab !== "me" || S.mt !== "Bookings" || S.bko) return;
+  var bkc = S.bkc === undefined ? 1 : S.bkc;
+  var bucket = window.bkBucketForCatIndex ? window.bkBucketForCatIndex(bkc) : "";
+  if (!bucket || bucket === "flights") return;
+  var scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+  var maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+  if (maxScroll - scrollY < 450) {
+    window._bkPageLimits = window._bkPageLimits || {};
+    var curLimit = window._bkPageLimits[bucket] || 20;
+    var st = window.bkGetBucketState(bucket);
+    var total = (st && Array.isArray(st.items)) ? window.bkFilterVerifiedItems(st.items).length : 0;
+    if (curLimit < total) {
+      window._bkPageLimits[bucket] = curLimit + 20;
+      window._bkAppendMoreCards(bucket);
+    }
+  }
+}, { passive: true });
+</script><script>try{if(self!==top)document.documentElement.classList.add("framed")}catch(e){document.documentElement.classList.add("framed")}</script><script src="auth.js"></script><div id="app">
 <header>
 <h1><button class="chip" id="msgBtn" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 0 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMenu()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="setBtn" aria-label="Settings" title="Settings" style="display:none;order:-1;padding:4px;margin:4px 4px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="S.mt='Settings';window.scrollTo(0,0);render()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="12" r="2.9"/><path d="M9.75 4.70 L10.05 2.40 L13.95 2.40 L14.25 4.70 L15.57 5.25 L17.41 3.83 L20.17 6.59 L18.75 8.43 L19.30 9.75 L21.60 10.05 L21.60 13.95 L19.30 14.25 L18.75 15.57 L20.17 17.41 L17.41 20.17 L15.57 18.75 L14.25 19.30 L13.95 21.60 L10.05 21.60 L9.75 19.30 L8.43 18.75 L6.59 20.17 L3.83 17.41 L5.25 15.57 L4.70 14.25 L2.40 13.95 L2.40 10.05 L4.70 9.75 L5.25 8.43 L3.83 6.59 L6.59 3.83 L8.43 5.25Z"/></svg></button><div id="logo">Procinity</div><div style="display:flex;gap:6px;margin-left:auto"><button id="bkBtn" class="chip" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="bkMenu(this)"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="reloadAppBtn" aria-label="Reload app" title="Reload app (clear cache)" style="display:none;padding:4px;margin:4px 6px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="window.hardReloadApp&&hardReloadApp()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button class="chip" id="meMsgBtn" aria-label="Messages" title="Messages" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMessages()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M7.5 9h9M7.5 12.5h5"/></svg></button><button class="chip" id="menuBtn" aria-label="Messages" title="Messages" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMessages()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M7.5 9h9M7.5 12.5h5"/></svg></button><button class="chip" id="qrBtn" aria-label="Scan QR code" title="Scan QR code" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openQrScanner()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="5.6" y="5.6" width="5.4" height="5.4" rx="1.1" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="8" y="8" width="1" height="1" fill="currentColor"/><rect x="13" y="5.6" width="5.4" height="5.4" rx="1.1" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="15.4" y="8" width="1" height="1" fill="currentColor"/><rect x="5.6" y="13" width="5.4" height="5.4" rx="1.1" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="8" y="15.4" width="1" height="1" fill="currentColor"/><rect x="13" y="13" width="2" height="2" fill="currentColor" stroke="none"/><rect x="16" y="13" width="2" height="2" fill="currentColor" stroke="none"/><rect x="13" y="16" width="2" height="2" fill="currentColor" stroke="none"/><rect x="16" y="16" width="2" height="2" fill="currentColor" stroke="none"/></svg></button><button class="chip" id="shopMenuBtn" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 2px 0 0;border:0;background:none;color:var(--tx);line-height:0"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="locBtn" aria-label="Show businesses closest to me" title="Closest to me"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button><button class="chip" id="cartBtn">🛒 <span id="cartN">0</span></button></div></h1>
 <div style="position:relative"><input id="q" placeholder="Search businesses, personnel, items…"><button id="qClear" aria-label="Clear search" title="Clear" style="display:none;position:absolute;right:46px;top:50%;transform:translateY(-50%);width:28px;height:28px;border:0;border-radius:50%;background:none;color:var(--mu);align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button id="qCam" aria-label="Search by photo" title="Search by photo" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:36px;height:28px;border:0;border-radius:50%;background:none;color:var(--mu);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer" onclick="toast('Search by photo')"><svg viewBox="0 0 28 22" width="28" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4.5l1-2h6l1 2h4a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3h4z"/><circle cx="14" cy="12" r="4"/><circle cx="21.5" cy="8" r=".5" fill="currentColor"/></svg></button></div>
@@ -5830,10 +5905,13 @@ window.restaurantResultsHTML = function() {
     window._bkViewState.renderedKeyByBucket["restaurants"] = st.key || "";
   }
   var list = window.bkFilterVerifiedItems(Array.isArray(st.items) ? st.items : []);
+  window._bkPageLimits = window._bkPageLimits || {};
+  var limit = window._bkPageLimits["restaurants"] || 20;
+  var sliced = list.slice(0, limit);
   if (list.length > 0) {
     return '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">' +
-      list.map(function(r){ return window.restaurantCardHTML(r); }).join('') +
-    '</div>';
+      sliced.map(function(r){ return window.restaurantCardHTML(r); }).join('') +
+    '</div>' + (sliced.length < list.length ? '<div style="text-align:center;padding:16px"><button type="button" class="sec" onclick="bkLoadMoreBucket(\'restaurants\')">Load more restaurants ('+sliced.length+' of '+list.length+')</button></div>' : '');
   }
   if (st.loading) {
     return window.bkStatusCardHTML({ title: "Loading live restaurants...", msg: "Searching OpenStreetMap restaurants & Procinity dining venues." });
@@ -6933,10 +7011,13 @@ window.serviceResultsHTML = function() {
     window._bkViewState.renderedKeyByBucket["services"] = st.key || "";
   }
   var list = window.bkFilterVerifiedItems(Array.isArray(st.items) ? st.items : []);
+  window._bkPageLimits = window._bkPageLimits || {};
+  var limit = window._bkPageLimits["services"] || 20;
+  var sliced = list.slice(0, limit);
   if (list.length > 0) {
     return '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">' +
-      list.map(function(s){ return window.serviceCardHTML(s); }).join('') +
-    '</div>';
+      sliced.map(function(s){ return window.serviceCardHTML(s); }).join('') +
+    '</div>' + (sliced.length < list.length ? '<div style="text-align:center;padding:16px"><button type="button" class="sec" onclick="bkLoadMoreBucket(\'services\')">Load more services ('+sliced.length+' of '+list.length+')</button></div>' : '');
   }
   if (st.loading) {
     return window.bkStatusCardHTML({ title: "Loading live service providers...", msg: "Searching OpenStreetMap & Procinity Business Directory for local providers with verified official photos." });
@@ -8952,6 +9033,8 @@ function flightSug(){
         return (r.toCode+" "+r.toCity+" "+r.airline).toLowerCase().indexOf(toQ)!==-1;
       });
       if(matched.length)routes=matched;
+    }else if(!fs.searched){
+      routes=routes.slice(0,3);
     }
     bodyHtml='<div id="flightCardsGrid" style="display:grid;gap:12px">'+routes.map(function(r){
       var rUrl=r.url||("https://www.google.com/travel/flights?q="+encodeURIComponent("Flights to "+r.toCode+" from "+hub.code));
@@ -8973,7 +9056,7 @@ function bookingsView(){
     return [sb.name, sb.subtitle, sb.timeText, sb.status, 0];
   });
   var B=serviceB.concat(tableB);
-  if(S.bkc===undefined)S.bkc=1;var p=S.bkp?1:0,o=S.bko?1:0,filteredB=B.filter(function(b){return b[4]===p});return (o?'':'<div class="chips bkrow" style="margin:-6px -14px 0;padding:0 0 4px 8px">'+[1,5,0,2,3,4].map(function(i){var c=["Flights","Hotels","Rentals","Trips","Services","Restaurants"][i];return '<button class="chip '+(S.bkc===i?'on':'')+'" style="padding:4px 12px;font-size:14px;min-width:76px;border-color:var(--ac)" onclick="bkClick('+i+',this)">'+c+'</button>'}).join("")+'</div>'+bkForm(S.bkc)+(S.bkc===0?flightSug()+destSug():"")+(S.bkc===1?hotSug():'')+(S.bkc===5?resSug():'')+(S.bkc===4?svcSug():'')+(S.bkc===2?accSug()+vehSug():'')+(S.bkc===3?(window.tripSug?tripSug():'')+(window.tripDestSug?tripDestSug():''):''))+(!o?'':'<div style="display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(0,1fr);align-items:stretch;gap:4px;background:#111214;border:1px solid var(--bd);border-radius:12px;padding:4px;margin:10px 0 4px"><button type="button" onclick="S.bkp=0;render()" style="border:0;border-radius:9px;padding:10px 8px;font:inherit;font-size:14.5px;font-weight:650;cursor:pointer;background:'+(p?'transparent':'var(--ac)')+';color:'+(p?'var(--mu)':'#000')+'">Upcoming</button><span aria-hidden="true" style="width:1px;margin:4px 0;background:transparent"></span><button type="button" onclick="S.bkp=1;render()" style="border:0;border-radius:9px;padding:10px 8px;font:inherit;font-size:14.5px;font-weight:650;cursor:pointer;background:'+(p?'var(--ac)':'transparent')+';color:'+(p?'#000':'var(--mu)')+'">History</button></div><div style="display:grid;gap:12px;padding-top:8px">'+(filteredB.length?filteredB.map(function(b){return '<div class="card pad"><div class="row"><div class="name">'+esc(b[0])+'</div><span class="tag">'+esc(b[3])+'</span></div><div class="mu" style="margin-top:4px">'+esc(b[1])+'</div><div style="margin-top:6px;font-size:14px">'+esc(b[2])+'</div></div>'}).join(""):'<div class="card pad" style="text-align:center;padding:32px 14px"><div class="name" style="font-size:18px;margin-bottom:8px">'+(p?'No past bookings yet':'No upcoming bookings yet')+'</div><p class="mu" style="margin:0;font-size:13px">'+(p?'Completed bookings will appear here.':'Your bookings will appear here once you make a reservation.')+'</p></div>')+'</div>')}
+  if(S.bkc===undefined||S.bkc===-1)S.bkc=1;var p=S.bkp?1:0,o=S.bko?1:0,filteredB=B.filter(function(b){return b[4]===p});return (o?'':'<div class="chips bkrow" style="margin:-6px -14px 0;padding:0 0 4px 8px">'+[1,5,0,2,3,4].map(function(i){var c=["Flights","Hotels","Rentals","Trips","Services","Restaurants"][i];return '<button class="chip '+(S.bkc===i?'on':'')+'" style="padding:4px 12px;font-size:14px;min-width:76px;border-color:var(--ac)" onclick="bkClick('+i+',this)">'+c+'</button>'}).join("")+'</div>'+bkForm(S.bkc)+(S.bkc===0?flightSug()+destSug():"")+(S.bkc===1?hotSug():'')+(S.bkc===5?resSug():'')+(S.bkc===4?svcSug():'')+(S.bkc===2?accSug()+vehSug():'')+(S.bkc===3?(window.tripSug?tripSug():'')+(window.tripDestSug?tripDestSug():''):''))+(!o?'':'<div style="display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(0,1fr);align-items:stretch;gap:4px;background:#111214;border:1px solid var(--bd);border-radius:12px;padding:4px;margin:10px 0 4px"><button type="button" onclick="S.bkp=0;render()" style="border:0;border-radius:9px;padding:10px 8px;font:inherit;font-size:14.5px;font-weight:650;cursor:pointer;background:'+(p?'transparent':'var(--ac)')+';color:'+(p?'var(--mu)':'#000')+'">Upcoming</button><span aria-hidden="true" style="width:1px;margin:4px 0;background:transparent"></span><button type="button" onclick="S.bkp=1;render()" style="border:0;border-radius:9px;padding:10px 8px;font:inherit;font-size:14.5px;font-weight:650;cursor:pointer;background:'+(p?'var(--ac)':'transparent')+';color:'+(p?'#000':'var(--mu)')+'">History</button></div><div style="display:grid;gap:12px;padding-top:8px">'+(filteredB.length?filteredB.map(function(b){return '<div class="card pad"><div class="row"><div class="name">'+esc(b[0])+'</div><span class="tag">'+esc(b[3])+'</span></div><div class="mu" style="margin-top:4px">'+esc(b[1])+'</div><div style="margin-top:6px;font-size:14px">'+esc(b[2])+'</div></div>'}).join(""):'<div class="card pad" style="text-align:center;padding:32px 14px"><div class="name" style="font-size:18px;margin-bottom:8px">'+(p?'No past bookings yet':'No upcoming bookings yet')+'</div><p class="mu" style="margin:0;font-size:13px">'+(p?'Completed bookings will appear here.':'Your bookings will appear here once you make a reservation.')+'</p></div>')+'</div>')}
 function notifView(){var N=Array.isArray(S.notifications)?S.notifications:[];if(!N.length){return '<div style="text-align:center;padding:48px 16px"><div style="font-size:18px;font-weight:650;margin-bottom:6px">No notifications yet</div><div class="mu" style="font-size:14.5px;line-height:1.45">Updates about messages, orders, and activity will appear here.</div></div>';}return '<div style="padding-top:8px">'+N.map(function(n){return '<div style="display:flex;gap:12px;align-items:flex-start;padding:16px 2px;border-bottom:1px solid #2b2b2e"><div style="flex:1;font-size:16px">'+esc(n.text||n[0]||"")+'</div><div class="mu" style="font-size:13px">'+esc(n.time||n[1]||"")+'</div></div>'}).join("")+'</div>'}
 function curFilteredList(q){
   var t=(q||"").toLowerCase().trim();

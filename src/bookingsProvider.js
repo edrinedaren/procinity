@@ -2349,6 +2349,10 @@ function titleCase(s) {
     .join(", ");
 }
 
+const DIRECTORY_TTL_MS = 6 * 60 * 60 * 1000;
+const dirMemCache = new Map();
+let dirWarmPromise = null;
+
 async function ensureCacheTable(env) {
   if (cacheTableReady || !env || !env.DB) return;
   try {
@@ -2359,10 +2363,65 @@ async function ensureCacheTable(env) {
         "fetched_at INTEGER NOT NULL" +
       ")"
     ).run();
+    await env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS bookings_directory (" +
+        "bucket TEXT PRIMARY KEY, " +
+        "items TEXT NOT NULL, " +
+        "fetched_at INTEGER NOT NULL" +
+      ")"
+    ).run();
     cacheTableReady = true;
   } catch (err) {
     console.warn("[bookingsProvider] cache table init warning:", err && err.message ? err.message : err);
   }
+}
+
+async function readDirectoryPool(env, bucket) {
+  const now = Date.now();
+  const mem = dirMemCache.get(bucket);
+  if (mem && Array.isArray(mem.items) && mem.items.length && now - mem.fetchedAt < DIRECTORY_TTL_MS) {
+    return { items: mem.items, fetchedAt: mem.fetchedAt, stale: false };
+  }
+  await ensureCacheTable(env);
+  if (env && env.DB) {
+    try {
+      const row = await env.DB.prepare("SELECT items, fetched_at FROM bookings_directory WHERE bucket=?").bind(bucket).first();
+      if (row && row.items) {
+        const parsed = JSON.parse(row.items);
+        if (Array.isArray(parsed) && parsed.length) {
+          const fetchedAt = Number(row.fetched_at || 0);
+          dirMemCache.set(bucket, { items: parsed, fetchedAt });
+          return { items: parsed, fetchedAt, stale: now - fetchedAt >= DIRECTORY_TTL_MS };
+        }
+      }
+    } catch {
+      // ignore directory read error
+    }
+  }
+  return { items: [], fetchedAt: 0, stale: true };
+}
+
+async function writeDirectoryPool(env, bucket, items) {
+  const now = Date.now();
+  const clean = dedupeVerifiedBookingItems(items || []);
+  dirMemCache.set(bucket, { items: clean, fetchedAt: now });
+  await ensureCacheTable(env);
+  if (env && env.DB) {
+    try {
+      await env.DB.prepare(
+        "INSERT INTO bookings_directory (bucket, items, fetched_at) VALUES (?, ?, ?) " +
+          "ON CONFLICT(bucket) DO UPDATE SET items=excluded.items, fetched_at=excluded.fetched_at"
+      ).bind(bucket, JSON.stringify(clean), now).run();
+      const cachePrefix = bucket.startsWith("rentals_") ? bucket + "|" : bucket + "|";
+      await env.DB.prepare("DELETE FROM bookings_cache WHERE cache_key LIKE ?").bind(cachePrefix + "%").run();
+      for (const k of memCache.keys()) {
+        if (k.startsWith(cachePrefix)) memCache.delete(k);
+      }
+    } catch {
+      // ignore directory write error
+    }
+  }
+  return clean;
 }
 
 async function readCache(env, key) {
@@ -2848,14 +2907,16 @@ function extractOfficialSitePhotoCandidates(html, baseUrl) {
 
 async function verifyImageUrlLoadable(imgUrl) {
   if (isDisallowedBookingImageUrl(imgUrl)) return false;
+  const isWiki = /(?:wikimedia\.org|wikipedia\.org)/i.test(imgUrl);
+  const ua = isWiki ? UA : "Mozilla/5.0 (compatible; ProcinityBookings/1.0; +https://procinity.app)";
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 3000);
+  const timer = setTimeout(() => ctrl.abort(), 2500);
   try {
     let r = await fetch(imgUrl, {
       method: "HEAD",
       redirect: "follow",
       signal: ctrl.signal,
-      headers: { "user-agent": "Mozilla/5.0 (compatible; ProcinityBookings/1.0; +https://procinity.app)" },
+      headers: { "user-agent": ua },
     });
     if (r.status === 405 || r.status === 403) {
       r = await fetch(imgUrl, {
@@ -2863,7 +2924,7 @@ async function verifyImageUrlLoadable(imgUrl) {
         redirect: "follow",
         signal: ctrl.signal,
         headers: {
-          "user-agent": "Mozilla/5.0 (compatible; ProcinityBookings/1.0; +https://procinity.app)",
+          "user-agent": ua,
           range: "bytes=0-200",
         },
       });
@@ -2872,7 +2933,7 @@ async function verifyImageUrlLoadable(imgUrl) {
     const ct = String(r.headers.get("content-type") || "").toLowerCase();
     const len = Number(r.headers.get("content-length") || 0);
     if (!ct.startsWith("image/") || ct.includes("svg")) return false;
-    const minBytes = ct.includes("png") ? 20000 : 8000;
+    const minBytes = ct.includes("png") ? 15000 : 6000;
     if (len > 0 && len < minBytes) return false;
     return true;
   } catch {
@@ -2900,7 +2961,7 @@ async function resolveOfficialSitePhoto(name, officialSite, kind = "hotel") {
   }
 
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 4500);
+  const timer = setTimeout(() => ctrl.abort(), 3200);
   let resolved = "";
   try {
     const res = await fetch(site, {
@@ -2928,7 +2989,7 @@ async function resolveOfficialSitePhoto(name, officialSite, kind = "hotel") {
       const slugMatch = !crossDomainRedirect || toks.some((tk) => finalPath.includes(tk));
       if (!isGenericBrandDir && slugMatch && hasCategoryContext && nameMatchesSite) {
         const candidates = extractOfficialSitePhotoCandidates(html, res.url);
-        for (const cand of candidates.slice(0, 6)) {
+        for (const cand of candidates.slice(0, 3)) {
           if (await verifyImageUrlLoadable(cand)) {
             resolved = cand;
             break;
@@ -2943,7 +3004,7 @@ async function resolveOfficialSitePhoto(name, officialSite, kind = "hotel") {
   }
 
   sitePhotoCache.set(site, { img: resolved, at: Date.now() });
-  if (sitePhotoCache.size > 400) {
+  if (sitePhotoCache.size > 600) {
     const firstKey = sitePhotoCache.keys().next().value;
     if (firstKey) sitePhotoCache.delete(firstKey);
   }
@@ -2954,59 +3015,1248 @@ async function resolveOfficialHotelPhoto(name, officialSite) {
   return resolveOfficialSitePhoto(name, officialSite, "hotel");
 }
 
+async function pMapLimit(list, concurrency, fn) {
+  const arr = Array.isArray(list) ? list : [];
+  const out = new Array(arr.length);
+  let idx = 0;
+  const workers = Array.from({ length: Math.min(concurrency, arr.length || 1) }, async () => {
+    while (idx < arr.length) {
+      const i = idx++;
+      try {
+        out[i] = await fn(arr[i], i);
+      } catch {
+        out[i] = null;
+      }
+    }
+  });
+  await Promise.all(workers);
+  return out.filter(Boolean);
+}
+
+async function resolveWikimediaFileUrls(rawFilenames) {
+  const map = new Map();
+  const cleanNames = [...new Set(
+    (rawFilenames || [])
+      .map((f) => String(f || "").trim().replace(/^File:/i, "").replace(/^Category:/i, ""))
+      .filter((f) => f && /\.(jpe?g|png|webp)$/i.test(f))
+  )];
+  for (let i = 0; i < cleanNames.length; i += 40) {
+    const chunk = cleanNames.slice(i, i + 40);
+    const titles = chunk.map((f) => "File:" + f).join("|");
+    try {
+      const data = await fetchJson(
+        "https://commons.wikimedia.org/w/api.php?action=query&titles=" +
+          encodeURIComponent(titles) +
+          "&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=900&format=json",
+        {},
+        7000
+      );
+      const norm = new Map();
+      for (const n of (data && data.query && data.query.normalized) || []) {
+        norm.set(n.to, n.from);
+      }
+      const pages = Object.values((data && data.query && data.query.pages) || {});
+      for (const p of pages) {
+        if (!p || p.missing) continue;
+        const ii = Array.isArray(p.imageinfo) && p.imageinfo[0];
+        const mime = String((ii && ii.mime) || "").toLowerCase();
+        const size = Number((ii && ii.size) || 0);
+        const width = Number((ii && ii.width) || 0);
+        const thumbUrl = ii && (ii.thumburl || ii.url);
+        if (!thumbUrl || isDisallowedBookingImageUrl(thumbUrl)) continue;
+        if (mime && (!mime.startsWith("image/") || mime.includes("svg"))) continue;
+        if (width > 0 && width < 200) continue;
+        if (size > 0 && size < 6000) continue;
+        const origTitle = (norm.get(p.title) || p.title || "").replace(/^File:/i, "");
+        const pTitle = (p.title || "").replace(/^File:/i, "");
+        if (origTitle) map.set(origTitle.toLowerCase(), thumbUrl);
+        if (pTitle) map.set(pTitle.toLowerCase(), thumbUrl);
+      }
+    } catch {
+      // ignore batch error
+    }
+    if (i + 40 < cleanNames.length) {
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  }
+  return map;
+}
+
+async function resolveWikipediaPageImages(wpRefs) {
+  const map = new Map();
+  const titles = [...new Set(
+    (wpRefs || [])
+      .map((wp) => {
+        const m = String(wp || "").trim().match(/^(?:([a-z]{2,3}):)?(.+)$/i);
+        if (!m) return "";
+        if ((m[1] || "en").toLowerCase() !== "en") return "";
+        return m[2].trim();
+      })
+      .filter(Boolean)
+  )];
+  for (let i = 0; i < titles.length; i += 40) {
+    const chunk = titles.slice(i, i + 40);
+    try {
+      const data = await fetchJson(
+        "https://en.wikipedia.org/w/api.php?action=query&titles=" +
+          encodeURIComponent(chunk.join("|")) +
+          "&prop=pageimages|extracts&pithumbsize=900&exintro=1&explaintext=1&exsentences=2&redirects=1&format=json",
+        {},
+        6000
+      );
+      const norm = new Map();
+      for (const n of (data && data.query && data.query.normalized) || []) norm.set(n.to, n.from);
+      for (const r of (data && data.query && data.query.redirects) || []) norm.set(r.to, norm.get(r.from) || r.from);
+      for (const p of Object.values((data && data.query && data.query.pages) || {})) {
+        if (!p || p.missing) continue;
+        const src = p.thumbnail && p.thumbnail.source;
+        if (!src || isDisallowedBookingImageUrl(src)) continue;
+        const val = { img: src, extract: p.extract ? String(p.extract).trim() : "" };
+        const orig = norm.get(p.title) || p.title;
+        map.set(orig.toLowerCase(), val);
+        map.set(p.title.toLowerCase(), val);
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return map;
+}
+
+async function overpassSearchSafe(ql, areaLabel = "") {
+  const endpoints = [
+    "https://overpass.openstreetmap.fr/api/interpreter",
+    "https://overpass-api.de/api/interpreter",
+  ];
+  for (const ep of endpoints) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 14000);
+    try {
+      const res = await fetch(ep, {
+        method: "POST",
+        body: "data=" + encodeURIComponent(ql),
+        signal: ctrl.signal,
+        headers: { "user-agent": UA, accept: "application/json" },
+      });
+      if (!res.ok) continue;
+      const text = await res.text();
+      if (!text || text.trim().startsWith("<") || text.trim().startsWith("#")) continue;
+      const data = JSON.parse(text);
+      const elements = Array.isArray(data && data.elements) ? data.elements : [];
+      if (!elements.length && ep === endpoints[0]) continue;
+      const areaParts = String(areaLabel || "").split(",").map((x) => x.trim()).filter(Boolean);
+      return elements
+        .filter((el) => el && el.tags && el.tags.name)
+        .map((el) => {
+          const t = el.tags;
+          return {
+            osm_type: el.type,
+            osm_id: el.id,
+            name: t.name,
+            class: t.tourism ? "tourism" : t.amenity ? "amenity" : t.shop ? "shop" : t.leisure ? "leisure" : "place",
+            type: t.tourism || t.amenity || t.shop || t.leisure || t.craft || t.office || "place",
+            lat: el.lat ?? (el.center && el.center.lat),
+            lon: el.lon ?? (el.center && el.center.lon),
+            address: {
+              house_number: t["addr:housenumber"],
+              road: t["addr:street"] || t["addr:place"],
+              suburb: t["addr:suburb"] || t["addr:neighbourhood"] || t["addr:quarter"],
+              city: t["addr:city"] || areaParts[0] || "",
+              country: t["addr:country"] || areaParts.slice(1).join(", ") || "",
+            },
+            extratags: t,
+          };
+        });
+    } catch {
+      // try next mirror
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return [];
+}
+
 async function overpassHotelSearch(area) {
   const vb = area && Array.isArray(area.viewbox) && area.viewbox.length === 4 ? area.viewbox : null;
   if (!vb) return [];
   const bbox = `${vb[3]},${vb[0]},${vb[1]},${vb[2]}`;
   const ql =
-    `[out:json][timeout:6];(` +
-    `node["tourism"~"hotel|resort|guest_house"]["website"](${bbox});` +
-    `way["tourism"~"hotel|resort|guest_house"]["website"](${bbox});` +
-    `node["tourism"~"hotel|resort|guest_house"]["contact:website"](${bbox});` +
-    `way["tourism"~"hotel|resort|guest_house"]["contact:website"](${bbox});` +
-    `node["tourism"~"hotel|resort"]["image"](${bbox});` +
-    `way["tourism"~"hotel|resort"]["image"](${bbox});` +
-    `);out tags center 30;`;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 5000);
-  try {
-    const res = await fetch("https://overpass-api.de/api/interpreter", {
-      method: "POST",
-      body: "data=" + encodeURIComponent(ql),
-      signal: ctrl.signal,
-      headers: { "user-agent": UA, accept: "application/json" },
-    });
-    if (!res.ok) return [];
-    const data = await res.json();
-    const elements = Array.isArray(data && data.elements) ? data.elements : [];
-    const areaParts = String(area.label || "").split(",").map((x) => x.trim()).filter(Boolean);
-    return elements
-      .filter((el) => el && el.tags && el.tags.name)
-      .map((el) => {
-        const t = el.tags;
-        return {
-          osm_type: el.type,
-          osm_id: el.id,
-          name: t.name,
-          class: "tourism",
-          type: t.tourism || "hotel",
-          lat: el.lat ?? (el.center && el.center.lat),
-          lon: el.lon ?? (el.center && el.center.lon),
-          address: {
-            house_number: t["addr:housenumber"],
-            road: t["addr:street"] || t["addr:place"],
-            suburb: t["addr:suburb"] || t["addr:neighbourhood"] || t["addr:quarter"],
-            city: t["addr:city"] || areaParts[0] || "",
-            country: t["addr:country"] || areaParts.slice(1).join(", ") || "",
-          },
-          extratags: t,
-        };
+    `[out:json][timeout:10];(` +
+    `nwr["tourism"~"hotel|resort|guest_house|lodge"]["website"](${bbox});` +
+    `nwr["tourism"~"hotel|resort|guest_house|lodge"]["contact:website"](${bbox});` +
+    `nwr["tourism"~"hotel|resort|lodge"]["image"](${bbox});` +
+    `nwr["tourism"~"hotel|resort|lodge"]["wikipedia"](${bbox});` +
+    `);out tags center 80;`;
+  return overpassSearchSafe(ql, area.label);
+}
+
+// Curated bookings-only baseline additions matching public/index.html so API results never shrink local listings
+const EXTRA_CURATED_HOTELS = [
+  { id: "stay_6", name: "Giraffe Manor", type: "Hotel", destination: "Nairobi, Kenya", desc: "Iconic boutique manor house in Langata famous for resident Rothschild giraffes visiting the breakfast room.", amenities: ["Boutique Manor", "Giraffe Sanctuary", "Full Board", "Airport Transfers"], images: ["https://www.thesafaricollection.com/wp-content/uploads/2020/02/Giraffe-Manor-Exterior-1.jpg"], imageAttribution: "Official Website (thesafaricollection.com)", bookingUrl: "https://www.thesafaricollection.com/properties/giraffe-manor/", isDirect: true, verified: true, source: "Official Property Website (thesafaricollection.com)" },
+  { id: "stay_7", name: "Villa Rosa Kempinski", type: "Hotel", destination: "Nairobi, Kenya", desc: "Five-star European luxury hotel on Chiromo Road with fine dining restaurants, outdoor pool, and spa.", amenities: ["5-Star Luxury", "Outdoor Pool", "Kempinski Spa", "Fine Dining"], images: ["https://www.kempinski.com/var/site/storage/images/media/assets/hotels/nairobi/nairobi-exterior.jpg"], imageAttribution: "Official Website (kempinski.com)", bookingUrl: "https://www.kempinski.com/en/nairobi/hotel-villa-rosa", isDirect: true, verified: true, source: "Official Property Website (kempinski.com)" },
+  { id: "stay_8", name: "The Residence Zanzibar", type: "Resort", destination: "Zanzibar, Tanzania", desc: "Private beachfront pool villas nestled in 32 hectares of tropical gardens along Zanzibar's southwest coast.", amenities: ["Private Pool Villas", "Beachfront", "Spa & Cycling", "Water Sports"], images: ["https://www.cenizaro.com/theresidence/zanzibar/sites/default/files/2020-11/Residence-Zanzibar-Aerial.jpg"], imageAttribution: "Official Website (cenizaro.com)", bookingUrl: "https://www.cenizaro.com/theresidence/zanzibar", isDirect: true, verified: true, source: "Official Property Website (cenizaro.com)" },
+  { id: "stay_9", name: "The Ritz London", type: "Hotel", destination: "Piccadilly, London, United Kingdom", desc: "Historic five-star Mayfair landmark overlooking Green Park, renowned for Michelin-starred dining and afternoon tea.", amenities: ["5-Star Landmark", "Michelin Dining", "Concierge", "Afternoon Tea"], images: ["https://www.theritzlondon.com/wp-content/uploads/2021/05/The-Ritz-London-Exterior.jpg"], imageAttribution: "Official Website (theritzlondon.com)", bookingUrl: "https://www.theritzlondon.com/", isDirect: true, verified: true, source: "Official Property Website (theritzlondon.com)" },
+  { id: "stay_10", name: "Atlantis, The Palm", type: "Resort", destination: "Palm Jumeirah, Dubai, United Arab Emirates", desc: "Iconic oceanfront resort on Palm Jumeirah featuring Aquaventure Waterpark, celebrity dining, and private beach.", amenities: ["Aquaventure Park", "Private Beach", "Celebrity Dining", "Marine Habitat"], images: ["https://www.atlantis.com/-/media/atlantis/dubai/atp/resort/exterior/atp-exterior-hero.jpg"], imageAttribution: "Official Website (atlantis.com)", bookingUrl: "https://www.atlantis.com/dubai/atlantis-the-palm", isDirect: true, verified: true, source: "Official Property Website (atlantis.com)" },
+  { id: "stay_11", name: "Sheraton Kampala Hotel", type: "Hotel", destination: "Ternan Avenue, Nakasero, Kampala, Uganda", desc: "Central Kampala hotel surrounded by landscaped gardens with outdoor pool, fitness club, and banquet terraces.", amenities: ["Central Gardens", "Outdoor Pool", "Fitness Club", "Conference Center"], images: ["https://cache.marriott.com/content/dam/marriott-renditions/KULSI/kulsi-exterior-0011-hor-wide.jpg"], imageAttribution: "Official Website (marriott.com)", bookingUrl: "https://www.marriott.com/en-us/hotels/ebbsi-sheraton-kampala-hotel/overview/", isDirect: true, verified: true, source: "Official Property Website (marriott.com)" },
+  { id: "stay_12", name: "Imperial Botanical Beach Hotel", type: "Resort", destination: "Lugard Avenue, Entebbe, Uganda", desc: "Lake Victoria beachfront hotel beside Entebbe Botanical Gardens with lakeside terraces and conference halls.", amenities: ["Lake Victoria Front", "Near EBB Airport", "Gardens", "Swimming Pool"], images: ["https://www.imperialhotels.co.ug/wp-content/uploads/2022/04/imperial-botanical-beach-hotel.jpg"], imageAttribution: "Official Website (imperialhotels.co.ug)", bookingUrl: "https://www.imperialhotels.co.ug/", isDirect: true, verified: true, source: "Official Property Website (imperialhotels.co.ug)" },
+  { id: "stay_14", name: "The Sarova Stanley", type: "Hotel", destination: "Kenyatta Avenue, Nairobi, Kenya", desc: "Heritage five-star hotel in Nairobi's city center blending Victorian elegance with heated rooftop pool and fine dining.", amenities: ["Heritage 5-Star", "Rooftop Pool", "Thorn Tree Cafe", "Health Club"], images: ["https://www.sarovahotels.com/stanley-nairobi/assets/images/stanley-exterior.jpg"], imageAttribution: "Official Website (sarovahotels.com)", bookingUrl: "https://www.sarovahotels.com/stanley-nairobi/", isDirect: true, verified: true, source: "Official Property Website (sarovahotels.com)" },
+  { id: "stay_15", name: "Nairobi Serena Hotel", type: "Hotel", destination: "Kenyatta Avenue, Nairobi, Kenya", desc: "Pan-African inspired luxury sanctuary overlooking Central Park with Maisha Spa, pool, and international dining.", amenities: ["Serena Luxury", "Maisha Spa", "Outdoor Pool", "Airport Shuttle"], images: ["https://image-tc.galaxy.tf/wijpeg-3l6u5a0f8y6k2j3m4n5p6q7r8/nairobi-serena-exterior.jpg"], imageAttribution: "Official Website (serenahotels.com)", bookingUrl: "https://www.serenahotels.com/nairobi", isDirect: true, verified: true, source: "Official Property Website (serenahotels.com)" },
+  { id: "stay_16", name: "Mizingani Seafront Hotel", type: "Hotel", destination: "Stone Town, Zanzibar, Tanzania", desc: "Historic seafront Omani palace hotel in Stone Town steps from the ferry terminal with pool and veranda.", amenities: ["Seafront Veranda", "Historic Architecture", "Swimming Pool", "Stone Town"], images: ["https://mizinganiseafront.com/wp-content/uploads/2021/03/mizingani-seafront-pool.jpg"], imageAttribution: "Official Website (mizinganiseafront.com)", bookingUrl: "https://mizinganiseafront.com/", isDirect: true, verified: true, source: "Official Property Website (mizinganiseafront.com)" },
+  { id: "stay_17", name: "The Z Hotel", type: "Hotel", destination: "Nungwi Beach, Zanzibar, Tanzania", desc: "Stylish boutique beachfront hotel in Nungwi with infinity pool, sunset bar, and white-sand ocean views.", amenities: ["Nungwi Beachfront", "Infinity Pool", "Sunset Bar", "Boutique Design"], images: ["https://www.thezhotel.com/wp-content/uploads/2022/08/z-hotel-zanzibar-pool.jpg"], imageAttribution: "Official Website (thezhotel.com)", bookingUrl: "https://www.thezhotel.com/", isDirect: true, verified: true, source: "Official Property Website (thezhotel.com)" },
+  { id: "acc_malakai", name: "Malakai Eco Lodge", type: "Lodge", destination: "Kitende, Entebbe Road, Uganda", desc: "Tranquil stone-and-thatch eco lodge featuring garden cottages, solar power, volcanic stone walls, and restaurant.", amenities: ["Eco Lodge", "Garden Cottages", "Outdoor Pool", "Free WiFi"], images: ["https://malakaiecolodge.com/wp-content/uploads/2021/09/malakai-eco-lodge-garden.jpg"], imageAttribution: "Official Website (malakaiecolodge.com)", bookingUrl: "https://malakaiecolodge.com/", isDirect: true, verified: true, source: "Official Property Website (malakaiecolodge.com)" },
+  { id: "acc_nilevillage", name: "Nile Village Hotel & Spa", type: "Hotel", destination: "Plot 48-50 Kiira Road, Jinja, Uganda", desc: "Riverside boutique hotel in Jinja overlooking the Victoria Nile with spa, pool, and conference facilities.", amenities: ["Nile Views", "Full Spa", "Outdoor Pool", "Restaurant & Bar"], images: ["https://nilevillagehotel.com/wp-content/uploads/2022/03/nile-village-pool.jpg"], imageAttribution: "Official Website (nilevillagehotel.com)", bookingUrl: "https://nilevillagehotel.com/", isDirect: true, verified: true, source: "Official Property Website (nilevillagehotel.com)" },
+  { id: "acc_naturelodges", name: "Nature Lodges Uganda (Bush Lodge)", type: "Lodge", destination: "Kazinga Channel, Queen Elizabeth National Park, Uganda", desc: "Eco-friendly safari bandas and tented rooms perched above the Kazinga Channel in Queen Elizabeth National Park.", amenities: ["Safari Bandas", "Park Views", "Eco-Friendly", "Guided Safaris"], images: ["https://naturelodgesuganda.com/wp-content/uploads/2021/05/bush-lodge-qenp.jpg"], imageAttribution: "Official Website (naturelodgesuganda.com)", bookingUrl: "https://naturelodgesuganda.com/", isDirect: true, verified: true, source: "Official Property Website (naturelodgesuganda.com)" },
+];
+
+const EXTRA_CURATED_RENTALS_A = [
+  { id: "stay_21", name: "Fraser Suites Queens Gate", type: "Apartment", destination: "South Kensington, London, United Kingdom", desc: "Grade II-listed Victorian serviced apartments near Kensington Gardens with full kitchens and 24-hour concierge.", amenities: ["Serviced Apartments", "Full Kitchen", "South Kensington", "Gym"], images: ["https://www.frasershospitality.com/en/united-kingdom/london/fraser-suites-queens-gate/_jcr_content/root/container/teaser.coreimg.jpeg"], imageAttribution: "Official Website (frasershospitality.com)", bookingUrl: "https://www.frasershospitality.com/en/united-kingdom/london/fraser-suites-queens-gate/", isDirect: true, verified: true, source: "Official Property Website (frasershospitality.com)" },
+  { id: "stay_22", name: "Fraser Suites Hamburg", type: "Apartment", destination: "Rödingsmarkt, Hamburg, Germany", desc: "Luxury heritage serviced residences in central Hamburg offering kitchenettes, fitness lounge, and sauna.", amenities: ["Serviced Suites", "City Center", "Sauna & Gym", "Kitchenette"], images: ["https://www.frasershospitality.com/en/germany/hamburg/fraser-suites-hamburg/_jcr_content/root/container/teaser.coreimg.jpeg"], imageAttribution: "Official Website (frasershospitality.com)", bookingUrl: "https://www.frasershospitality.com/en/germany/hamburg/fraser-suites-hamburg/", isDirect: true, verified: true, source: "Official Property Website (frasershospitality.com)" },
+  { id: "stay_23", name: "Fraser Suites Singapore", type: "Apartment", destination: "River Valley Road, Singapore", desc: "Resort-style serviced apartments in River Valley with tropical pool, tennis court, and family suites.", amenities: ["Family Suites", "Tropical Pool", "Full Kitchen", "Free Shuttle"], images: ["https://www.frasershospitality.com/en/singapore/fraser-suites-singapore/_jcr_content/root/container/teaser.coreimg.jpeg"], imageAttribution: "Official Website (frasershospitality.com)", bookingUrl: "https://www.frasershospitality.com/en/singapore/fraser-suites-singapore/", isDirect: true, verified: true, source: "Official Property Website (frasershospitality.com)" },
+  { id: "stay_24", name: "Casa del Gavilan Historic Inn", type: "Guest House", destination: "Cimarron, New Mexico, United States", desc: "Historic 1912 adobe inn and mountain guest residence nestled at the base of the Sangre de Cristo Mountains.", amenities: ["Historic Inn", "Mountain Views", "Private Suites", "Breakfast Included"], images: ["https://casadelgavilan.com/wp-content/uploads/2021/04/casa-del-gavilan-exterior.jpg"], imageAttribution: "Official Website (casadelgavilan.com)", bookingUrl: "https://casadelgavilan.com/", isDirect: true, verified: true, source: "Official Property Website (casadelgavilan.com)" },
+];
+
+const EXTRA_CURATED_VEHICLES = [
+  { id: "veh_3", name: "Toyota RAV4 (Silver 5-Door)", category: "Compact 4x4 SUV", location: "Kampala, Uganda", price: null, rentalTerms: "Self-drive or with driver · Unlimited mileage options", desc: "Reliable 5-door Toyota RAV4 compact 4x4 ideal for Kampala errands, Entebbe transfers, and upcountry highway trips.", specs: ["4WD Compact SUV", "5 Seats", "Automatic", "Fuel Efficient"], images: ["https://www.carrentaluganda.com/wp-content/uploads/2023/08/toyota-rav4-hire-uganda.jpg"], imageAttribution: "Official Fleet Photo (carrentaluganda.com)", bookingUrl: "https://www.carrentaluganda.com/car/toyota-rav4/", isDirect: true, verified: true, source: "Car Rental Uganda (carrentaluganda.com)" },
+  { id: "veh_4", name: "Toyota Land Cruiser Prado", category: "4x4 Safari SUV", location: "Kampala & Entebbe, Uganda", price: null, rentalTerms: "Self-drive or chauffeur · Comprehensive insurance", desc: "Executive 4WD Land Cruiser Prado equipped for corporate travel, diplomatic missions, and national park safaris.", specs: ["Full-Time 4WD", "5–7 Seats", "AC & Roof Rack", "Long-Range Tank"], images: ["https://www.4x4uganda.com/wp-content/uploads/2022/07/land-cruiser-prado-tx.jpg"], imageAttribution: "Official Fleet Photo (4x4uganda.com)", bookingUrl: "https://www.4x4uganda.com/fleet/toyota-land-cruiser-prado/", isDirect: true, verified: true, source: "4x4 Uganda (4x4uganda.com)" },
+  { id: "veh_5", name: "Toyota Land Cruiser V8", category: "Executive 4x4 SUV", location: "Kampala, Uganda", price: null, rentalTerms: "VIP chauffeur or executive hire", desc: "Flagship V8 4x4 Land Cruiser delivering executive comfort and all-terrain capability across East Africa.", specs: ["V8 4WD", "Leather Interior", "Dual-Zone AC", "VIP Chauffeur"], images: ["https://www.carrentaluganda.com/wp-content/uploads/2024/05/toyota-land-cruiser-v8-uganda.jpg"], imageAttribution: "Official Fleet Photo (carrentaluganda.com)", bookingUrl: "https://www.carrentaluganda.com/car/toyota-land-cruiser-v8/", isDirect: true, verified: true, source: "Car Rental Uganda (carrentaluganda.com)" },
+  { id: "veh_7", name: "Toyota Hiace Super Custom Van", category: "7–9 Seater Van", location: "Kampala, Uganda", price: null, rentalTerms: "Chauffeur-driven group & safari transfers", desc: "Spacious pop-up roof or executive Hiace van built for family outings, NGO teams, and airport group transfers.", specs: ["7–9 Seats", "Pop-Up Roof Option", "Air Conditioning", "Ample Luggage"], images: ["https://www.4x4uganda.com/wp-content/uploads/2022/07/safari-drone-van-uganda.jpg"], imageAttribution: "Official Fleet Photo (4x4uganda.com)", bookingUrl: "https://www.4x4uganda.com/fleet/safari-van-uganda/", isDirect: true, verified: true, source: "4x4 Uganda (4x4uganda.com)" },
+  { id: "veh_8", name: "Toyota Hilux Double Cab 4x4", category: "4x4 Pickup Truck", location: "Kampala, Uganda", price: null, rentalTerms: "Field projects, NGOs & upcountry hire", desc: "Heavy-duty Toyota Hilux 4x4 double cab pickup suited for fieldwork, construction supervision, and rough terrain.", specs: ["4x4 Double Cab", "5 Seats", "Cargo Bed", "Diesel Turbo"], images: ["https://www.carrentaluganda.com/wp-content/uploads/2023/10/toyota-hilux-double-cab-uganda.jpg"], imageAttribution: "Official Fleet Photo (carrentaluganda.com)", bookingUrl: "https://www.carrentaluganda.com/car/toyota-hilux/", isDirect: true, verified: true, source: "Car Rental Uganda (carrentaluganda.com)" },
+  { id: "veh_9", name: "BMW X1 Crossover", category: "Executive Crossover", location: "Kigali, Rwanda", price: null, rentalTerms: "Chauffeur & self-drive city rental", desc: "Premium compact luxury crossover available in Kigali for corporate visits, meetings, and regional travel.", specs: ["Automatic", "5 Seats", "Leather Cabin", "Climate Control"], images: ["https://www.kigalicarrentals.com/wp-content/uploads/2023/04/bmw-x1-kigali.jpg"], imageAttribution: "Official Fleet Photo (kigalicarrentals.com)", bookingUrl: "https://www.kigalicarrentals.com/", isDirect: true, verified: true, source: "Kigali Car Rentals (kigalicarrentals.com)" },
+  { id: "veh_11", name: "Toyota Coaster Minibus (28-Seater)", category: "Group Coaster Bus", location: "Kampala, Uganda", price: null, rentalTerms: "With professional driver · Events & tours", desc: "28-passenger Toyota Coaster coach with AC and PA system for conferences, school trips, weddings, and group tours.", specs: ["28 Seats", "Air Conditioned", "Luggage Rack", "Professional Driver"], images: ["https://www.carrentaluganda.com/wp-content/uploads/2023/08/coaster-bus-hire-uganda.jpg"], imageAttribution: "Official Fleet Photo (carrentaluganda.com)", bookingUrl: "https://www.carrentaluganda.com/car/coaster-bus/", isDirect: true, verified: true, source: "Car Rental Uganda (carrentaluganda.com)" },
+];
+
+const EXTRA_CURATED_TRIPS = [
+  { id: "tr_2", name: "Highlights of Kenya Safari", location: "Maasai Mara & Amboseli, Kenya", country: "Kenya", duration: "8 Days", price: null, desc: "Classic wildlife circuit across Amboseli, Lake Nakuru, and Maasai Mara with expert safari guides.", highlights: ["8 Days", "Maasai Mara", "Amboseli Elephants", "4x4 Land Cruiser"], images: ["https://www.intrepidtravel.com/v3/assets/blt0de87ff52d9c34a8/blt134b2b90c6654128/63c8b2c43a24a41054829c45/Kenya_Masai-Mara_giraffe.jpg"], imageAttribution: "Intrepid Travel (intrepidtravel.com)", bookingUrl: "https://www.intrepidtravel.com/en/kenya", verified: true, source: "Intrepid Travel (intrepidtravel.com)" },
+  { id: "tr_3", name: "Best of Egypt & Nile Cruise", location: "Cairo, Luxor & Aswan, Egypt", country: "Egypt", duration: "9 Days", price: null, desc: "Explore the Great Pyramids of Giza, Valley of the Kings, Karnak Temple, and sail the Nile aboard a river cruise.", highlights: ["9 Days", "Giza Pyramids", "Nile Cruise", "Valley of the Kings"], images: ["https://www.gadventures.com/media-server/dynamic/blogs/posts/g-adventures/2023/03/egypt-pyramids-giza.jpg"], imageAttribution: "G Adventures (gadventures.com)", bookingUrl: "https://www.gadventures.com/destinations/north-africa/egypt/", verified: true, source: "G Adventures (gadventures.com)" },
+  { id: "tr_4", name: "Treasures of Morocco", location: "Marrakech, Fes & Sahara, Morocco", country: "Morocco", duration: "10 Days", price: null, desc: "Journey through Marrakech souks, the Atlas Mountains, desert camps in Erg Chebbi, and the blue streets of Chefchaouen.", highlights: ["10 Days", "Sahara Desert Camp", "Marrakech & Fes", "Atlas Mountains"], images: ["https://www.intrepidtravel.com/v3/assets/blt0de87ff52d9c34a8/blt3f5b22e3c82c9c55/63c90e4a4e21a2104123abcd/Morocco_Sahara_camels.jpg"], imageAttribution: "Intrepid Travel (intrepidtravel.com)", bookingUrl: "https://www.intrepidtravel.com/en/morocco", verified: true, source: "Intrepid Travel (intrepidtravel.com)" },
+  { id: "tr_6", name: "Tanzania Serengeti & Crater Safari", location: "Serengeti & Ngorongoro, Tanzania", country: "Tanzania", duration: "7 Days", price: null, desc: "Witness the Great Migration plains of the Serengeti, Ngorongoro Crater wildlife, and Tarangire baobabs.", highlights: ["7 Days", "Serengeti Plains", "Ngorongoro Crater", "Big 5 Viewing"], images: ["https://www.audleytravel.com/-/media/images/home/africa/tanzania/places/serengeti-wildebeest-migration.jpg"], imageAttribution: "Audley Travel (audleytravel.com)", bookingUrl: "https://www.audleytravel.com/tanzania", verified: true, source: "Audley Travel (audleytravel.com)" },
+  { id: "tr_7", name: "Best of Italy Guided Tour", location: "Rome, Florence & Venice, Italy", country: "Italy", duration: "8 Days", price: null, desc: "Cultural rail and guided discovery of the Colosseum, Tuscan vineyards, Renaissance Florence, and Venice canals.", highlights: ["8 Days", "Rome Colosseum", "Tuscany & Florence", "Venice Lagoons"], images: ["https://www.trafalgar.com/media/13456/rome-colosseum-italy.jpg"], imageAttribution: "Trafalgar (trafalgar.com)", bookingUrl: "https://www.trafalgar.com/en-us/destinations/europe/italy", verified: true, source: "Trafalgar (trafalgar.com)" },
+  { id: "tr_8", name: "Amalfi Coast Walking Holiday", location: "Sorrento, Positano & Capri, Italy", country: "Italy", duration: "7 Days", price: null, desc: "Scenic cliffside walks along the Path of the Gods overlooking Positano, Ravello gardens, and Capri boat excursions.", highlights: ["7 Days", "Path of the Gods", "Positano & Ravello", "Coastal Walks"], images: ["https://www.exploreworldwide.com/media/amalfi-coast-positano.jpg"], imageAttribution: "Explore Worldwide (exploreworldwide.com)", bookingUrl: "https://www.exploreworldwide.com/destinations/europe/italy", verified: true, source: "Explore Worldwide (exploreworldwide.com)" },
+  { id: "tr_9", name: "Cappadocia Adventure Tours", location: "Göreme & Istanbul, Türkiye", country: "Türkiye", duration: "8 Days", price: null, desc: "Explore Istanbul's Grand Bazaar, Cappadocia fairy chimneys, underground cities, and sunrise hot-air balloon valleys.", highlights: ["8 Days", "Cappadocia Valleys", "Istanbul Historic Core", "Cave Hotels"], images: ["https://www.intrepidtravel.com/v3/assets/blt0de87ff52d9c34a8/blt6a4f3a9d2211e333/63c8f11e52a1b4104b923111/Turkey_Cappadocia_balloons.jpg"], imageAttribution: "Intrepid Travel (intrepidtravel.com)", bookingUrl: "https://www.intrepidtravel.com/en/turkey", verified: true, source: "Intrepid Travel (intrepidtravel.com)" },
+  { id: "tr_10", name: "Best of France Tour", location: "Paris, Loire Valley & Provence, France", country: "France", duration: "9 Days", price: null, desc: "Discover Parisian landmarks, Loire châteaux, Burgundy vineyards, and Mediterranean Riviera villages.", highlights: ["9 Days", "Paris & Louvre", "Loire Châteaux", "Provence"], images: ["https://www.gadventures.com/media-server/dynamic/blogs/posts/g-adventures/2023/02/paris-eiffel-seine.jpg"], imageAttribution: "G Adventures (gadventures.com)", bookingUrl: "https://www.gadventures.com/destinations/europe/france/", verified: true, source: "G Adventures (gadventures.com)" },
+  { id: "tr_11", name: "Splendours of Japan", location: "Tokyo, Hakone & Kyoto, Japan", country: "Japan", duration: "11 Days", price: null, desc: "Shinkansen bullet-train adventure connecting Tokyo neon districts, Mount Fuji views, and Kyoto bamboo shrines.", highlights: ["11 Days", "Shinkansen Rail", "Mount Fuji", "Kyoto Temples"], images: ["https://www.insidejapantours.com/wp-content/uploads/2022/04/kyoto-fushimi-inari.jpg"], imageAttribution: "InsideJapan Tours (insidejapantours.com)", bookingUrl: "https://www.insidejapantours.com/", verified: true, source: "InsideJapan Tours (insidejapantours.com)" },
+  { id: "tr_12", name: "Elegance of Great Britain", location: "London, Edinburgh & Scottish Highlands, UK", country: "United Kingdom", duration: "10 Days", price: null, desc: "Grand tour of London palaces, Stonehenge, Bath, York Minster, and the dramatic lochs of the Scottish Highlands.", highlights: ["10 Days", "London & Bath", "Edinburgh Castle", "Scottish Highlands"], images: ["https://www.trafalgar.com/media/13890/edinburgh-scotland-uk.jpg"], imageAttribution: "Trafalgar (trafalgar.com)", bookingUrl: "https://www.trafalgar.com/en-us/destinations/europe/britain-and-ireland", verified: true, source: "Trafalgar (trafalgar.com)" },
+  { id: "tr_nkuringo_albertine", name: "Nkuringo Primate & Albertine Rift Safari", location: "Kibale, Queen Elizabeth & Bwindi, Uganda", country: "Uganda", duration: "10 Days", price: null, desc: "Multi-park private safari linking Kibale forest chimpanzees, savannah drives in Queen Elizabeth, and Bwindi gorilla tracking.", highlights: ["10 Days", "Kibale Chimps", "Kazinga Channel", "Gorilla Habituation"], images: ["https://www.nkuringosafaris.com/wp-content/uploads/2021/08/kidepo-valley-animals.jpg"], imageAttribution: "Official Photo (nkuringosafaris.com)", bookingUrl: "https://www.nkuringosafaris.com/", verified: true, source: "Nkuringo Safaris (nkuringosafaris.com)" },
+  { id: "tr_ug_wildlife_murchison", name: "Murchison Falls National Park Safari", location: "Murchison Falls, Masindi, Uganda", country: "Uganda", duration: "3–4 Days", price: null, desc: "Uganda's largest national park featuring the thunderous Nile River gorge explosion, riverboat cruises to the falls base, and Big 5 savannah safaris.", highlights: ["Murchison Falls", "Nile River Cruise", "Rothschild Giraffes", "Game Drives"], images: ["https://www.murchisonfallsnationalpark.com/wp-content/themes/murchfalls/assets/images/hero.jpg"], imageAttribution: "Official Photo (murchisonfallsnationalpark.com)", bookingUrl: "https://www.murchisonfallsnationalpark.com/", verified: true, source: "Murchison Falls National Park (murchisonfallsnationalpark.com)" },
+  { id: "tr_ug_wildlife_bwindi", name: "Bwindi Mountain Gorilla Tracking", location: "Bwindi Impenetrable National Park, Kanungu, Uganda", country: "Uganda", duration: "3–5 Days", price: null, desc: "UNESCO World Heritage ancient Afro-montane rainforest sheltering nearly half of the world's endangered mountain gorillas.", highlights: ["Mountain Gorillas", "UNESCO Heritage", "Forest Trekking", "Misty Ridges"], images: ["https://www.nkuringosafaris.com/wp-content/uploads/2024/04/african_primates-adventure_gorilla.jpg"], imageAttribution: "Official Photo (nkuringosafaris.com)", bookingUrl: "https://www.bwindiforestnationalpark.com/", verified: true, source: "Bwindi Forest National Park (bwindiforestnationalpark.com)" },
+  { id: "tr_ug_wildlife_rwenzori", name: "Rwenzori Mountains Trekking Expedition", location: "Rwenzori Mountains National Park, Kasese, Uganda", country: "Uganda", duration: "4–8 Days", price: null, desc: "Legendary 'Mountains of the Moon' featuring glacial lakes, alpine moorlands, giant heather, and Margherita Peak treks.", highlights: ["Mountains of the Moon", "Glacial Peaks", "Alpine Flora", "Guided Trekking"], images: ["https://upload.wikimedia.org/wikipedia/commons/5/50/1172_ruwenzori.jpg"], imageAttribution: "Photo via Wikimedia Commons", bookingUrl: "https://www.rwenzorimountaineeringsafaris.com/", verified: true, source: "Rwenzori Mountaineering Safaris (rwenzorimountaineeringsafaris.com)" },
+  { id: "tr_ziwa_rhinos", name: "Ziwa Rhino Sanctuary Tracking", location: "Ziwa Rhino Sanctuary, Nakasongola, Uganda", country: "Uganda", duration: "Day Trip or Overnight", price: null, desc: "The only place in Uganda where wild white rhinos thrive in their natural habitat, offering guided walking rhino tracking and canoe shoebill trips.", highlights: ["White Rhino Tracking", "On-Foot Guided Trek", "Shoebill Canoe Tours", "Overnight Chalets"], images: ["https://upload.wikimedia.org/wikipedia/commons/b/ba/Ziwa_Rhino_Sanctuary.jpg"], imageAttribution: "Photo via Wikimedia Commons", bookingUrl: "https://ziwarhinosanctuary.com/", verified: true, source: "Ziwa Rhino Sanctuary (ziwarhinosanctuary.com)" },
+  { id: "tr_queenelizabeth", name: "Queen Elizabeth National Park Safari", location: "Kasese & Rubirizi, Western Uganda", country: "Uganda", duration: "3–4 Day Classic Safaris", price: null, desc: "Diverse savannah and crater-lake park famous for Kazinga Channel hippo cruises, Ishasha tree-climbing lions, and Kyambura Gorge chimps.", highlights: ["Kazinga Channel Boat", "Tree-Climbing Lions", "Crater Lakes", "Game Drives"], images: ["https://www.queenelizabethnationalpark.com/wp-content/uploads/2020/07/queen-eliz.jpg"], imageAttribution: "Official Photo (queenelizabethnationalpark.com)", bookingUrl: "https://www.queenelizabethnationalpark.com/", verified: true, source: "Queen Elizabeth Park Guide (queenelizabethnationalpark.com)" },
+];
+
+const EXTRA_CURATED_RESTAURANTS = [
+  { id: "res_15", name: "Cafesserie Kampala", cuisine: "French Bakery, Cafe & Italian Bistro", category: "Cafes & Casual", destination: "Acacia Mall, Kololo, Kampala, Uganda", hours: "Daily 7:30 AM – 10:30 PM", price: null, priceTier: "", rating: null, reviews: null, icon: "☕", desc: "Popular Kampala French-inspired bakery cafe and bistro known for freshly baked croissants, brunch plates, wood-fired pizzas, gourmet sandwiches, and espresso.", dishes: ["Artisan Croissants", "Shakshuka Breakfast", "Wood-Fired Pizzas", "Gourmet Sandwiches", "Espresso & Iced Lattes"], images: ["https://www.cafesserie.com/assets/media/DSC_1293-scaled-v1.webp"], imageAttribution: "Official Restaurant Photograph (cafesserie.com)", bookingUrl: "https://www.cafesserie.com/", verified: true, source: "Official Restaurant Website (cafesserie.com)" },
+];
+
+function classifyRegionPriority(text) {
+  const hay = normStr(text || "");
+  if (/\b(uganda|kampala|entebbe|jinja|mbarara|fort portal|gulu|mbale|kabale|kisoro|kasese|masindi|masaka|hoima|bwindi|murchison|kibale|rwenzori|mburo|wakiso|mukono|nakasero|kololo|muyenga)\b/.test(hay)) return 3;
+  if (/\b(kenya|nairobi|mombasa|kisumu|nakuru|diani|lamu|nanyuki|malindi|naivasha|maasai mara|amboseli|rwanda|kigali|musanze|gisenyi|tanzania|dar es salaam|arusha|zanzibar|moshi|stone town|serengeti|ngorongoro)\b/.test(hay)) return 2;
+  return 1;
+}
+
+function sortByRegionPriority(items) {
+  return (items || []).slice().sort((a, b) => {
+    const aText = `${a.destination || ""} ${a.location || ""} ${a.country || ""} ${a.name || ""}`;
+    const bText = `${b.destination || ""} ${b.location || ""} ${b.country || ""} ${b.name || ""}`;
+    return classifyRegionPriority(bText) - classifyRegionPriority(aText);
+  });
+}
+
+async function fetchWikipediaCategoryPlaces(catSpecs) {
+  const byPage = new Map();
+  await pMapLimit(catSpecs, 6, async (spec) => {
+    const data = await fetchJson(
+      "https://en.wikipedia.org/w/api.php?action=query&generator=categorymembers&gcmtitle=" +
+        encodeURIComponent(spec.cat) +
+        "&gcmtype=page&gcmlimit=100&prop=pageimages|info|coordinates|extracts&inprop=url&pithumbsize=900&exintro=1&explaintext=1&exsentences=2&format=json",
+      {},
+      6500
+    ).catch(() => null);
+    const pages = Object.values((data && data.query && data.query.pages) || {});
+    for (const p of pages) {
+      if (!p || !p.pageid || !p.title || !p.thumbnail || !p.thumbnail.source) continue;
+      if (/^(List of|Index of|Category:|Portal:|Outline of)/i.test(p.title)) continue;
+      const img = String(p.thumbnail.source || "").trim();
+      if (isDisallowedBookingImageUrl(img)) continue;
+      if (!byPage.has(p.pageid)) {
+        const coord = Array.isArray(p.coordinates) && p.coordinates[0] ? p.coordinates[0] : null;
+        byPage.set(p.pageid, {
+          pageid: p.pageid,
+          title: p.title,
+          extract: String(p.extract || "").trim(),
+          url: p.fullurl || `https://en.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, "_"))}`,
+          img,
+          lat: coord ? Number(coord.lat) : null,
+          lng: coord ? Number(coord.lon) : null,
+          region: spec.region,
+          country: spec.country,
+          tag: spec.tag || "Attraction",
+          kind: spec.kind || "trip",
+        });
+      }
+    }
+  });
+  return [...byPage.values()];
+}
+
+const WIKIVOYAGE_GUIDES = [
+  { page: "Kampala", country: "Uganda" },
+  { page: "Entebbe", country: "Uganda" },
+  { page: "Jinja", country: "Uganda" },
+  { page: "Fort_Portal", country: "Uganda" },
+  { page: "Mbarara", country: "Uganda" },
+  { page: "Kabale", country: "Uganda" },
+  { page: "Kisoro", country: "Uganda" },
+  { page: "Gulu", country: "Uganda" },
+  { page: "Mbale", country: "Uganda" },
+  { page: "Masindi", country: "Uganda" },
+  { page: "Kasese", country: "Uganda" },
+  { page: "Nairobi", country: "Kenya" },
+  { page: "Mombasa", country: "Kenya" },
+  { page: "Kisumu", country: "Kenya" },
+  { page: "Nakuru", country: "Kenya" },
+  { page: "Diani_Beach", country: "Kenya" },
+  { page: "Lamu", country: "Kenya" },
+  { page: "Nanyuki", country: "Kenya" },
+  { page: "Malindi", country: "Kenya" },
+  { page: "Naivasha", country: "Kenya" },
+  { page: "Kigali", country: "Rwanda" },
+  { page: "Musanze", country: "Rwanda" },
+  { page: "Gisenyi", country: "Rwanda" },
+  { page: "Dar_es_Salaam", country: "Tanzania" },
+  { page: "Arusha", country: "Tanzania" },
+  { page: "Zanzibar_City", country: "Tanzania" },
+  { page: "Moshi", country: "Tanzania" },
+  { page: "Stone_Town", country: "Tanzania" },
+  { page: "Addis_Ababa", country: "Ethiopia" },
+  { page: "Cape_Town", country: "South Africa" },
+  { page: "Johannesburg", country: "South Africa" },
+  { page: "Marrakech", country: "Morocco" },
+  { page: "Cairo", country: "Egypt" },
+];
+
+async function fetchWikivoyageParsedEntries() {
+  const out = [];
+  await pMapLimit(WIKIVOYAGE_GUIDES, 6, async ({ page, country }) => {
+    const data = await fetchJson(
+      "https://en.wikivoyage.org/w/api.php?action=parse&page=" + encodeURIComponent(page) + "&prop=wikitext&format=json",
+      {},
+      6500
+    ).catch(() => null);
+    const wt = (data && data.parse && data.parse.wikitext && data.parse.wikitext["*"]) || "";
+    if (!wt) return;
+    const re = /\{\{(sleep|eat|drink|see|do|buy)\s*\|([\s\S]*?)\}\}/gi;
+    let m;
+    while ((m = re.exec(wt)) !== null) {
+      const tag = m[1].toLowerCase();
+      const body = m[2];
+      const getF = (k) => {
+        const fm = body.match(new RegExp("(?:^|\\|)\\s*" + k + "\\s*=\\s*([^\\|\\n\\}]*)", "i"));
+        return fm ? fm[1].trim() : "";
+      };
+      const name = getF("name");
+      const url = cleanHttpUrl(getF("url"));
+      const image = getF("image");
+      const address = getF("address");
+      const lat = Number(getF("lat")) || null;
+      const lng = Number(getF("long")) || null;
+      const phone = getF("phone");
+      const hours = getF("hours");
+      const content = getF("content").replace(/\[\[([^\]|]+\|)?([^\]]+)\]\]/g, "$2").replace(/''+/g, "").trim();
+      if (!name || GENERIC_PLACE_NAMES.has(name.toLowerCase())) continue;
+      if (!url && !image) continue;
+      out.push({
+        tag,
+        name,
+        city: page.replace(/_/g, " "),
+        country,
+        dest: [address, page.replace(/_/g, " "), country].filter(Boolean).join(", "),
+        url,
+        image,
+        lat,
+        lng,
+        phone,
+        hours,
+        content,
       });
+    }
+  });
+  return out;
+}
+
+async function fetchWikidataSparql(query) {
+  try {
+    const data = await fetchJson(
+      "https://query.wikidata.org/sparql?format=json&query=" + encodeURIComponent(query),
+      { headers: { accept: "application/sparql-results+json" } },
+      15000
+    );
+    return (data && data.results && data.results.bindings) || [];
   } catch {
     return [];
-  } finally {
-    clearTimeout(timer);
   }
+}
+
+async function resolveOsmElementsToItems(elements, { idPrefix, kind, fallbackLabel, classifyCategory, maxScrape = 70, skipSiteScrape = false }) {
+  const named = sortByRegionPriority(
+    dedupeByKey(
+      (elements || []).filter((x) => isNamedRealPoi(x)),
+      (x) => `${x.osm_type}:${x.osm_id}|${normStr(x.name)}`
+    ).map((x) => ({ ...x, destination: formatOsmAddress(x) || fallbackLabel }))
+  );
+  const wpMap = await resolveWikipediaPageImages(named.map((r) => r.extratags && r.extratags.wikipedia));
+  const commonsMap = await resolveWikimediaFileUrls(named.map((r) => r.extratags && r.extratags.wikimedia_commons));
+
+  let scrapeCount = 0;
+  const resolved = await pMapLimit(named, 10, async (r) => {
+    const ext = r.extratags || {};
+    const officialSite = cleanHttpUrl(ext.website || ext["contact:website"] || ext.url);
+    let verifiedImg = cleanHttpUrl(ext.image || "");
+    let imgAttribution = "Official Website";
+
+    if (verifiedImg && !(await verifyImageUrlLoadable(verifiedImg))) {
+      verifiedImg = "";
+    }
+    if (!verifiedImg && ext.wikimedia_commons) {
+      const cKey = String(ext.wikimedia_commons).trim().replace(/^File:/i, "").toLowerCase();
+      const cUrl = commonsMap.get(cKey);
+      if (cUrl) {
+        verifiedImg = cUrl;
+        imgAttribution = "Wikimedia Commons";
+      }
+    }
+    let wpExtract = "";
+    if (ext.wikipedia) {
+      const wKey = String(ext.wikipedia).trim().replace(/^[a-z]{2,3}:/i, "").toLowerCase();
+      const wpHit = wpMap.get(wKey);
+      if (wpHit) {
+        wpExtract = wpHit.extract || "";
+        if (!verifiedImg && wpHit.img && !isDisallowedBookingImageUrl(wpHit.img)) {
+          verifiedImg = wpHit.img;
+          imgAttribution = "Wikipedia / Wikimedia Commons";
+        }
+      }
+    }
+    if (!verifiedImg && officialSite && !skipSiteScrape && scrapeCount < maxScrape) {
+      scrapeCount++;
+      verifiedImg = await resolveOfficialSitePhoto(r.name, officialSite, kind);
+    }
+    if (!verifiedImg) return null;
+
+    const dest = formatOsmAddress(r) || fallbackLabel;
+    const tpLabel = titleCase(r.type || r.class || "Place");
+    const hostLabel = officialSite ? (() => { try { return new URL(officialSite).hostname.replace(/^www\./, ""); } catch { return ""; } })() : "";
+
+    if (kind === "hotel" || kind === "rental_acc") {
+      const amenities = [tpLabel];
+      if (ext.stars) amenities.push(`${ext.stars}-Star Property`);
+      if (ext.internet_access) amenities.push("Internet: " + titleCase(ext.internet_access));
+      if (ext.swimming_pool === "yes") amenities.push("Swimming Pool");
+      if (ext.phone || ext["contact:phone"]) amenities.push("Phone: " + String(ext.phone || ext["contact:phone"]).trim());
+      return {
+        id: `${idPrefix}_${r.osm_type}_${r.osm_id}`,
+        name: r.name,
+        type: tpLabel,
+        destination: dest,
+        lat: Number(r.lat) || null,
+        lng: Number(r.lon) || null,
+        price: null,
+        rating: null,
+        reviews: null,
+        stars: ext.stars ? Number(ext.stars) || null : null,
+        desc: wpExtract || buildPlaceDesc(ext, [tpLabel, dest, ext.phone || ext["contact:phone"]]),
+        amenities,
+        images: [verifiedImg],
+        imageAttribution: hostLabel ? `Official Website (${hostLabel})` : imgAttribution,
+        bookingUrl: officialSite || bookingComSearchUrl(r.name, dest),
+        osmUrl: osmLink(r),
+        isDirect: !!officialSite,
+        verified: true,
+        source: hostLabel ? `OpenStreetMap · ${hostLabel}` : "OpenStreetMap · Booking.com Search",
+      };
+    }
+
+    if (kind === "rental_veh") {
+      return {
+        id: `${idPrefix}_${r.osm_type}_${r.osm_id}`,
+        name: r.name,
+        category: "Car Rental Agency",
+        location: dest,
+        lat: Number(r.lat) || null,
+        lng: Number(r.lon) || null,
+        price: null,
+        rentalTerms: ext.opening_hours ? `Hours: ${ext.opening_hours}` : "Live provider pricing via agency link",
+        desc: wpExtract || buildPlaceDesc(ext, ["Verified OpenStreetMap car rental location", dest, ext.phone || ext["contact:phone"]]),
+        specs: [ext.brand ? "Brand: " + ext.brand : "Car Rental Agency", ext.opening_hours || "", ext.phone || ext["contact:phone"] ? "Phone: " + String(ext.phone || ext["contact:phone"]).trim() : ""].filter(Boolean),
+        images: [verifiedImg],
+        imageAttribution: hostLabel ? `Official Website (${hostLabel})` : imgAttribution,
+        bookingUrl: officialSite || osmLink(r),
+        isDirect: !!officialSite,
+        verified: true,
+        source: hostLabel ? `OpenStreetMap · ${hostLabel}` : "OpenStreetMap",
+      };
+    }
+
+    if (kind === "restaurant") {
+      const cuisine = titleCase(ext.cuisine || r.type || "Restaurant");
+      const cat = typeof classifyCategory === "function" ? classifyCategory(r.name + " " + cuisine + " " + (ext.description || "")) : "Continental & Grill";
+      return {
+        id: `${idPrefix}_${r.osm_type}_${r.osm_id}`,
+        name: r.name,
+        cuisine,
+        category: cat,
+        destination: dest,
+        hours: ext.opening_hours || "",
+        price: null,
+        priceTier: "",
+        rating: null,
+        reviews: null,
+        icon: "🍽️",
+        desc: wpExtract || buildPlaceDesc(ext, [cuisine, dest, ext.phone || ext["contact:phone"]]),
+        dishes: [cuisine],
+        images: [verifiedImg],
+        imageAttribution: hostLabel ? `Official Website (${hostLabel})` : imgAttribution,
+        bookingUrl: officialSite || osmLink(r),
+        verified: true,
+        source: hostLabel ? `OpenStreetMap · ${hostLabel}` : "OpenStreetMap",
+      };
+    }
+
+    if (kind === "trip") {
+      return {
+        id: `${idPrefix}_${r.osm_type}_${r.osm_id}`,
+        name: r.name,
+        location: dest,
+        country: (r.address && r.address.country) || fallbackLabel,
+        duration: tpLabel,
+        price: null,
+        desc: wpExtract || buildPlaceDesc(ext, [tpLabel, dest]),
+        highlights: [tpLabel, ext.opening_hours || "Verified Attraction"].filter(Boolean),
+        images: [verifiedImg],
+        imageAttribution: hostLabel ? `Official Website (${hostLabel})` : imgAttribution,
+        bookingUrl: officialSite || osmLink(r),
+        verified: true,
+        source: hostLabel ? `OpenStreetMap · ${hostLabel}` : "OpenStreetMap",
+      };
+    }
+
+    const srvCat = typeof classifyCategory === "function" ? classifyCategory(r.name + " " + tpLabel + " " + (ext.description || "")) : tpLabel;
+    return {
+      id: `${idPrefix}_${r.osm_type}_${r.osm_id}`,
+      name: r.name,
+      provider: ext.operator || ext.brand || r.name,
+      type: tpLabel,
+      category: srvCat,
+      destination: dest,
+      lat: Number(r.lat) || null,
+      lng: Number(r.lon) || null,
+      price: null,
+      rating: null,
+      reviews: null,
+      icon: "🛠️",
+      desc: wpExtract || buildPlaceDesc(ext, [tpLabel, dest, ext.phone || ext["contact:phone"]]),
+      amenities: [tpLabel, ext.opening_hours || "", ext.phone || ext["contact:phone"] ? "Phone: " + String(ext.phone || ext["contact:phone"]).trim() : ""].filter(Boolean),
+      images: [verifiedImg],
+      imageAttribution: hostLabel ? `Official Website (${hostLabel})` : imgAttribution,
+      bookingUrl: officialSite || osmLink(r),
+      isDirect: !!officialSite,
+      verified: true,
+      source: hostLabel ? `OpenStreetMap · ${hostLabel}` : "OpenStreetMap",
+    };
+  });
+
+  return dedupeVerifiedBookingItems(resolved);
+}
+
+function inferRestaurantCategory(text) {
+  const hay = normStr(text);
+  if (/\b(cafe|coffee|bakery|bistro|roast|latte|tea|pastry|espresso|brunch|casual|burger|pizza)\b/.test(hay)) return "Cafes & Casual";
+  if (/\b(asian|sushi|japanese|chinese|indian|thai|korean|ramen|izakaya|noodle|wok|biryani|tandoor|curry|ethiopian)\b/.test(hay)) return "Asian & Sushi";
+  if (/\b(african|ugandan|kenyan|rwandan|luwombo|nyama|choma|tilapia|matooke|rolex|swahili|local)\b/.test(hay)) return "African & Local";
+  if (/\b(fine|wine|gourmet|chateau|terrace|steakhouse|tasting)\b/.test(hay)) return "Fine Dining";
+  return "Continental & Grill";
+}
+
+function inferServiceCategory(text) {
+  const hay = normStr(text);
+  if (/\b(tattoo|piercing)\b/.test(hay)) return "Tattoos & Piercing";
+  if (/\b(pest|exterminator)\b/.test(hay)) return "Pest Control";
+  if (/\b(plumb|electric)\b/.test(hay)) return "Plumbing & Electrical";
+  if (/\b(laundry|dry clean|clean)\b/.test(hay)) return "Cleaning & Laundry";
+  if (/\b(locksmith|key)\b/.test(hay)) return "Locksmiths & Keys";
+  if (/\b(car repair|mechanic|garage|auto|tyre|towing)\b/.test(hay)) return "Auto Repair & Towing";
+  if (/\b(phone|laptop|computer|electronics repair)\b/.test(hay)) return "Phone & Laptop Repair";
+  if (/\b(solar|cctv)\b/.test(hay)) return "CCTV & Solar";
+  if (/\b(pet|vet|veterinary)\b/.test(hay)) return "Pet Care & Vet";
+  if (/\b(tailor|shoe|cobbler|fashion|cloth)\b/.test(hay)) return "Tailoring & Shoe Repair";
+  if (/\b(bakery|florist|flower|cake)\b/.test(hay)) return "Bakers & Florists";
+  if (/\b(spa|massage|wellness)\b/.test(hay)) return "Massage & Spa";
+  if (/\b(hair|barber|salon|saloon|beauty)\b/.test(hay)) return "Beauty, Hair & Barber";
+  if (/\b(dentist|dental)\b/.test(hay)) return "Dental & Home Lab";
+  if (/\b(clinic|hospital|medical|health|physio|pharmacy|doctor)\b/.test(hay)) return "Physio & Home Nurse";
+  if (/\b(fitness|gym|training)\b/.test(hay)) return "Personal Training";
+  if (/\b(driving school|motoring)\b/.test(hay)) return "Driving Schools";
+  if (/\b(photo|video|studio)\b/.test(hay)) return "Photography & Video";
+  if (/\b(lawyer|notary|legal|advocate)\b/.test(hay)) return "Mobile Notary & Legal";
+  if (/\b(music|tutor|school|academy|university)\b/.test(hay)) return "Tutoring & Music";
+  if (/\b(security|guard)\b/.test(hay)) return "Bodyguards & Security";
+  return "Physio & Home Nurse";
+}
+
+function wikidataImageToHttps(rawUrl) {
+  const s = String(rawUrl || "").trim().replace(/^http:\/\//i, "https://");
+  if (!s) return "";
+  if (s.includes("commons.wikimedia.org/wiki/Special:FilePath/")) {
+    return s + (s.includes("?") ? "&" : "?") + "width=900";
+  }
+  return s;
+}
+
+function wikidataFileFromUrl(rawUrl) {
+  const s = String(rawUrl || "").trim();
+  const idx = s.indexOf("/Special:FilePath/");
+  if (idx === -1) return "";
+  try {
+    return decodeURIComponent(s.slice(idx + "/Special:FilePath/".length).split("?")[0]);
+  } catch {
+    return s.slice(idx + "/Special:FilePath/".length).split("?")[0];
+  }
+}
+
+export async function warmBookingsDirectory(env, { force = false } = {}) {
+  if (dirWarmPromise) return dirWarmPromise;
+  dirWarmPromise = (async () => {
+    try {
+      await ensureCacheTable(env);
+      const buckets = ["trips", "hotels", "rentals_A", "restaurants", "services", "rentals_V"];
+      const existing = {};
+      let allFresh = true;
+      for (const b of buckets) {
+        const pool = await readDirectoryPool(env, b);
+        existing[b] = pool;
+        if (pool.stale || pool.items.length < 35) allFresh = false;
+      }
+      if (!force && allFresh) return existing;
+
+      // 1. Fetch Wikivoyage & Wikipedia base pools politely (low concurrency prevents CDN throttling)
+      const [wvEntries, wpTripsRaw, wpHotelRaw, wpSrvRaw, wpRestRaw] = await Promise.all([
+        fetchWikivoyageParsedEntries().catch(() => []),
+        fetchWikipediaCategoryPlaces([
+          { cat: "Category:National_parks_of_Uganda", region: "Uganda", country: "Uganda", tag: "National Park", kind: "trip" },
+          { cat: "Category:Protected_areas_of_Uganda", region: "Uganda", country: "Uganda", tag: "Protected Area", kind: "trip" },
+          { cat: "Category:Museums_in_Uganda", region: "Uganda", country: "Uganda", tag: "Museum", kind: "trip" },
+          { cat: "Category:Tourist_attractions_in_Uganda", region: "Uganda", country: "Uganda", tag: "Landmark & Attraction", kind: "trip" },
+          { cat: "Category:Lakes_of_Uganda", region: "Uganda", country: "Uganda", tag: "Lake & Scenic Spot", kind: "trip" },
+          { cat: "Category:Waterfalls_of_Uganda", region: "Uganda", country: "Uganda", tag: "Waterfall", kind: "trip" },
+          { cat: "Category:Mountains_of_Uganda", region: "Uganda", country: "Uganda", tag: "Mountain Expedition", kind: "trip" },
+          { cat: "Category:Islands_of_Uganda", region: "Uganda", country: "Uganda", tag: "Island Retreat", kind: "trip" },
+          { cat: "Category:Forests_of_Uganda", region: "Uganda", country: "Uganda", tag: "Forest Reserve", kind: "trip" },
+          { cat: "Category:National_parks_of_Kenya", region: "Kenya", country: "Kenya", tag: "National Park", kind: "trip" },
+          { cat: "Category:Protected_areas_of_Kenya", region: "Kenya", country: "Kenya", tag: "Protected Area", kind: "trip" },
+          { cat: "Category:Museums_in_Kenya", region: "Kenya", country: "Kenya", tag: "Museum", kind: "trip" },
+          { cat: "Category:Tourist_attractions_in_Kenya", region: "Kenya", country: "Kenya", tag: "Attraction", kind: "trip" },
+          { cat: "Category:Lakes_of_Kenya", region: "Kenya", country: "Kenya", tag: "Lake", kind: "trip" },
+          { cat: "Category:Mountains_of_Kenya", region: "Kenya", country: "Kenya", tag: "Mountain", kind: "trip" },
+          { cat: "Category:National_parks_of_Tanzania", region: "Tanzania", country: "Tanzania", tag: "National Park", kind: "trip" },
+          { cat: "Category:Protected_areas_of_Tanzania", region: "Tanzania", country: "Tanzania", tag: "Protected Area", kind: "trip" },
+          { cat: "Category:Museums_in_Tanzania", region: "Tanzania", country: "Tanzania", tag: "Museum", kind: "trip" },
+          { cat: "Category:Tourist_attractions_in_Tanzania", region: "Tanzania", country: "Tanzania", tag: "Attraction", kind: "trip" },
+          { cat: "Category:Lakes_of_Tanzania", region: "Tanzania", country: "Tanzania", tag: "Lake", kind: "trip" },
+          { cat: "Category:National_parks_of_Rwanda", region: "Rwanda", country: "Rwanda", tag: "National Park", kind: "trip" },
+          { cat: "Category:Museums_in_Rwanda", region: "Rwanda", country: "Rwanda", tag: "Museum", kind: "trip" },
+          { cat: "Category:Lakes_of_Rwanda", region: "Rwanda", country: "Rwanda", tag: "Lake", kind: "trip" },
+        ]),
+        fetchWikipediaCategoryPlaces([
+          { cat: "Category:Hotels_in_Uganda", region: "Uganda", country: "Uganda", tag: "Hotel", kind: "hotel" },
+          { cat: "Category:Hotels_in_Kenya", region: "Kenya", country: "Kenya", tag: "Hotel", kind: "hotel" },
+          { cat: "Category:Hotels_in_Tanzania", region: "Tanzania", country: "Tanzania", tag: "Hotel", kind: "hotel" },
+          { cat: "Category:Hotels_in_Rwanda", region: "Rwanda", country: "Rwanda", tag: "Hotel", kind: "hotel" },
+          { cat: "Category:Hotels_in_South_Africa", region: "South Africa", country: "South Africa", tag: "Hotel", kind: "hotel" },
+          { cat: "Category:Hotels_in_Ethiopia", region: "Ethiopia", country: "Ethiopia", tag: "Hotel", kind: "hotel" },
+          { cat: "Category:Hotels_in_Egypt", region: "Egypt", country: "Egypt", tag: "Hotel", kind: "hotel" },
+          { cat: "Category:Hotels_in_Morocco", region: "Morocco", country: "Morocco", tag: "Hotel", kind: "hotel" },
+          { cat: "Category:Hotels_in_London", region: "London, UK", country: "United Kingdom", tag: "Hotel", kind: "hotel" },
+          { cat: "Category:Hotels_in_Paris", region: "Paris, France", country: "France", tag: "Hotel", kind: "hotel" },
+          { cat: "Category:Hotels_in_New_York_City", region: "New York, USA", country: "United States", tag: "Hotel", kind: "hotel" },
+          { cat: "Category:Hotels_in_Dubai", region: "Dubai, UAE", country: "United Arab Emirates", tag: "Hotel", kind: "hotel" },
+          { cat: "Category:Hotels_in_Nigeria", region: "Nigeria", country: "Nigeria", tag: "Hotel", kind: "hotel" },
+        ]),
+        fetchWikipediaCategoryPlaces([
+          { cat: "Category:Hospitals_in_Uganda", region: "Uganda", country: "Uganda", tag: "Healthcare & Clinic", kind: "service" },
+          { cat: "Category:Hospitals_in_Kenya", region: "Kenya", country: "Kenya", tag: "Healthcare & Clinic", kind: "service" },
+          { cat: "Category:Hospitals_in_Tanzania", region: "Tanzania", country: "Tanzania", tag: "Healthcare & Clinic", kind: "service" },
+          { cat: "Category:Hospitals_in_Rwanda", region: "Rwanda", country: "Rwanda", tag: "Healthcare & Clinic", kind: "service" },
+          { cat: "Category:Shopping_malls_in_Uganda", region: "Uganda", country: "Uganda", tag: "Retail & Services Hub", kind: "service" },
+          { cat: "Category:Shopping_malls_in_Kenya", region: "Kenya", country: "Kenya", tag: "Retail & Services Hub", kind: "service" },
+        ]),
+        fetchWikipediaCategoryPlaces([
+          { cat: "Category:Restaurants_in_South_Africa", region: "South Africa", country: "South Africa", tag: "Restaurant", kind: "restaurant" },
+          { cat: "Category:Restaurants_in_London", region: "London, UK", country: "United Kingdom", tag: "Restaurant", kind: "restaurant" },
+          { cat: "Category:Restaurants_in_Paris", region: "Paris, France", country: "France", tag: "Restaurant", kind: "restaurant" },
+          { cat: "Category:Restaurants_in_New_York_City", region: "New York, USA", country: "United States", tag: "Restaurant", kind: "restaurant" },
+        ]),
+      ]);
+
+      // 2. Fast Wikidata SPARQL queries (returns verified entities + P18 images + P856 official websites in seconds)
+      const [
+        wdHotelsEa,
+        wdRestaurants,
+        wdRentalsHostels,
+        wdRentalsGuesthouses,
+        wdRentalsInns,
+        wdTripsEa,
+        wdServicesAf,
+        wdServicesUkUs,
+      ] = await Promise.all([
+        fetchWikidataSparql(`SELECT DISTINCT ?item ?itemLabel ?cLabel ?img ?site WHERE { VALUES ?c { wd:Q1036 wd:Q114 wd:Q1037 wd:Q924 } ?item wdt:P17 ?c; wdt:P31 wd:Q27686; wdt:P18 ?img. OPTIONAL { ?item wdt:P856 ?site } SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 150`),
+        fetchWikidataSparql(`SELECT DISTINCT ?item ?itemLabel ?cLabel ?img ?site WHERE { VALUES ?c { wd:Q1036 wd:Q114 wd:Q1037 wd:Q924 wd:Q258 wd:Q79 wd:Q1028 wd:Q145 wd:Q142 wd:Q30 } ?item wdt:P17 ?c; wdt:P31 wd:Q11707; wdt:P18 ?img. OPTIONAL { ?item wdt:P856 ?site } SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 260`),
+        fetchWikidataSparql(`SELECT DISTINCT ?item ?itemLabel ?cLabel ?img ?site WHERE { ?item wdt:P31 wd:Q654772; wdt:P18 ?img. OPTIONAL { ?item wdt:P17 ?c } OPTIONAL { ?item wdt:P856 ?site } SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 120`),
+        fetchWikidataSparql(`SELECT DISTINCT ?item ?itemLabel ?cLabel ?img ?site WHERE { ?item wdt:P31 wd:Q2460422; wdt:P18 ?img. OPTIONAL { ?item wdt:P17 ?c } OPTIONAL { ?item wdt:P856 ?site } SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 120`),
+        fetchWikidataSparql(`SELECT DISTINCT ?item ?itemLabel ?cLabel ?img ?site WHERE { VALUES ?c { wd:Q1036 wd:Q114 wd:Q1037 wd:Q924 wd:Q258 wd:Q145 wd:Q30 } ?item wdt:P17 ?c; wdt:P31 wd:Q256020; wdt:P18 ?img. OPTIONAL { ?item wdt:P856 ?site } SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 100`),
+        fetchWikidataSparql(`SELECT DISTINCT ?item ?itemLabel ?cLabel ?img ?site WHERE { VALUES ?c { wd:Q1036 wd:Q114 wd:Q1037 wd:Q924 wd:Q115 wd:Q258 } VALUES ?tp { wd:Q46169 wd:Q33506 wd:Q570116 } ?item wdt:P17 ?c; wdt:P31 ?tp; wdt:P18 ?img. OPTIONAL { ?item wdt:P856 ?site } SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 250`),
+        fetchWikidataSparql(`SELECT DISTINCT ?item ?itemLabel ?cLabel ?img ?site WHERE { VALUES ?c { wd:Q1036 wd:Q114 wd:Q1037 wd:Q924 wd:Q115 wd:Q258 wd:Q117 wd:Q1033 } VALUES ?tp { wd:Q16917 wd:Q11315 wd:Q1774898 } ?item wdt:P17 ?c; wdt:P31 ?tp; wdt:P18 ?img. OPTIONAL { ?item wdt:P856 ?site } SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 220`),
+        fetchWikidataSparql(`SELECT DISTINCT ?item ?itemLabel ?cLabel ?img ?site WHERE { VALUES ?c { wd:Q145 wd:Q30 } VALUES ?tp { wd:Q16917 wd:Q11315 } ?item wdt:P17 ?c; wdt:P31 ?tp; wdt:P18 ?img. OPTIONAL { ?item wdt:P856 ?site } SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 120`),
+      ]);
+
+      // Batch resolve ALL Wikimedia Commons filenames from Wikivoyage + Wikidata P18 in one clean MediaWiki pipeline (checks mime, size>=6000, width>=200, !svg)
+      const allWdRows = [
+        ...wdHotelsEa, ...wdRestaurants,
+        ...wdRentalsHostels, ...wdRentalsGuesthouses, ...wdRentalsInns,
+        ...wdTripsEa, ...wdServicesAf, ...wdServicesUkUs,
+      ];
+      const commonsFilenames = [
+        ...wvEntries.map((x) => x.image).filter(Boolean),
+        ...allWdRows.map((r) => wikidataFileFromUrl(r && r.img && r.img.value)).filter(Boolean),
+      ];
+      const commonsMap = await resolveWikimediaFileUrls(commonsFilenames);
+
+      // 3. Tight, fast city Overpass queries against overpass.openstreetmap.fr (1.5-4s each)
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const ovCityQuery = async (bbox, label) => overpassSearchSafe(
+        `[out:json][timeout:10];(nwr["tourism"~"hotel|resort|lodge|guest_house|apartment|hostel"]["website"](${bbox});nwr["amenity"~"restaurant|cafe|car_rental|clinic|hospital|dentist|veterinary|driving_school"]["website"](${bbox});nwr["shop"~"car_repair|hairdresser|beauty|laundry|bakery|florist|pet"]["website"](${bbox});nwr["leisure"~"spa|fitness_centre"]["website"](${bbox}););out tags center 250;`,
+        label
+      );
+      const ovKampala = await ovCityQuery("0.25,32.50,0.40,32.68", "Kampala, Uganda");
+      await sleep(1000);
+      const ovNairobi = await ovCityQuery("-1.35,36.70,-1.20,36.90", "Nairobi, Kenya");
+      await sleep(1000);
+      const ovKigali = await ovCityQuery("-2.02,30.00,-1.89,30.16", "Kigali, Rwanda");
+      await sleep(1000);
+      const ovCapeTown = await ovCityQuery("-34.00,18.35,-33.87,18.52", "Cape Town, South Africa");
+      await sleep(1000);
+      const ovCarRentalRaw = await overpassSearchSafe(
+        `[out:json][timeout:10];(nwr["amenity"="car_rental"]["website"](51.45,-0.48,51.55,0.05);nwr["amenity"="car_rental"]["website"](-34.00,18.35,-33.85,18.65);nwr["amenity"="car_rental"]["website"](-1.36,36.68,-1.20,36.96);nwr["amenity"="car_rental"]["website"](0.02,32.42,0.40,32.68););out tags center 120;`,
+        ""
+      );
+      const ovCarRentalMulti = ovCarRentalRaw.map((e) => {
+        if (e.address && !e.address.city) {
+          const lt = Number(e.lat || 0);
+          if (lt < -30) { e.address.city = "Cape Town"; e.address.country = e.address.country || "South Africa"; }
+          else if (lt > 50) { e.address.city = "London"; e.address.country = e.address.country || "United Kingdom"; }
+          else if (lt < 0) { e.address.city = "Nairobi"; e.address.country = e.address.country || "Kenya"; }
+          else { e.address.city = "Kampala"; e.address.country = e.address.country || "Uganda"; }
+        }
+        return e;
+      });
+
+      const allOv = [...ovKampala, ...ovNairobi, ...ovKigali, ...ovCapeTown, ...ovCarRentalMulti];
+      const ovHotels = allOv.filter((e) => ["hotel", "resort", "lodge", "motel"].includes(e.type));
+      const ovRentalsA = allOv.filter((e) => ["apartment", "guest_house", "hostel", "chalet"].includes(e.type));
+      const ovRentalsV = allOv.filter((e) => e.type === "car_rental");
+      const ovRestaurants = allOv.filter((e) => ["restaurant", "cafe"].includes(e.type));
+      const ovServices = allOv.filter((e) => !["hotel", "resort", "lodge", "motel", "apartment", "guest_house", "hostel", "chalet", "car_rental", "restaurant", "cafe"].includes(e.type));
+
+      // Split Wikivoyage entries cleanly by bucket
+      const wvHotels = [];
+      const wvRentalsA = [];
+      const wvRestaurants = [];
+      const wvTrips = [];
+      const wvServices = [];
+      const wvVehicles = [];
+      for (const w of wvEntries) {
+        const hay = `${w.name} ${w.content}`;
+        if (w.tag === "sleep") {
+          if (/\b(apartment|guest\s*house|guesthouse|hostel|dorm|backpacker|homestay|villa|cottage|b&b|bandb|residence|camp)\b/i.test(hay)) {
+            wvRentalsA.push(w);
+          } else {
+            wvHotels.push(w);
+          }
+        } else if (w.tag === "eat" || w.tag === "drink") {
+          wvRestaurants.push(w);
+        } else if (w.tag === "see" || w.tag === "do") {
+          if (/\b(car rental|car hire|rent a car|4x4 hire)\b/i.test(hay)) wvVehicles.push(w);
+          else wvTrips.push(w);
+        } else if (w.tag === "buy") {
+          if (/\b(car rental|car hire|rent a car)\b/i.test(hay)) wvVehicles.push(w);
+          else wvServices.push(w);
+        }
+      }
+
+      const resolveWvItem = async (w, kind, idx, allowScrape = true) => {
+        let img = "";
+        let attr = "";
+        if (w.image) {
+          const cUrl = commonsMap.get(String(w.image).trim().replace(/^File:/i, "").toLowerCase());
+          if (cUrl) {
+            img = cUrl;
+            attr = "Wikimedia Commons";
+          }
+        }
+        if (!img && allowScrape && w.url) {
+          img = await resolveOfficialSitePhoto(w.name, w.url, kind);
+          if (img) {
+            try { attr = `Official Website (${new URL(w.url).hostname.replace(/^www\./, "")})`; } catch { attr = "Official Website"; }
+          }
+        }
+        if (!img) return null;
+        const host = w.url ? (() => { try { return new URL(w.url).hostname.replace(/^www\./, ""); } catch { return ""; } })() : "";
+        const bookingUrl = w.url || `https://en.wikivoyage.org/wiki/${encodeURIComponent(w.city.replace(/ /g, "_"))}`;
+        if (kind === "hotel" || kind === "rental_acc") {
+          return {
+            id: `wv_${kind}_${idx}_${normStr(w.name).replace(/\s+/g, "_").slice(0, 24)}`,
+            name: w.name,
+            type: kind === "rental_acc" ? (/hostel|dorm/i.test(w.name + " " + w.content) ? "Hostel" : /apartment|residence/i.test(w.name + " " + w.content) ? "Apartment" : "Guest House") : "Hotel",
+            destination: w.dest,
+            lat: w.lat,
+            lng: w.lng,
+            price: null,
+            rating: null,
+            reviews: null,
+            desc: w.content || `${w.name} in ${w.city}, ${w.country}.`,
+            amenities: [w.city, w.phone ? "Phone: " + w.phone : "", "Verified Wikivoyage Guide"].filter(Boolean),
+            images: [img],
+            imageAttribution: attr || "Official Website",
+            bookingUrl,
+            isDirect: !!w.url,
+            verified: true,
+            source: host ? `Wikivoyage · ${host}` : `Wikivoyage (${w.city})`,
+          };
+        }
+        if (kind === "restaurant") {
+          return {
+            id: `wv_res_${idx}_${normStr(w.name).replace(/\s+/g, "_").slice(0, 24)}`,
+            name: w.name,
+            cuisine: w.tag === "drink" ? "Cafe, Lounge & Drinks" : "Restaurant & Dining",
+            category: inferRestaurantCategory(w.name + " " + w.content),
+            destination: w.dest,
+            hours: w.hours || "",
+            price: null,
+            priceTier: "",
+            rating: null,
+            reviews: null,
+            icon: w.tag === "drink" ? "☕" : "🍽️",
+            desc: w.content || `${w.name} dining venue in ${w.city}, ${w.country}.`,
+            dishes: [w.city, w.country],
+            images: [img],
+            imageAttribution: attr || "Official Website",
+            bookingUrl,
+            verified: true,
+            source: host ? `Wikivoyage · ${host}` : `Wikivoyage (${w.city})`,
+          };
+        }
+        if (kind === "trip") {
+          return {
+            id: `wv_trip_${idx}_${normStr(w.name).replace(/\s+/g, "_").slice(0, 24)}`,
+            name: w.name,
+            location: w.dest,
+            country: w.country,
+            duration: "Day Visit / Guided Excursion",
+            price: null,
+            desc: w.content || `Notable destination and activity in ${w.city}, ${w.country}.`,
+            highlights: [w.city, w.country, w.hours || "Wikivoyage Guide"].filter(Boolean),
+            images: [img],
+            imageAttribution: attr || "Official Website",
+            bookingUrl,
+            verified: true,
+            source: host ? `Wikivoyage · ${host}` : `Wikivoyage (${w.city})`,
+          };
+        }
+        if (kind === "rental_veh") {
+          return {
+            id: `wv_veh_${idx}_${normStr(w.name).replace(/\s+/g, "_").slice(0, 24)}`,
+            name: w.name,
+            category: "Vehicle Hire & Safari Fleet",
+            location: w.dest,
+            lat: w.lat,
+            lng: w.lng,
+            price: null,
+            rentalTerms: w.hours || "Live provider rates via official site",
+            desc: w.content || `Vehicle hire service in ${w.city}, ${w.country}.`,
+            specs: [w.city, w.phone ? "Phone: " + w.phone : "", "Verified Agency"].filter(Boolean),
+            images: [img],
+            imageAttribution: attr || "Official Website",
+            bookingUrl,
+            isDirect: !!w.url,
+            verified: true,
+            source: host ? `Wikivoyage · ${host}` : `Wikivoyage (${w.city})`,
+          };
+        }
+        const srvCat = inferServiceCategory(w.name + " " + w.content);
+        return {
+          id: `wv_srv_${idx}_${normStr(w.name).replace(/\s+/g, "_").slice(0, 24)}`,
+          name: w.name,
+          provider: w.name,
+          type: srvCat,
+          category: srvCat,
+          destination: w.dest,
+          price: null,
+          rating: null,
+          reviews: null,
+          icon: "🛠️",
+          desc: w.content || `${w.name} local service and retail in ${w.city}, ${w.country}.`,
+          amenities: [w.city, w.hours || "", w.phone ? "Phone: " + w.phone : ""].filter(Boolean),
+          images: [img],
+          imageAttribution: attr || "Official Website",
+          bookingUrl,
+          isDirect: !!w.url,
+          verified: true,
+          source: host ? `Wikivoyage · ${host}` : `Wikivoyage (${w.city})`,
+        };
+      };
+
+      const resolveWdItem = (row, kind, defaultCountry, idx, subTypeLabel = "") => {
+        const name = row && row.itemLabel && row.itemLabel.value;
+        const rawImg = row && row.img && row.img.value;
+        if (!name || /^Q\d+$/.test(name) || !rawImg) return null;
+        const fname = wikidataFileFromUrl(rawImg);
+        const img = fname ? commonsMap.get(fname.toLowerCase()) : "";
+        if (!img || isDisallowedBookingImageUrl(img)) return null;
+        const site = cleanHttpUrl(row.site && row.site.value);
+        const wdUrl = row.item && row.item.value ? row.item.value : "";
+        const rawCountry = row.cLabel && row.cLabel.value && !/^Q\d+$/.test(row.cLabel.value) ? row.cLabel.value : "";
+        const country = rawCountry || defaultCountry;
+        if (kind === "hotel") {
+          return {
+            id: `wd_htl_${idx}_${normStr(name).replace(/\s+/g, "_").slice(0, 24)}`,
+            name,
+            type: subTypeLabel || "Hotel",
+            destination: country,
+            price: null,
+            rating: null,
+            reviews: null,
+            desc: `${name} hospitality property in ${country}.`,
+            amenities: [country, "Wikidata Verified"],
+            images: [img],
+            imageAttribution: "Wikimedia Commons (Wikidata)",
+            bookingUrl: site || bookingComSearchUrl(name, country),
+            isDirect: !!site,
+            verified: true,
+            source: site ? `Wikidata · ${new URL(site).hostname.replace(/^www\./, "")}` : "Wikidata / Wikimedia Commons",
+          };
+        }
+        if (kind === "rental_acc") {
+          const tp = subTypeLabel || (/hostel/i.test(name) ? "Hostel" : /guest/i.test(name) ? "Guest House" : "Guest Residence");
+          return {
+            id: `wd_rta_${idx}_${normStr(name).replace(/\s+/g, "_").slice(0, 24)}`,
+            name,
+            type: tp,
+            destination: country,
+            price: null,
+            rating: null,
+            reviews: null,
+            desc: `${name} (${tp.toLowerCase()}) in ${country}.`,
+            amenities: [tp, country, "Wikidata Verified"],
+            images: [img],
+            imageAttribution: "Wikimedia Commons (Wikidata)",
+            bookingUrl: site || bookingComSearchUrl(name, country),
+            isDirect: !!site,
+            verified: true,
+            source: site ? `Wikidata · ${new URL(site).hostname.replace(/^www\./, "")}` : "Wikidata / Wikimedia Commons",
+          };
+        }
+        if (kind === "restaurant") {
+          return {
+            id: `wd_res_${idx}_${normStr(name).replace(/\s+/g, "_").slice(0, 24)}`,
+            name,
+            cuisine: "Restaurant & Dining",
+            category: inferRestaurantCategory(name),
+            destination: country,
+            hours: "",
+            price: null,
+            priceTier: "",
+            rating: null,
+            reviews: null,
+            icon: "🍽️",
+            desc: `${name} dining venue in ${country}.`,
+            dishes: [country],
+            images: [img],
+            imageAttribution: "Wikimedia Commons (Wikidata)",
+            bookingUrl: site || wdUrl,
+            verified: true,
+            source: site ? `Wikidata · ${new URL(site).hostname.replace(/^www\./, "")}` : "Wikidata / Wikimedia Commons",
+          };
+        }
+        if (kind === "service") {
+          const srvCat = inferServiceCategory(name + " " + (subTypeLabel || ""));
+          return {
+            id: `wd_srv_${idx}_${normStr(name).replace(/\s+/g, "_").slice(0, 24)}`,
+            name,
+            provider: name,
+            type: subTypeLabel || srvCat,
+            category: srvCat,
+            destination: country,
+            price: null,
+            rating: null,
+            reviews: null,
+            icon: "🛠️",
+            desc: `${name} service facility serving ${country}.`,
+            amenities: [subTypeLabel || srvCat, country, "Wikidata Verified"],
+            images: [img],
+            imageAttribution: "Wikimedia Commons (Wikidata)",
+            bookingUrl: site || wdUrl,
+            isDirect: !!site,
+            verified: true,
+            source: site ? `Wikidata · ${new URL(site).hostname.replace(/^www\./, "")}` : "Wikidata / Wikimedia Commons",
+          };
+        }
+        return {
+          id: `wd_trip_${idx}_${normStr(name).replace(/\s+/g, "_").slice(0, 24)}`,
+          name,
+          location: country,
+          country,
+          duration: "Day Visit / Safari",
+          price: null,
+          desc: `${name} landmark and natural destination in ${country}.`,
+          highlights: [country, "Wikidata Verified"],
+          images: [img],
+          imageAttribution: "Wikimedia Commons (Wikidata)",
+          bookingUrl: site || wdUrl,
+          verified: true,
+          source: site ? `Wikidata · ${new URL(site).hostname.replace(/^www\./, "")}` : "Wikidata / Wikimedia Commons",
+        };
+      };
+
+      // TRIPS: Curated + Wikipedia Categories + Wikivoyage (Commons only for speed if WP already > 150) + Wikidata
+      const wpTripsVerified = (wpTripsRaw || [])
+        .filter((p) => p && p.img && !isDisallowedBookingImageUrl(p.img))
+        .map((p) => ({
+          id: `wp_trip_${p.pageid}`,
+          name: p.title,
+          location: p.country,
+          country: p.country,
+          duration: p.tag,
+          price: null,
+          desc: p.extract || `${p.title} natural or cultural destination in ${p.country}.`,
+          highlights: [p.tag, p.country, "Wikipedia Guide"],
+          images: [p.img],
+          imageAttribution: "Wikipedia / Wikimedia Commons",
+          bookingUrl: p.url,
+          verified: true,
+          source: "Wikipedia / Wikimedia Commons",
+        }));
+      const wvTripsVerified = await pMapLimit(wvTrips.slice(0, 50), 10, (w, i) => resolveWvItem(w, "trip", i, true));
+      const wdTripsVerified = wdTripsEa.map((r, i) => resolveWdItem(r, "trip", "East Africa", i)).filter(Boolean);
+      await writeDirectoryPool(env, "trips", sortByRegionPriority([
+        ...VERIFIED_UGANDA_TRIPS.map((x) => ({ ...x })),
+        ...EXTRA_CURATED_TRIPS,
+        ...wvTripsVerified,
+        ...wpTripsVerified,
+        ...wdTripsVerified,
+      ]));
+
+      // HOTELS: Curated + Wikidata + Wikipedia + Wikivoyage + Overpass
+      const wdHotelsVerified = wdHotelsEa
+        .map((r, i) => resolveWdItem(r, "hotel", "East Africa", i, "Hotel"))
+        .filter(Boolean);
+      const wpHotelsVerified = (wpHotelRaw || [])
+        .filter((p) => p && p.img && !isDisallowedBookingImageUrl(p.img))
+        .map((p) => ({
+          id: `wp_htl_${p.pageid}`,
+          name: p.title,
+          type: "Hotel",
+          destination: p.country,
+          price: null,
+          rating: null,
+          reviews: null,
+          desc: p.extract || `${p.title} hospitality property in ${p.country}.`,
+          amenities: [p.country, "Wikipedia Verified"],
+          images: [p.img],
+          imageAttribution: "Wikipedia / Wikimedia Commons",
+          bookingUrl: p.url,
+          isDirect: false,
+          verified: true,
+          source: "Wikipedia / Booking.com Search",
+        }));
+      const wvHotelsVerified = await pMapLimit(wvHotels.slice(0, 45), 10, (w, i) => resolveWvItem(w, "hotel", i, true));
+      const ovHotelsVerified = await resolveOsmElementsToItems(ovHotels, { idPrefix: "osm_htl", kind: "hotel", fallbackLabel: "East Africa", maxScrape: 35 });
+      await writeDirectoryPool(env, "hotels", sortByRegionPriority([
+        ...VERIFIED_UGANDA_HOTELS.map((h) => ({ ...h, rating: null, reviews: null })),
+        ...EXTRA_CURATED_HOTELS,
+        ...wvHotelsVerified,
+        ...ovHotelsVerified,
+        ...wpHotelsVerified,
+        ...wdHotelsVerified,
+      ]));
+
+      // RENTALS ACCOMMODATION: Curated + Wikivoyage + Overpass + Wikidata Hostels/GuestHouses/Inns
+      const wdRentalsAVerified = [
+        ...wdRentalsHostels.map((r, i) => resolveWdItem(r, "rental_acc", "International", i, "Hostel")),
+        ...wdRentalsGuesthouses.map((r, i) => resolveWdItem(r, "rental_acc", "International", i + 200, "Guest House")),
+        ...wdRentalsInns.map((r, i) => resolveWdItem(r, "rental_acc", "International", i + 400, "Guest Inn")),
+      ].filter(Boolean);
+      const wvRentalsAVerified = await pMapLimit(wvRentalsA.slice(0, 45), 10, (w, i) => resolveWvItem(w, "rental_acc", i, true));
+      const ovRentalsAVerified = await resolveOsmElementsToItems(ovRentalsA, { idPrefix: "osm_rta", kind: "rental_acc", fallbackLabel: "East Africa", maxScrape: 35 });
+      await writeDirectoryPool(env, "rentals_A", sortByRegionPriority([
+        ...VERIFIED_UGANDA_ACCOMMODATION_RENTALS.map((a) => ({ ...a, rating: null, reviews: null })),
+        ...EXTRA_CURATED_RENTALS_A,
+        ...wvRentalsAVerified,
+        ...ovRentalsAVerified,
+        ...wdRentalsAVerified,
+      ]));
+
+      // RESTAURANTS: Curated + Overpass + Wikivoyage + Wikidata + Wikipedia
+      const wdRestVerified = wdRestaurants.map((r, i) => resolveWdItem(r, "restaurant", "International", i)).filter(Boolean);
+      const wvRestVerified = await pMapLimit(wvRestaurants.slice(0, 45), 10, (w, i) => resolveWvItem(w, "restaurant", i, true));
+      const ovRestVerified = await resolveOsmElementsToItems(ovRestaurants, {
+        idPrefix: "res_osm",
+        kind: "restaurant",
+        fallbackLabel: "East Africa",
+        classifyCategory: inferRestaurantCategory,
+        maxScrape: 50,
+      });
+      const wpRestVerified = (wpRestRaw || [])
+        .filter((p) => p && p.img && !isDisallowedBookingImageUrl(p.img))
+        .map((p) => ({
+          id: `wp_res_${p.pageid}`,
+          name: p.title,
+          cuisine: "Restaurant",
+          category: inferRestaurantCategory(p.title + " " + p.extract),
+          destination: p.country,
+          hours: "",
+          price: null,
+          priceTier: "",
+          rating: null,
+          reviews: null,
+          icon: "🍽️",
+          desc: p.extract || `${p.title} restaurant in ${p.country}.`,
+          dishes: [p.country],
+          images: [p.img],
+          imageAttribution: "Wikipedia / Wikimedia Commons",
+          bookingUrl: p.url,
+          verified: true,
+          source: "Wikipedia / Wikimedia Commons",
+        }));
+      await writeDirectoryPool(env, "restaurants", sortByRegionPriority([
+        ...VERIFIED_OFFICIAL_RESTAURANTS.map((r) => ({ ...r })),
+        ...EXTRA_CURATED_RESTAURANTS,
+        ...ovRestVerified,
+        ...wvRestVerified,
+        ...wpRestVerified,
+        ...wdRestVerified,
+      ]));
+
+      // SERVICES: Curated + Wikivoyage + Overpass + Wikidata + Wikipedia
+      const wdSrvVerified = [...wdServicesAf, ...wdServicesUkUs]
+        .map((r, i) => resolveWdItem(r, "service", "International", i, "Healthcare & Service Hub"))
+        .filter(Boolean);
+      const wvSrvVerified = await pMapLimit(wvServices.slice(0, 40), 10, (w, i) => resolveWvItem(w, "service", i, true));
+      const ovSrvVerified = await resolveOsmElementsToItems(ovServices, {
+        idPrefix: "srv_osm",
+        kind: "service",
+        fallbackLabel: "East Africa",
+        classifyCategory: inferServiceCategory,
+        maxScrape: 60,
+      });
+      const wpSrvVerified = (wpSrvRaw || [])
+        .filter((p) => p && p.img && !isDisallowedBookingImageUrl(p.img))
+        .map((p) => {
+          const srvCat = inferServiceCategory(p.title + " " + p.tag + " " + p.extract);
+          return {
+            id: `wp_srv_${p.pageid}`,
+            name: p.title,
+            provider: p.title,
+            type: p.tag,
+            category: srvCat,
+            destination: p.country,
+            price: null,
+            rating: null,
+            reviews: null,
+            icon: "🛠️",
+            desc: p.extract || `${p.title} in ${p.country}.`,
+            amenities: [p.tag, p.country, "Wikipedia Verified"],
+            images: [p.img],
+            imageAttribution: "Wikipedia / Wikimedia Commons",
+            bookingUrl: p.url,
+            isDirect: false,
+            verified: true,
+            source: "Wikipedia / Wikimedia Commons",
+          };
+        });
+      await writeDirectoryPool(env, "services", sortByRegionPriority([
+        ...VERIFIED_UGANDA_SERVICES.map((s) => ({ ...s })),
+        ...ovSrvVerified,
+        ...wvSrvVerified,
+        ...wdSrvVerified,
+        ...wpSrvVerified,
+      ]));
+
+      // RENTALS VEHICLES: Curated + Overpass + Wikivoyage
+      const wvVehVerified = await pMapLimit(wvVehicles, 10, (w, i) => resolveWvItem(w, "rental_veh", i, true));
+      const ovVehVerified = await resolveOsmElementsToItems(ovRentalsV, {
+        idPrefix: "veh_osm",
+        kind: "rental_veh",
+        fallbackLabel: "East Africa",
+        maxScrape: 50,
+      });
+      await writeDirectoryPool(env, "rentals_V", sortByRegionPriority([
+        ...VERIFIED_UGANDA_VEHICLE_RENTALS.map((v) => ({ ...v })),
+        ...EXTRA_CURATED_VEHICLES,
+        ...ovVehVerified,
+        ...wvVehVerified,
+      ]));
+
+      return { ok: true };
+    } finally {
+      dirWarmPromise = null;
+    }
+  })();
+  return dirWarmPromise;
+}
+
+function triggerDirectoryWarm(env) {
+  if (!dirWarmPromise) {
+    warmBookingsDirectory(env, { force: false }).catch(() => {});
+  }
+}
+
+function filterPoolForQuery(poolItems, { q = "", explicitLocation = "", category = "All", vtype = "", isUgandaOrDefault = true, kind = "hotel" } = {}) {
+  const qNorm = normStr(q);
+  const locNorm = normStr(explicitLocation);
+  const vtNorm = normStr(vtype);
+  const ugTokens = ["uganda", "kampala", "entebbe", "jinja", "mbarara", "fort portal", "gulu", "mbale", "kabale", "kisoro", "kasese", "masindi", "bwindi", "murchison", "kibale", "rwenzori"];
+  const isDefaultUgLoc = !locNorm || ugTokens.some((u) => locNorm.includes(u));
+
+  return (poolItems || []).filter((it) => {
+    if (!it) return false;
+    const hay = normStr([
+      it.name,
+      it.destination,
+      it.location,
+      it.country,
+      it.type,
+      it.category,
+      it.cuisine,
+      it.provider,
+      it.desc,
+      ...(Array.isArray(it.amenities) ? it.amenities : []),
+      ...(Array.isArray(it.specs) ? it.specs : []),
+      ...(Array.isArray(it.highlights) ? it.highlights : []),
+    ].filter(Boolean).join(" "));
+
+    if (qNorm && !hay.includes(qNorm)) return false;
+    if (vtNorm && !hay.includes(vtNorm)) return false;
+    if (!isDefaultUgLoc && locNorm && !hay.includes(locNorm)) return false;
+    if (!isUgandaOrDefault && !locNorm && !qNorm) return true;
+    if (kind === "restaurant" && category && category !== "All") {
+      if (it.category !== category && !matchesRestaurantCategory(it, category)) return false;
+    }
+    if (kind === "service" && category && category !== "All") {
+      const matchCat = it.category === category || normStr((it.type || "") + " " + (it.category || "")).includes(normStr(category));
+      if (!matchCat) return false;
+    }
+    return true;
+  });
 }
 
 // ==================== HOTELS ====================
@@ -3024,60 +4274,24 @@ export async function getLiveHotels(env, params = {}) {
   const cacheKey = `hotels|${normStr(area.label)}|${normStr(area.keywordQuery)}|${Math.round(area.lat * 100)}|${Math.round(area.lng * 100)}`;
 
   const data = await withCache(env, cacheKey, refresh, async () => {
-    const rawOsm = [];
-    if (area.keywordQuery) {
-      const [kwRows, tagged] = await Promise.all([
-        nominatimSearch(`${area.keywordQuery} hotel`, { viewbox: area.viewbox, bounded: false, limit: 25 }).catch(() => []),
-        nominatimSearch("[tourism=hotel]", { viewbox: area.viewbox, bounded: true, limit: 35 }).catch(() => []),
-      ]);
-      rawOsm.push(...kwRows);
-      const nq = normStr(area.keywordQuery);
-      rawOsm.push(...tagged.filter((x) => normStr((x.name || "") + " " + (x.display_name || "")).includes(nq)));
-    } else {
-      const [hotels, kwHotels, ovHotels] = await Promise.all([
-        nominatimSearch("[tourism=hotel]", { viewbox: area.viewbox, bounded: true, limit: 40 }).catch(() => []),
-        nominatimSearch("hotel", { viewbox: area.viewbox, bounded: true, limit: 30 }).catch(() => []),
-        overpassHotelSearch(area),
-      ]);
-      rawOsm.push(...ovHotels, ...hotels, ...kwHotels);
-      if (rawOsm.length < 10) {
-        const motels = await nominatimSearch("[tourism=motel]", { viewbox: area.viewbox, bounded: true, limit: 15 }).catch(() => []);
-        rawOsm.push(...motels);
-      }
-    }
+    const dir = await readDirectoryPool(env, "hotels");
+    if (dir.stale || !dir.items.length) triggerDirectoryWarm(env);
 
-    const dedupedNamed = dedupeByKey(
-      rawOsm.filter((x) => {
-        if (!isNamedRealPoi(x)) return false;
-        const cls = String(x.class || x.category || "").toLowerCase();
-        const tp = String(x.type || "").toLowerCase();
-        return cls === "tourism" || ["hotel", "motel", "resort", "hostel", "guest_house"].includes(tp);
-      }),
-      (x) => `${x.osm_type}:${x.osm_id}|${normStr(x.name)}`
-    );
-
-    const candidates = dedupedNamed
-      .filter((x) => {
-        const ext = x.extratags || {};
-        return Boolean(cleanHttpUrl(ext.image || "") || cleanHttpUrl(ext.website || ext["contact:website"] || ext.url || ""));
-      })
-      .sort((a, b) => {
-        const ae = a.extratags || {};
-        const be = b.extratags || {};
-        const aScore = cleanHttpUrl(ae.image || "") ? 2 : 1;
-        const bScore = cleanHttpUrl(be.image || "") ? 2 : 1;
-        return bScore - aScore;
-      })
-      .slice(0, 30);
-
-    await enrichWithWikipediaExtracts(candidates);
-
+    const isUg = isUgandaArea(area, dloc, q);
     const items = [];
 
-    // Include curated verified Uganda hotels if viewing Uganda
-    if (isUgandaArea(area, dloc, q)) {
+    if (dir.items.length) {
+      items.push(...filterPoolForQuery(dir.items, {
+        q: area.keywordQuery,
+        explicitLocation: area.explicitLocation,
+        isUgandaOrDefault: isUg,
+        kind: "hotel",
+      }));
+    }
+
+    if (isUg) {
       const kq = normStr(area.keywordQuery);
-      for (const h of VERIFIED_UGANDA_HOTELS) {
+      for (const h of [...VERIFIED_UGANDA_HOTELS, ...EXTRA_CURATED_HOTELS]) {
         if (kq) {
           const hay = normStr(`${h.name} ${h.destination} ${h.desc} ${h.type}`);
           if (!hay.includes(kq)) continue;
@@ -3114,66 +4328,49 @@ export async function getLiveHotels(env, params = {}) {
       });
     }
 
-    const resolvedOsm = await Promise.all(
-      candidates.map(async (r) => {
-        const ext = r.extratags || {};
-        const officialSite = cleanHttpUrl(ext.website || ext["contact:website"] || ext.url);
-        let verifiedImg = cleanHttpUrl(ext.image || ext["image"] || "");
-        let imgAttribution = "Official Website";
+    // Live OSM lookup only for custom non-directory queries or when directory pool is still warming up
+    if (area.keywordQuery || area.explicitLocation || dir.items.length < 30) {
+      const rawOsm = [];
+      if (area.keywordQuery) {
+        const [kwRows, tagged] = await Promise.all([
+          nominatimSearch(`${area.keywordQuery} hotel`, { viewbox: area.viewbox, bounded: false, limit: 25 }).catch(() => []),
+          nominatimSearch("[tourism=hotel]", { viewbox: area.viewbox, bounded: true, limit: 35 }).catch(() => []),
+        ]);
+        rawOsm.push(...kwRows);
+        const nq = normStr(area.keywordQuery);
+        rawOsm.push(...tagged.filter((x) => normStr((x.name || "") + " " + (x.display_name || "")).includes(nq)));
+      } else {
+        const [hotels, ovHotels] = await Promise.all([
+          nominatimSearch("[tourism=hotel]", { viewbox: area.viewbox, bounded: true, limit: 30 }).catch(() => []),
+          overpassHotelSearch(area),
+        ]);
+        rawOsm.push(...ovHotels, ...hotels);
+      }
 
-        if (verifiedImg && !(await verifyImageUrlLoadable(verifiedImg))) {
-          verifiedImg = "";
-        }
-        if (!verifiedImg && officialSite) {
-          verifiedImg = await resolveOfficialSitePhoto(r.name, officialSite, "hotel");
-        }
-        if (!verifiedImg) return null;
+      const dedupedNamed = dedupeByKey(
+        rawOsm.filter((x) => {
+          if (!isNamedRealPoi(x)) return false;
+          const cls = String(x.class || x.category || "").toLowerCase();
+          const tp = String(x.type || "").toLowerCase();
+          return cls === "tourism" || ["hotel", "motel", "resort", "hostel", "guest_house", "lodge"].includes(tp);
+        }),
+        (x) => `${x.osm_type}:${x.osm_id}|${normStr(x.name)}`
+      ).slice(0, 30);
 
-        const dest = formatOsmAddress(r) || area.label;
-        const stars = ext.stars ? `${ext.stars}★` : "";
-        const amenities = [];
-        if (stars) amenities.push(`${ext.stars}-Star Property`);
-        if (ext.internet_access) amenities.push("Internet: " + titleCase(ext.internet_access));
-        if (ext.swimming_pool === "yes") amenities.push("Swimming Pool");
-        if (ext.air_conditioning === "yes") amenities.push("Air Conditioning");
-        if (ext.phone || ext["contact:phone"]) amenities.push("Phone: " + String(ext.phone || ext["contact:phone"]).trim());
-        if (ext.opening_hours) amenities.push(String(ext.opening_hours));
-        if (!amenities.length) amenities.push(titleCase(r.type || "Hotel"));
-
-        return {
-          id: `osm_${r.osm_type}_${r.osm_id}`,
-          name: r.name,
-          type: titleCase(r.type || "Hotel"),
-          destination: dest,
-          lat: Number(r.lat),
-          lng: Number(r.lon),
-          price: null,
-          rating: null,
-          reviews: null,
-          stars: ext.stars ? Number(ext.stars) || null : null,
-          desc: r._wikiExtract || buildPlaceDesc(ext, [titleCase(r.type || "Hotel"), dest, ext.phone || ext["contact:phone"]]),
-          amenities,
-          images: [verifiedImg],
-          imageAttribution: officialSite ? `${imgAttribution} (${new URL(officialSite).hostname.replace(/^www\./, "")})` : imgAttribution,
-          bookingUrl: officialSite || bookingComSearchUrl(r.name, dest, { checkin, checkout, guests }),
-          osmUrl: osmLink(r),
-          isDirect: !!officialSite,
-          verified: true,
-          source: officialSite ? `OpenStreetMap · ${new URL(officialSite).hostname.replace(/^www\./, "")}` : "OpenStreetMap Nominatim · Booking.com Search",
-        };
-      })
-    );
-
-    for (const item of resolvedOsm) {
-      if (item) items.push(item);
+      const resolvedOsm = await resolveOsmElementsToItems(dedupedNamed, {
+        idPrefix: "osm",
+        kind: "hotel",
+        fallbackLabel: area.label,
+      });
+      items.push(...resolvedOsm);
     }
 
-    const verifiedItems = dedupeVerifiedBookingItems(items);
+    const verifiedItems = dedupeVerifiedBookingItems(sortByRegionPriority(items));
 
     return {
       ok: true,
       category: "hotels",
-      provider: "OpenStreetMap Nominatim + Procinity Verified Directory",
+      provider: "OpenStreetMap + Wikivoyage + Wikipedia + Wikidata + Procinity Verified Directory",
       areaLabel: area.label,
       items: verifiedItems,
       fetchedAt: Date.now(),
@@ -3207,13 +4404,29 @@ export async function getLiveRentals(env, params = {}) {
   const cacheKey = `rentals_${tab}|${normStr(area.label)}|${normStr(area.keywordQuery)}|${normStr(vtype)}|${Math.round(area.lat * 100)}|${Math.round(area.lng * 100)}`;
 
   const data = await withCache(env, cacheKey, refresh, async () => {
+    const bucket = tab === "V" ? "rentals_V" : "rentals_A";
+    const dir = await readDirectoryPool(env, bucket);
+    if (dir.stale || !dir.items.length) triggerDirectoryWarm(env);
+
+    const isUg = isUgandaArea(area, dloc, q);
+
     if (tab === "V") {
       const items = [];
       const vtNorm = normStr(vtype);
       const kwNorm = normStr(area.keywordQuery);
 
-      if (isUgandaArea(area, dloc, q)) {
-        for (const v of VERIFIED_UGANDA_VEHICLE_RENTALS) {
+      if (dir.items.length) {
+        items.push(...filterPoolForQuery(dir.items, {
+          q: area.keywordQuery,
+          explicitLocation: area.explicitLocation,
+          vtype,
+          isUgandaOrDefault: isUg,
+          kind: "rental_veh",
+        }));
+      }
+
+      if (isUg) {
+        for (const v of [...VERIFIED_UGANDA_VEHICLE_RENTALS, ...EXTRA_CURATED_VEHICLES]) {
           const hay = normStr(`${v.name} ${v.category} ${v.location} ${v.desc} ${(v.specs || []).join(" ")}`);
           if (vtNorm && !hay.includes(vtNorm)) continue;
           if (kwNorm && !hay.includes(kwNorm)) continue;
@@ -3221,79 +4434,40 @@ export async function getLiveRentals(env, params = {}) {
         }
       }
 
-      const vb = area.viewbox ? [area.viewbox[0] - 0.12, area.viewbox[1] + 0.12, area.viewbox[2] + 0.12, area.viewbox[3] - 0.12] : null;
-      const raw = await nominatimSearch("[amenity=car_rental]", { viewbox: vb, bounded: true, limit: 30 });
-      if (area.keywordQuery) {
-        const kw = await nominatimSearch(`${area.keywordQuery} car rental`, { viewbox: vb, bounded: false, limit: 15 });
-        raw.push(...kw);
-      }
+      if (area.keywordQuery || area.explicitLocation || dir.items.length < 25) {
+        const vb = area.viewbox ? [area.viewbox[0] - 0.12, area.viewbox[1] + 0.12, area.viewbox[2] + 0.12, area.viewbox[3] - 0.12] : null;
+        const raw = await nominatimSearch("[amenity=car_rental]", { viewbox: vb, bounded: true, limit: 30 }).catch(() => []);
+        if (area.keywordQuery) {
+          const kw = await nominatimSearch(`${area.keywordQuery} car rental`, { viewbox: vb, bounded: false, limit: 15 }).catch(() => []);
+          raw.push(...kw);
+        }
 
-      const named = dedupeByKey(
-        raw.filter((x) => isNamedRealPoi(x) && (x.type === "car_rental" || x.category === "amenity" || /car|rent|auto|cab|fleet/i.test(x.name || ""))),
-        (x) => `${x.osm_type}:${x.osm_id}|${normStr(x.name)}`
-      );
-
-      const filtered = named.filter((r) => {
-        const ext = r.extratags || {};
-        const hay = normStr([r.name, r.display_name, ext.description, ext.brand, ext.operator].filter(Boolean).join(" "));
-        if (kwNorm && !hay.includes(kwNorm)) return false;
-        if (vtNorm && !hay.includes(vtNorm)) return false;
-        return true;
-      }).slice(0, 20);
-
-      await enrichWithWikipediaExtracts(filtered);
-
-      const resolvedOsm = await Promise.all(
-        filtered.map(async (r) => {
+        const filtered = dedupeByKey(
+          raw.filter((x) => isNamedRealPoi(x) && (x.type === "car_rental" || x.category === "amenity" || /car|rent|auto|cab|fleet/i.test(x.name || ""))),
+          (x) => `${x.osm_type}:${x.osm_id}|${normStr(x.name)}`
+        ).filter((r) => {
           const ext = r.extratags || {};
-          const officialSite = cleanHttpUrl(ext.website || ext["contact:website"] || ext.url);
-          let verifiedImg = cleanHttpUrl(ext.image || "");
-          if (verifiedImg && !(await verifyImageUrlLoadable(verifiedImg))) {
-            verifiedImg = "";
-          }
-          if (!verifiedImg && officialSite) {
-            verifiedImg = await resolveOfficialSitePhoto(r.name, officialSite, "rental_veh");
-          }
-          if (!verifiedImg) return null;
+          const hay = normStr([r.name, r.display_name, ext.description, ext.brand, ext.operator].filter(Boolean).join(" "));
+          if (kwNorm && !hay.includes(kwNorm)) return false;
+          if (vtNorm && !hay.includes(vtNorm)) return false;
+          return true;
+        }).slice(0, 20);
 
-          const loc = formatOsmAddress(r) || area.label;
-          const specs = [
-            ext.brand ? "Brand: " + ext.brand : "Car Rental Agency",
-            ext.opening_hours ? String(ext.opening_hours) : "",
-            ext.phone || ext["contact:phone"] ? "Phone: " + String(ext.phone || ext["contact:phone"]).trim() : "",
-          ].filter(Boolean);
-          return {
-            id: `veh_osm_${r.osm_type}_${r.osm_id}`,
-            name: r.name,
-            category: "Car Rental Agency",
-            location: loc,
-            lat: Number(r.lat),
-            lng: Number(r.lon),
-            price: null,
-            rentalTerms: ext.opening_hours ? `Hours: ${ext.opening_hours}` : "Live provider pricing via agency link",
-            desc: r._wikiExtract || buildPlaceDesc(ext, ["Verified OpenStreetMap car rental location", loc, ext.phone || ext["contact:phone"]]),
-            specs,
-            images: [verifiedImg],
-            imageAttribution: officialSite ? `Official Website (${new URL(officialSite).hostname.replace(/^www\./, "")})` : "Official Website",
-            bookingUrl: officialSite || osmLink(r),
-            isDirect: !!officialSite,
-            verified: true,
-            source: officialSite ? `OpenStreetMap · ${new URL(officialSite).hostname.replace(/^www\./, "")}` : "OpenStreetMap Nominatim",
-          };
-        })
-      );
-
-      for (const item of resolvedOsm) {
-        if (item) items.push(item);
+        const resolvedOsm = await resolveOsmElementsToItems(filtered, {
+          idPrefix: "veh_osm",
+          kind: "rental_veh",
+          fallbackLabel: area.label,
+        });
+        items.push(...resolvedOsm);
       }
 
       return {
         ok: true,
         category: "rentals",
         tab: "V",
-        provider: "OpenStreetMap Nominatim + Verified Uganda Fleets",
+        provider: "OpenStreetMap + Wikivoyage + Verified Uganda Fleets",
         areaLabel: area.label,
-        items: dedupeVerifiedBookingItems(items),
+        items: dedupeVerifiedBookingItems(sortByRegionPriority(items)),
         fetchedAt: Date.now(),
       };
     }
@@ -3301,8 +4475,17 @@ export async function getLiveRentals(env, params = {}) {
     const items = [];
     const kwNorm = normStr(area.keywordQuery);
 
-    if (isUgandaArea(area, dloc, q)) {
-      for (const a of VERIFIED_UGANDA_ACCOMMODATION_RENTALS) {
+    if (dir.items.length) {
+      items.push(...filterPoolForQuery(dir.items, {
+        q: area.keywordQuery,
+        explicitLocation: area.explicitLocation,
+        isUgandaOrDefault: isUg,
+        kind: "rental_acc",
+      }));
+    }
+
+    if (isUg) {
+      for (const a of [...VERIFIED_UGANDA_ACCOMMODATION_RENTALS, ...EXTRA_CURATED_RENTALS_A]) {
         if (kwNorm) {
           const hay = normStr(`${a.name} ${a.destination} ${a.desc} ${a.type}`);
           if (!hay.includes(kwNorm)) continue;
@@ -3316,86 +4499,45 @@ export async function getLiveRentals(env, params = {}) {
       }
     }
 
-    const raw = [];
-    const [apts, ghs, hostels] = await Promise.all([
-      nominatimSearch("[tourism=apartment]", { viewbox: area.viewbox, bounded: true, limit: 20 }).catch(() => []),
-      nominatimSearch("[tourism=guest_house]", { viewbox: area.viewbox, bounded: true, limit: 20 }).catch(() => []),
-      nominatimSearch("[tourism=hostel]", { viewbox: area.viewbox, bounded: true, limit: 15 }).catch(() => []),
-    ]);
-    raw.push(...apts, ...ghs, ...hostels);
+    if (area.keywordQuery || area.explicitLocation || dir.items.length < 30) {
+      const raw = [];
+      const [apts, ghs, hostels] = await Promise.all([
+        nominatimSearch("[tourism=apartment]", { viewbox: area.viewbox, bounded: true, limit: 20 }).catch(() => []),
+        nominatimSearch("[tourism=guest_house]", { viewbox: area.viewbox, bounded: true, limit: 20 }).catch(() => []),
+        nominatimSearch("[tourism=hostel]", { viewbox: area.viewbox, bounded: true, limit: 15 }).catch(() => []),
+      ]);
+      raw.push(...apts, ...ghs, ...hostels);
+      if (area.keywordQuery) {
+        const kw = await nominatimSearch(`${area.keywordQuery} apartment`, { viewbox: area.viewbox, bounded: false, limit: 15 }).catch(() => []);
+        raw.push(...kw);
+      }
+      const named = dedupeByKey(
+        raw.filter((x) => {
+          if (!isNamedRealPoi(x)) return false;
+          if (kwNorm) {
+            const hay = normStr((x.name || "") + " " + (x.display_name || ""));
+            if (!hay.includes(kwNorm)) return false;
+          }
+          return true;
+        }),
+        (x) => `${x.osm_type}:${x.osm_id}|${normStr(x.name)}`
+      ).slice(0, 25);
 
-    if (area.keywordQuery) {
-      const kw = await nominatimSearch(`${area.keywordQuery} apartment`, { viewbox: area.viewbox, bounded: false, limit: 15 }).catch(() => []);
-      raw.push(...kw);
-    }
-
-    const named = dedupeByKey(
-      raw.filter((x) => {
-        if (!isNamedRealPoi(x)) return false;
-        if (kwNorm) {
-          const hay = normStr((x.name || "") + " " + (x.display_name || ""));
-          if (!hay.includes(kwNorm)) return false;
-        }
-        return true;
-      }),
-      (x) => `${x.osm_type}:${x.osm_id}|${normStr(x.name)}`
-    ).slice(0, 25);
-
-    await enrichWithWikipediaExtracts(named);
-
-    const resolvedOsm = await Promise.all(
-      named.map(async (r) => {
-        const ext = r.extratags || {};
-        const officialSite = cleanHttpUrl(ext.website || ext["contact:website"] || ext.url);
-        let verifiedImg = cleanHttpUrl(ext.image || "");
-        if (verifiedImg && !(await verifyImageUrlLoadable(verifiedImg))) {
-          verifiedImg = "";
-        }
-        if (!verifiedImg && officialSite) {
-          verifiedImg = await resolveOfficialSitePhoto(r.name, officialSite, "rental_acc");
-        }
-        if (!verifiedImg) return null;
-
-        const dest = formatOsmAddress(r) || area.label;
-        const tLabel = r.type === "guest_house" ? "Guest House" : r.type === "hostel" ? "Hostel" : "Apartment";
-        const amenities = [tLabel];
-        if (ext.internet_access) amenities.push("Internet: " + titleCase(ext.internet_access));
-        if (ext.phone || ext["contact:phone"]) amenities.push("Phone: " + String(ext.phone || ext["contact:phone"]).trim());
-        if (ext.opening_hours) amenities.push(String(ext.opening_hours));
-        return {
-          id: `osm_${r.osm_type}_${r.osm_id}`,
-          name: r.name,
-          type: tLabel,
-          destination: dest,
-          lat: Number(r.lat),
-          lng: Number(r.lon),
-          price: null,
-          rating: null,
-          reviews: null,
-          desc: r._wikiExtract || buildPlaceDesc(ext, [tLabel, dest, ext.phone || ext["contact:phone"]]),
-          amenities,
-          images: [verifiedImg],
-          imageAttribution: officialSite ? `Official Website (${new URL(officialSite).hostname.replace(/^www\./, "")})` : "Official Website",
-          bookingUrl: officialSite || bookingComSearchUrl(r.name, dest, { checkin, checkout, guests }),
-          osmUrl: osmLink(r),
-          isDirect: !!officialSite,
-          verified: true,
-          source: officialSite ? `OpenStreetMap · ${new URL(officialSite).hostname.replace(/^www\./, "")}` : "OpenStreetMap Nominatim · Booking.com Search",
-        };
-      })
-    );
-
-    for (const item of resolvedOsm) {
-      if (item) items.push(item);
+      const resolvedOsm = await resolveOsmElementsToItems(named, {
+        idPrefix: "osm",
+        kind: "rental_acc",
+        fallbackLabel: area.label,
+      });
+      items.push(...resolvedOsm);
     }
 
     return {
       ok: true,
       category: "rentals",
       tab: "A",
-      provider: "OpenStreetMap Nominatim + Verified Rentals",
+      provider: "OpenStreetMap + Wikivoyage + Verified Rentals",
       areaLabel: area.label,
-      items: dedupeVerifiedBookingItems(items),
+      items: dedupeVerifiedBookingItems(sortByRegionPriority(items)),
       fetchedAt: Date.now(),
     };
   });
@@ -3424,12 +4566,7 @@ const REST_CATEGORY_MAP = {
 
 function matchesRestaurantCategory(item, cat) {
   if (!cat || cat === "All") return true;
-  const hay = normStr([
-    item.name,
-    item.cuisine,
-    item.type,
-    item.desc,
-  ].filter(Boolean).join(" "));
+  const hay = normStr([item.name, item.cuisine, item.type, item.desc].filter(Boolean).join(" "));
   if (cat === "Cafes & Casual") {
     return item.category === "Cafes & Casual" || /\b(cafe|coffee|bakery|bistro|roast|latte|tea|casual|burger|pizza)\b/.test(hay);
   }
@@ -3461,16 +4598,30 @@ export async function getLiveRestaurants(env, params = {}) {
   const cacheKey = `restaurants|${normStr(area.label)}|${normStr(q)}|${normStr(category)}|${Math.round(area.lat * 100)}|${Math.round(area.lng * 100)}`;
 
   return await withCache(env, cacheKey, refresh, async () => {
+    const dir = await readDirectoryPool(env, "restaurants");
+    if (dir.stale || !dir.items.length) triggerDirectoryWarm(env);
+
     const items = [];
     const qLower = normStr(q);
     const locLower = normStr(location || area.label);
+    const isUg = isUgandaArea(area, location, q);
 
-    for (const r of VERIFIED_OFFICIAL_RESTAURANTS) {
+    if (dir.items.length) {
+      items.push(...filterPoolForQuery(dir.items, {
+        q,
+        explicitLocation: location,
+        category,
+        isUgandaOrDefault: isUg,
+        kind: "restaurant",
+      }));
+    }
+
+    for (const r of [...VERIFIED_OFFICIAL_RESTAURANTS, ...EXTRA_CURATED_RESTAURANTS]) {
       if (qLower) {
         const hay = normStr(`${r.name} ${r.cuisine} ${r.destination} ${r.desc}`);
         if (!hay.includes(qLower)) continue;
       }
-      if (locLower && !locLower.includes("kampala") && !locLower.includes("nairobi") && !locLower.includes("kigali") && !locLower.includes("london") && !locLower.includes("new york") && !locLower.includes("south africa")) {
+      if (locLower && !locLower.includes("kampala") && !locLower.includes("uganda") && !locLower.includes("nairobi") && !locLower.includes("kigali") && !locLower.includes("london") && !locLower.includes("new york") && !locLower.includes("south africa")) {
         if (!normStr(r.destination).includes(locLower)) continue;
       }
       if (category && category !== "All" && r.category !== category) {
@@ -3505,62 +4656,27 @@ export async function getLiveRestaurants(env, params = {}) {
       });
     }
 
-    const osmRest = await nominatimSearch("[amenity=restaurant]", { viewbox: area.viewbox, bounded: true, limit: 20 }).catch(() => []);
-    const osmNamed = dedupeByKey(
-      (osmRest || []).filter((x) => isNamedRealPoi(x) && (x.type === "restaurant" || x.category === "amenity")),
-      (x) => `${x.osm_type}:${x.osm_id}|${normStr(x.name)}`
-    ).slice(0, 15);
-
-    await enrichWithWikipediaExtracts(osmNamed);
-
-    const resolvedOsm = await Promise.all(
-      osmNamed.map(async (r) => {
-        const ext = r.extratags || {};
-        const officialSite = cleanHttpUrl(ext.website || ext["contact:website"] || ext.url);
-        let verifiedImg = cleanHttpUrl(ext.image || "");
-        if (verifiedImg && !(await verifyImageUrlLoadable(verifiedImg))) {
-          verifiedImg = "";
-        }
-        if (!verifiedImg && officialSite) {
-          verifiedImg = await resolveOfficialSitePhoto(r.name, officialSite, "restaurant");
-        }
-        if (!verifiedImg) return null;
-
-        const dest = formatOsmAddress(r) || area.label;
-        const cuisine = titleCase(ext.cuisine || r.type || "Restaurant");
-        return {
-          id: `res_osm_${r.osm_type}_${r.osm_id}`,
-          name: r.name,
-          cuisine,
-          category: "Continental & Grill",
-          destination: dest,
-          hours: ext.opening_hours || "",
-          price: null,
-          priceTier: "",
-          rating: null,
-          reviews: null,
-          icon: "🍽️",
-          desc: r._wikiExtract || buildPlaceDesc(ext, [cuisine, dest, ext.phone || ext["contact:phone"]]),
-          dishes: [cuisine],
-          images: [verifiedImg],
-          imageAttribution: officialSite ? `Official Website (${new URL(officialSite).hostname.replace(/^www\./, "")})` : "Official Website",
-          bookingUrl: officialSite || osmLink(r),
-          verified: true,
-          source: officialSite ? `OpenStreetMap · ${new URL(officialSite).hostname.replace(/^www\./, "")}` : "OpenStreetMap Nominatim",
-        };
-      })
-    );
-
-    for (const item of resolvedOsm) {
-      if (item) items.push(item);
+    if (q || location || dir.items.length < 30) {
+      const osmRest = await nominatimSearch("[amenity=restaurant]", { viewbox: area.viewbox, bounded: true, limit: 25 }).catch(() => []);
+      const osmNamed = dedupeByKey(
+        (osmRest || []).filter((x) => isNamedRealPoi(x) && (x.type === "restaurant" || x.category === "amenity")),
+        (x) => `${x.osm_type}:${x.osm_id}|${normStr(x.name)}`
+      ).slice(0, 20);
+      const resolvedOsm = await resolveOsmElementsToItems(osmNamed, {
+        idPrefix: "res_osm",
+        kind: "restaurant",
+        fallbackLabel: area.label,
+        classifyCategory: inferRestaurantCategory,
+      });
+      items.push(...resolvedOsm);
     }
 
-    const verifiedItems = dedupeVerifiedBookingItems(items);
+    const verifiedItems = dedupeVerifiedBookingItems(sortByRegionPriority(items));
 
     return {
       ok: true,
       category: "restaurants",
-      provider: "Verified Official Restaurant Directory + Procinity Business Directory",
+      provider: "Wikivoyage + OpenStreetMap + Verified Restaurant Directory",
       areaLabel: area.label,
       items: verifiedItems,
       fetchedAt: Date.now(),
@@ -3581,69 +4697,52 @@ export async function getLiveTrips(env, params = {}) {
   const cacheKey = `trips|${normStr(targetQuery)}|${normStr(area.label)}`;
 
   return await withCache(env, cacheKey, refresh, async () => {
+    const dir = await readDirectoryPool(env, "trips");
+    if (dir.stale || !dir.items.length) triggerDirectoryWarm(env);
+
     const items = [];
     const qLower = normStr(q);
+    const isUg = isUgandaArea(area, dloc, targetQuery);
 
-    if (isUgandaArea(area, dloc, targetQuery)) {
-      for (const tr of VERIFIED_UGANDA_TRIPS) {
+    if (dir.items.length) {
+      items.push(...filterPoolForQuery(dir.items, {
+        q,
+        explicitLocation: q,
+        isUgandaOrDefault: isUg,
+        kind: "trip",
+      }));
+    }
+
+    if (isUg) {
+      for (const tr of [...VERIFIED_UGANDA_TRIPS, ...EXTRA_CURATED_TRIPS]) {
         if (qLower) {
-          const hay = normStr(`${tr.name} ${tr.location} ${tr.desc} ${(tr.highlights || []).join(" ")}`);
+          const hay = normStr(`${tr.name} ${tr.location} ${tr.country || ""} ${tr.desc} ${(tr.highlights || []).join(" ")}`);
           if (!hay.includes(qLower)) continue;
         }
         items.push({ ...tr });
       }
     }
 
-    const osmAttractions = await nominatimSearch("[tourism=attraction]", { viewbox: area.viewbox, bounded: true, limit: 20 }).catch(() => []);
-    const namedAttr = dedupeByKey(
-      (osmAttractions || []).filter((x) => isNamedRealPoi(x) && (x.category === "tourism" || ["attraction", "museum", "viewpoint", "zoo", "theme_park"].includes(x.type))),
-      (x) => `${x.osm_type}:${x.osm_id}|${normStr(x.name)}`
-    ).slice(0, 15);
-
-    await enrichWithWikipediaExtracts(namedAttr);
-
-    const resolvedOsm = await Promise.all(
-      namedAttr.map(async (r) => {
-        const ext = r.extratags || {};
-        const officialSite = cleanHttpUrl(ext.website || ext["contact:website"] || ext.url);
-        let verifiedImg = cleanHttpUrl(ext.image || "");
-        if (verifiedImg && !(await verifyImageUrlLoadable(verifiedImg))) {
-          verifiedImg = "";
-        }
-        if (!verifiedImg && officialSite) {
-          verifiedImg = await resolveOfficialSitePhoto(r.name, officialSite, "trip");
-        }
-        if (!verifiedImg) return null;
-
-        const dest = formatOsmAddress(r) || area.label;
-        return {
-          id: `trip_osm_${r.osm_type}_${r.osm_id}`,
-          name: r.name,
-          location: dest,
-          country: area.label,
-          duration: titleCase(r.type || "Attraction"),
-          price: null,
-          desc: r._wikiExtract || buildPlaceDesc(ext, [titleCase(r.type || "Attraction"), dest]),
-          highlights: [titleCase(r.type || "Attraction"), ext.opening_hours || "OpenStreetMap Verified"].filter(Boolean),
-          images: [verifiedImg],
-          imageAttribution: officialSite ? `Official Website (${new URL(officialSite).hostname.replace(/^www\./, "")})` : "Official Website",
-          bookingUrl: officialSite || osmLink(r),
-          verified: true,
-          source: officialSite ? `OpenStreetMap · ${new URL(officialSite).hostname.replace(/^www\./, "")}` : "OpenStreetMap Nominatim",
-        };
-      })
-    );
-
-    for (const item of resolvedOsm) {
-      if (item) items.push(item);
+    if (q || dir.items.length < 30) {
+      const osmAttractions = await nominatimSearch("[tourism=attraction]", { viewbox: area.viewbox, bounded: true, limit: 25 }).catch(() => []);
+      const namedAttr = dedupeByKey(
+        (osmAttractions || []).filter((x) => isNamedRealPoi(x) && (x.category === "tourism" || ["attraction", "museum", "viewpoint", "zoo", "theme_park"].includes(x.type))),
+        (x) => `${x.osm_type}:${x.osm_id}|${normStr(x.name)}`
+      ).slice(0, 20);
+      const resolvedOsm = await resolveOsmElementsToItems(namedAttr, {
+        idPrefix: "trip_osm",
+        kind: "trip",
+        fallbackLabel: area.label,
+      });
+      items.push(...resolvedOsm);
     }
 
-    const verifiedItems = dedupeVerifiedBookingItems(items);
+    const verifiedItems = dedupeVerifiedBookingItems(sortByRegionPriority(items));
 
     return {
       ok: true,
       category: "trips",
-      provider: "OpenStreetMap Nominatim + Verified Uganda Trips",
+      provider: "Wikipedia + Wikivoyage + Wikidata + OpenStreetMap + Verified Trips",
       areaLabel: area.label,
       items: verifiedItems,
       fetchedAt: Date.now(),
@@ -3707,10 +4806,24 @@ export async function getLiveServices(env, params = {}) {
   const cacheKey = `services|${normStr(area.label)}|${normStr(q)}|${normStr(category)}|${Math.round(area.lat * 100)}|${Math.round(area.lng * 100)}`;
 
   const data = await withCache(env, cacheKey, refresh, async () => {
+    const dir = await readDirectoryPool(env, "services");
+    if (dir.stale || !dir.items.length) triggerDirectoryWarm(env);
+
     const items = [];
     const qLower = normStr(q);
+    const isUg = isUgandaArea(area, location, q);
 
-    if (isUgandaArea(area, location, q)) {
+    if (dir.items.length) {
+      items.push(...filterPoolForQuery(dir.items, {
+        q,
+        explicitLocation: location,
+        category,
+        isUgandaOrDefault: isUg,
+        kind: "service",
+      }));
+    }
+
+    if (isUg) {
       for (const s of VERIFIED_UGANDA_SERVICES) {
         if (category && category !== "All") {
           const matchCat = s.category === category || normStr(s.type + " " + s.category).includes(normStr(category));
@@ -3723,45 +4836,6 @@ export async function getLiveServices(env, params = {}) {
         items.push({ ...s });
       }
     }
-
-    const rawOsm = [];
-    if (q) {
-      const textRows = await nominatimSearch(`${q} ${area.label.split(",")[0]}`, { viewbox: area.viewbox, bounded: false, limit: 18 });
-      rawOsm.push(...textRows);
-      const kwLow = normStr(q);
-      const extraTag =
-        /tattoo/.test(kwLow) ? "[shop=tattoo]" :
-        /plumb/.test(kwLow) ? "[craft=plumber]" :
-        /electr/.test(kwLow) ? "[craft=electrician]" :
-        /lock/.test(kwLow) ? "[craft=locksmith]" :
-        /auto|car|mechanic|garage/.test(kwLow) ? "[shop=car_repair]" :
-        /hair|barber|salon|beauty/.test(kwLow) ? "[shop=hairdresser]" :
-        /vet|pet/.test(kwLow) ? "[amenity=veterinary]" :
-        /dent/.test(kwLow) ? "[amenity=dentist]" :
-        /laundry|clean/.test(kwLow) ? "[shop=laundry]" : "";
-      if (extraTag) {
-        const tagRows = await nominatimSearch(extraTag, { viewbox: area.viewbox, bounded: true, limit: 15 });
-        rawOsm.push(...tagRows);
-      }
-    } else if (category && category !== "All" && SRV_CATEGORY_TAGS[category]) {
-      for (const spec of SRV_CATEGORY_TAGS[category]) {
-        const query = spec.startsWith("[") ? spec : `${spec} ${area.label.split(",")[0]}`;
-        const rows = await nominatimSearch(query, { viewbox: area.viewbox, bounded: spec.startsWith("["), limit: 15 });
-        rawOsm.push(...rows);
-      }
-    } else {
-      for (const tag of ALL_SERVICE_TAGS) {
-        const rows = await nominatimSearch(tag, { viewbox: area.viewbox, bounded: true, limit: 8 });
-        rawOsm.push(...rows);
-      }
-    }
-
-    const named = dedupeByKey(
-      rawOsm.filter((x) => isNamedRealPoi(x)),
-      (x) => `${x.osm_type}:${x.osm_id}|${normStr(x.name)}`
-    ).slice(0, 25);
-
-    await enrichWithWikipediaExtracts(named);
 
     const dbBiz = await queryDbBusinesses(env, { categories: ["Services"], q, location: area.explicitLocation });
     for (const b of dbBiz) {
@@ -3788,60 +4862,59 @@ export async function getLiveServices(env, params = {}) {
       });
     }
 
-    const resolvedOsm = await Promise.all(
-      named.map(async (r) => {
-        const ext = r.extratags || {};
-        const officialSite = cleanHttpUrl(ext.website || ext["contact:website"] || ext.url);
-        let verifiedImg = cleanHttpUrl(ext.image || "");
-        if (verifiedImg && !(await verifyImageUrlLoadable(verifiedImg))) {
-          verifiedImg = "";
+    if (q || location || (category && category !== "All") || dir.items.length < 30) {
+      const rawOsm = [];
+      if (q) {
+        const textRows = await nominatimSearch(`${q} ${area.label.split(",")[0]}`, { viewbox: area.viewbox, bounded: false, limit: 18 }).catch(() => []);
+        rawOsm.push(...textRows);
+        const kwLow = normStr(q);
+        const extraTag =
+          /tattoo/.test(kwLow) ? "[shop=tattoo]" :
+          /plumb/.test(kwLow) ? "[craft=plumber]" :
+          /electr/.test(kwLow) ? "[craft=electrician]" :
+          /lock/.test(kwLow) ? "[craft=locksmith]" :
+          /auto|car|mechanic|garage/.test(kwLow) ? "[shop=car_repair]" :
+          /hair|barber|salon|beauty/.test(kwLow) ? "[shop=hairdresser]" :
+          /vet|pet/.test(kwLow) ? "[amenity=veterinary]" :
+          /dent/.test(kwLow) ? "[amenity=dentist]" :
+          /laundry|clean/.test(kwLow) ? "[shop=laundry]" : "";
+        if (extraTag) {
+          const tagRows = await nominatimSearch(extraTag, { viewbox: area.viewbox, bounded: true, limit: 15 }).catch(() => []);
+          rawOsm.push(...tagRows);
         }
-        if (!verifiedImg && officialSite) {
-          verifiedImg = await resolveOfficialSitePhoto(r.name, officialSite, "service");
+      } else if (category && category !== "All" && SRV_CATEGORY_TAGS[category]) {
+        for (const spec of SRV_CATEGORY_TAGS[category]) {
+          const query = spec.startsWith("[") ? spec : `${spec} ${area.label.split(",")[0]}`;
+          const rows = await nominatimSearch(query, { viewbox: area.viewbox, bounded: spec.startsWith("["), limit: 15 }).catch(() => []);
+          rawOsm.push(...rows);
         }
-        if (!verifiedImg) return null;
+      } else {
+        for (const tag of ALL_SERVICE_TAGS) {
+          const rows = await nominatimSearch(tag, { viewbox: area.viewbox, bounded: true, limit: 8 }).catch(() => []);
+          rawOsm.push(...rows);
+        }
+      }
 
-        const dest = formatOsmAddress(r) || area.label;
-        const tpLabel = titleCase(r.type || r.category || "Local Service");
-        const amenities = [tpLabel];
-        if (ext.opening_hours) amenities.push(String(ext.opening_hours));
-        if (ext.phone || ext["contact:phone"]) amenities.push("Phone: " + String(ext.phone || ext["contact:phone"]).trim());
+      const named = dedupeByKey(
+        rawOsm.filter((x) => isNamedRealPoi(x)),
+        (x) => `${x.osm_type}:${x.osm_id}|${normStr(x.name)}`
+      ).slice(0, 25);
 
-        return {
-          id: `srv_osm_${r.osm_type}_${r.osm_id}`,
-          name: r.name,
-          provider: ext.operator || ext.brand || r.name,
-          type: tpLabel,
-          category: category !== "All" ? category : tpLabel,
-          destination: dest,
-          lat: Number(r.lat),
-          lng: Number(r.lon),
-          price: null,
-          rating: null,
-          reviews: null,
-          icon: "🛠️",
-          desc: r._wikiExtract || buildPlaceDesc(ext, [tpLabel, dest, ext.phone || ext["contact:phone"]]),
-          amenities,
-          images: [verifiedImg],
-          imageAttribution: officialSite ? `Official Website (${new URL(officialSite).hostname.replace(/^www\./, "")})` : "Official Website",
-          bookingUrl: officialSite || osmLink(r),
-          isDirect: !!officialSite,
-          verified: true,
-          source: officialSite ? `OpenStreetMap · ${new URL(officialSite).hostname.replace(/^www\./, "")}` : "OpenStreetMap Nominatim",
-        };
-      })
-    );
-
-    for (const item of resolvedOsm) {
-      if (item) items.push(item);
+      const resolvedOsm = await resolveOsmElementsToItems(named, {
+        idPrefix: "srv_osm",
+        kind: "service",
+        fallbackLabel: area.label,
+        classifyCategory: (txt) => (category !== "All" ? category : inferServiceCategory(txt)),
+      });
+      items.push(...resolvedOsm);
     }
 
-    const verifiedItems = dedupeVerifiedBookingItems(items);
+    const verifiedItems = dedupeVerifiedBookingItems(sortByRegionPriority(items));
 
     return {
       ok: true,
       category: "services",
-      provider: "OpenStreetMap Nominatim + Verified Uganda Services",
+      provider: "OpenStreetMap + Wikivoyage + Wikidata + Verified Services",
       areaLabel: area.label,
       items: verifiedItems,
       fetchedAt: Date.now(),
@@ -3855,7 +4928,7 @@ export async function getLiveServices(env, params = {}) {
       items: rated,
       ratingNotice: rated.length
         ? ""
-        : "OpenStreetMap directory listings do not include verified consumer star ratings. Choose 'Any rating' to view all live local service providers.",
+        : "Directory listings do not include verified consumer star ratings. Choose 'Any rating' to view all live local service providers.",
     };
   }
 
