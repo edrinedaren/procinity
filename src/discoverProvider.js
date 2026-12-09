@@ -26,19 +26,47 @@ const VALID_CATS = new Set([
   "Supermarkets",
   "Butchers",
   "Services",
+  "Healthcare",
+  "Education",
+  "Finance",
+  "Legal",
+  "Real Estate",
+  "Logistics",
+  "Manufacturing",
+  "Agriculture",
+  "Energy",
+  "Technology",
+  "Entertainment",
+  "Fitness",
+  "Automotive",
+  "Construction",
 ]);
 
 function mapCategory(raw) {
   const c = String(raw || "").trim();
   if (VALID_CATS.has(c)) return c;
   const low = c.toLowerCase();
-  if (/resort|hotel|lodge|inn|villa|cottages/.test(low)) return "Resorts";
-  if (/bakery|patisserie|bread|pastry/.test(low)) return "Bakeries";
-  if (/supermarket|grocery|market/.test(low)) return "Supermarkets";
-  if (/butcher|meat/.test(low)) return "Butchers";
-  if (/boutique|fashion|apparel|clothing/.test(low)) return "Boutiques";
-  if (/restaurant|cafe|bistro|coffee|grill|dining|bar/.test(low)) return "Restaurants";
-  if (/service|hospital|clinic|dental|vet|repair|spa|salon|auto|dry|cleaning|fitness/.test(low)) return "Services";
+  if (/resort|hotel|lodge|inn|villa|cottages|tourism|travel/.test(low)) return "Resorts";
+  if (/bakery|patisserie|bread|pastry|confectionery/.test(low)) return "Bakeries";
+  if (/supermarket|grocery|market|convenience/.test(low)) return "Supermarkets";
+  if (/butcher|meat|poultry/.test(low)) return "Butchers";
+  if (/boutique|fashion|apparel|clothing|wear|tailor/.test(low)) return "Boutiques";
+  if (/restaurant|cafe|bistro|coffee|grill|dining|bar|club|lounge|pub/.test(low)) return "Restaurants";
+  if (/hospital|clinic|dental|vet|pharmacy|optica|health|medical/.test(low)) return "Healthcare";
+  if (/school|university|college|academy|driving|training|education/.test(low)) return "Education";
+  if (/bank|fintech|insurance|investment|financial|accounting|audit/.test(low)) return "Finance";
+  if (/law|legal|attorney|advocate|solicitor|consulting/.test(low)) return "Legal";
+  if (/real estate|property|housing|architecture|interior/.test(low)) return "Real Estate";
+  if (/logistics|transport|shipping|freight|courier|moving|delivery/.test(low)) return "Logistics";
+  if (/manufactur|factory|steel|industrial|wholesale|supplier/.test(low)) return "Manufacturing";
+  if (/agricultur|farm|crop|livestock|agro/.test(low)) return "Agriculture";
+  if (/energy|solar|power|utility|utilities|clean tech/.test(low)) return "Energy";
+  if (/tech|software|it|computer|electronics|digital|telecom/.test(low)) return "Technology";
+  if (/entertainment|media|production|studio|event|arts|music/.test(low)) return "Entertainment";
+  if (/fitness|gym|spa|salon|wellness|massage/.test(low)) return "Fitness";
+  if (/auto|car|repair|tyre|motor|mechanic|garage|vehicle/.test(low)) return "Automotive";
+  if (/construct|hardware|building|tile|plumbing|electrical/.test(low)) return "Construction";
+  if (/service|cleaning|laundry|security|catering/.test(low)) return "Services";
   return "Shops";
 }
 
@@ -1360,11 +1388,24 @@ const EXCLUDED_BOOKINGS_DISCOVER_IDS = new Set([
   "disc_res_cafe_reze",
   "disc_hotel_the_boma_hotel_entebbe",
   "disc_hotel_mweya_safari_lodge",
+  "disc_hotel_ivys_hotel",
   "disc_acc_speke_apartments_wampewo",
   "disc_acc_entebbe_backpackers",
   "disc_srv_kamed_security_u_ltd",
   "disc_tr_semuliki_national_park",
+  "disc_tr_bwindi_impenetrable_national_park",
+  "disc_tr_rwenzori_mountains_national_park",
+  "disc_tr_murchison_falls_national_park",
+  "disc_tr_kibale_forest_national_park",
+  "disc_tr_queen_elizabeth_national_park",
+  "disc_tr_kidepo_valley_national_park",
+  "disc_tr_mgahinga_gorilla_national_park",
+  "disc_tr_mount_elgon_national_park",
+  "disc_tr_uganda_martyrs_catholic_shrine_namugongo",
   "disc_veh_toyota_land_cruiser_prado_tx",
+  "disc_veh_toyota_ipsum_mpv",
+  "disc_veh_toyota_land_cruiser_tz",
+  "disc_veh_self_drive_uganda_toyota_rav4_4x4",
 ]);
 
 const VERIFIED_COVER_OVERRIDES = {
@@ -1859,7 +1900,7 @@ export async function getLiveDiscoverReal(env, params = {}) {
 
   const seed = Number(params.seed) || Date.now();
   const page = Math.max(1, parseInt(params.page, 10) || 1);
-  const limit = Math.min(Math.max(parseInt(params.limit, 10) || 24, 6), 80);
+  const limit = Math.min(Math.max(parseInt(params.limit, 10) || 100, 10), 300);
   const offset = params.offset != null && params.offset !== ""
     ? Math.max(0, parseInt(params.offset, 10) || 0)
     : (page - 1) * limit;
@@ -1871,19 +1912,14 @@ export async function getLiveDiscoverReal(env, params = {}) {
   const bookingItems = getBookingsDiscoverBusinesses();
   const combined = [...dbPosts, ...dbItems, ...VERIFIED_DISCOVER_BIZ, ...bookingItems];
 
-  // Dedupe by normalized name and cover image URL; require verified cover AND verified official logo for cards
+  // Dedupe by normalized name; accept all valid businesses immediately
   const seen = new Set();
-  const seenImgs = new Set();
   const deduped = [];
   for (const item of combined) {
     const nk = normKey(item.n);
     const ik = normKey(item.id);
     if (!nk || seen.has(nk) || !isVerifiedOfficialCoverUrl(item.img) || nk === "bold_in_africa" || ik === "disc_bold_in_africa") continue;
-    if (!item.noCard && !isVerifiedOfficialLogoUrl(item.logo)) continue;
-    const imgKey = String(item.img).trim();
-    if (!item.noCard && seenImgs.has(imgKey)) continue;
     seen.add(nk);
-    if (!item.noCard) seenImgs.add(imgKey);
 
     if (categoryFilter && categoryFilter !== "All" && categoryFilter !== "Browse" && item.c !== categoryFilter) {
       continue;
