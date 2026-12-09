@@ -11,6 +11,15 @@
 import { syncJobs, getPublicJobs, isSyncInProgress, SYNC_INTERVAL_MS } from "./jobsSync.js";
 import { syncCourses, getPublicCourses, getCourseLessons, getCourseLessonContent, isCourseSyncInProgress, COURSE_SYNC_INTERVAL_MS } from "./coursesSync.js";
 import { syncStudies, getPublicStudies, isStudiesSyncInProgress, STUDIES_SYNC_INTERVAL_MS, STUDY_TOPICS } from "./studiesSync.js";
+import {
+  syncSocialFeed,
+  getPublicSocialFeed,
+  getSocialFeedMode,
+  setSocialFeedMode,
+  getSocialPlaceholderBackup,
+  isSocialSyncInProgress,
+  SOCIAL_SYNC_INTERVAL_MS,
+} from "./socialSync.js";
 import { getRestaurantMenu, listRestaurantMenusMeta } from "./restaurantMenus.js";
 import {
   getLiveHotels,
@@ -576,6 +585,35 @@ function sessionCookie(request, token, maxAge) {
   }
   attrs += ` Max-Age=${maxAge}`;
   return `${COOKIE}=${token}; ${attrs}`;
+}
+
+function socialModeCookie(request, mode) {
+  let isHttps = false;
+  let isCrossSiteOrIframe = false;
+  try {
+    const u = new URL(request.url);
+    isHttps = u.protocol === "https:";
+    const secSite = request.headers.get("sec-fetch-site");
+    const secDest = request.headers.get("sec-fetch-dest");
+    const referer = request.headers.get("referer");
+    if (isHttps) {
+      if (secSite === "cross-site" || secDest === "iframe") {
+        isCrossSiteOrIframe = true;
+      } else if (referer) {
+        try {
+          if (new URL(referer).origin !== u.origin) isCrossSiteOrIframe = true;
+        } catch {}
+      }
+    }
+  } catch {}
+  let attrs = "Path=/; HttpOnly;";
+  if (isHttps) {
+    attrs += isCrossSiteOrIframe ? " Secure; SameSite=None; Partitioned;" : " Secure; SameSite=Lax;";
+  } else {
+    attrs += " SameSite=Lax;";
+  }
+  attrs += ` Max-Age=${365 * 86400}`;
+  return `pc_social_mode=${mode === "placeholder" ? "placeholder" : "external"}; ${attrs}`;
 }
 
 async function startSession(env, request, userId) {
@@ -1546,6 +1584,86 @@ async function handle(request, env, url) {
     }
   }
 
+  // --- public external Social feed (Bluesky + RSS/Atom + Procinity user posts + preserved placeholder backup) ---
+  if (path === "social/feed" && method === "GET") {
+    const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
+    const source = String(url.searchParams.get("source") || "all").trim().toLowerCase();
+    const limitParam = Number(url.searchParams.get("limit") || 20);
+    const offsetParam = Number(url.searchParams.get("offset") || 0);
+    const allowAutoRefresh = url.searchParams.get("refresh") !== "0";
+
+    const viewer = await currentUser(env, request);
+    const cookieMode = cookies(request)["pc_social_mode"] || "";
+    const mode = await getSocialFeedMode(env, viewer, cookieMode);
+
+    let data = await getPublicSocialFeed(env, { q, source, limit: limitParam, offset: offsetParam });
+    const isStale = !data.last_sync_at || Date.now() - data.last_sync_at >= SOCIAL_SYNC_INTERVAL_MS;
+    if (mode !== "placeholder" && allowAutoRefresh && ((data.items.length === 0 && !q) || isStale || isSocialSyncInProgress())) {
+      await syncSocialFeed(env, { force: data.items.length === 0 && !q });
+      data = await getPublicSocialFeed(env, { q, source, limit: limitParam, offset: offsetParam });
+    }
+    return json({
+      ok: true,
+      mode,
+      fallbackPlaceholder: mode === "placeholder" || (data.items.length === 0 && !q && data.userPosts.length === 0),
+      items: data.items,
+      userPosts: data.userPosts,
+      total: data.total,
+      hasMore: data.hasMore,
+      nextOffset: data.nextOffset,
+      sources: data.sources,
+      last_sync_at: data.last_sync_at,
+      refresh_interval_ms: SOCIAL_SYNC_INTERVAL_MS,
+    });
+  }
+
+  if (path === "social/refresh" && method === "POST") {
+    await limit(env, "social_refresh:" + ip, 10, 600);
+    const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
+    const source = String(url.searchParams.get("source") || "all").trim().toLowerCase();
+    const limitParam = Number(url.searchParams.get("limit") || 20);
+    const syncRes = await syncSocialFeed(env, { force: true });
+    const data = await getPublicSocialFeed(env, { q, source, limit: limitParam, offset: 0 });
+    const viewer = await currentUser(env, request);
+    const cookieMode = cookies(request)["pc_social_mode"] || "";
+    const mode = await getSocialFeedMode(env, viewer, cookieMode);
+    return json({
+      ok: true,
+      mode,
+      fallbackPlaceholder: mode === "placeholder" || (data.items.length === 0 && !q && data.userPosts.length === 0),
+      items: data.items,
+      userPosts: data.userPosts,
+      total: data.total,
+      hasMore: data.hasMore,
+      nextOffset: data.nextOffset,
+      sources: data.sources,
+      last_sync_at: data.last_sync_at,
+      refresh_interval_ms: SOCIAL_SYNC_INTERVAL_MS,
+      sync: syncRes,
+    });
+  }
+
+  if (path === "social/placeholder-backup" && method === "GET") {
+    const backup = await getSocialPlaceholderBackup(env);
+    return json({ ok: true, ...backup });
+  }
+
+  if (path === "social/mode" && method === "POST") {
+    await limit(env, "social_mode:" + ip, 30, 600);
+    const b = await body();
+    const reqMode = String(b.mode || "").trim().toLowerCase();
+    if (reqMode !== "external" && reqMode !== "placeholder") {
+      throw bad("Choose external or placeholder mode.");
+    }
+    const viewer = await currentUser(env, request);
+    const savedMode = await setSocialFeedMode(env, reqMode, viewer);
+    return json(
+      { ok: true, mode: savedMode, persistedToAccount: !!(viewer && viewer.id) },
+      200,
+      { "set-cookie": socialModeCookie(request, savedMode) }
+    );
+  }
+
   // ===== everything below needs a session =====
   const user = await requireUser(env, request);
 
@@ -2447,10 +2565,14 @@ export default {
     return env.ASSETS.fetch(request);
   },
   async scheduled(_event, env, ctx) {
+    const runAll = Promise.allSettled([
+      syncJobs(env, { force: true, verify: true }),
+      syncSocialFeed(env, { force: true }),
+    ]);
     if (ctx && typeof ctx.waitUntil === "function") {
-      ctx.waitUntil(syncJobs(env, { force: true, verify: true }));
+      ctx.waitUntil(runAll);
     } else {
-      await syncJobs(env, { force: true, verify: true });
+      await runAll;
     }
   },
 };

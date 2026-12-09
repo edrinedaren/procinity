@@ -1,0 +1,994 @@
+// Real external Social feed aggregation (Bluesky public API + official RSS/Atom feeds)
+// with persistent D1 caching, deduplication, safe URL/text sanitization, and preserved placeholder backup.
+
+import {
+  SOCIAL_PLACEHOLDER_BACKUP_KEY,
+  SOCIAL_PLACEHOLDERS_BACKUP,
+  SOCIAL_PLACEHOLDER_COUNTS,
+} from "./socialPlaceholdersBackup.js";
+
+export const SOCIAL_SYNC_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
+const MAX_ACTIVE_POSTS_KEPT = 320;
+const REQUEST_HEADERS = {
+  "user-agent": "ProcinitySocialSync/1.0 (+https://procinity.app)",
+  "accept-language": "en-US,en;q=0.9",
+};
+
+// Curated public Bluesky accounts & feed generators relevant to business, entrepreneurship,
+// technology, professional development, and education.
+export const BSKY_SOURCES = [
+  {
+    id: "bsky_techreview",
+    kind: "bluesky",
+    method: "author",
+    actor: "technologyreview.com",
+    name: "MIT Technology Review",
+    topic: "Technology",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=technologyreview.com&filter=posts_no_replies&limit=10",
+  },
+  {
+    id: "bsky_techcrunch",
+    kind: "bluesky",
+    method: "author",
+    actor: "techcrunch.com",
+    name: "TechCrunch",
+    topic: "Entrepreneurship & Tech",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=techcrunch.com&filter=posts_no_replies&limit=10",
+  },
+  {
+    id: "bsky_fastcompany",
+    kind: "bluesky",
+    method: "author",
+    actor: "fastcompany.com",
+    name: "Fast Company",
+    topic: "Business & Innovation",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=fastcompany.com&filter=posts_no_replies&limit=10",
+  },
+  {
+    id: "bsky_inc",
+    kind: "bluesky",
+    method: "author",
+    actor: "inc.com",
+    name: "Inc. Magazine",
+    topic: "Entrepreneurship",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=inc.com&filter=posts_no_replies&limit=10",
+  },
+  {
+    id: "bsky_edsurge",
+    kind: "bluesky",
+    method: "author",
+    actor: "edsurge.com",
+    name: "EdSurge",
+    topic: "Education",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=edsurge.com&filter=posts_no_replies&limit=10",
+  },
+  {
+    id: "bsky_khanacademy",
+    kind: "bluesky",
+    method: "author",
+    actor: "khanacademy.org",
+    name: "Khan Academy",
+    topic: "Education",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=khanacademy.org&filter=posts_no_replies&limit=10",
+  },
+  {
+    id: "bsky_economist",
+    kind: "bluesky",
+    method: "author",
+    actor: "economist.com",
+    name: "The Economist",
+    topic: "Business",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=economist.com&filter=posts_no_replies&limit=10",
+  },
+  {
+    id: "bsky_arstechnica",
+    kind: "bluesky",
+    method: "author",
+    actor: "arstechnica.com",
+    name: "Ars Technica",
+    topic: "Technology",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=arstechnica.com&filter=posts_no_replies&limit=10",
+  },
+  {
+    id: "bsky_feed_biz",
+    kind: "bluesky",
+    method: "feed",
+    feedUri: "at://did:plc:cndfx4udwgvpjaakvxvh7wm5/app.bsky.feed.generator/flipboard-biz",
+    name: "Business by Flipboard",
+    topic: "Business",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=at%3A%2F%2Fdid%3Aplc%3Acndfx4udwgvpjaakvxvh7wm5%2Fapp.bsky.feed.generator%2Fflipboard-biz&limit=12",
+  },
+  {
+    id: "bsky_feed_smallbiz",
+    kind: "bluesky",
+    method: "feed",
+    feedUri: "at://did:plc:3g7ts53ig22cpwqca2ur6ewf/app.bsky.feed.generator/aaaco6n35p2mo",
+    name: "Small Business Community",
+    topic: "Entrepreneurship",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=at%3A%2F%2Fdid%3Aplc%3A3g7ts53ig22cpwqca2ur6ewf%2Fapp.bsky.feed.generator%2Faaaco6n35p2mo&limit=12",
+  },
+  {
+    id: "bsky_feed_academicsky",
+    kind: "bluesky",
+    method: "feed",
+    feedUri: "at://did:plc:4jb3re5tvklsvhuc3lkerj5q/app.bsky.feed.generator/aaak6p5s2f3cu",
+    name: "AcademicSky",
+    topic: "Education & Research",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=at%3A%2F%2Fdid%3Aplc%3A4jb3re5tvklsvhuc3lkerj5q%2Fapp.bsky.feed.generator%2Faaak6p5s2f3cu&limit=12",
+  },
+];
+
+// Official RSS & Atom feeds from reputable business, technology, entrepreneurship, and education publishers.
+export const RSS_SOURCES = [
+  {
+    id: "rss_mit_techreview",
+    kind: "rss",
+    name: "MIT Technology Review",
+    topic: "Technology",
+    feedUrl: "https://www.technologyreview.com/feed/",
+    siteUrl: "https://www.technologyreview.com",
+  },
+  {
+    id: "rss_mit_sloan",
+    kind: "rss",
+    name: "MIT Sloan Management Review",
+    topic: "Business & Leadership",
+    feedUrl: "https://sloanreview.mit.edu/feed/",
+    siteUrl: "https://sloanreview.mit.edu",
+  },
+  {
+    id: "rss_techcrunch",
+    kind: "rss",
+    name: "TechCrunch",
+    topic: "Entrepreneurship & Tech",
+    feedUrl: "https://techcrunch.com/feed/",
+    siteUrl: "https://techcrunch.com",
+  },
+  {
+    id: "rss_entrepreneur",
+    kind: "rss",
+    name: "Entrepreneur",
+    topic: "Entrepreneurship",
+    feedUrl: "https://www.entrepreneur.com/latest.rss",
+    siteUrl: "https://www.entrepreneur.com",
+  },
+  {
+    id: "rss_fastcompany",
+    kind: "rss",
+    name: "Fast Company",
+    topic: "Business & Design",
+    feedUrl: "https://www.fastcompany.com/latest/rss",
+    siteUrl: "https://www.fastcompany.com",
+  },
+  {
+    id: "rss_arstechnica",
+    kind: "rss",
+    name: "Ars Technica",
+    topic: "Technology",
+    feedUrl: "https://feeds.arstechnica.com/arstechnica/technology-lab",
+    siteUrl: "https://arstechnica.com",
+  },
+  {
+    id: "rss_edsurge",
+    kind: "rss",
+    name: "EdSurge",
+    topic: "Education",
+    feedUrl: "https://www.edsurge.com/articles_rss",
+    siteUrl: "https://www.edsurge.com",
+  },
+  {
+    id: "rss_mit_ai",
+    kind: "rss",
+    name: "MIT News",
+    topic: "Technology & Education",
+    feedUrl: "https://news.mit.edu/rss/topic/artificial-intelligence2",
+    siteUrl: "https://news.mit.edu",
+  },
+  {
+    id: "rss_verge_atom",
+    kind: "rss",
+    name: "The Verge",
+    topic: "Technology",
+    feedUrl: "https://www.theverge.com/rss/index.xml",
+    siteUrl: "https://www.theverge.com",
+  },
+  {
+    id: "rss_insidehighered",
+    kind: "rss",
+    name: "Inside Higher Ed",
+    topic: "Education & Career",
+    feedUrl: "https://insidehighered.com/rss.xml",
+    siteUrl: "https://www.insidehighered.com",
+  },
+];
+
+const _readyDbs = new WeakSet();
+let _syncPromise = null;
+
+export function isSocialSyncInProgress() {
+  return !!_syncPromise;
+}
+
+export async function ensureSocialTables(env) {
+  if (!env || !env.DB || _readyDbs.has(env.DB)) return;
+  await env.DB.batch([
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS external_social_posts (" +
+        "id TEXT PRIMARY KEY," +
+        "dedupe_key TEXT NOT NULL UNIQUE," +
+        "source_kind TEXT NOT NULL," +
+        "source_id TEXT NOT NULL," +
+        "source_name TEXT NOT NULL," +
+        "author_name TEXT NOT NULL DEFAULT ''," +
+        "author_handle TEXT NOT NULL DEFAULT ''," +
+        "author_avatar TEXT NOT NULL DEFAULT ''," +
+        "author_url TEXT NOT NULL DEFAULT ''," +
+        "title TEXT NOT NULL DEFAULT ''," +
+        "content TEXT NOT NULL DEFAULT ''," +
+        "original_url TEXT NOT NULL," +
+        "image_url TEXT NOT NULL DEFAULT ''," +
+        "external_link_url TEXT NOT NULL DEFAULT ''," +
+        "external_link_title TEXT NOT NULL DEFAULT ''," +
+        "published_at TEXT NOT NULL DEFAULT ''," +
+        "published_ts INTEGER NOT NULL DEFAULT 0," +
+        "topic TEXT NOT NULL DEFAULT ''," +
+        "status TEXT NOT NULL DEFAULT 'active'," +
+        "fetched_at INTEGER NOT NULL," +
+        "updated_at INTEGER NOT NULL" +
+      ")"
+    ),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_ext_social_active ON external_social_posts(status, published_ts DESC)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_ext_social_source ON external_social_posts(source_kind, source_id, status, published_ts DESC)"),
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS social_sync_state (" +
+        "source_id TEXT PRIMARY KEY," +
+        "source_kind TEXT NOT NULL," +
+        "source_name TEXT NOT NULL," +
+        "feed_url TEXT NOT NULL DEFAULT ''," +
+        "status TEXT NOT NULL," +
+        "detail TEXT NOT NULL DEFAULT ''," +
+        "posts_count INTEGER NOT NULL DEFAULT 0," +
+        "last_sync_at INTEGER NOT NULL DEFAULT 0" +
+      ")"
+    ),
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS social_placeholder_backup (" +
+        "backup_key TEXT PRIMARY KEY," +
+        "payload_json TEXT NOT NULL," +
+        "item_counts_json TEXT NOT NULL," +
+        "created_at INTEGER NOT NULL," +
+        "updated_at INTEGER NOT NULL" +
+      ")"
+    ),
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS social_feed_settings (" +
+        "setting_key TEXT PRIMARY KEY," +
+        "setting_value TEXT NOT NULL," +
+        "updated_at INTEGER NOT NULL" +
+      ")"
+    ),
+  ]);
+
+  const now = Date.now();
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO social_placeholder_backup(backup_key,payload_json,item_counts_json,created_at,updated_at) VALUES(?,?,?,?,?)"
+  )
+    .bind(
+      SOCIAL_PLACEHOLDER_BACKUP_KEY,
+      JSON.stringify(SOCIAL_PLACEHOLDERS_BACKUP),
+      JSON.stringify(SOCIAL_PLACEHOLDER_COUNTS),
+      now,
+      now
+    )
+    .run();
+
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO social_feed_settings(setting_key,setting_value,updated_at) VALUES('feed_mode','external',?)"
+  )
+    .bind(now)
+    .run();
+
+  _readyDbs.add(env.DB);
+}
+
+function isDisallowedHost(hostname) {
+  const h = String(hostname || "").trim().toLowerCase();
+  if (!h) return true;
+  if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || h === "::1" || h === "[::1]") return true;
+  if (/^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) return true;
+  return false;
+}
+
+export function safeHttpsUrl(raw, baseOrigin = "") {
+  if (typeof raw !== "string") return "";
+  let s = decodeHtmlEntities(raw).trim();
+  if (!s) return "";
+  if (s.startsWith("//")) s = "https:" + s;
+  try {
+    const u = baseOrigin ? new URL(s, baseOrigin) : new URL(s);
+    if (u.protocol !== "https:") return "";
+    if (u.username || u.password) return "";
+    if (isDisallowedHost(u.hostname)) return "";
+    return u.href;
+  } catch {
+    return "";
+  }
+}
+
+export function decodeHtmlEntities(s) {
+  if (!s) return "";
+  const named = {
+    amp: "&",
+    lt: "<",
+    gt: ">",
+    quot: '"',
+    apos: "'",
+    "#39": "'",
+    nbsp: " ",
+    ndash: "–",
+    mdash: "—",
+    rsquo: "’",
+    lsquo: "‘",
+    rdquo: "”",
+    ldquo: "“",
+    bull: "•",
+    hellip: "…",
+    laquo: "«",
+    raquo: "»",
+  };
+  return String(s).replace(/&(#x?[0-9a-f]+|[a-z0-9#]+);/gi, (m, code) => {
+    const lc = code.toLowerCase();
+    if (lc in named) return named[lc];
+    if (lc.startsWith("#x")) {
+      const cp = parseInt(lc.slice(2), 16);
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+    }
+    if (lc.startsWith("#")) {
+      const cp = parseInt(lc.slice(1), 10);
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+    }
+    return m;
+  });
+}
+
+export function cleanPlainText(raw, maxLen = 500) {
+  if (raw == null) return "";
+  let s = String(raw);
+  s = s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gi, "$1");
+  s = decodeHtmlEntities(s);
+  s = s
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<[^>]+>/g, " ");
+  s = decodeHtmlEntities(s).replace(/\s+/g, " ").trim();
+  if (s.length > maxLen) {
+    s = s.slice(0, maxLen - 1).trimEnd() + "…";
+  }
+  return s;
+}
+
+function unwrapCdata(raw) {
+  if (!raw) return "";
+  return String(raw).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gi, "$1").trim();
+}
+
+function extractTag(block, tagName) {
+  const escTag = tagName.replace(/[:]/g, "\\:");
+  const re = new RegExp(`<${escTag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${escTag}>`, "i");
+  const m = block.match(re);
+  return m ? unwrapCdata(m[1]) : "";
+}
+
+function extractAtomLink(block) {
+  const linkTags = block.match(/<link\b[^>]*>/gi) || [];
+  let alt = "";
+  let first = "";
+  for (const tag of linkTags) {
+    const hrefMatch = tag.match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+    if (!hrefMatch) continue;
+    const href = hrefMatch[1] || hrefMatch[2] || "";
+    const relMatch = tag.match(/\brel\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+    const rel = (relMatch ? (relMatch[1] || relMatch[2] || "") : "alternate").toLowerCase();
+    if (!first) first = href;
+    if (rel === "alternate" && !alt) alt = href;
+  }
+  return alt || first || "";
+}
+
+function extractRssThumbnail(block, baseOrigin) {
+  const attrPatterns = [
+    /<media:content\b[^>]*\burl\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*>/gi,
+    /<media:thumbnail\b[^>]*\burl\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*>/gi,
+    /<enclosure\b[^>]*\burl\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*>/gi,
+  ];
+  for (const re of attrPatterns) {
+    let m;
+    while ((m = re.exec(block)) !== null) {
+      const tag = m[0];
+      const urlVal = m[1] || m[2] || "";
+      if (/<enclosure/i.test(tag)) {
+        const typeMatch = tag.match(/\btype\s*=\s*(?:"([^"]+)"|'([^']+)')/i);
+        const mime = (typeMatch ? (typeMatch[1] || typeMatch[2] || "") : "").toLowerCase();
+        if (mime && !mime.startsWith("image/")) continue;
+      }
+      const clean = safeHttpsUrl(urlVal, baseOrigin);
+      if (clean && !/\.(mp3|mp4|m4a|pdf|wav|ogg)(\?|$)/i.test(clean)) return clean;
+    }
+  }
+  const descRaw = unwrapCdata(extractTag(block, "content:encoded") || extractTag(block, "description") || extractTag(block, "content") || "");
+  const decodedDesc = decodeHtmlEntities(descRaw);
+  const imgMatch = decodedDesc.match(/<img\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)')/i);
+  if (imgMatch) {
+    const clean = safeHttpsUrl(imgMatch[1] || imgMatch[2] || "", baseOrigin);
+    if (clean && !/1x1|pixel|spacer|feedburner|doubleclick/i.test(clean)) return clean;
+  }
+  return "";
+}
+
+function parseTimestamp(rawDate) {
+  if (!rawDate) return { iso: "", ts: 0 };
+  const s = cleanPlainText(rawDate, 80);
+  const t = Date.parse(s);
+  if (!Number.isFinite(t) || t <= 0) return { iso: "", ts: 0 };
+  const now = Date.now();
+  const clamped = t > now + 24 * 3600 * 1000 ? now : t;
+  return { iso: new Date(clamped).toISOString(), ts: clamped };
+}
+
+function canonicalDedupeUrl(url) {
+  try {
+    const u = new URL(url);
+    u.hash = "";
+    for (const k of [...u.searchParams.keys()]) {
+      if (/^(utm_|fbclid|gclid|mc_|ref|source)$/i.test(k)) u.searchParams.delete(k);
+    }
+    return u.href;
+  } catch {
+    return url;
+  }
+}
+
+export function parseRssOrAtomXml(xmlText, source) {
+  const xml = String(xmlText || "");
+  if (!xml.trim()) return [];
+  const baseOrigin = source.siteUrl || source.feedUrl;
+  const isAtom = /<feed[\s>]/i.test(xml) && /<entry[\s>]/i.test(xml);
+  const blocks = isAtom
+    ? xml.match(/<entry\b[\s\S]*?<\/entry>/gi) || []
+    : xml.match(/<item\b[\s\S]*?<\/item>/gi) || [];
+
+  const posts = [];
+  for (const block of blocks.slice(0, 20)) {
+    const rawTitle = extractTag(block, "title");
+    const title = cleanPlainText(rawTitle, 240);
+    if (!title) continue;
+
+    const rawLink = isAtom
+      ? extractAtomLink(block) || extractTag(block, "id")
+      : extractTag(block, "link") || extractAtomLink(block);
+    const originalUrl = safeHttpsUrl(unwrapCdata(rawLink), baseOrigin);
+    if (!originalUrl) continue;
+
+    let authorName = "";
+    let authorUrl = "";
+    if (isAtom) {
+      const authorBlock = extractTag(block, "author");
+      if (authorBlock) {
+        authorName = cleanPlainText(extractTag(authorBlock, "name") || authorBlock, 80);
+        authorUrl = safeHttpsUrl(extractTag(authorBlock, "uri"), baseOrigin);
+      }
+    } else {
+      authorName = cleanPlainText(extractTag(block, "dc:creator") || extractTag(block, "author"), 80);
+      if (authorName && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(authorName)) {
+        authorName = "";
+      }
+    }
+
+    const rawDate = isAtom
+      ? extractTag(block, "published") || extractTag(block, "updated")
+      : extractTag(block, "pubDate") || extractTag(block, "dc:date") || extractTag(block, "published");
+    const parsedDate = parseTimestamp(rawDate);
+    if (!parsedDate.ts) continue;
+
+    const rawSummary = isAtom
+      ? extractTag(block, "summary") || extractTag(block, "content")
+      : extractTag(block, "description") || extractTag(block, "content:encoded");
+    let excerpt = cleanPlainText(rawSummary, 320);
+    if (excerpt.toLowerCase() === title.toLowerCase()) excerpt = "";
+
+    const imageUrl = extractRssThumbnail(block, baseOrigin);
+    const canonical = canonicalDedupeUrl(originalUrl);
+    const dedupeKey = "rss:" + canonical;
+
+    posts.push({
+      id: "soc_" + hashString(dedupeKey),
+      dedupe_key: dedupeKey,
+      source_kind: "rss",
+      source_id: source.id,
+      source_name: source.name,
+      author_name: authorName,
+      author_handle: "",
+      author_avatar: "",
+      author_url: authorUrl || safeHttpsUrl(source.siteUrl),
+      title,
+      content: excerpt,
+      original_url: originalUrl,
+      image_url: imageUrl,
+      external_link_url: "",
+      external_link_title: "",
+      published_at: parsedDate.iso,
+      published_ts: parsedDate.ts,
+      topic: source.topic || "Business & Technology",
+    });
+  }
+  return posts;
+}
+
+function hashString(str) {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  const s = String(str || "");
+  for (let i = 0; i < s.length; i++) {
+    const ch = s.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
+}
+
+function parseBlueskyFeedResponse(data, source) {
+  const feed = Array.isArray(data && data.feed) ? data.feed : [];
+  const posts = [];
+  for (const item of feed) {
+    if (!item || !item.post) continue;
+    // For author feeds, skip reposts of unrelated third parties to preserve clean curated provenance.
+    if (source.method === "author" && item.reason) continue;
+
+    const p = item.post;
+    const rec = p.record || {};
+    if (source.method === "author" && rec.reply) continue;
+
+    const rawText = cleanPlainText(rec.text || "", 500);
+    if (!rawText) continue;
+
+    const uri = String(p.uri || "").trim();
+    const parts = uri.match(/^at:\/\/([^/]+)\/app\.bsky\.feed\.post\/([^/]+)$/);
+    const author = p.author || {};
+    const handle = cleanPlainText(author.handle || "", 120).replace(/^@/, "");
+    const didOrHandle = handle || (parts ? parts[1] : "");
+    const rkey = parts ? parts[2] : "";
+    if (!didOrHandle || !rkey) continue;
+
+    const originalUrl = safeHttpsUrl(`https://bsky.app/profile/${encodeURIComponent(didOrHandle)}/post/${encodeURIComponent(rkey)}`);
+    if (!originalUrl) continue;
+
+    const authorUrl = safeHttpsUrl(`https://bsky.app/profile/${encodeURIComponent(didOrHandle)}`);
+    const authorName = cleanPlainText(author.displayName || handle || source.name, 100);
+    const authorAvatar = safeHttpsUrl(author.avatar || "");
+    const parsedDate = parseTimestamp(rec.createdAt || p.indexedAt || "");
+    if (!parsedDate.ts) continue;
+
+    let imageUrl = "";
+    let extUrl = "";
+    let extTitle = "";
+    const embed = p.embed || {};
+    if (Array.isArray(embed.images) && embed.images[0]) {
+      imageUrl = safeHttpsUrl(embed.images[0].fullsize || embed.images[0].thumb || "");
+    } else if (embed.external) {
+      imageUrl = safeHttpsUrl(embed.external.thumb || "");
+      extUrl = safeHttpsUrl(embed.external.uri || "");
+      extTitle = cleanPlainText(embed.external.title || "", 200);
+    } else if (embed.media) {
+      if (Array.isArray(embed.media.images) && embed.media.images[0]) {
+        imageUrl = safeHttpsUrl(embed.media.images[0].fullsize || embed.media.images[0].thumb || "");
+      } else if (embed.media.external) {
+        imageUrl = safeHttpsUrl(embed.media.external.thumb || "");
+        extUrl = safeHttpsUrl(embed.media.external.uri || "");
+        extTitle = cleanPlainText(embed.media.external.title || "", 200);
+      }
+    }
+
+    const dedupeKey = "bsky:" + uri;
+    posts.push({
+      id: "soc_" + hashString(dedupeKey),
+      dedupe_key: dedupeKey,
+      source_kind: "bluesky",
+      source_id: source.id,
+      source_name: source.method === "feed" ? `Bluesky · ${source.name}` : "Bluesky",
+      author_name: authorName,
+      author_handle: handle,
+      author_avatar: authorAvatar,
+      author_url: authorUrl,
+      title: "",
+      content: rawText,
+      original_url: originalUrl,
+      image_url: imageUrl,
+      external_link_url: extUrl,
+      external_link_title: extTitle,
+      published_at: parsedDate.iso,
+      published_ts: parsedDate.ts,
+      topic: source.topic || "Business & Technology",
+    });
+  }
+  return posts;
+}
+
+async function fetchSourcePosts(source) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 10500);
+  try {
+    const res = await fetch(source.feedUrl, {
+      method: "GET",
+      headers: {
+        ...REQUEST_HEADERS,
+        accept: source.kind === "bluesky" ? "application/json" : "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9",
+      },
+      signal: ctrl.signal,
+    });
+    if (!res.ok) {
+      return { source, ok: false, status: res.status, posts: [], detail: `HTTP ${res.status}` };
+    }
+    if (source.kind === "bluesky") {
+      const data = await res.json().catch(() => null);
+      const posts = parseBlueskyFeedResponse(data, source);
+      return { source, ok: true, status: res.status, posts, detail: `Fetched ${posts.length} posts` };
+    } else {
+      const text = await res.text();
+      const posts = parseRssOrAtomXml(text, source);
+      return { source, ok: true, status: res.status, posts, detail: `Parsed ${posts.length} articles` };
+    }
+  } catch (err) {
+    return { source, ok: false, status: 0, posts: [], detail: String((err && err.message) || "Fetch failed").slice(0, 140) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function syncSocialFeed(env, { force = false } = {}) {
+  if (!env || !env.DB) return { skipped: true, reason: "no_db" };
+  await ensureSocialTables(env);
+  if (_syncPromise) return _syncPromise;
+
+  if (!force) {
+    const row = await env.DB.prepare("SELECT MAX(last_sync_at) AS last_sync FROM social_sync_state").first();
+    const countRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM external_social_posts WHERE status='active'").first();
+    const lastSync = Number(row && row.last_sync) || 0;
+    const count = Number(countRow && countRow.n) || 0;
+    if (count > 0 && lastSync && Date.now() - lastSync < SOCIAL_SYNC_INTERVAL_MS) {
+      return { skipped: true, cached: true, count, last_sync_at: lastSync };
+    }
+  }
+
+  _syncPromise = (async () => {
+    const now = Date.now();
+    const allSources = [...BSKY_SOURCES, ...RSS_SOURCES];
+    const results = [];
+    for (let s = 0; s < allSources.length; s += 7) {
+      const chunkRes = await Promise.allSettled(allSources.slice(s, s + 7).map((src) => fetchSourcePosts(src)));
+      results.push(...chunkRes);
+    }
+
+    const upsertSql =
+      "INSERT INTO external_social_posts(" +
+        "id,dedupe_key,source_kind,source_id,source_name,author_name,author_handle,author_avatar,author_url," +
+        "title,content,original_url,image_url,external_link_url,external_link_title,published_at,published_ts,topic,status,fetched_at,updated_at" +
+      ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?) " +
+      "ON CONFLICT(dedupe_key) DO UPDATE SET " +
+        "source_name=excluded.source_name," +
+        "author_name=CASE WHEN excluded.author_name<>'' THEN excluded.author_name ELSE external_social_posts.author_name END," +
+        "author_handle=CASE WHEN excluded.author_handle<>'' THEN excluded.author_handle ELSE external_social_posts.author_handle END," +
+        "author_avatar=CASE WHEN excluded.author_avatar<>'' THEN excluded.author_avatar ELSE external_social_posts.author_avatar END," +
+        "author_url=CASE WHEN excluded.author_url<>'' THEN excluded.author_url ELSE external_social_posts.author_url END," +
+        "title=CASE WHEN excluded.title<>'' THEN excluded.title ELSE external_social_posts.title END," +
+        "content=CASE WHEN excluded.content<>'' THEN excluded.content ELSE external_social_posts.content END," +
+        "image_url=CASE WHEN excluded.image_url<>'' THEN excluded.image_url ELSE external_social_posts.image_url END," +
+        "external_link_url=CASE WHEN excluded.external_link_url<>'' THEN excluded.external_link_url ELSE external_social_posts.external_link_url END," +
+        "external_link_title=CASE WHEN excluded.external_link_title<>'' THEN excluded.external_link_title ELSE external_social_posts.external_link_title END," +
+        "published_at=excluded.published_at," +
+        "published_ts=excluded.published_ts," +
+        "status='active'," +
+        "updated_at=excluded.updated_at";
+
+    const stateSql =
+      "INSERT INTO social_sync_state(source_id,source_kind,source_name,feed_url,status,detail,posts_count,last_sync_at) " +
+      "VALUES(?,?,?,?,?,?,?,?) " +
+      "ON CONFLICT(source_id) DO UPDATE SET " +
+        "source_kind=excluded.source_kind," +
+        "source_name=excluded.source_name," +
+        "feed_url=excluded.feed_url," +
+        "status=excluded.status," +
+        "detail=excluded.detail," +
+        "posts_count=excluded.posts_count," +
+        "last_sync_at=excluded.last_sync_at";
+
+    const batchStmts = [];
+    const seenDedupe = new Set();
+    let totalFetched = 0;
+    let connectedSources = 0;
+
+    for (let i = 0; i < allSources.length; i++) {
+      const src = allSources[i];
+      const settled = results[i];
+      const outcome = settled && settled.status === "fulfilled"
+        ? settled.value
+        : { source: src, ok: false, posts: [], detail: "Sync error" };
+
+      const uniquePosts = [];
+      for (const p of outcome.posts || []) {
+        if (seenDedupe.has(p.dedupe_key)) continue;
+        seenDedupe.add(p.dedupe_key);
+        uniquePosts.push(p);
+      }
+
+      if (outcome.ok) connectedSources++;
+      totalFetched += uniquePosts.length;
+
+      for (const p of uniquePosts) {
+        batchStmts.push(
+          env.DB.prepare(upsertSql).bind(
+            p.id,
+            p.dedupe_key,
+            p.source_kind,
+            p.source_id,
+            p.source_name,
+            p.author_name,
+            p.author_handle,
+            p.author_avatar,
+            p.author_url,
+            p.title,
+            p.content,
+            p.original_url,
+            p.image_url,
+            p.external_link_url,
+            p.external_link_title,
+            p.published_at,
+            p.published_ts,
+            p.topic,
+            now,
+            now
+          )
+        );
+      }
+
+      batchStmts.push(
+        env.DB.prepare(stateSql).bind(
+          src.id,
+          src.kind,
+          src.name,
+          src.feedUrl,
+          outcome.ok ? "connected" : "unavailable",
+          outcome.detail || "",
+          uniquePosts.length,
+          now
+        )
+      );
+    }
+
+    // Write in bounded chunks so D1 batch stays well under statement limits
+    for (let j = 0; j < batchStmts.length; j += 40) {
+      await env.DB.batch(batchStmts.slice(j, j + 40));
+    }
+
+    // Cap stored active posts cleanly to the newest MAX_ACTIVE_POSTS_KEPT entries
+    await env.DB.prepare(
+      "DELETE FROM external_social_posts WHERE id NOT IN (" +
+        "SELECT id FROM external_social_posts WHERE status='active' ORDER BY published_ts DESC LIMIT ?" +
+      ")"
+    )
+      .bind(MAX_ACTIVE_POSTS_KEPT)
+      .run();
+
+    return {
+      ok: true,
+      connectedSources,
+      totalSources: allSources.length,
+      fetchedPosts: totalFetched,
+      syncedAt: now,
+    };
+  })();
+
+  try {
+    return await _syncPromise;
+  } finally {
+    _syncPromise = null;
+  }
+}
+
+// Round-robin interleave newest posts across sources so the Social feed showcases diverse publishers and voices.
+function interleaveBySource(rows) {
+  const queues = new Map();
+  const order = [];
+  for (const r of rows) {
+    const key = r.source_id || r.source_name || "other";
+    if (!queues.has(key)) {
+      queues.set(key, []);
+      order.push(key);
+    }
+    queues.get(key).push(r);
+  }
+  const out = [];
+  let remaining = rows.length;
+  while (remaining > 0) {
+    let added = false;
+    for (const key of order) {
+      const q = queues.get(key);
+      if (q && q.length) {
+        out.push(q.shift());
+        remaining--;
+        added = true;
+      }
+    }
+    if (!added) break;
+  }
+  return out;
+}
+
+export async function getSocialFeedMode(env, user = null, cookieMode = "") {
+  await ensureSocialTables(env);
+  if (cookieMode === "placeholder" || cookieMode === "external") {
+    return cookieMode;
+  }
+  if (user && user.state) {
+    try {
+      const st = JSON.parse(user.state || "{}");
+      if (st && (st.socialMode === "placeholder" || st.socialMode === "external")) {
+        return st.socialMode;
+      }
+    } catch {}
+  }
+  const row = await env.DB.prepare("SELECT setting_value FROM social_feed_settings WHERE setting_key='feed_mode'").first();
+  const val = row && row.setting_value ? String(row.setting_value).trim().toLowerCase() : "external";
+  return val === "placeholder" ? "placeholder" : "external";
+}
+
+export async function setSocialFeedMode(env, mode, user = null) {
+  await ensureSocialTables(env);
+  const cleanMode = mode === "placeholder" ? "placeholder" : "external";
+  const now = Date.now();
+  if (user && user.id) {
+    let st = {};
+    try {
+      st = JSON.parse(user.state || "{}");
+      if (!st || typeof st !== "object" || Array.isArray(st)) st = {};
+    } catch {
+      st = {};
+    }
+    st.socialMode = cleanMode;
+    await env.DB.prepare("UPDATE users SET state=?, updated_at=? WHERE id=?")
+      .bind(JSON.stringify(st), now, user.id)
+      .run();
+    if (user.is_admin) {
+      await env.DB.prepare(
+        "INSERT INTO social_feed_settings(setting_key,setting_value,updated_at) VALUES('feed_mode',?,?) " +
+        "ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value, updated_at=excluded.updated_at"
+      )
+        .bind(cleanMode, now)
+        .run();
+    }
+  }
+  return cleanMode;
+}
+
+export async function getSocialPlaceholderBackup(env) {
+  await ensureSocialTables(env);
+  const row = await env.DB.prepare(
+    "SELECT backup_key, payload_json, item_counts_json, created_at, updated_at FROM social_placeholder_backup WHERE backup_key=?"
+  )
+    .bind(SOCIAL_PLACEHOLDER_BACKUP_KEY)
+    .first();
+  if (!row) {
+    return {
+      backup_key: SOCIAL_PLACEHOLDER_BACKUP_KEY,
+      counts: SOCIAL_PLACEHOLDER_COUNTS,
+      locations: SOCIAL_PLACEHOLDERS_BACKUP.locations,
+      data: SOCIAL_PLACEHOLDERS_BACKUP,
+    };
+  }
+  let counts = SOCIAL_PLACEHOLDER_COUNTS;
+  let data = SOCIAL_PLACEHOLDERS_BACKUP;
+  try { counts = JSON.parse(row.item_counts_json); } catch {}
+  try { data = JSON.parse(row.payload_json); } catch {}
+  return {
+    backup_key: row.backup_key,
+    counts,
+    locations: data.locations || SOCIAL_PLACEHOLDERS_BACKUP.locations,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    data,
+  };
+}
+
+export async function getPublicSocialFeed(env, { q = "", source = "all", limit = 20, offset = 0 } = {}) {
+  await ensureSocialTables(env);
+
+  const cleanLimit = Math.max(1, Math.min(50, Number(limit) || 20));
+  const cleanOffset = Math.max(0, Number(offset) || 0);
+  const cleanSource = ["all", "bluesky", "rss"].includes(String(source || "").toLowerCase())
+    ? String(source).toLowerCase()
+    : "all";
+  const cleanQ = String(q || "").trim().toLowerCase().slice(0, 80);
+
+  const where = ["status='active'"];
+  const binds = [];
+  if (cleanSource !== "all") {
+    where.push("source_kind=?");
+    binds.push(cleanSource);
+  }
+  if (cleanQ) {
+    const pat = "%" + cleanQ.replace(/[!%_]/g, "!$&") + "%";
+    where.push(
+      "(LOWER(title) LIKE ? ESCAPE '!' OR LOWER(content) LIKE ? ESCAPE '!' OR LOWER(author_name) LIKE ? ESCAPE '!' OR LOWER(author_handle) LIKE ? ESCAPE '!' OR LOWER(source_name) LIKE ? ESCAPE '!' OR LOWER(topic) LIKE ? ESCAPE '!')"
+    );
+    binds.push(pat, pat, pat, pat, pat, pat);
+  }
+
+  const sql =
+    "SELECT id, source_kind, source_id, source_name, author_name, author_handle, author_avatar, author_url, " +
+    "title, content, original_url, image_url, external_link_url, external_link_title, published_at, published_ts, topic " +
+    "FROM external_social_posts WHERE " +
+    where.join(" AND ") +
+    " ORDER BY published_ts DESC LIMIT ?";
+  const extRes = await env.DB.prepare(sql).bind(...binds, MAX_ACTIVE_POSTS_KEPT).all();
+  const rawExternal = extRes.results || [];
+  const interleaved = cleanQ ? rawExternal : interleaveBySource(rawExternal);
+  const totalExternal = interleaved.length;
+  const pageItems = interleaved.slice(cleanOffset, cleanOffset + cleanLimit);
+  const hasMore = cleanOffset + pageItems.length < totalExternal;
+
+  // Also include real registered Procinity business posts (stored separately in business_posts)
+  let userPosts = [];
+  if (cleanOffset === 0 && cleanSource === "all") {
+    try {
+      const bpWhere = [];
+      const bpBinds = [];
+      if (cleanQ) {
+        const pat = "%" + cleanQ.replace(/[!%_]/g, "!$&") + "%";
+        bpWhere.push("(LOWER(bp.content) LIKE ? ESCAPE '!' OR LOWER(b.name) LIKE ? ESCAPE '!' OR LOWER(b.category) LIKE ? ESCAPE '!' OR LOWER(b.location) LIKE ? ESCAPE '!')");
+        bpBinds.push(pat, pat, pat, pat);
+      }
+      const bpSql =
+        "SELECT bp.id, bp.business_id, bp.user_id, bp.content, bp.image, bp.created_at, " +
+        "b.name AS business_name, b.category AS business_category, b.location AS business_location, b.logo AS business_logo " +
+        "FROM business_posts bp INNER JOIN businesses b ON b.id=bp.business_id " +
+        (bpWhere.length ? "WHERE " + bpWhere.join(" AND ") + " " : "") +
+        "ORDER BY bp.created_at DESC LIMIT 20";
+      const bpRes = await env.DB.prepare(bpSql).bind(...bpBinds).all();
+      userPosts = (bpRes.results || []).map((row) => ({
+        id: row.id,
+        kind: "procinity_business_post",
+        business_id: row.business_id,
+        business_name: row.business_name,
+        business_category: row.business_category,
+        business_location: row.business_location,
+        business_logo: row.business_logo,
+        content: row.content,
+        image: row.image,
+        created_at: row.created_at,
+      }));
+    } catch {
+      userPosts = [];
+    }
+  }
+
+  const syncRes = await env.DB.prepare(
+    "SELECT source_id, source_kind, source_name, status, detail, posts_count, last_sync_at FROM social_sync_state ORDER BY source_kind ASC, source_name ASC"
+  ).all();
+  const sources = syncRes.results || [];
+  let lastSyncAt = 0;
+  for (const s of sources) {
+    const t = Number(s.last_sync_at) || 0;
+    if (t > lastSyncAt) lastSyncAt = t;
+  }
+
+  return {
+    items: pageItems,
+    userPosts,
+    total: totalExternal,
+    hasMore,
+    nextOffset: hasMore ? cleanOffset + pageItems.length : null,
+    sources,
+    last_sync_at: lastSyncAt,
+  };
+}

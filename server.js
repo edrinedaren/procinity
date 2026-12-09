@@ -8,6 +8,7 @@ import worker from './src/index.js';
 import { syncJobs, SYNC_INTERVAL_MS } from './src/jobsSync.js';
 import { syncCourses, COURSE_SYNC_INTERVAL_MS } from './src/coursesSync.js';
 import { syncStudies, STUDIES_SYNC_INTERVAL_MS } from './src/studiesSync.js';
+import { syncSocialFeed, SOCIAL_SYNC_INTERVAL_MS } from './src/socialSync.js';
 import { warmBookingsDirectory } from './src/bookingsProvider.js';
 
 try { dns.setDefaultResultOrder('ipv4first'); } catch {}
@@ -458,6 +459,18 @@ app.listen(PORT, HOST, () => {
       console.warn('[Bookings Directory] Scheduled refresh warning:', err?.message || err);
     });
   }, 6 * 60 * 60 * 1000).unref();
+
+  // Warm up and periodically refresh external Social feed (Bluesky + RSS/Atom) & ensure placeholder backup
+  setTimeout(() => {
+    syncSocialFeed(env, { force: false }).catch((err) => {
+      console.warn('[Social Sync] Initial warm-up warning:', err?.message || err);
+    });
+  }, 3000).unref();
+  setInterval(() => {
+    syncSocialFeed(env, { force: true }).catch((err) => {
+      console.warn('[Social Sync] Scheduled refresh warning:', err?.message || err);
+    });
+  }, SOCIAL_SYNC_INTERVAL_MS).unref();
 });
 
 process.on('unhandledRejection', (err) => {
