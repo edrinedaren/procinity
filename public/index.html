@@ -7282,8 +7282,8 @@ var EXTRA_REAL_POSTS=[
   {n:"Golden Hill Restaurant & Lounge",c:"Restaurants",e:"🥂",r:null,d:"",loc:"Tank Hill Road, Muyenga, Kampala",hours:"Daily 10:00 AM – 11:30 PM",t:"Hilltop restaurant and rooftop lounge on Tank Hill in Muyenga offering panoramic 360-degree views of Kampala alongside seafood, steaks, and platters.",img:"https://goldenhillrestaurant.com/wp-content/uploads/2024/05/aswed.jpg",imgs:["https://goldenhillrestaurant.com/wp-content/uploads/2024/05/aswed.jpg","https://goldenhillrestaurant.com/wp-content/uploads/2024/03/gdhltp3-1.jpg","https://goldenhillrestaurant.com/wp-content/uploads/2024/03/aswer1qw.jpg","https://goldenhillrestaurant.com/wp-content/uploads/2024/03/fd2.jpg"],real:true,noCard:true,contact:{website:"https://goldenhillrestaurant.com/"}}
 ];
 var DISC_PH_COUNT=BIZ.length;
-var DISC_CACHE_KEY="procinity_disc_real_cache_v9";
-try{localStorage.removeItem("procinity_disc_real_cache_v1");localStorage.removeItem("procinity_disc_real_cache_v2");localStorage.removeItem("procinity_disc_real_cache_v3");localStorage.removeItem("procinity_disc_real_cache_v4");localStorage.removeItem("procinity_disc_real_cache_v5");localStorage.removeItem("procinity_disc_real_cache_v6");localStorage.removeItem("procinity_disc_real_cache_v7");localStorage.removeItem("procinity_disc_real_cache_v8")}catch(e){}
+var DISC_CACHE_KEY="procinity_disc_real_cache_v10";
+try{localStorage.removeItem("procinity_disc_real_cache_v1");localStorage.removeItem("procinity_disc_real_cache_v2");localStorage.removeItem("procinity_disc_real_cache_v3");localStorage.removeItem("procinity_disc_real_cache_v4");localStorage.removeItem("procinity_disc_real_cache_v5");localStorage.removeItem("procinity_disc_real_cache_v6");localStorage.removeItem("procinity_disc_real_cache_v7");localStorage.removeItem("procinity_disc_real_cache_v8");localStorage.removeItem("procinity_disc_real_cache_v9")}catch(e){}
 window._discNormKey=function(s){
   return String(s||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");
 };
@@ -7291,6 +7291,55 @@ window._discBizKey=function(b){
   if(!b)return "";
   if(b.id)return String(b.id);
   return (b.real?"real_":"ph_")+window._discNormKey(b.n);
+};
+window._discRegLookup=window._discRegLookup||{loaded:false,loading:false,fetchedAt:0,byName:{},byId:{}};
+window._discGetRegInfo=function(b){
+  if(!b)return {registered:false,logo:""};
+  var lookup=window._discRegLookup;
+  var nk=window._discNormKey?window._discNormKey(b.n):"";
+  if(lookup&&lookup.loaded){
+    var byIdHit=b.registeredId?lookup.byId[String(b.registeredId)]:null;
+    var byNameHit=nk?lookup.byName[nk]:null;
+    var hit=byIdHit||byNameHit;
+    if(hit)return {registered:true,logo:hit.logo||""};
+    return {registered:false,logo:""};
+  }
+  if(b.registered===true){
+    var l=(typeof b.logo==="string"&&b.logo.trim()&&!/icon-maskable-512|unsplash\.com|pexels\.com|pixabay\.com/i.test(b.logo))?b.logo.trim():"";
+    return {registered:true,logo:l};
+  }
+  return {registered:false,logo:""};
+};
+window._discSyncRegLookup=function(force){
+  if(typeof fetch!=="function")return Promise.resolve(false);
+  var lookup=window._discRegLookup;
+  if(lookup.loading)return Promise.resolve(false);
+  if(!force&&lookup.loaded&&(Date.now()-lookup.fetchedAt)<30000)return Promise.resolve(true);
+  lookup.loading=true;
+  return fetch("/api/businesses",{credentials:"same-origin"})
+    .then(function(r){return r.json().catch(function(){return {}}).then(function(d){return {ok:r.ok,d:d}})})
+    .then(function(res){
+      lookup.loading=false;
+      if(!res.ok||!res.d||!Array.isArray(res.d.businesses))return false;
+      var byName={},byId={};
+      res.d.businesses.forEach(function(rb){
+        if(!rb||!rb.id||!rb.name)return;
+        var l=(typeof rb.logo==="string"&&rb.logo.trim()&&!/icon-maskable-512|unsplash\.com|pexels\.com|pixabay\.com/i.test(rb.logo))?rb.logo.trim():"";
+        var rec={id:String(rb.id),logo:l};
+        byId[rec.id]=rec;
+        var nk=window._discNormKey?window._discNormKey(rb.name):"";
+        if(nk&&!byName[nk])byName[nk]=rec;
+      });
+      lookup.byName=byName;
+      lookup.byId=byId;
+      lookup.loaded=true;
+      lookup.fetchedAt=Date.now();
+      return true;
+    })
+    .catch(function(){
+      lookup.loading=false;
+      return false;
+    });
 };
 window._discInferSubType=function(b){
   if(b&&b.subType)return String(b.subType);
@@ -7379,6 +7428,8 @@ window._discNormalizeRealItem=function(item){
     imgs:imgs,
     noCard:!!item.noCard,
     real:true,
+    registered:item.registered===true,
+    registeredId:item.registeredId?String(item.registeredId):"",
     contact:item.contact&&typeof item.contact==="object"?Object.assign({},item.contact):{}
   };
 };
@@ -7822,6 +7873,7 @@ window.fetchDiscoverReal=function(opts){
   if(st.sessionExclude.length){
     url+="&exclude="+encodeURIComponent(st.sessionExclude.join(","));
   }
+  if(window._discSyncRegLookup)window._discSyncRegLookup(false);
   var startedAt=Date.now();
   var ctrl=typeof AbortController==="function"?new AbortController():null;
   var abortTimer=ctrl?setTimeout(function(){ctrl.abort()},9000):null;
@@ -10322,22 +10374,19 @@ function render(){
       function bizLogoHTML(b,i2){
         var appIcon='/assets/aistudio/icon-maskable-512_ea8ee004.png';
         var box='width:72px;height:72px;flex:none;border-radius:16px;border:2px solid #1e1e22;box-shadow:0 4px 12px rgba(0,0,0,.45);overflow:hidden;display:flex;align-items:center;justify-content:center;';
-        if(i2===1){
-          return '<div style="'+box+'background:#f4f1ea"><svg viewBox="0 0 72 72" width="72" height="72" role="img" aria-label="'+esc(b.n)+'"><text x="36" y="35" text-anchor="middle" fill="#111113" font-family="\'Inter Tight\',system-ui,sans-serif" font-size="10.2" font-weight="800" letter-spacing="1.2">THREAD</text><text x="36" y="47" text-anchor="middle" fill="#111113" font-family="\'Inter Tight\',system-ui,sans-serif" font-size="10.2" font-weight="300" letter-spacing="2.4">LINE</text><path d="M15 21c14-5 28 5 42-2" fill="none" stroke="#b08948" stroke-width="1.4" stroke-linecap="round"/></svg></div>';
-        }else if(i2===2){
-          return '<div style="'+box+'background:#090b0f"><svg viewBox="0 0 72 72" width="72" height="72" role="img" aria-label="'+esc(b.n)+'"><polygon points="24,21 48,21 57,33 36,56 15,33" fill="none" stroke="#e5c158" stroke-width="2" stroke-linejoin="round"/><path d="M15 33h42M24 21l5 12 7 23 7-23 5-12M29 33l7-12 7 12" fill="none" stroke="#e5c158" stroke-width="1.2" stroke-linejoin="round"/><circle cx="54" cy="17" r="1.5" fill="#fff3c4"/></svg></div>';
-        }else if(i2===5){
-          return '<div style="'+box+'background:#261019"><img loading="lazy" src="images/mariam_store_logo.jpg" alt="'+esc(b.n)+'" decoding="async" style="width:100%;height:100%;object-fit:cover;transform:scale(1.12);display:block"></div>';
+        var regInfo=window._discGetRegInfo?window._discGetRegInfo(b):null;
+        var isRegistered=!!(regInfo?regInfo.registered:(b&&b.registered===true));
+        if(isRegistered){
+          var rawLogo=(regInfo&&regInfo.logo)?regInfo.logo:(b&&b.logo);
+          var logoSrc=(typeof rawLogo==='string'&&rawLogo.trim()&&!/icon-maskable-512|unsplash\.com|pexels\.com|pixabay\.com/i.test(rawLogo))?rawLogo.trim():'';
+          if(logoSrc){
+            var bg=(b&&b.logoBg)?String(b.logoBg):'#ffffff';
+            var pad=(b&&(b.logoPad===false||b.logoFit==='cover'))?'0':'6px';
+            var fit=(b&&b.logoFit==='cover')?'cover':'contain';
+            return '<div class="disc-biz-logo" style="'+box+'background:'+esc(bg)+';padding:'+pad+';box-sizing:border-box"><img loading="lazy" src="'+esc(logoSrc)+'" referrerpolicy="no-referrer" alt="'+esc(b.n)+'" decoding="async" onerror="this.onerror=null;this.src=\''+appIcon+'\';this.alt=\'Procinity\';this.style.objectFit=\'cover\';if(this.parentNode){this.parentNode.style.background=\'#000\';this.parentNode.style.padding=\'0\';}" style="width:100%;height:100%;object-fit:'+fit+';display:block"></div>';
+          }
         }
-        if(b&&b.real){
-          var logoSrc=(typeof b.logo==='string'&&b.logo.trim()&&!/icon-maskable-512|unsplash\.com|pexels\.com|pixabay\.com/i.test(b.logo))?b.logo.trim():'';
-          if(!logoSrc)return '';
-          var bg=b.logoBg?String(b.logoBg):'#ffffff';
-          var pad=(b.logoPad===false||b.logoFit==='cover')?'0':'6px';
-          var fit=b.logoFit==='cover'?'cover':'contain';
-          return '<div style="'+box+'background:'+esc(bg)+';padding:'+pad+';box-sizing:border-box"><img loading="lazy" src="'+esc(logoSrc)+'" referrerpolicy="no-referrer" alt="'+esc(b.n)+'" decoding="async" onerror="var c=this.closest(\'.card\');if(c)c.remove();" style="width:100%;height:100%;object-fit:'+fit+';display:block"></div>';
-        }
-        return '<div style="'+box+'background:#000"><img loading="lazy" src="'+appIcon+'" alt="" decoding="async" style="width:100%;height:100%;object-fit:cover;display:block"></div>';
+        return '<div class="disc-biz-logo" style="'+box+'background:#000"><img loading="lazy" src="'+appIcon+'" alt="Procinity" decoding="async" style="width:100%;height:100%;object-fit:cover;display:block"></div>';
       }
       function bizCard(b){
         var i2=BIZ.indexOf(b),logo=bizLogoHTML(b,i2),bk=window._discBizKey(b),did=(b.real?'real':'ph')+'_biz_'+bk;
@@ -10455,7 +10504,7 @@ function render(){
       var postStream=spreadPosts(out);
       var totalPosts=postStream.length;
       var targetBizCount=totalPosts?Math.max(1,Math.round(totalPosts/9)):0;
-      var realBizs=listShuffled.filter(function(b){return !b.noCard&&b.real&&typeof b.img==='string'&&b.img.trim()&&!/icon-maskable-512|unsplash\.com|pexels\.com|pixabay\.com/i.test(b.img)&&typeof b.logo==='string'&&b.logo.trim()&&!/icon-maskable-512|unsplash\.com|pexels\.com|pixabay\.com/i.test(b.logo);});
+      var realBizs=listShuffled.filter(function(b){return !b.noCard&&b.real&&typeof b.img==='string'&&b.img.trim()&&!/icon-maskable-512|unsplash\.com|pexels\.com|pixabay\.com/i.test(b.img);});
       var phBizs=listShuffled.filter(function(b){return !b.noCard&&!b.real;});
       function selectDiverseBizs(pool,maxCount){
         if(!pool.length||maxCount<=0)return [];
@@ -11685,6 +11734,8 @@ $("cartBtn").onclick=function(){
         ov.remove();
         _biz.dir = null; _biz.my = null; _biz.selId = null;
         if (window._prod) { window._prod.biz = null; window._prod.pub = null; window._prod.my = null; }
+        try{localStorage.removeItem(DISC_CACHE_KEY)}catch(e){}
+        if(window._discSyncRegLookup)window._discSyncRegLookup(true);
         toast("Business deleted");
         if (onDeleted) onDeleted();
       });
@@ -11868,6 +11919,8 @@ $("cartBtn").onclick=function(){
         _biz.dir = null;
         _biz.my = null;
         if (window._prod) { window._prod.biz = null; window._prod.pub = null; window._prod.my = null; }
+        try{localStorage.removeItem(DISC_CACHE_KEY)}catch(e){}
+        if(window._discSyncRegLookup)window._discSyncRegLookup(true);
         o.remove();
         toast(isEdit ? "Business updated" : "Business registered");
         if (onSaved) onSaved(r.d && r.d.business);

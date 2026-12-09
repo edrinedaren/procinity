@@ -1814,6 +1814,29 @@ function parseDbImages(b) {
   return out;
 }
 
+async function fetchRegisteredBusinessMap(env) {
+  const byName = new Map();
+  const byId = new Map();
+  if (!env || !env.DB) return { byName, byId };
+  try {
+    const res = await env.DB.prepare(
+      "SELECT id, name, logo FROM businesses"
+    ).all();
+    const rows = (res && res.results) || [];
+    for (const row of rows) {
+      if (!row || !row.id || !row.name) continue;
+      const validLogo = (typeof row.logo === "string" && row.logo.trim() && !/icon-maskable-512/i.test(row.logo))
+        ? row.logo.trim()
+        : "";
+      const rec = { id: String(row.id), logo: validLogo };
+      byId.set(String(row.id), rec);
+      const nk = normKey(row.name);
+      if (nk && !byName.has(nk)) byName.set(nk, rec);
+    }
+  } catch {}
+  return { byName, byId };
+}
+
 async function fetchDbDiscoverBusinesses(env) {
   if (!env || !env.DB) return [];
   try {
@@ -1831,6 +1854,8 @@ async function fetchDbDiscoverBusinesses(env) {
       if (!row.name) continue;
       out.push({
         id: `disc_db_${row.id}`,
+        registeredId: String(row.id),
+        registered: true,
         n: String(row.name).trim(),
         c: mapCategory(row.category),
         e: "🏪",
@@ -1858,22 +1883,27 @@ async function fetchDbDiscoverPosts(env) {
   if (!env || !env.DB) return [];
   try {
     const res = await env.DB.prepare(
-      "SELECT bp.id, bp.content, bp.image, bp.created_at, b.name, b.category, b.location, b.logo, b.phone, b.email FROM business_posts bp JOIN businesses b ON bp.business_id = b.id ORDER BY bp.created_at DESC LIMIT 30"
+      "SELECT bp.id, bp.business_id, bp.content, bp.image, bp.created_at, b.name, b.category, b.location, b.logo, b.phone, b.email FROM business_posts bp JOIN businesses b ON bp.business_id = b.id ORDER BY bp.created_at DESC LIMIT 30"
     ).all();
     const rows = (res && res.results) || [];
     const out = [];
     for (const row of rows) {
       if (!row.image || !isVerifiedOfficialCoverUrl(row.image)) continue;
+      const validLogo = (typeof row.logo === "string" && row.logo.trim() && !/icon-maskable-512/i.test(row.logo))
+        ? row.logo.trim()
+        : "";
       out.push({
         id: `disc_post_${row.id}`,
+        registeredId: String(row.business_id || ""),
+        registered: true,
         n: String(row.name || "Verified Business").trim(),
         c: mapCategory(row.category),
         e: "🏪",
         loc: String(row.location || "Kampala").trim(),
         hours: "",
         t: String(row.content || "Business update on Procinity.").trim(),
-        logo: row.logo || "",
-        cardImg: row.logo || "",
+        logo: validLogo,
+        cardImg: validLogo,
         img: row.image.trim(),
         imgs: [row.image.trim()],
         real: true,
@@ -1907,6 +1937,7 @@ export async function getLiveDiscoverReal(env, params = {}) {
 
   const categoryFilter = String(params.category || "").trim();
 
+  const regMap = await fetchRegisteredBusinessMap(env);
   const dbItems = await fetchDbDiscoverBusinesses(env);
   const dbPosts = await fetchDbDiscoverPosts(env);
   const bookingItems = getBookingsDiscoverBusinesses();
@@ -1925,12 +1956,21 @@ export async function getLiveDiscoverReal(env, params = {}) {
       continue;
     }
 
+    const regMatch = item.registered
+      ? { id: item.registeredId || "", logo: item.logo || "" }
+      : (regMap.byName.get(nk) || null);
+    const isRegistered = Boolean(regMatch);
+
     deduped.push({
       ...item,
       id: item.id || `disc_${nk}`,
       key: ik || nk,
       subType: inferSubType(item),
       real: true,
+      registered: isRegistered,
+      registeredId: isRegistered && regMatch.id ? regMatch.id : "",
+      logo: isRegistered ? (regMatch.logo || "") : "",
+      cardImg: isRegistered ? (regMatch.logo || "") : "",
     });
   }
 
