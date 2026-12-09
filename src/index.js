@@ -1588,6 +1588,9 @@ async function handle(request, env, url) {
   if (path === "social/feed" && method === "GET") {
     const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
     const source = String(url.searchParams.get("source") || "all").trim().toLowerCase();
+    const section = String(url.searchParams.get("section") || "all").trim().toLowerCase();
+    const profession = String(url.searchParams.get("profession") || "").trim();
+    const community = String(url.searchParams.get("community") || "").trim();
     const limitParam = Number(url.searchParams.get("limit") || 20);
     const offsetParam = Number(url.searchParams.get("offset") || 0);
     const allowAutoRefresh = url.searchParams.get("refresh") !== "0";
@@ -1596,11 +1599,11 @@ async function handle(request, env, url) {
     const cookieMode = cookies(request)["pc_social_mode"] || "";
     const mode = await getSocialFeedMode(env, viewer, cookieMode);
 
-    let data = await getPublicSocialFeed(env, { q, source, limit: limitParam, offset: offsetParam });
+    let data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam });
     const isStale = !data.last_sync_at || Date.now() - data.last_sync_at >= SOCIAL_SYNC_INTERVAL_MS;
     if (mode !== "placeholder" && allowAutoRefresh && ((data.items.length === 0 && !q) || isStale || isSocialSyncInProgress())) {
       await syncSocialFeed(env, { force: data.items.length === 0 && !q });
-      data = await getPublicSocialFeed(env, { q, source, limit: limitParam, offset: offsetParam });
+      data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam });
     }
     return json({
       ok: true,
@@ -1608,6 +1611,7 @@ async function handle(request, env, url) {
       fallbackPlaceholder: mode === "placeholder" || (data.items.length === 0 && !q && data.userPosts.length === 0),
       items: data.items,
       userPosts: data.userPosts,
+      communities: data.communities || [],
       total: data.total,
       hasMore: data.hasMore,
       nextOffset: data.nextOffset,
@@ -1621,9 +1625,12 @@ async function handle(request, env, url) {
     await limit(env, "social_refresh:" + ip, 10, 600);
     const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
     const source = String(url.searchParams.get("source") || "all").trim().toLowerCase();
+    const section = String(url.searchParams.get("section") || "all").trim().toLowerCase();
+    const profession = String(url.searchParams.get("profession") || "").trim();
+    const community = String(url.searchParams.get("community") || "").trim();
     const limitParam = Number(url.searchParams.get("limit") || 20);
     const syncRes = await syncSocialFeed(env, { force: true });
-    const data = await getPublicSocialFeed(env, { q, source, limit: limitParam, offset: 0 });
+    const data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: 0 });
     const viewer = await currentUser(env, request);
     const cookieMode = cookies(request)["pc_social_mode"] || "";
     const mode = await getSocialFeedMode(env, viewer, cookieMode);
@@ -1633,6 +1640,7 @@ async function handle(request, env, url) {
       fallbackPlaceholder: mode === "placeholder" || (data.items.length === 0 && !q && data.userPosts.length === 0),
       items: data.items,
       userPosts: data.userPosts,
+      communities: data.communities || [],
       total: data.total,
       hasMore: data.hasMore,
       nextOffset: data.nextOffset,

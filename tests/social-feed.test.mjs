@@ -170,6 +170,101 @@ assert(renderedBsky.includes("Open on Bluesky"), "External Bluesky card must lin
 assert(renderedBsky.includes("data-share-title="), "Must use safe data-* share attribute");
 assert(!renderedBsky.includes(" likes"), "External card must not invent fake likes counts");
 
+// External Personnel card tests
+const renderedProf = sandbox.externalPersonnelCard({
+  id: "soc_prof_1",
+  source_kind: "bluesky",
+  source_name: "Simon Willison",
+  author_name: "Simon Willison",
+  author_handle: "simonwillison.net",
+  author_avatar: "https://cdn.bsky.app/img/avatar/plain/did:plc:123/img.jpg",
+  author_url: "https://bsky.app/profile/simonwillison.net",
+  role: "Creator of Datasette, co-creator of Django",
+  profession: "Designers",
+  title: "",
+  content: "Notes on testing SQLite migrations and web applications.",
+  original_url: "https://bsky.app/profile/simonwillison.net/post/abc1",
+  published_ts: Date.now() - 7200_000,
+  topic: "Software Development & Architecture",
+});
+assert(renderedProf.includes("data-ext-personnel=\"1\""), "Must output external personnel card container");
+assert(renderedProf.includes("Open on Bluesky"), "Must link to author Bluesky post");
+assert(renderedProf.includes("Creator of Datasette"), "Must display author headline/role");
+assert(renderedProf.includes("@simonwillison.net"), "Must display author handle");
+assert(!renderedProf.includes(" likes"), "Must not invent fake likes for external professional posts");
+
+// External Communities card tests
+const renderedComm = sandbox.externalCommPost({
+  id: "soc_comm_1",
+  source_kind: "bluesky",
+  source_name: "Small Business Community",
+  community_id: "smallbiz",
+  community_name: "Small Business Community",
+  community_emoji: "🏪",
+  community_members: "3.4k",
+  author_name: "Jane Merchant",
+  author_handle: "janemerchant.bsky.social",
+  author_avatar: "https://cdn.bsky.app/img/avatar/plain/did:plc:456/img.jpg",
+  author_url: "https://bsky.app/profile/janemerchant.bsky.social",
+  content: "Tips for managing inventory during holiday rush.",
+  original_url: "https://bsky.app/profile/janemerchant.bsky.social/post/def2",
+  published_ts: Date.now() - 3600_000,
+});
+assert(renderedComm.includes("data-ext-comm=\"1\""), "Must output external community post card");
+assert(renderedComm.includes("Small Business Community"), "Must display community name");
+assert(renderedComm.includes("Open on Bluesky"), "Must link to genuine original post");
+assert(renderedComm.includes("3.4k members"), "Must show community members");
+assert(renderedComm.includes("toggleCommJoin('smallbiz')"), "Must bind join toggle with community id");
+
+// Personnel view rendering tests in live mode
+sandbox._soc.persLoaded = true;
+sandbox._soc.persItems = [{
+  id: "soc_p_1",
+  source_kind: "bluesky",
+  source_name: "Simon Willison",
+  author_name: "Simon Willison",
+  author_handle: "simonwillison.net",
+  author_url: "https://bsky.app/profile/simonwillison.net",
+  role: "Creator of Datasette",
+  profession: "Designers",
+  content: "Design systems and typography.",
+  original_url: "https://bsky.app/profile/simonwillison.net/post/xyz",
+  published_ts: Date.now() - 1000,
+}];
+sandbox._soc.persUserPosts = [];
+sandbox.S.field = "Main";
+const persHtmlMain = sandbox.persView(() => true);
+assert(persHtmlMain.includes("Simon Willison"), "Personnel Main tab must display genuine external professional post");
+
+// Limitation explanation when an unapproved field is selected
+sandbox.S.field = "Accountants";
+const persHtmlAcc = sandbox.persView(() => true);
+assert(persHtmlAcc.includes("No verified Accountants posts available"), "Must explain limitation rather than invent fake posts");
+sandbox.S.field = "Main";
+
+// Communities view rendering tests in live mode
+sandbox._soc.commLoaded = true;
+sandbox._soc.commItems = [{
+  id: "soc_c_1",
+  source_kind: "bluesky",
+  source_name: "Small Business Community",
+  community_id: "smallbiz",
+  community_name: "Small Business Community",
+  community_emoji: "🏪",
+  community_members: "3.4k",
+  author_name: "Shopkeeper",
+  author_handle: "shop.bsky.social",
+  content: "Wholesale deals discussion.",
+  original_url: "https://bsky.app/profile/shop.bsky.social/post/111",
+  published_ts: Date.now() - 500,
+}];
+sandbox._soc.commCommunities = [
+  { id: "smallbiz", name: "Small Business Community", emoji: "🏪", members: "3.4k", desc: "Small business tips", topic: "Retail & Small Business" }
+];
+sandbox.S.cs = 0; // For you
+const commHtmlForYou = sandbox.commView();
+assert(commHtmlForYou.includes("Small Business Community"), "Communities For You must display genuine community discussion post");
+
 // Empty external pool must gracefully fall back to original placeholder cards (zero blank screen)
 sandbox._soc.loaded = true;
 sandbox._soc.mode = "external";
@@ -278,6 +373,29 @@ const [hotRes, discRes] = await Promise.all([
 ]);
 assert.equal(hotRes.status, 200, "Bookings endpoint must remain unaffected and healthy");
 assert.equal(discRes.status, 200, "Discover endpoint must remain unaffected and healthy");
+
+// ---------- 5. Live Server Personnel & Communities Feeds Checks ----------
+const persRes = await fetch(`${baseUrl}/api/social/feed?section=personnel&limit=10`);
+assert.equal(persRes.status, 200, "Personnel feed must return 200");
+const persData = await persRes.json();
+assert.equal(persData.ok, true);
+assert(persData.items.length > 0, "Personnel feed must return genuine verified professional posts");
+for (const p of persData.items) {
+  assert(p.original_url.startsWith("https://bsky.app/"), `Professional post original URL must be Bluesky: ${p.original_url}`);
+  assert(p.author_name && p.author_handle, "Professional posts must preserve author name and handle");
+  assert(p.role, "Professional posts must include verified professional headline/role");
+}
+
+const commRes = await fetch(`${baseUrl}/api/social/feed?section=community&limit=10`);
+assert.equal(commRes.status, 200, "Communities feed must return 200");
+const commData = await commRes.json();
+assert.equal(commData.ok, true);
+assert(commData.items.length > 0, "Communities feed must return genuine public community discussions");
+assert(Array.isArray(commData.communities) && commData.communities.length >= 10, "Communities endpoint must return verified communities list");
+for (const c of commData.items) {
+  assert(c.original_url.startsWith("https://bsky.app/"), `Community post URL must be Bluesky: ${c.original_url}`);
+  assert(c.community_name, "Community posts must preserve community name");
+}
 
 console.log(
   JSON.stringify(

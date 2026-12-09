@@ -16,13 +16,107 @@ const REQUEST_HEADERS = {
 
 // Curated public Bluesky accounts & feed generators relevant to business, entrepreneurship,
 // technology, professional development, and education.
-export const BSKY_SOURCES = [
+export const COMMUNITY_LIST = [
+  {
+    id: "smallbiz",
+    source_id: "bsky_feed_smallbiz",
+    name: "Small Business Community",
+    emoji: "🏪",
+    topic: "Retail & Small Business",
+    desc: "Small business owners, retail shopkeepers, and independent merchants sharing tips and stock updates.",
+    members: "3.4k",
+  },
+  {
+    id: "flipboard_biz",
+    source_id: "bsky_feed_biz",
+    name: "Business by Flipboard",
+    emoji: "💼",
+    topic: "Business & Commerce",
+    desc: "Curated business, commerce, and industry news and discussions from active business leaders.",
+    members: "2.8k",
+  },
+  {
+    id: "founders",
+    source_id: "bsky_feed_founders",
+    name: "Business & Entrepreneurs",
+    emoji: "🚀",
+    topic: "Entrepreneurs & Startups",
+    desc: "Community of startup founders, solo entrepreneurs, and business builders sharing operational insights.",
+    members: "2.1k",
+  },
+  {
+    id: "design",
+    source_id: "bsky_feed_design",
+    name: "Graphic Design",
+    emoji: "🎨",
+    topic: "Designers Collective",
+    desc: "Visual design, branding, packaging, typography, and creative projects.",
+    members: "1.5k",
+  },
+  {
+    id: "marketing",
+    source_id: "bsky_feed_marketing",
+    name: "Digital Marketing",
+    emoji: "📣",
+    topic: "Small Business Marketing",
+    desc: "Customer acquisition, digital campaigns, content strategy, and business growth ideas.",
+    members: "2.8k",
+  },
+  {
+    id: "legal",
+    source_id: "bsky_feed_legal",
+    name: "LawSky Legal Community",
+    emoji: "⚖️",
+    topic: "Lawyers & Legal",
+    desc: "Legal professionals, attorneys, and law specialists discussing contracts, compliance, and policy.",
+    members: "1.2k",
+  },
+  {
+    id: "photo",
+    source_id: "bsky_feed_photo",
+    name: "Photography Community",
+    emoji: "📷",
+    topic: "Photographers Guild",
+    desc: "Professional photographers, camera techniques, lighting, portfolio work, and photo shoots.",
+    members: "1.8k",
+  },
+  {
+    id: "arch",
+    source_id: "bsky_feed_arch",
+    name: "Architecture & Design",
+    emoji: "🏛️",
+    topic: "Architecture & Trades",
+    desc: "Architects, spatial planners, interior concepts, and structural trades discussing projects.",
+    members: "940",
+  },
+  {
+    id: "academic",
+    source_id: "bsky_feed_academicsky",
+    name: "AcademicSky Education",
+    emoji: "🎓",
+    topic: "Education & Research",
+    desc: "Educators, academic researchers, curriculum leads, and university scholars.",
+    members: "2.5k",
+  },
+  {
+    id: "tech",
+    source_id: "bsky_feed_tech",
+    name: "Tech by Flipboard",
+    emoji: "💻",
+    topic: "Web & App Developers",
+    desc: "Software engineers, app builders, developer tools, and technology infrastructure.",
+    members: "2.2k",
+  },
+];
+
+export const BSKY_PUBLISHER_SOURCES = [
   {
     id: "bsky_techreview",
     kind: "bluesky",
     method: "author",
     actor: "technologyreview.com",
     name: "MIT Technology Review",
+    section: "explore",
     topic: "Technology",
     feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=technologyreview.com&filter=posts_no_replies&limit=10",
   },
@@ -32,6 +126,7 @@ export const BSKY_SOURCES = [
     method: "author",
     actor: "techcrunch.com",
     name: "TechCrunch",
+    section: "explore",
     topic: "Entrepreneurship & Tech",
     feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=techcrunch.com&filter=posts_no_replies&limit=10",
   },
@@ -41,6 +136,7 @@ export const BSKY_SOURCES = [
     method: "author",
     actor: "fastcompany.com",
     name: "Fast Company",
+    section: "explore",
     topic: "Business & Innovation",
     feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=fastcompany.com&filter=posts_no_replies&limit=10",
   },
@@ -50,6 +146,7 @@ export const BSKY_SOURCES = [
     method: "author",
     actor: "inc.com",
     name: "Inc. Magazine",
+    section: "explore",
     topic: "Entrepreneurship",
     feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=inc.com&filter=posts_no_replies&limit=10",
   },
@@ -59,6 +156,7 @@ export const BSKY_SOURCES = [
     method: "author",
     actor: "edsurge.com",
     name: "EdSurge",
+    section: "explore",
     topic: "Education",
     feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=edsurge.com&filter=posts_no_replies&limit=10",
   },
@@ -68,6 +166,7 @@ export const BSKY_SOURCES = [
     method: "author",
     actor: "khanacademy.org",
     name: "Khan Academy",
+    section: "explore",
     topic: "Education",
     feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=khanacademy.org&filter=posts_no_replies&limit=10",
   },
@@ -77,6 +176,7 @@ export const BSKY_SOURCES = [
     method: "author",
     actor: "economist.com",
     name: "The Economist",
+    section: "explore",
     topic: "Business",
     feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=economist.com&filter=posts_no_replies&limit=10",
   },
@@ -86,36 +186,189 @@ export const BSKY_SOURCES = [
     method: "author",
     actor: "arstechnica.com",
     name: "Ars Technica",
+    section: "explore",
     topic: "Technology",
     feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=arstechnica.com&filter=posts_no_replies&limit=10",
   },
+];
+
+export const BSKY_PROFESSIONAL_SOURCES = [
   {
-    id: "bsky_feed_biz",
+    id: "bsky_prof_simon",
     kind: "bluesky",
-    method: "feed",
-    feedUri: "at://did:plc:cndfx4udwgvpjaakvxvh7wm5/app.bsky.feed.generator/flipboard-biz",
-    name: "Business by Flipboard",
-    topic: "Business",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=at%3A%2F%2Fdid%3Aplc%3Acndfx4udwgvpjaakvxvh7wm5%2Fapp.bsky.feed.generator%2Fflipboard-biz&limit=12",
+    method: "author",
+    actor: "simonwillison.net",
+    name: "Simon Willison",
+    section: "personnel",
+    profession: "Designers",
+    role: "AI Researcher & Open Source Founder",
+    topic: "Technology & Software Design",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=simonwillison.net&filter=posts_no_replies&limit=8",
   },
   {
-    id: "bsky_feed_smallbiz",
+    id: "bsky_prof_galloway",
     kind: "bluesky",
-    method: "feed",
-    feedUri: "at://did:plc:3g7ts53ig22cpwqca2ur6ewf/app.bsky.feed.generator/aaaco6n35p2mo",
-    name: "Small Business Community",
-    topic: "Entrepreneurship",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=at%3A%2F%2Fdid%3Aplc%3A3g7ts53ig22cpwqca2ur6ewf%2Fapp.bsky.feed.generator%2Faaaco6n35p2mo&limit=12",
+    method: "author",
+    actor: "profgalloway.com",
+    name: "Scott Galloway",
+    section: "personnel",
+    profession: "Marketing",
+    role: "NYU Stern Professor & Serial Entrepreneur",
+    topic: "Marketing & Strategy",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=profgalloway.com&filter=posts_no_replies&limit=8",
   },
   {
-    id: "bsky_feed_academicsky",
+    id: "bsky_prof_masnick",
     kind: "bluesky",
-    method: "feed",
-    feedUri: "at://did:plc:4jb3re5tvklsvhuc3lkerj5q/app.bsky.feed.generator/aaak6p5s2f3cu",
-    name: "AcademicSky",
-    topic: "Education & Research",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=at%3A%2F%2Fdid%3Aplc%3A4jb3re5tvklsvhuc3lkerj5q%2Fapp.bsky.feed.generator%2Faaak6p5s2f3cu&limit=12",
+    method: "author",
+    actor: "masnick.com",
+    name: "Mike Masnick",
+    section: "personnel",
+    profession: "Lawyers",
+    role: "Techdirt Founder & IP / Tech Policy Lead",
+    topic: "Lawyers & Tech Policy",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=masnick.com&filter=posts_no_replies&limit=8",
   },
+  {
+    id: "bsky_prof_jerry",
+    kind: "bluesky",
+    method: "author",
+    actor: "jerrylevine.com",
+    name: "Jerry Levine",
+    section: "personnel",
+    profession: "Lawyers",
+    role: "Commercial Attorney & Legal Tech Evangelist",
+    topic: "Lawyers & Commercial Legal",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=jerrylevine.com&filter=posts_no_replies&limit=8",
+  },
+  {
+    id: "bsky_prof_edzitron",
+    kind: "bluesky",
+    method: "author",
+    actor: "edzitron.com",
+    name: "Ed Zitron",
+    section: "personnel",
+    profession: "Brand Managers",
+    role: "CEO at EZPR & Brand Strategist",
+    topic: "Brand Strategy & Communications",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=edzitron.com&filter=posts_no_replies&limit=8",
+  },
+  {
+    id: "bsky_prof_casey",
+    kind: "bluesky",
+    method: "author",
+    actor: "caseynewton.bsky.social",
+    name: "Casey Newton",
+    section: "personnel",
+    profession: "Marketing",
+    role: "Founder & Editor at Platformer",
+    topic: "Digital Media & Growth",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=caseynewton.bsky.social&filter=posts_no_replies&limit=8",
+  },
+  {
+    id: "bsky_prof_rand",
+    kind: "bluesky",
+    method: "author",
+    actor: "randfish.bsky.social",
+    name: "Rand Fishkin",
+    section: "personnel",
+    profession: "Marketing",
+    role: "Co-founder of SparkToro & Business Author",
+    topic: "Audience Research & Marketing",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=randfish.bsky.social&filter=posts_no_replies&limit=8",
+  },
+  {
+    id: "bsky_prof_tim",
+    kind: "bluesky",
+    method: "author",
+    actor: "timoreilly.bsky.social",
+    name: "Tim O'Reilly",
+    section: "personnel",
+    profession: "Brand Managers",
+    role: "Founder & CEO at O'Reilly Media",
+    topic: "Brand Leadership & Publishing",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=timoreilly.bsky.social&filter=posts_no_replies&limit=8",
+  },
+  {
+    id: "bsky_prof_reid",
+    kind: "bluesky",
+    method: "author",
+    actor: "reidhoffman.bsky.social",
+    name: "Reid Hoffman",
+    section: "personnel",
+    profession: "Main",
+    role: "Co-Founder of LinkedIn & Entrepreneur",
+    topic: "Entrepreneurship & Scaling",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=reidhoffman.bsky.social&filter=posts_no_replies&limit=8",
+  },
+  {
+    id: "bsky_prof_gabriella",
+    kind: "bluesky",
+    method: "author",
+    actor: "gabriellanonino.com",
+    name: "Gabriella Nonino",
+    section: "personnel",
+    profession: "Photographers",
+    role: "Professional Photographer & Visual Creator",
+    topic: "Photographers & Visuals",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=gabriellanonino.com&filter=posts_no_replies&limit=8",
+  },
+  {
+    id: "bsky_prof_kyle",
+    kind: "bluesky",
+    method: "author",
+    actor: "photosbykyle.bsky.social",
+    name: "Kyle Thompson",
+    section: "personnel",
+    profession: "Photographers",
+    role: "Street & Commercial Photographer",
+    topic: "Photographers & Visuals",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=photosbykyle.bsky.social&filter=posts_no_replies&limit=8",
+  },
+  {
+    id: "bsky_prof_dominik",
+    kind: "bluesky",
+    method: "author",
+    actor: "dominik-wilkowski.com",
+    name: "Dominik Wilkowski",
+    section: "personnel",
+    profession: "Designers",
+    role: "Design Systems & Engineering Lead",
+    topic: "Designers & UX Architecture",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=dominik-wilkowski.com&filter=posts_no_replies&limit=8",
+  },
+];
+
+export const BSKY_COMMUNITY_SOURCES = COMMUNITY_LIST.map((c) => ({
+  id: c.source_id,
+  kind: "bluesky",
+  method: "feed",
+  section: "community",
+  community_id: c.id,
+  community_name: c.name,
+  community_emoji: c.emoji,
+  community_desc: c.desc,
+  community_members: c.members,
+  name: c.name,
+  topic: c.topic,
+  feedUrl: `https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=${encodeURIComponent(
+    c.id === "smallbiz" ? "at://did:plc:3g7ts53ig22cpwqca2ur6ewf/app.bsky.feed.generator/aaaco6n35p2mo" :
+    c.id === "flipboard_biz" ? "at://did:plc:cndfx4udwgvpjaakvxvh7wm5/app.bsky.feed.generator/flipboard-biz" :
+    c.id === "founders" ? "at://did:plc:3de7p3yicqz3nu3ca6pgulqu/app.bsky.feed.generator/aaacxw3eh2sjs" :
+    c.id === "design" ? "at://did:plc:fyal4ypom4hpb35m5wrtkg5l/app.bsky.feed.generator/aaacramas6xd4" :
+    c.id === "marketing" ? "at://did:plc:5fezrezwgacemycc7zl33wgm/app.bsky.feed.generator/aaakqruzvjp32" :
+    c.id === "legal" ? "at://did:plc:wxesy5dxtsjsdc6pra5fwnhc/app.bsky.feed.generator/aaabpmwhwbpiy" :
+    c.id === "photo" ? "at://did:plc:ojisdwhv5b7tzitkipo3yx3f/app.bsky.feed.generator/aaao3rw3oxwku" :
+    c.id === "arch" ? "at://did:plc:vh47ujvk4v5tlix3c7tgjihk/app.bsky.feed.generator/aaacf5pqpkr74" :
+    c.id === "academic" ? "at://did:plc:4jb3re5tvklsvhuc3lkerj5q/app.bsky.feed.generator/aaak6p5s2f3cu" :
+    "at://did:plc:cndfx4udwgvpjaakvxvh7wm5/app.bsky.feed.generator/flipboard-tech"
+  )}&limit=12`,
+}));
+
+export const BSKY_SOURCES = [
+  ...BSKY_PUBLISHER_SOURCES,
+  ...BSKY_PROFESSIONAL_SOURCES,
+  ...BSKY_COMMUNITY_SOURCES,
 ];
 
 // Official RSS & Atom feeds from reputable business, technology, entrepreneurship, and education publishers.
@@ -232,6 +485,8 @@ export async function ensureSocialTables(env) {
         "published_at TEXT NOT NULL DEFAULT ''," +
         "published_ts INTEGER NOT NULL DEFAULT 0," +
         "topic TEXT NOT NULL DEFAULT ''," +
+        "feed_section TEXT NOT NULL DEFAULT 'explore'," +
+        "extra_json TEXT NOT NULL DEFAULT '{}'," +
         "status TEXT NOT NULL DEFAULT 'active'," +
         "fetched_at INTEGER NOT NULL," +
         "updated_at INTEGER NOT NULL" +
@@ -268,6 +523,16 @@ export async function ensureSocialTables(env) {
       ")"
     ),
   ]);
+
+  try {
+    await env.DB.prepare("ALTER TABLE external_social_posts ADD COLUMN feed_section TEXT NOT NULL DEFAULT 'explore'").run();
+  } catch {}
+  try {
+    await env.DB.prepare("ALTER TABLE external_social_posts ADD COLUMN extra_json TEXT NOT NULL DEFAULT '{}'").run();
+  } catch {}
+  try {
+    await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_ext_social_section ON external_social_posts(feed_section, status, published_ts DESC)").run();
+  } catch {}
 
   const now = Date.now();
   await env.DB.prepare(
@@ -500,6 +765,17 @@ export function parseRssOrAtomXml(xmlText, source) {
     const canonical = canonicalDedupeUrl(originalUrl);
     const dedupeKey = "rss:" + canonical;
 
+    const extra = {
+      profession: source.profession || "",
+      role: source.role || "",
+      community_id: source.community_id || "",
+      community_name: source.community_name || "",
+      community_emoji: source.community_emoji || "",
+      community_desc: source.community_desc || "",
+      community_members: source.community_members || "",
+      topic: source.topic || "",
+    };
+
     posts.push({
       id: "soc_" + hashString(dedupeKey),
       dedupe_key: dedupeKey,
@@ -519,6 +795,8 @@ export function parseRssOrAtomXml(xmlText, source) {
       published_at: parsedDate.iso,
       published_ts: parsedDate.ts,
       topic: source.topic || "Business & Technology",
+      feed_section: "explore",
+      extra_json: JSON.stringify(extra),
     });
   }
   return posts;
@@ -590,13 +868,31 @@ function parseBlueskyFeedResponse(data, source) {
       }
     }
 
+    const feedSection = source.section || (source.method === "feed" ? "community" : "explore");
+    const extra = {
+      profession: source.profession || "",
+      role: source.role || "",
+      community_id: source.community_id || "",
+      community_name: source.community_name || "",
+      community_emoji: source.community_emoji || "",
+      community_desc: source.community_desc || "",
+      community_members: source.community_members || "",
+      topic: source.topic || "",
+    };
+
     const dedupeKey = "bsky:" + uri;
+    const sourceDisplayName = source.section === "community"
+      ? (source.community_name || source.name)
+      : (source.section === "personnel" && source.role)
+        ? `Professional · ${source.profession || "Business"}`
+        : (source.method === "feed" ? `Bluesky · ${source.name}` : "Bluesky");
+
     posts.push({
       id: "soc_" + hashString(dedupeKey),
       dedupe_key: dedupeKey,
       source_kind: "bluesky",
       source_id: source.id,
-      source_name: source.method === "feed" ? `Bluesky · ${source.name}` : "Bluesky",
+      source_name: sourceDisplayName,
       author_name: authorName,
       author_handle: handle,
       author_avatar: authorAvatar,
@@ -610,6 +906,8 @@ function parseBlueskyFeedResponse(data, source) {
       published_at: parsedDate.iso,
       published_ts: parsedDate.ts,
       topic: source.topic || "Business & Technology",
+      feed_section: feedSection,
+      extra_json: JSON.stringify(extra),
     });
   }
   return posts;
@@ -673,8 +971,8 @@ export async function syncSocialFeed(env, { force = false } = {}) {
     const upsertSql =
       "INSERT INTO external_social_posts(" +
         "id,dedupe_key,source_kind,source_id,source_name,author_name,author_handle,author_avatar,author_url," +
-        "title,content,original_url,image_url,external_link_url,external_link_title,published_at,published_ts,topic,status,fetched_at,updated_at" +
-      ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?) " +
+        "title,content,original_url,image_url,external_link_url,external_link_title,published_at,published_ts,topic,feed_section,extra_json,status,fetched_at,updated_at" +
+      ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?) " +
       "ON CONFLICT(dedupe_key) DO UPDATE SET " +
         "source_name=excluded.source_name," +
         "author_name=CASE WHEN excluded.author_name<>'' THEN excluded.author_name ELSE external_social_posts.author_name END," +
@@ -688,6 +986,8 @@ export async function syncSocialFeed(env, { force = false } = {}) {
         "external_link_title=CASE WHEN excluded.external_link_title<>'' THEN excluded.external_link_title ELSE external_social_posts.external_link_title END," +
         "published_at=excluded.published_at," +
         "published_ts=excluded.published_ts," +
+        "feed_section=excluded.feed_section," +
+        "extra_json=excluded.extra_json," +
         "status='active'," +
         "updated_at=excluded.updated_at";
 
@@ -746,6 +1046,8 @@ export async function syncSocialFeed(env, { force = false } = {}) {
             p.published_at,
             p.published_ts,
             p.topic,
+            p.feed_section || "explore",
+            p.extra_json || "{}",
             now,
             now
           )
@@ -900,7 +1202,15 @@ export async function getSocialPlaceholderBackup(env) {
   };
 }
 
-export async function getPublicSocialFeed(env, { q = "", source = "all", limit = 20, offset = 0 } = {}) {
+export async function getPublicSocialFeed(env, {
+  q = "",
+  source = "all",
+  section = "all",
+  profession = "",
+  community = "",
+  limit = 20,
+  offset = 0,
+} = {}) {
   await ensureSocialTables(env);
 
   const cleanLimit = Math.max(1, Math.min(50, Number(limit) || 20));
@@ -908,6 +1218,11 @@ export async function getPublicSocialFeed(env, { q = "", source = "all", limit =
   const cleanSource = ["all", "bluesky", "rss"].includes(String(source || "").toLowerCase())
     ? String(source).toLowerCase()
     : "all";
+  const cleanSection = ["all", "explore", "personnel", "community"].includes(String(section || "").toLowerCase())
+    ? String(section).toLowerCase()
+    : "all";
+  const cleanProfession = String(profession || "").trim();
+  const cleanCommunity = String(community || "").trim().toLowerCase();
   const cleanQ = String(q || "").trim().toLowerCase().slice(0, 80);
 
   const where = ["status='active'"];
@@ -915,6 +1230,19 @@ export async function getPublicSocialFeed(env, { q = "", source = "all", limit =
   if (cleanSource !== "all") {
     where.push("source_kind=?");
     binds.push(cleanSource);
+  }
+  if (cleanSection === "personnel") {
+    where.push("(feed_section='personnel' OR source_id LIKE 'bsky_prof_%')");
+    if (cleanProfession && cleanProfession !== "Main" && cleanProfession !== "All") {
+      where.push("(extra_json LIKE ? OR LOWER(topic) LIKE ?)");
+      binds.push(`%"profession":"${cleanProfession}"%`, `%${cleanProfession.toLowerCase()}%`);
+    }
+  } else if (cleanSection === "community") {
+    where.push("(feed_section='community' OR source_id LIKE 'bsky_feed_%')");
+    if (cleanCommunity && cleanCommunity !== "all") {
+      where.push("(source_id=? OR extra_json LIKE ?)");
+      binds.push(`bsky_feed_${cleanCommunity}`, `%"community_id":"${cleanCommunity}"%`);
+    }
   }
   if (cleanQ) {
     const pat = "%" + cleanQ.replace(/[!%_]/g, "!$&") + "%";
@@ -926,7 +1254,7 @@ export async function getPublicSocialFeed(env, { q = "", source = "all", limit =
 
   const sql =
     "SELECT id, source_kind, source_id, source_name, author_name, author_handle, author_avatar, author_url, " +
-    "title, content, original_url, image_url, external_link_url, external_link_title, published_at, published_ts, topic " +
+    "title, content, original_url, image_url, external_link_url, external_link_title, published_at, published_ts, topic, feed_section, extra_json " +
     "FROM external_social_posts WHERE " +
     where.join(" AND ") +
     " ORDER BY published_ts DESC LIMIT ?";
@@ -937,9 +1265,24 @@ export async function getPublicSocialFeed(env, { q = "", source = "all", limit =
   const pageItems = interleaved.slice(cleanOffset, cleanOffset + cleanLimit);
   const hasMore = cleanOffset + pageItems.length < totalExternal;
 
+  const formattedItems = pageItems.map((r) => {
+    let extra = {};
+    try { extra = JSON.parse(r.extra_json || "{}"); } catch {}
+    return {
+      ...r,
+      role: extra.role || "",
+      profession: extra.profession || "",
+      community_id: extra.community_id || "",
+      community_name: extra.community_name || "",
+      community_emoji: extra.community_emoji || "",
+      community_desc: extra.community_desc || "",
+      community_members: extra.community_members || "",
+    };
+  });
+
   // Also include real registered Procinity business posts (stored separately in business_posts)
   let userPosts = [];
-  if (cleanOffset === 0 && cleanSource === "all") {
+  if (cleanOffset === 0 && (cleanSource === "all" || cleanSource === "bluesky")) {
     try {
       const bpWhere = [];
       const bpBinds = [];
@@ -947,6 +1290,11 @@ export async function getPublicSocialFeed(env, { q = "", source = "all", limit =
         const pat = "%" + cleanQ.replace(/[!%_]/g, "!$&") + "%";
         bpWhere.push("(LOWER(bp.content) LIKE ? ESCAPE '!' OR LOWER(b.name) LIKE ? ESCAPE '!' OR LOWER(b.category) LIKE ? ESCAPE '!' OR LOWER(b.location) LIKE ? ESCAPE '!')");
         bpBinds.push(pat, pat, pat, pat);
+      }
+      if (cleanSection === "personnel" && cleanProfession && cleanProfession !== "Main" && cleanProfession !== "All") {
+        const pat = "%" + cleanProfession.toLowerCase() + "%";
+        bpWhere.push("(LOWER(b.category) LIKE ? OR LOWER(bp.content) LIKE ?)");
+        bpBinds.push(pat, pat);
       }
       const bpSql =
         "SELECT bp.id, bp.business_id, bp.user_id, bp.content, bp.image, bp.created_at, " +
@@ -983,8 +1331,9 @@ export async function getPublicSocialFeed(env, { q = "", source = "all", limit =
   }
 
   return {
-    items: pageItems,
+    items: formattedItems,
     userPosts,
+    communities: COMMUNITY_LIST,
     total: totalExternal,
     hasMore,
     nextOffset: hasMore ? cleanOffset + pageItems.length : null,
