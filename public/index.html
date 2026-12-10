@@ -10616,7 +10616,6 @@ window.openSocialPost=function(postId,opts){
       +'<div style="max-width:520px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 14px">'
         +'<button type="button" id="socPostBack" aria-label="Back" style="border:0;background:none;color:var(--tx);padding:4px;line-height:0;cursor:pointer"><svg viewBox="0 0 24 24" width="26" height="26" style="display:block"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill="currentColor"/></svg></button>'
         +'<div style="font-size:18px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Post</div>'
-        +(origUrl?'<button type="button" id="socPostShareTop" aria-label="Share" style="border:0;background:none;color:var(--mu);padding:6px;line-height:0;cursor:pointer">'+postIc('<path d="M4 12v7h16v-7M12 3v12M8 7l4-4 4 4"/>')+'</button>':'')
       +'</div></div>';
 
     if(!p&&st.loading){
@@ -10796,7 +10795,6 @@ window.openSocialPost=function(postId,opts){
       +'</div>';
 
     var bBtn=o.querySelector("#socPostBack");if(bBtn)bBtn.onclick=doBack;
-    var sTop=o.querySelector("#socPostShareTop");if(sTop)sTop.onclick=function(){postShare(origUrl,shareTitle)};
     var sBot=o.querySelector("#socPostShareBtn");if(sBot)sBot.onclick=function(){postShare(origUrl,shareTitle)};
     var cPill=o.querySelector("#socPostCommPill");if(cPill)cPill.onclick=function(){var curComm=$("socCommPage");if(curComm&&curComm.dataset.commId===cId){doBack();return}close();openSocialCommunity(cId)};
     var lBtn=o.querySelector("#socPostLikeBtn");
@@ -11176,7 +11174,23 @@ function feedView(){
         var html=externalPostCard(x);
         return html?{t:x.source_kind==="bluesky"?"bsky":"rss",h:html}:null;
       }).filter(Boolean);
-      var combined=mixTypes(userCardObjs.concat(extCardObjs));
+      var extHtmls=extCardObjs.map(function(x){return x.h});
+      var userHtmls=userCardObjs.map(function(x){return x.h});
+      var combined=[];
+      if(!userHtmls.length){
+        combined=extHtmls;
+      }else if(!extHtmls.length){
+        combined=userHtmls;
+      }else{
+        var ui=0;
+        for(var ei=0;ei<extHtmls.length;ei++){
+          combined.push(extHtmls[ei]);
+          if(ui<userHtmls.length&&ei>=2&&((ei-2)%5===0)){
+            combined.push(userHtmls[ui++]);
+          }
+        }
+        while(ui<userHtmls.length)combined.push(userHtmls[ui++]);
+      }
       if(combined.length){
         cards=combined.join("");
         if(_soc.hasMore){

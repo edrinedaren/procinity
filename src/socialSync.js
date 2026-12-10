@@ -1620,33 +1620,196 @@ export async function syncSocialCommunities(env) {
   }
 }
 
-// Round-robin interleave newest posts across sources so the Social feed showcases diverse publishers and voices.
-function interleaveBySource(rows) {
-  const queues = new Map();
-  const order = [];
-  for (const r of rows) {
-    const key = r.source_id || r.source_name || "other";
-    if (!queues.has(key)) {
-      queues.set(key, []);
-      order.push(key);
+// Engagement-first, recent-activity, diversity-aware ranking for Social feed posts.
+// Prioritizes posts with >2 likes or >2 comments (scaling smoothly for strongly engaged posts),
+// weights recent engagement (including Procinity likes), preserves diversity across author/community/topic/platform,
+// and reserves periodic discovery slots so brand-new posts still have a chance to surface.
+export function rankSocialFeedPosts(posts, { now = Date.now(), includeDiscoverySlots = true } = {}) {
+  if (!Array.isArray(posts) || posts.length <= 1) return Array.isArray(posts) ? posts.slice() : [];
+
+  const HOUR_MS = 3600_000;
+  const DAY_MS = 24 * HOUR_MS;
+  const NEW_POST_WINDOW_MS = 12 * HOUR_MS;
+
+  const meta = posts.map((p, idx) => {
+    const origLikes = typeof p.orig_likes === "number" && isFinite(p.orig_likes) && p.orig_likes >= 0 ? p.orig_likes : 0;
+    const origComments = typeof p.orig_comments === "number" && isFinite(p.orig_comments) && p.orig_comments >= 0 ? p.orig_comments : 0;
+    const origReposts = typeof p.orig_reposts === "number" && isFinite(p.orig_reposts) && p.orig_reposts >= 0 ? p.orig_reposts : 0;
+    const procLikes = typeof p.procinity_likes === "number" && isFinite(p.procinity_likes) && p.procinity_likes >= 0 ? p.procinity_likes : 0;
+    const procComments = typeof p.procinity_comments === "number" && isFinite(p.procinity_comments) && p.procinity_comments >= 0 ? p.procinity_comments : 0;
+
+    const totalLikes = origLikes + procLikes;
+    const totalComments = origComments + procComments;
+    const isMeaningfullyEngaged = totalLikes > 2 || totalComments > 2;
+    const hasAnyEngagement = totalLikes > 0 || totalComments > 0 || origReposts > 0;
+
+    const weightedVolume =
+      totalLikes +
+      totalComments * 2.5 +
+      Math.min(origReposts, 2000) * 1.1 +
+      procLikes * 1.5 +
+      procComments * 2.5;
+
+    let engScore = 0;
+    if (isMeaningfullyEngaged) {
+      engScore = 44 + 16 * Math.log1p(weightedVolume);
+    } else if (hasAnyEngagement) {
+      engScore = 5 * Math.log1p(weightedVolume);
     }
-    queues.get(key).push(r);
-  }
-  const out = [];
-  let remaining = rows.length;
-  while (remaining > 0) {
-    let added = false;
-    for (const key of order) {
-      const q = queues.get(key);
-      if (q && q.length) {
-        out.push(q.shift());
-        remaining--;
-        added = true;
+
+    const parsedPub = Number(p.published_ts || 0) || (p.published_at ? Date.parse(String(p.published_at)) : 0) || 0;
+    const safePublishedTs = isFinite(parsedPub) && parsedPub > 0 ? parsedPub : 0;
+    const ageHours = safePublishedTs > 0 ? Math.max(0, (now - safePublishedTs) / HOUR_MS) : 999;
+
+    const procActivityTs = Math.max(
+      Number(p._latest_proc_like_ts || 0) || 0,
+      Number(p._latest_proc_cmt_ts || 0) || 0
+    );
+    const activeEngTs = Math.max(isMeaningfullyEngaged && safePublishedTs > 0 ? safePublishedTs : 0, procActivityTs);
+    const engAgeHours = activeEngTs > 0 ? Math.max(0, (now - activeEngTs) / HOUR_MS) : 999;
+
+    const recentEngagementBonus =
+      (isMeaningfullyEngaged || procActivityTs > 0) && engAgeHours < 168
+        ? 24 / (1 + engAgeHours / 14)
+        : 0;
+    const procRecencyBonus =
+      procActivityTs > 0 && now - procActivityTs < 7 * DAY_MS
+        ? 18 / (1 + Math.max(0, (now - procActivityTs) / HOUR_MS) / 10)
+        : 0;
+    const discussionBonus = totalComments > 2 && engAgeHours < 168 ? 10 / (1 + engAgeHours / 18) : 0;
+
+    // Freshness grace for newly published posts so recent posts still surface ahead of stale low-engagement posts
+    const freshnessBonus = ageHours < 10 ? ((10 - ageHours) / 10) * 18 : 0;
+    const agePenalty = 14 * Math.log1p(ageHours / 12);
+
+    const baseScore = engScore + recentEngagementBonus + procRecencyBonus + discussionBonus + freshnessBonus - agePenalty;
+
+    const authorKey = String(p.author_handle || p.author_name || "").trim().toLowerCase();
+    const communityKey = String(p.community_id || p.source_id || p.source_name || "").trim().toLowerCase();
+    const topicKey = String(p.topic || "").trim().toLowerCase();
+    const platformKey = String(p.source_kind || "").trim().toLowerCase();
+
+    return {
+      post: p,
+      idx,
+      baseScore,
+      isMeaningfullyEngaged,
+      safePublishedTs,
+      ageHours,
+      authorKey,
+      communityKey,
+      topicKey,
+      platformKey,
+    };
+  });
+
+  meta.sort((a, b) => (b.baseScore - a.baseScore) || (b.safePublishedTs - a.safePublishedTs) || (a.idx - b.idx));
+
+  const selected = [];
+  const used = new Uint8Array(meta.length);
+  const authorTotal = new Map();
+  const pageSize = 20;
+  let pageComm = new Map();
+  let pageTopic = new Map();
+  let pagePlatform = new Map();
+
+  function diversityPenalty(cand) {
+    let pen = 0;
+    const winStart = Math.max(0, selected.length - 6);
+    for (let i = winStart; i < selected.length; i++) {
+      const prev = selected[i];
+      const dist = selected.length - i;
+      if (cand.authorKey && prev.authorKey === cand.authorKey) {
+        pen += dist <= 2 ? 70 : dist <= 4 ? 42 : 20;
+      }
+      if (cand.communityKey && prev.communityKey === cand.communityKey) {
+        pen += dist === 1 ? 45 : dist <= 3 ? 28 : 14;
+      }
+      if (cand.topicKey && prev.topicKey === cand.topicKey) {
+        pen += dist === 1 ? 36 : dist <= 3 ? 22 : 10;
       }
     }
-    if (!added) break;
+    if (cand.platformKey && selected.length >= 2) {
+      const p1 = selected[selected.length - 1].platformKey;
+      const p2 = selected[selected.length - 2].platformKey;
+      if (p1 === cand.platformKey && p2 === cand.platformKey) {
+        pen += selected.length >= 3 && selected[selected.length - 3].platformKey === cand.platformKey ? 34 : 18;
+      }
+    }
+    if (cand.authorKey) {
+      pen += Math.min(4, authorTotal.get(cand.authorKey) || 0) * 16;
+    }
+    if (cand.communityKey) {
+      pen += (pageComm.get(cand.communityKey) || 0) * 11;
+    }
+    if (cand.topicKey) {
+      pen += (pageTopic.get(cand.topicKey) || 0) * 8;
+    }
+    if (cand.platformKey) {
+      const pCnt = pagePlatform.get(cand.platformKey) || 0;
+      if (pCnt >= 8) pen += (pCnt - 7) * 6;
+    }
+    return pen;
   }
-  return out;
+
+  for (let pos = 0; pos < meta.length; pos++) {
+    if (pos > 0 && pos % pageSize === 0) {
+      pageComm = new Map();
+      pageTopic = new Map();
+      pagePlatform = new Map();
+    }
+
+    const isDiscoverySlot = includeDiscoverySlots && pos >= 5 && pos % 8 === 5;
+    let bestIdx = -1;
+    let bestScore = -Infinity;
+
+    if (isDiscoverySlot) {
+      for (let i = 0; i < meta.length; i++) {
+        if (used[i]) continue;
+        const c = meta[i];
+        if (!c.safePublishedTs || now - c.safePublishedTs > NEW_POST_WINDOW_MS) continue;
+        const discScore = (12 - c.ageHours) * 6 + (c.isMeaningfullyEngaged ? 8 : 0) - diversityPenalty(c);
+        if (discScore > bestScore) {
+          bestScore = discScore;
+          bestIdx = i;
+        }
+      }
+    }
+
+    if (bestIdx === -1) {
+      for (let i = 0; i < meta.length; i++) {
+        if (used[i]) continue;
+        const c = meta[i];
+        const eff = c.baseScore - diversityPenalty(c);
+        if (eff > bestScore) {
+          bestScore = eff;
+          bestIdx = i;
+        }
+      }
+    }
+
+    if (bestIdx === -1) break;
+    used[bestIdx] = 1;
+    const chosen = meta[bestIdx];
+    selected.push(chosen);
+    if (chosen.authorKey) authorTotal.set(chosen.authorKey, (authorTotal.get(chosen.authorKey) || 0) + 1);
+    if (chosen.communityKey) pageComm.set(chosen.communityKey, (pageComm.get(chosen.communityKey) || 0) + 1);
+    if (chosen.topicKey) pageTopic.set(chosen.topicKey, (pageTopic.get(chosen.topicKey) || 0) + 1);
+    if (chosen.platformKey) pagePlatform.set(chosen.platformKey, (pagePlatform.get(chosen.platformKey) || 0) + 1);
+  }
+
+  return selected.map((m) => m.post);
+}
+
+function stripInternalPostFields(posts) {
+  if (!Array.isArray(posts)) return posts;
+  for (const p of posts) {
+    if (p && typeof p === "object") {
+      if ("_latest_proc_like_ts" in p) delete p._latest_proc_like_ts;
+      if ("_latest_proc_cmt_ts" in p) delete p._latest_proc_cmt_ts;
+    }
+  }
+  return posts;
 }
 
 export async function getSocialFeedMode(env, user = null, cookieMode = "") {
@@ -1868,11 +2031,11 @@ export async function getPublicSocialFeed(env, {
       commPosts = commPosts.filter((p) => String(p.community_id || "").toLowerCase() === cleanCommunity);
     }
 
-    const interleavedComm = cleanQ ? commPosts : interleaveBySource(commPosts);
-    const totalCommPosts = interleavedComm.length;
-    const pageCommPosts = interleavedComm.slice(cleanOffset, cleanOffset + cleanLimit);
+    await attachProcinityLikes(env, commPosts, cleanViewerId);
+    const rankedComm = rankSocialFeedPosts(commPosts);
+    const totalCommPosts = rankedComm.length;
+    const pageCommPosts = stripInternalPostFields(rankedComm.slice(cleanOffset, cleanOffset + cleanLimit));
     const hasMoreComm = cleanOffset + pageCommPosts.length < totalCommPosts;
-    await attachProcinityLikes(env, pageCommPosts, cleanViewerId);
 
     return {
       communities: filteredComms,
@@ -1909,13 +2072,7 @@ export async function getPublicSocialFeed(env, {
     where.join(" AND ") +
     " ORDER BY published_ts DESC LIMIT ?";
   const extRes = await env.DB.prepare(sql).bind(...binds, MAX_ACTIVE_POSTS_KEPT).all();
-  const rawExternal = extRes.results || [];
-  const interleaved = cleanQ ? rawExternal : interleaveBySource(rawExternal);
-  const totalExternal = interleaved.length;
-  const pageItems = interleaved.slice(cleanOffset, cleanOffset + cleanLimit);
-  const hasMore = cleanOffset + pageItems.length < totalExternal;
-
-  const formattedItems = pageItems.map((r) => {
+  const rawExternal = (extRes.results || []).map((r) => {
     let extra = {};
     try { extra = JSON.parse(r.extra_json || "{}"); } catch {}
     const origLikes = r.orig_likes != null ? Number(r.orig_likes) : (typeof extra.orig_likes === "number" ? extra.orig_likes : null);
@@ -1935,6 +2092,13 @@ export async function getPublicSocialFeed(env, {
       orig_reposts: origReposts,
     };
   });
+
+  await attachProcinityLikes(env, rawExternal, cleanViewerId);
+  const rankedExternal = rankSocialFeedPosts(rawExternal);
+  const totalExternal = rankedExternal.length;
+  const pageItems = stripInternalPostFields(rankedExternal.slice(cleanOffset, cleanOffset + cleanLimit));
+  const hasMore = cleanOffset + pageItems.length < totalExternal;
+  const formattedItems = pageItems;
 
   // Also include real registered Procinity business posts (stored separately in business_posts)
   let userPosts = [];
@@ -1970,8 +2134,6 @@ export async function getPublicSocialFeed(env, {
       userPosts = [];
     }
   }
-
-  await attachProcinityLikes(env, formattedItems, cleanViewerId);
 
   return {
     items: formattedItems,
@@ -2136,6 +2298,7 @@ async function attachProcinityLikes(env, posts, viewerId = "") {
   }
   if (!ids.length) return posts;
   const countMap = new Map();
+  const lastAtMap = new Map();
   const likedSet = new Set();
   const cleanViewer = String(viewerId || "").trim();
   try {
@@ -2143,12 +2306,14 @@ async function attachProcinityLikes(env, posts, viewerId = "") {
       const chunk = ids.slice(i, i + 40);
       const ph = chunk.map(() => "?").join(",");
       const cntRes = await env.DB.prepare(
-        `SELECT post_id, COUNT(*) AS cnt FROM social_post_likes WHERE post_id IN (${ph}) GROUP BY post_id`
+        `SELECT post_id, COUNT(*) AS cnt, MAX(created_at) AS last_at FROM social_post_likes WHERE post_id IN (${ph}) GROUP BY post_id`
       )
         .bind(...chunk)
         .all();
       for (const r of cntRes.results || []) {
-        countMap.set(String(r.post_id), Number(r.cnt) || 0);
+        const pidKey = String(r.post_id);
+        countMap.set(pidKey, Number(r.cnt) || 0);
+        lastAtMap.set(pidKey, Number(r.last_at) || 0);
       }
       if (cleanViewer) {
         const likedRes = await env.DB.prepare(
@@ -2167,6 +2332,7 @@ async function attachProcinityLikes(env, posts, viewerId = "") {
     const pid = String(p.id);
     p.procinity_likes = countMap.get(pid) || 0;
     p.procinity_liked = cleanViewer ? likedSet.has(pid) : false;
+    p._latest_proc_like_ts = lastAtMap.get(pid) || 0;
   }
   return posts;
 }
@@ -2451,6 +2617,7 @@ export async function getSocialPostDetail(env, { id = "", offset = 0, limit = 15
   }
 
   await attachProcinityLikes(env, [post], cleanViewerId);
+  stripInternalPostFields([post]);
 
   return {
     found: true,
@@ -2674,6 +2841,7 @@ export async function getSocialCommunityDetail(env, { id = "", limit = 20, offse
   const pagePosts = postRows.slice(cleanOffset, cleanOffset + cleanLimit);
   const hasMore = cleanOffset + pagePosts.length < total;
   await attachProcinityLikes(env, pagePosts, cleanViewerId);
+  stripInternalPostFields(pagePosts);
 
   return {
     found: true,

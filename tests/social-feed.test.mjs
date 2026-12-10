@@ -7,6 +7,7 @@ import {
   cleanPlainText,
   getPublicSocialFeed,
   parseRssOrAtomXml,
+  rankSocialFeedPosts,
   safeHttpsUrl,
 } from "../src/socialSync.js";
 import {
@@ -140,12 +141,16 @@ function makeMockEl(tag = "div") {
       if (!sel || !sel.startsWith("#")) return null;
       const targetId = sel.slice(1);
       if (!_innerHTML.includes(`id="${targetId}"`)) return null;
-      const child = makeMockEl("button");
-      child.id = targetId;
-      return child;
+      if (!el._childrenById) el._childrenById = new Map();
+      if (!el._childrenById.has(targetId)) {
+        const child = makeMockEl("button");
+        child.id = targetId;
+        el._childrenById.set(targetId, child);
+      }
+      return el._childrenById.get(targetId);
     },
     get innerHTML() { return _innerHTML; },
-    set innerHTML(v) { _innerHTML = String(v || ""); },
+    set innerHTML(v) { el._childrenById = new Map(); _innerHTML = String(v || ""); },
     addEventListener(ev, fn) { listeners[ev] = fn; },
   };
   return el;
@@ -439,6 +444,8 @@ sandbox.openSocialPost("soc_1");
 await new Promise((r) => setTimeout(r, 20));
 const postOverlay = domById.get("socPostPage");
 assert(postOverlay && postOverlay.isConnected, "openSocialPost must mount #socPostPage full-page view");
+assert(!postOverlay.innerHTML.includes("socPostShareTop"), "Post detail header must NOT contain the duplicate top-right share icon");
+assert(postOverlay.innerHTML.includes('id="socPostShareBtn"'), "Post detail lower action row must keep the Share button");
 assert(!postOverlay.innerHTML.includes("data-post-source-box="), "Post detail must NOT wrap source info/metrics in a bordered card box");
 assert(postOverlay.innerHTML.includes("data-post-source-info=\"1\""), "Post detail must render source attribution directly on the page");
 assert(postOverlay.innerHTML.includes("Open on Bluesky"), "Full-page post view must include 'Open on Bluesky' link");
@@ -447,6 +454,16 @@ assert(!/data-open-original="1"[^>]*background:var\(--ac\)/.test(postOverlay.inn
 assert(!postOverlay.innerHTML.includes("Bluesky:") && !postOverlay.innerHTML.includes("Procinity:"), "Post detail must NOT display separate platform and Procinity like counters");
 assert(postOverlay.innerHTML.includes(">45</b> likes") && postOverlay.innerHTML.includes(">5</b> comments"), "Post detail must display single combined likes (42+3=45, without double-counting S.pl) and comments (5)");
 assert(postOverlay.innerHTML.includes("Great breakdown!"), "Full-page post view must display retrieved comments");
+
+// Verify lower Share action triggers postShare with the original URL and title
+let shareCall = null;
+const origPostShare = sandbox.postShare;
+sandbox.postShare = (u, t) => { shareCall = { u, t }; };
+const lowerShareBtn = postOverlay._childrenById && postOverlay._childrenById.get("socPostShareBtn");
+assert(lowerShareBtn && typeof lowerShareBtn.onclick === "function", "Lower Share button must have an onclick handler");
+lowerShareBtn.onclick();
+assert(shareCall && shareCall.u === "https://bsky.app/profile/oconnor.bsky.social/post/3abc", "Clicking lower Share button must invoke postShare with original URL");
+sandbox.postShare = origPostShare;
 
 // Procinity unlike decrements by 1 (45 -> 44) and re-like increments by 1 (44 -> 45)
 sandbox.postLike("ext_soc_1");
@@ -531,6 +548,79 @@ const emptyDbFeed = await getPublicSocialFeed({ DB: mockDb }, { limit: 10, offse
 assert.equal(emptyDbFeed.items.length, 0);
 assert.equal(emptyDbFeed.hasMore, false);
 
+// ---------- 3b. Social Feed Ranking Unit Tests ----------
+const rankNow = 1_765_000_000_000;
+const H = 3600_000;
+const basicPool = [
+  { id: "zero_old", source_kind: "bluesky", author_handle: "a1", source_id: "s1", topic: "Business", orig_likes: 0, orig_comments: 0, procinity_likes: 0, published_ts: rankNow - 20 * H },
+  { id: "low_2", source_kind: "bluesky", author_handle: "a2", source_id: "s2", topic: "Design", orig_likes: 2, orig_comments: 2, procinity_likes: 0, published_ts: rankNow - 3 * H },
+  { id: "gt2_likes", source_kind: "bluesky", author_handle: "a3", source_id: "s3", topic: "Technology", orig_likes: 4, orig_comments: 0, procinity_likes: 0, published_ts: rankNow - 4 * H },
+  { id: "gt2_cmts", source_kind: "bluesky", author_handle: "a4", source_id: "s4", topic: "Marketing", orig_likes: 0, orig_comments: 3, procinity_likes: 0, published_ts: rankNow - 4 * H },
+  { id: "high_eng", source_kind: "lemmy", author_handle: "a5", source_id: "s5", topic: "Science", orig_likes: 240, orig_comments: 32, procinity_likes: 0, published_ts: rankNow - 4 * H },
+  { id: "proc_combined", source_kind: "rss", author_handle: "a6", source_id: "s6", topic: "Farming", orig_likes: null, orig_comments: null, procinity_likes: 4, _latest_proc_like_ts: rankNow - 0.5 * H, published_ts: rankNow - 10 * H },
+];
+const rankedBasic = rankSocialFeedPosts(basicPool, { now: rankNow, includeDiscoverySlots: false });
+assert.equal(rankedBasic.length, basicPool.length, "Low-engagement posts must remain in feed, not be removed");
+assert.equal(rankedBasic[0].id, "high_eng", "Strongly engaged post must receive highest priority");
+const gt2LikeIdx = rankedBasic.findIndex((p) => p.id === "gt2_likes");
+const gt2CmtIdx = rankedBasic.findIndex((p) => p.id === "gt2_cmts");
+const procCombinedIdx = rankedBasic.findIndex((p) => p.id === "proc_combined");
+const low2Idx = rankedBasic.findIndex((p) => p.id === "low_2");
+const zeroOldIdx = rankedBasic.findIndex((p) => p.id === "zero_old");
+assert(gt2LikeIdx < low2Idx && gt2CmtIdx < low2Idx && procCombinedIdx < low2Idx, "Posts with >2 likes or >2 comments (original or Procinity) must rank above <=2 engagement posts");
+assert(low2Idx < zeroOldIdx, "Zero-engagement old posts must appear lower than engaged posts");
+
+// Recent engagement lifts active discussion above older equal-engagement post
+const recencyRanked = rankSocialFeedPosts([
+  { id: "stale_eng", source_kind: "bluesky", author_handle: "b1", source_id: "sb1", topic: "Tech", orig_likes: 12, orig_comments: 4, procinity_likes: 0, published_ts: rankNow - 90 * H },
+  { id: "active_recent", source_kind: "bluesky", author_handle: "b2", source_id: "sb2", topic: "Design", orig_likes: 10, orig_comments: 4, procinity_likes: 2, _latest_proc_like_ts: rankNow - 0.2 * H, published_ts: rankNow - 48 * H },
+], { now: rankNow, includeDiscoverySlots: false });
+assert.equal(recencyRanked[0].id, "active_recent", "Recent engagement must lift active discussions ahead of older static posts");
+
+// Diversity + new-post discovery slot checks
+const divPool = [];
+for (let i = 0; i < 8; i++) {
+  divPool.push({
+    id: `dom_biz_${i}`,
+    source_kind: "bluesky",
+    author_handle: "same_author",
+    community_id: "same_comm",
+    source_id: "same_src",
+    topic: "Business & finance",
+    orig_likes: 600 - i * 10,
+    orig_comments: 40,
+    published_ts: rankNow - 5 * H,
+  });
+}
+divPool.push(
+  { id: "div_tech", source_kind: "lemmy", author_handle: "tech_a", community_id: "lemmy_tech", source_id: "s_tech", topic: "Technology", orig_likes: 320, orig_comments: 25, published_ts: rankNow - 5 * H },
+  { id: "div_design", source_kind: "bluesky", author_handle: "des_a", community_id: "c_des", source_id: "s_des", topic: "Design", orig_likes: 280, orig_comments: 20, published_ts: rankNow - 5 * H },
+  { id: "div_food", source_kind: "bluesky", author_handle: "food_a", community_id: "c_food", source_id: "s_food", topic: "Food & Dining", orig_likes: 250, orig_comments: 18, published_ts: rankNow - 5 * H },
+  { id: "div_sci", source_kind: "lemmy", author_handle: "sci_a", community_id: "c_sci", source_id: "s_sci", topic: "Science", orig_likes: 210, orig_comments: 15, published_ts: rankNow - 5 * H },
+  { id: "brand_new_zero", source_kind: "rss", author_handle: "new_writer", community_id: "c_new", source_id: "s_new", topic: "Farming", orig_likes: null, orig_comments: null, published_ts: rankNow - 0.3 * H }
+);
+const divRanked = rankSocialFeedPosts(divPool, { now: rankNow, includeDiscoverySlots: true });
+assert.equal(divRanked[0].id, "dom_biz_0", "Top engaged post should still lead");
+assert(divRanked[1].author_handle !== "same_author" && divRanked[1].topic !== "Business & finance", "Diversity penalty must prevent same author/community/topic from monopolizing consecutive top slots");
+const newPostPos = divRanked.findIndex((p) => p.id === "brand_new_zero");
+assert(newPostPos >= 4 && newPostPos <= 8, `Brand-new posts must still get a chance to appear near page 1 instead of being buried (got index ${newPostPos})`);
+
+// Explore feedView preserves server-ranked order instead of scrambling via mixTypes
+sandbox._soc.loaded = true;
+sandbox._soc.mode = "external";
+sandbox._soc.fallbackPlaceholder = false;
+sandbox._soc.userPosts = [];
+sandbox._soc.items = [
+  { id: "ord_1", source_kind: "bluesky", source_name: "Bluesky", author_name: "Engaged One", author_handle: "e1.bsky.social", content: "Top engaged post", original_url: "https://bsky.app/profile/e1/post/1", published_ts: rankNow - 2 * H, orig_likes: 120, orig_comments: 10 },
+  { id: "ord_2", source_kind: "bluesky", source_name: "Bluesky", author_name: "Engaged Two", author_handle: "e2.bsky.social", content: "Second engaged post", original_url: "https://bsky.app/profile/e2/post/2", published_ts: rankNow - 3 * H, orig_likes: 60, orig_comments: 5 },
+  { id: "ord_3", source_kind: "rss", source_name: "News Feed", title: "Fresh Editorial", content: "Editorial summary", original_url: "https://example.org/news/1", published_ts: rankNow - H, orig_likes: null, orig_comments: null },
+];
+const orderedFeedHtml = sandbox.feedView();
+const p1 = orderedFeedHtml.indexOf("Top engaged post");
+const p2 = orderedFeedHtml.indexOf("Second engaged post");
+const p3 = orderedFeedHtml.indexOf("Fresh Editorial");
+assert(p1 > 0 && p2 > p1 && p3 > p2, "Explore feedView must preserve backend engagement ranking order");
+
 // ---------- 4. Live Server Integration Tests on localhost:3000 ----------
 const baseUrl = "http://127.0.0.1:3000";
 
@@ -544,11 +634,18 @@ assert(feed1.total >= 20, `Expected substantial external posts cached, got ${fee
 const kindsPresent = new Set(feed1.items.map((x) => x.source_kind));
 assert(kindsPresent.has("bluesky"), "Live feed should include real Bluesky posts");
 assert(kindsPresent.has("rss"), "Live feed should include real RSS/Atom articles");
+const engagedPage1Count = feed1.items.filter((x) => (Number(x.orig_likes || 0) + Number(x.procinity_likes || 0) > 2) || (Number(x.orig_comments || 0) > 2)).length;
+assert(engagedPage1Count >= Math.ceil(feed1.items.length * 0.6), `Live page 1 must prioritize posts with >2 genuine likes/comments (got ${engagedPage1Count}/${feed1.items.length})`);
+const uniqueAuthorsPage1 = new Set(feed1.items.map((x) => x.author_handle || x.author_name || x.source_name));
+const uniqueTopicsPage1 = new Set(feed1.items.map((x) => x.topic).filter(Boolean));
+assert(uniqueAuthorsPage1.size >= 8, `Expected author diversity on page 1, got ${uniqueAuthorsPage1.size}`);
+assert(uniqueTopicsPage1.size >= 4, `Expected topic diversity on page 1, got ${uniqueTopicsPage1.size}`);
 
 for (const item of feed1.items) {
   assert(item.original_url.startsWith("https://"), `Original URL must be HTTPS: ${item.original_url}`);
   assert(item.source_name && item.published_ts > 0, "Every external post must have publisher/source and valid timestamp");
   assert(!("likes" in item) && !("comments_count" in item), "Must not fabricate engagement numbers");
+  assert(!("_latest_proc_like_ts" in item), "Internal ranking timestamps must not leak in API response");
   if (item.source_kind === "bluesky") {
     assert(typeof item.orig_likes === "number" && typeof item.orig_comments === "number", "Bluesky posts must expose genuine orig_likes and orig_comments integers");
   } else {
