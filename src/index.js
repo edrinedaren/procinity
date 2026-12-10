@@ -1603,6 +1603,9 @@ async function handle(request, env, url) {
 
     let data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam });
     const isStale = !data.last_sync_at || Date.now() - data.last_sync_at >= SOCIAL_SYNC_INTERVAL_MS;
+    const missingOrigEngagement =
+      (section === "all" || section === "explore" || section === "community") &&
+      (data.items || []).some((it) => it.source_kind === "bluesky" && it.orig_likes == null);
 
     if (mode !== "placeholder" && allowAutoRefresh) {
       if (section === "personnel") {
@@ -1613,13 +1616,14 @@ async function handle(request, env, url) {
         }
       } else if (section === "community") {
         const isEmpty = ((data.items || []).length === 0 || (data.communities || []).length === 0) && !q && !community;
-        if (isEmpty || isStale || isSocialSyncInProgress()) {
-          await syncSocialFeed(env, { force: (data.items || []).length === 0 && !q && !community });
-          if ((data.communities || []).length === 0) await syncSocialCommunities(env);
+        const missingCommCounts = (data.communities || []).length > 0 && !(data.communities || []).some((c) => c.members_count != null);
+        if (isEmpty || isStale || missingOrigEngagement || missingCommCounts || isSocialSyncInProgress()) {
+          await syncSocialFeed(env, { force: ((data.items || []).length === 0 && !q && !community) || missingOrigEngagement });
+          if ((data.communities || []).length === 0 || missingCommCounts) await syncSocialCommunities(env);
           data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam });
         }
-      } else if ((data.items.length === 0 && !q) || isStale || isSocialSyncInProgress()) {
-        await syncSocialFeed(env, { force: data.items.length === 0 && !q });
+      } else if ((data.items.length === 0 && !q) || isStale || missingOrigEngagement || isSocialSyncInProgress()) {
+        await syncSocialFeed(env, { force: (data.items.length === 0 && !q) || missingOrigEngagement });
         data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam });
       }
     }

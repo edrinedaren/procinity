@@ -151,7 +151,7 @@ assert(helpersStart > 0 && helpersEnd > helpersStart, "Could not locate Social r
 const socialUiSnippet = html.slice(helpersStart, helpersEnd);
 vm.runInNewContext(socialUiSnippet, sandbox);
 
-// External Bluesky card with apostrophe/quote edge case should safely escape via data-* attrs and omit invented likes/comments
+// External Bluesky card with apostrophe/quote edge case should safely escape via data-* attrs, show real original engagement, and not invent counts when missing
 const renderedBsky = sandbox.externalPostCard({
   id: "soc_1",
   source_kind: "bluesky",
@@ -165,10 +165,27 @@ const renderedBsky = sandbox.externalPostCard({
   original_url: "https://bsky.app/profile/oconnor.bsky.social/post/3abc",
   published_ts: Date.now() - 3600_000,
   topic: "Business",
+  orig_likes: 42,
+  orig_comments: 5,
 });
 assert(renderedBsky.includes("Open on Bluesky"), "External Bluesky card must link to original post");
 assert(renderedBsky.includes("data-share-title="), "Must use safe data-* share attribute");
-assert(!renderedBsky.includes(" likes"), "External card must not invent fake likes counts");
+assert(renderedBsky.includes("Bluesky: 42 likes · 5 comments"), "External Bluesky card must show original platform likes and comments");
+
+const renderedRssNoEng = sandbox.externalPostCard({
+  id: "soc_rss_1",
+  source_kind: "rss",
+  source_name: "MIT Sloan Management Review",
+  title: "Supply chain resilience",
+  content: "Key takeaways for operators.",
+  original_url: "https://sloanreview.mit.edu/article/test",
+  published_ts: Date.now() - 3600_000,
+  topic: "Business",
+  orig_likes: null,
+  orig_comments: null,
+});
+assert(renderedRssNoEng.includes("Original engagement unavailable"), "Unavailable RSS engagement must show unavailable state instead of zero");
+assert(!renderedRssNoEng.includes("0 likes"), "Unavailable RSS engagement must never render 0 likes");
 
 // Personnel profile card tests
 const renderedProf = sandbox.persProfileCard({
@@ -189,7 +206,7 @@ assert(renderedProf.includes("Follow"), "Personnel card must include Follow butt
 assert(!renderedProf.includes("Open on Bluesky"), "Personnel card must not display Bluesky social posts");
 assert(!renderedProf.includes("<svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\""), "Must omit location pin when external profile lacks location");
 
-// Communities For You post card tests (actual posts with normal interactions, no Join/View Community buttons)
+// Communities For You post card tests (actual posts with normal interactions, original vs Procinity counts separated)
 const renderedComm = sandbox.externalCommPost({
   id: "soc_comm_1",
   source_kind: "bluesky",
@@ -204,12 +221,16 @@ const renderedComm = sandbox.externalCommPost({
   image_url: "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:456/img2.jpg",
   original_url: "https://bsky.app/profile/janemerchant.bsky.social/post/def2",
   published_ts: Date.now() - 3600_000,
+  orig_likes: 18,
+  orig_comments: 3,
 });
 assert(renderedComm.includes("data-ext-comm=\"1\""), "Must output community post card");
 assert(renderedComm.includes("Small Business Community"), "Must display community identity");
 assert(renderedComm.includes("Jane Merchant"), "Must display post author");
 assert(renderedComm.includes("Tips for managing inventory during holiday rush."), "Must display post content");
 assert(renderedComm.includes("img2.jpg"), "Must display original post image when available");
+assert(renderedComm.includes("Bluesky: 18 likes · 3 comments"), "Community post must show original Bluesky engagement");
+assert(renderedComm.includes("Procinity: 0 likes · 0 comments"), "Community post must separate Procinity user engagement from platform counts");
 assert(renderedComm.includes("Like") && renderedComm.includes("Comment") && renderedComm.includes("Share"), "Must include normal post interactions");
 assert(!renderedComm.includes(">Join<") && !renderedComm.includes(">Joined<") && !renderedComm.includes("View Community"), "Community post cards must not display Join or View Community buttons");
 
@@ -250,6 +271,8 @@ sandbox._soc.commItems = [{
   content: "Wholesale deals discussion.",
   original_url: "https://bsky.app/profile/shop.bsky.social/post/111",
   published_ts: Date.now() - 500,
+  orig_likes: 9,
+  orig_comments: 2,
 }];
 sandbox.S.cs = 0; // For you
 const commHtmlForYou = sandbox.commView();
@@ -263,7 +286,23 @@ const commHtmlEmpty = sandbox.commView();
 assert(commHtmlEmpty.includes("No community posts available"), "Empty For You posts must render empty state");
 assert(!commHtmlEmpty.includes("Recommended for you"), "Empty For You must not substitute community cards");
 
-// Communities Discover tab restores original multi-section horizontal layout
+// Communities Discover tab renders genuine communities (never COMM placeholders in external mode) with multi-section horizontal layout
+sandbox._soc.commCommunities = [
+  { id: "ug_visit", name: "Visit Uganda Today", avatar: "https://cdn.bsky.app/img/av1.jpg", desc: "Everything about Uganda", topic: "Uganda & East Africa", members_count: 475, members_label: "followers", is_uganda: 1, source_platform: "Bluesky", community_url: "https://bsky.app/profile/visituganda.bsky.social" },
+  { id: "ug_hype", name: "Hype Uganda", avatar: "https://cdn.bsky.app/img/av2.jpg", desc: "Events and marketing in Uganda", topic: "Uganda & East Africa", members_count: 518, members_label: "followers", is_uganda: 1, source_platform: "Bluesky", community_url: "https://bsky.app/profile/hypeuganda.bsky.social" },
+  { id: "ug_wakiso", name: "Wakiso Cycling Club Uganda", avatar: "https://cdn.bsky.app/img/av3.jpg", desc: "Cycling community in Uganda", topic: "Uganda & East Africa", members_count: 260, members_label: "followers", is_uganda: 1, source_platform: "Bluesky", community_url: "https://bsky.app/profile/wakisocyclingclub.bsky.social" },
+  { id: "lemmy_tech", name: "Technology", avatar: "https://lemmy.world/pictrs/image/tech.png", desc: "Tech news and discussion", topic: "Technology", members_count: 91140, active_week: 9753, members_label: "members", is_uganda: 0, source_platform: "Lemmy", community_url: "https://lemmy.world/c/technology" },
+  { id: "lemmy_self", name: "Selfhosted", avatar: "https://lemmy.world/pictrs/image/self.png", desc: "Self-hosted software", topic: "Technology", members_count: 64738, active_week: 1905, members_label: "members", is_uganda: 0, source_platform: "Lemmy", community_url: "https://lemmy.world/c/selfhosted" },
+  { id: "lemmy_cook", name: "Cooking", avatar: "https://lemmy.world/pictrs/image/cook.png", desc: "Culinary tips and recipes", topic: "Food & Dining", members_count: 11861, active_week: 956, members_label: "members", is_uganda: 0, source_platform: "Lemmy", community_url: "https://lemmy.world/c/cooking" },
+  { id: "lemmy_biz", name: "Business", avatar: "", desc: "Business news and insights", topic: "Business & finance", members_count: 2168, active_week: 24, members_label: "members", is_uganda: 0, source_platform: "Lemmy", community_url: "https://lemmy.world/c/business" },
+  { id: "lemmy_gard", name: "Gardening", avatar: "https://lemmy.world/pictrs/image/gard.png", desc: "Gardening guide", topic: "Farming & Gardening", members_count: 7311, active_week: 666, members_label: "members", is_uganda: 0, source_platform: "Lemmy", community_url: "https://lemmy.world/c/gardening" },
+  { id: "lemmy_books", name: "Books", avatar: "https://lemmy.world/pictrs/image/books.png", desc: "Books community", topic: "Reading & writing", members_count: 9106, active_week: 163, members_label: "members", is_uganda: 0, source_platform: "Lemmy", community_url: "https://lemmy.world/c/books" },
+  { id: "lemmy_web", name: "Web Development", avatar: "https://programming.dev/pictrs/image/web.png", desc: "Web development help", topic: "Web & App Developers", members_count: 6141, active_week: 87, members_label: "members", is_uganda: 0, source_platform: "Lemmy", community_url: "https://programming.dev/c/webdev" },
+  { id: "lemmy_photo", name: "Photography", avatar: "https://lemmy.ml/pictrs/image/photo.png", desc: "Amateur and pro photography", topic: "Photography", members_count: 7686, active_week: 90, members_label: "members", is_uganda: 0, source_platform: "Lemmy", community_url: "https://lemmy.ml/c/photography" },
+  { id: "lemmy_art", name: "Art", avatar: "https://lemmy.world/pictrs/image/art.png", desc: "Community for art in any medium", topic: "Design", members_count: 893, active_week: 21, members_label: "members", is_uganda: 0, source_platform: "Lemmy", community_url: "https://lemmy.world/c/art" },
+  { id: "lemmy_sci", name: "Science", avatar: "https://lemmy.world/pictrs/image/sci.png", desc: "Scientific articles and discussion", topic: "Science", members_count: 30863, active_week: 2612, members_label: "members", is_uganda: 0, source_platform: "Lemmy", community_url: "https://lemmy.world/c/science" },
+  { id: "lemmy_pf", name: "Personal Finance", avatar: "", desc: "Budgeting, saving, investing", topic: "Business & finance", members_count: 5804, active_week: 88, members_label: "members", is_uganda: 0, source_platform: "Lemmy", community_url: "https://lemmy.ml/c/personalfinance" },
+];
 sandbox.PX = { u: { id: "u1", name: "Alex" } };
 sandbox.S.cj = null;
 sandbox.S.cs = 2; // Discover
@@ -271,9 +310,11 @@ const commHtmlDiscover = sandbox.commView();
 assert(commHtmlDiscover.includes("Explore communities by topic"), "Communities Discover must include Explore communities by topic");
 assert(commHtmlDiscover.includes("Recommended for you"), "Communities Discover must include Recommended for you");
 assert(commHtmlDiscover.includes("Most popular"), "Communities Discover must include Most popular");
-assert(commHtmlDiscover.includes("More like Kampala Chefs Network"), "Communities Discover must include More like sections for joined communities");
+assert(commHtmlDiscover.includes("More like Visit Uganda Today"), "Communities Discover must include More like sections for joined genuine communities");
 assert(commHtmlDiscover.includes("Most active this week"), "Communities Discover must include Most active this week");
 assert(commHtmlDiscover.includes("grid-auto-flow:column") && commHtmlDiscover.includes("overflow-x:auto"), "Communities Discover sections must scroll horizontally");
+assert(commHtmlDiscover.includes("data-ext-comm-card=\"1\""), "Communities Discover must render external genuine community cards");
+assert(!commHtmlDiscover.includes("Kampala Chefs Network") && !commHtmlDiscover.includes("Shop Owners Uganda"), "Communities Discover must not display COMM placeholders when genuine communities are loaded");
 assert(!commHtmlDiscover.includes("data-ext-comm=\"1\""), "Communities Discover must not show posts as substitute for community listings");
 sandbox.S.cs = 0;
 sandbox.S.cj = null;
@@ -322,6 +363,11 @@ for (const item of feed1.items) {
   assert(item.original_url.startsWith("https://"), `Original URL must be HTTPS: ${item.original_url}`);
   assert(item.source_name && item.published_ts > 0, "Every external post must have publisher/source and valid timestamp");
   assert(!("likes" in item) && !("comments_count" in item), "Must not fabricate engagement numbers");
+  if (item.source_kind === "bluesky") {
+    assert(typeof item.orig_likes === "number" && typeof item.orig_comments === "number", "Bluesky posts must expose genuine orig_likes and orig_comments integers");
+  } else {
+    assert(item.orig_likes === null && item.orig_comments === null, "RSS feeds must keep orig_likes and orig_comments as null");
+  }
 }
 
 // Pagination & deduplication across pages
@@ -408,8 +454,16 @@ assert(Array.isArray(commData.items) && commData.items.length > 0, "Communities 
 for (const c of commData.items) {
   assert(c.original_url.startsWith("https://bsky.app/"), `Community post URL must be Bluesky: ${c.original_url}`);
   assert(c.community_name && c.content, "Community posts must include community identity and post content");
+  assert(typeof c.orig_likes === "number" && typeof c.orig_comments === "number", "Community Bluesky posts must include original engagement figures");
 }
-assert(Array.isArray(commData.communities) && commData.communities.length >= 10, "Communities endpoint must also return communities metadata");
+assert(Array.isArray(commData.communities) && commData.communities.length >= 20, "Communities endpoint must return genuine curated communities");
+const commWithMembers = commData.communities.filter((c) => typeof c.members_count === "number" && c.members_count > 0);
+const ugandaComms = commData.communities.filter((c) => !!c.is_uganda);
+assert(commWithMembers.length >= 18, `Expected >=18 communities with verified member/follower counts, got ${commWithMembers.length}`);
+assert(ugandaComms.length >= 5, `Expected >=5 genuine Uganda/East Africa communities, got ${ugandaComms.length}`);
+for (const c of commData.communities) {
+  assert(!["Kampala Chefs Network", "Local Butchers Guild", "Shop Owners Uganda", "Delivery & Boda Riders"].includes(c.name), `Placeholder community leaked into API: ${c.name}`);
+}
 
 console.log(
   JSON.stringify(
@@ -419,6 +473,9 @@ console.log(
       page1Count: feed1.items.length,
       sourcesConnected: (feed1.sources || []).filter((s) => s.status === "connected").length,
       sourcesTotal: (feed1.sources || []).length,
+      communitiesCount: commData.communities.length,
+      communitiesWithVerifiedMembers: commWithMembers.length,
+      ugandaCommunities: ugandaComms.length,
       userPostsCount: (feed1.userPosts || []).length,
       placeholderPostsPreserved: bak.counts.posts,
     },

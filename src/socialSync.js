@@ -22,8 +22,7 @@ export const COMMUNITY_LIST = [
     source_id: "bsky_feed_smallbiz",
     feed_uri: "at://did:plc:3g7ts53ig22cpwqca2ur6ewf/app.bsky.feed.generator/aaaco6n35p2mo",
     name: "Small Business Community",
-    emoji: "🏪",
-    topic: "Retail & Small Business",
+    topic: "Business & finance",
     desc: "Small business owners, retail shopkeepers, and independent merchants sharing tips and stock updates.",
   },
   {
@@ -31,8 +30,7 @@ export const COMMUNITY_LIST = [
     source_id: "bsky_feed_biz",
     feed_uri: "at://did:plc:cndfx4udwgvpjaakvxvh7wm5/app.bsky.feed.generator/flipboard-biz",
     name: "Business by Flipboard",
-    emoji: "💼",
-    topic: "Business & Commerce",
+    topic: "Business & finance",
     desc: "Curated business, commerce, and industry news and discussions from active business leaders.",
   },
   {
@@ -40,8 +38,7 @@ export const COMMUNITY_LIST = [
     source_id: "bsky_feed_founders",
     feed_uri: "at://did:plc:3de7p3yicqz3nu3ca6pgulqu/app.bsky.feed.generator/aaacxw3eh2sjs",
     name: "Business & Entrepreneurs",
-    emoji: "🚀",
-    topic: "Entrepreneurs & Startups",
+    topic: "Business & finance",
     desc: "Community of startup founders, solo entrepreneurs, and business builders sharing operational insights.",
   },
   {
@@ -49,8 +46,7 @@ export const COMMUNITY_LIST = [
     source_id: "bsky_feed_design",
     feed_uri: "at://did:plc:fyal4ypom4hpb35m5wrtkg5l/app.bsky.feed.generator/aaacramas6xd4",
     name: "Graphic Design",
-    emoji: "🎨",
-    topic: "Designers Collective",
+    topic: "Design",
     desc: "Visual design, branding, packaging, typography, and creative projects.",
   },
   {
@@ -58,8 +54,7 @@ export const COMMUNITY_LIST = [
     source_id: "bsky_feed_marketing",
     feed_uri: "at://did:plc:5fezrezwgacemycc7zl33wgm/app.bsky.feed.generator/aaakqruzvjp32",
     name: "Digital Marketing",
-    emoji: "📣",
-    topic: "Small Business Marketing",
+    topic: "Marketing",
     desc: "Customer acquisition, digital campaigns, content strategy, and business growth ideas.",
   },
   {
@@ -67,7 +62,6 @@ export const COMMUNITY_LIST = [
     source_id: "bsky_feed_legal",
     feed_uri: "at://did:plc:wxesy5dxtsjsdc6pra5fwnhc/app.bsky.feed.generator/aaabpmwhwbpiy",
     name: "LawSky Legal Community",
-    emoji: "⚖️",
     topic: "Lawyers & Legal",
     desc: "Legal professionals, attorneys, and law specialists discussing contracts, compliance, and policy.",
   },
@@ -76,8 +70,7 @@ export const COMMUNITY_LIST = [
     source_id: "bsky_feed_photo",
     feed_uri: "at://did:plc:ojisdwhv5b7tzitkipo3yx3f/app.bsky.feed.generator/aaao3rw3oxwku",
     name: "Photography Community",
-    emoji: "📷",
-    topic: "Photographers Guild",
+    topic: "Photography",
     desc: "Professional photographers, camera techniques, lighting, portfolio work, and photo shoots.",
   },
   {
@@ -85,8 +78,7 @@ export const COMMUNITY_LIST = [
     source_id: "bsky_feed_arch",
     feed_uri: "at://did:plc:vh47ujvk4v5tlix3c7tgjihk/app.bsky.feed.generator/aaacf5pqpkr74",
     name: "Architecture & Design",
-    emoji: "🏛️",
-    topic: "Architecture & Trades",
+    topic: "Design",
     desc: "Architects, spatial planners, interior concepts, and structural trades discussing projects.",
   },
   {
@@ -94,7 +86,6 @@ export const COMMUNITY_LIST = [
     source_id: "bsky_feed_academicsky",
     feed_uri: "at://did:plc:4jb3re5tvklsvhuc3lkerj5q/app.bsky.feed.generator/aaak6p5s2f3cu",
     name: "AcademicSky Education",
-    emoji: "🎓",
     topic: "Education & Research",
     desc: "Educators, academic researchers, curriculum leads, and university scholars.",
   },
@@ -103,10 +94,114 @@ export const COMMUNITY_LIST = [
     source_id: "bsky_feed_tech",
     feed_uri: "at://did:plc:cndfx4udwgvpjaakvxvh7wm5/app.bsky.feed.generator/flipboard-tech",
     name: "Tech by Flipboard",
-    emoji: "💻",
-    topic: "Web & App Developers",
+    topic: "Technology",
     desc: "Software engineers, app builders, developer tools, and technology infrastructure.",
   },
+];
+
+// Curated genuine Uganda, East Africa, and international communities verified via Bluesky Public API.
+export const BSKY_ORG_COMMUNITIES = [
+  {
+    id: "ug_visit",
+    source_id: "bsky_org_visituganda",
+    actor: "visituganda.bsky.social",
+    topic: "Uganda & East Africa",
+    is_uganda: true,
+    include_posts: true,
+  },
+  {
+    id: "ug_hype",
+    source_id: "bsky_org_hypeuganda",
+    actor: "hypeuganda.bsky.social",
+    topic: "Uganda & East Africa",
+    is_uganda: true,
+  },
+  {
+    id: "ug_wakiso_cycling",
+    source_id: "bsky_org_wakisocycling",
+    actor: "wakisocyclingclub.bsky.social",
+    topic: "Uganda & East Africa",
+    is_uganda: true,
+  },
+  {
+    id: "ug_gorilla_safaris",
+    source_id: "bsky_org_katlandsafaris",
+    actor: "katlandsafaris.bsky.social",
+    topic: "Uganda & East Africa",
+    is_uganda: true,
+  },
+  {
+    id: "ea_cordio",
+    source_id: "bsky_org_cordioea",
+    actor: "cordioea.bsky.social",
+    topic: "Uganda & East Africa",
+    is_uganda: true,
+  },
+  {
+    id: "af_econ_history",
+    source_id: "bsky_org_africaneconhist",
+    actor: "africaneconhist.bsky.social",
+    topic: "Business & finance",
+    is_uganda: true,
+  },
+  {
+    id: "af_country",
+    source_id: "bsky_org_africasacountry",
+    actor: "africasacountry.bsky.social",
+    topic: "Uganda & East Africa",
+    is_uganda: true,
+  },
+  {
+    id: "af_lifespring",
+    source_id: "bsky_org_lisaidefender",
+    actor: "lisaidefender.bsky.social",
+    topic: "Farming & Gardening",
+    is_uganda: true,
+  },
+  {
+    id: "bsky_devto",
+    source_id: "bsky_org_devto",
+    actor: "dev.to",
+    topic: "Web & App Developers",
+    is_uganda: false,
+    include_posts: true,
+  },
+  {
+    id: "bsky_atmosphere",
+    source_id: "bsky_org_atmosphere",
+    actor: "atmosphere.community",
+    topic: "Technology",
+    is_uganda: false,
+    include_posts: true,
+  },
+  {
+    id: "bsky_restofworld",
+    source_id: "bsky_org_restofworld",
+    actor: "restofworld.org",
+    topic: "Technology",
+    is_uganda: false,
+  },
+];
+
+// Curated genuine international and African communities verified via public Lemmy API v3.
+export const LEMMY_COMMUNITIES = [
+  { id: "lemmy_africa_baraza", slug: "africa", host: "baraza.africa", topic: "Uganda & East Africa", is_uganda: true },
+  { id: "lemmy_technology", slug: "technology", host: "lemmy.world", topic: "Technology" },
+  { id: "lemmy_selfhosted", slug: "selfhosted", host: "lemmy.world", topic: "Technology" },
+  { id: "lemmy_science", slug: "science", host: "lemmy.world", topic: "Science" },
+  { id: "lemmy_cooking", slug: "cooking", host: "lemmy.world", topic: "Food & Dining" },
+  { id: "lemmy_books", slug: "books", host: "lemmy.world", topic: "Reading & writing" },
+  { id: "lemmy_food_beehaw", slug: "food", host: "beehaw.org", topic: "Food & Dining" },
+  { id: "lemmy_photography", slug: "photography", host: "lemmy.ml", topic: "Photography" },
+  { id: "lemmy_gardening", slug: "gardening", host: "lemmy.world", topic: "Farming & Gardening" },
+  { id: "lemmy_frugal", slug: "frugal", host: "lemmy.world", topic: "Business & finance" },
+  { id: "lemmy_webdev", slug: "webdev", host: "programming.dev", topic: "Web & App Developers" },
+  { id: "lemmy_personalfinance", slug: "personalfinance", host: "lemmy.ml", topic: "Business & finance" },
+  { id: "lemmy_wildlife_photo", slug: "wildlifephotography", host: "lemmy.world", topic: "Photography" },
+  { id: "lemmy_film_photo", slug: "analog", host: "lemmy.world", topic: "Photography" },
+  { id: "lemmy_business", slug: "business", host: "lemmy.world", topic: "Business & finance" },
+  { id: "lemmy_permaculture", slug: "permaculture", host: "lemmy.world", topic: "Farming & Gardening" },
+  { id: "lemmy_art", slug: "art", host: "lemmy.world", topic: "Design" },
 ];
 
 export const BSKY_PUBLISHER_SOURCES = [
@@ -339,19 +434,34 @@ export const BSKY_PROFESSIONAL_SOURCES = [
   },
 ];
 
-export const BSKY_COMMUNITY_SOURCES = COMMUNITY_LIST.map((c) => ({
-  id: c.source_id,
-  kind: "bluesky",
-  method: "feed",
-  section: "community",
-  community_id: c.id,
-  community_name: c.name,
-  community_emoji: c.emoji,
-  community_desc: c.desc,
-  name: c.name,
-  topic: c.topic,
-  feedUrl: `https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=${encodeURIComponent(c.feed_uri)}&limit=12`,
-}));
+export const BSKY_COMMUNITY_SOURCES = [
+  ...COMMUNITY_LIST.map((c) => ({
+    id: c.source_id,
+    kind: "bluesky",
+    method: "feed",
+    section: "community",
+    community_id: c.id,
+    community_name: c.name,
+    community_emoji: "",
+    community_desc: c.desc,
+    name: c.name,
+    topic: c.topic,
+    feedUrl: `https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=${encodeURIComponent(c.feed_uri)}&limit=12`,
+  })),
+  ...BSKY_ORG_COMMUNITIES.filter((c) => c.include_posts).map((c) => ({
+    id: c.source_id + "_posts",
+    kind: "bluesky",
+    method: "author",
+    section: "community",
+    community_id: c.id,
+    community_name: "",
+    community_emoji: "",
+    community_desc: "",
+    name: c.actor,
+    topic: c.topic,
+    feedUrl: `https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(c.actor)}&filter=posts_no_replies&limit=8`,
+  })),
+];
 
 export const BSKY_SOURCES = [
   ...BSKY_PUBLISHER_SOURCES,
@@ -475,6 +585,9 @@ export async function ensureSocialTables(env) {
         "topic TEXT NOT NULL DEFAULT ''," +
         "feed_section TEXT NOT NULL DEFAULT 'explore'," +
         "extra_json TEXT NOT NULL DEFAULT '{}'," +
+        "orig_likes INTEGER DEFAULT NULL," +
+        "orig_comments INTEGER DEFAULT NULL," +
+        "orig_reposts INTEGER DEFAULT NULL," +
         "status TEXT NOT NULL DEFAULT 'active'," +
         "fetched_at INTEGER NOT NULL," +
         "updated_at INTEGER NOT NULL" +
@@ -533,11 +646,16 @@ export async function ensureSocialTables(env) {
         "source_id TEXT NOT NULL UNIQUE," +
         "feed_uri TEXT NOT NULL," +
         "name TEXT NOT NULL," +
-        "emoji TEXT NOT NULL DEFAULT '👥'," +
+        "emoji TEXT NOT NULL DEFAULT ''," +
         "avatar TEXT NOT NULL DEFAULT ''," +
         "topic TEXT NOT NULL DEFAULT ''," +
         "description TEXT NOT NULL DEFAULT ''," +
         "like_count INTEGER NOT NULL DEFAULT 0," +
+        "members_count INTEGER DEFAULT NULL," +
+        "active_week INTEGER DEFAULT NULL," +
+        "members_label TEXT NOT NULL DEFAULT ''," +
+        "source_platform TEXT NOT NULL DEFAULT 'Bluesky'," +
+        "is_uganda INTEGER NOT NULL DEFAULT 0," +
         "community_url TEXT NOT NULL DEFAULT ''," +
         "status TEXT NOT NULL DEFAULT 'active'," +
         "updated_at INTEGER NOT NULL" +
@@ -545,15 +663,22 @@ export async function ensureSocialTables(env) {
     ),
   ]);
 
-  try {
-    await env.DB.prepare("ALTER TABLE external_social_posts ADD COLUMN feed_section TEXT NOT NULL DEFAULT 'explore'").run();
-  } catch {}
-  try {
-    await env.DB.prepare("ALTER TABLE external_social_posts ADD COLUMN extra_json TEXT NOT NULL DEFAULT '{}'").run();
-  } catch {}
-  try {
-    await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_ext_social_section ON external_social_posts(feed_section, status, published_ts DESC)").run();
-  } catch {}
+  const alterStmts = [
+    "ALTER TABLE external_social_posts ADD COLUMN feed_section TEXT NOT NULL DEFAULT 'explore'",
+    "ALTER TABLE external_social_posts ADD COLUMN extra_json TEXT NOT NULL DEFAULT '{}'",
+    "ALTER TABLE external_social_posts ADD COLUMN orig_likes INTEGER DEFAULT NULL",
+    "ALTER TABLE external_social_posts ADD COLUMN orig_comments INTEGER DEFAULT NULL",
+    "ALTER TABLE external_social_posts ADD COLUMN orig_reposts INTEGER DEFAULT NULL",
+    "ALTER TABLE external_social_communities ADD COLUMN members_count INTEGER DEFAULT NULL",
+    "ALTER TABLE external_social_communities ADD COLUMN active_week INTEGER DEFAULT NULL",
+    "ALTER TABLE external_social_communities ADD COLUMN members_label TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE external_social_communities ADD COLUMN source_platform TEXT NOT NULL DEFAULT 'Bluesky'",
+    "ALTER TABLE external_social_communities ADD COLUMN is_uganda INTEGER NOT NULL DEFAULT 0",
+    "CREATE INDEX IF NOT EXISTS idx_ext_social_section ON external_social_posts(feed_section, status, published_ts DESC)",
+  ];
+  for (const sql of alterStmts) {
+    try { await env.DB.prepare(sql).run(); } catch {}
+  }
 
   const now = Date.now();
   await env.DB.prepare(
@@ -791,10 +916,13 @@ export function parseRssOrAtomXml(xmlText, source) {
       role: source.role || "",
       community_id: source.community_id || "",
       community_name: source.community_name || "",
-      community_emoji: source.community_emoji || "",
+      community_emoji: "",
       community_desc: source.community_desc || "",
       community_members: source.community_members || "",
       topic: source.topic || "",
+      orig_likes: null,
+      orig_comments: null,
+      orig_reposts: null,
     };
 
     posts.push({
@@ -818,6 +946,9 @@ export function parseRssOrAtomXml(xmlText, source) {
       topic: source.topic || "Business & Technology",
       feed_section: "explore",
       extra_json: JSON.stringify(extra),
+      orig_likes: null,
+      orig_comments: null,
+      orig_reposts: null,
     });
   }
   return posts;
@@ -889,21 +1020,28 @@ function parseBlueskyFeedResponse(data, source) {
       }
     }
 
+    const origLikes = Number.isInteger(p.likeCount) && p.likeCount >= 0 ? p.likeCount : null;
+    const origComments = Number.isInteger(p.replyCount) && p.replyCount >= 0 ? p.replyCount : null;
+    const origReposts = Number.isInteger(p.repostCount) && p.repostCount >= 0 ? p.repostCount : null;
+
     const feedSection = source.section || (source.method === "feed" ? "community" : "explore");
     const extra = {
       profession: source.profession || "",
       role: source.role || "",
       community_id: source.community_id || "",
-      community_name: source.community_name || "",
-      community_emoji: source.community_emoji || "",
+      community_name: source.community_name || (source.section === "community" ? authorName : ""),
+      community_emoji: "",
       community_desc: source.community_desc || "",
       community_members: source.community_members || "",
       topic: source.topic || "",
+      orig_likes: origLikes,
+      orig_comments: origComments,
+      orig_reposts: origReposts,
     };
 
     const dedupeKey = "bsky:" + uri;
     const sourceDisplayName = source.section === "community"
-      ? (source.community_name || source.name)
+      ? (source.community_name || authorName || source.name)
       : (source.section === "personnel" && source.role)
         ? `Professional · ${source.profession || "Business"}`
         : (source.method === "feed" ? `Bluesky · ${source.name}` : "Bluesky");
@@ -929,6 +1067,9 @@ function parseBlueskyFeedResponse(data, source) {
       topic: source.topic || "Business & Technology",
       feed_section: feedSection,
       extra_json: JSON.stringify(extra),
+      orig_likes: origLikes,
+      orig_comments: origComments,
+      orig_reposts: origReposts,
     });
   }
   return posts;
@@ -992,8 +1133,8 @@ export async function syncSocialFeed(env, { force = false } = {}) {
     const upsertSql =
       "INSERT INTO external_social_posts(" +
         "id,dedupe_key,source_kind,source_id,source_name,author_name,author_handle,author_avatar,author_url," +
-        "title,content,original_url,image_url,external_link_url,external_link_title,published_at,published_ts,topic,feed_section,extra_json,status,fetched_at,updated_at" +
-      ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?) " +
+        "title,content,original_url,image_url,external_link_url,external_link_title,published_at,published_ts,topic,feed_section,extra_json,orig_likes,orig_comments,orig_reposts,status,fetched_at,updated_at" +
+      ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?) " +
       "ON CONFLICT(dedupe_key) DO UPDATE SET " +
         "source_name=excluded.source_name," +
         "author_name=CASE WHEN excluded.author_name<>'' THEN excluded.author_name ELSE external_social_posts.author_name END," +
@@ -1009,6 +1150,9 @@ export async function syncSocialFeed(env, { force = false } = {}) {
         "published_ts=excluded.published_ts," +
         "feed_section=excluded.feed_section," +
         "extra_json=excluded.extra_json," +
+        "orig_likes=excluded.orig_likes," +
+        "orig_comments=excluded.orig_comments," +
+        "orig_reposts=excluded.orig_reposts," +
         "status='active'," +
         "updated_at=excluded.updated_at";
 
@@ -1069,6 +1213,9 @@ export async function syncSocialFeed(env, { force = false } = {}) {
             p.topic,
             p.feed_section || "explore",
             p.extra_json || "{}",
+            p.orig_likes != null ? p.orig_likes : null,
+            p.orig_comments != null ? p.orig_comments : null,
+            p.orig_reposts != null ? p.orig_reposts : null,
             now,
             now
           )
@@ -1209,38 +1356,154 @@ export async function syncSocialProfiles(env) {
   }
 }
 
+export function cleanCommunityDescription(raw, maxLen = 200) {
+  if (!raw) return "";
+  let s = String(raw);
+  // Remove markdown images/badges & HTML tags
+  s = s.replace(/!\[[^\]]*\]\([^)]+\)/g, " ");
+  s = s.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+  s = decodeHtmlEntities(s);
+  s = s.replace(/<[^>]+>/g, " ");
+  // Trim trailing rules/footer boilerplate when preceded by descriptive text
+  const rulesIdx = s.search(/(?:\n|\r|^)\s*(?:#{1,6}\s*)?(?:\*\*)?rules(?:\*\*)?(?:\s|$|:)/i);
+  if (rulesIdx > 24) {
+    s = s.slice(0, rulesIdx);
+  }
+  const hrIdx = s.search(/(?:\n|\r)\s*(?:---+|\*\*\*+|___+)\s*(?:\n|\r|$)/);
+  if (hrIdx > 24) {
+    s = s.slice(0, hrIdx);
+  }
+  s = s
+    .replace(/(?:^|\n)\s*#{1,6}\s*/g, " ")
+    .replace(/[*_`~]{1,3}/g, "")
+    .replace(/dart board;;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (s.length > maxLen) {
+    s = s.slice(0, maxLen - 1).trimEnd() + "…";
+  }
+  return s;
+}
+
 export async function syncSocialCommunities(env) {
   if (!env || !env.DB) return [];
   await ensureSocialTables(env);
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 10500);
+  const timer = setTimeout(() => ctrl.abort(), 14000);
   try {
     const feedsQuery = COMMUNITY_LIST.map((c) => `feeds=${encodeURIComponent(c.feed_uri)}`).join("&");
-    const res = await fetch(`https://public.api.bsky.app/xrpc/app.bsky.feed.getFeedGenerators?${feedsQuery}`, {
-      method: "GET",
-      headers: { ...REQUEST_HEADERS, accept: "application/json" },
-      signal: ctrl.signal,
-    });
-    if (!res.ok) return [];
-    const data = await res.json().catch(() => null);
-    const feeds = Array.isArray(data && data.feeds) ? data.feeds : [];
+    const actorsQuery = BSKY_ORG_COMMUNITIES.map((c) => `actors=${encodeURIComponent(c.actor)}`).join("&");
+
+    const [feedGenRes, orgProfRes, ...lemmyResults] = await Promise.allSettled([
+      fetch(`https://public.api.bsky.app/xrpc/app.bsky.feed.getFeedGenerators?${feedsQuery}`, {
+        method: "GET",
+        headers: { ...REQUEST_HEADERS, accept: "application/json" },
+        signal: ctrl.signal,
+      }).then((r) => (r.ok ? r.json() : null)),
+      fetch(`https://public.api.bsky.app/xrpc/app.bsky.actor.getProfiles?${actorsQuery}`, {
+        method: "GET",
+        headers: { ...REQUEST_HEADERS, accept: "application/json" },
+        signal: ctrl.signal,
+      }).then((r) => (r.ok ? r.json() : null)),
+      ...LEMMY_COMMUNITIES.map((lc) =>
+        fetch(`https://${lc.host}/api/v3/community?name=${encodeURIComponent(lc.slug)}`, {
+          method: "GET",
+          headers: { ...REQUEST_HEADERS, accept: "application/json" },
+          signal: ctrl.signal,
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+      ),
+    ]);
+
+    const feedData = feedGenRes.status === "fulfilled" ? feedGenRes.value : null;
+    const feeds = Array.isArray(feedData && feedData.feeds) ? feedData.feeds : [];
     const byUri = new Map();
     for (const fg of feeds) {
       if (fg && fg.uri) byUri.set(String(fg.uri), fg);
     }
 
-    const now = Date.now();
-    const stmts = [];
-    const synced = [];
-    const upsertSql =
-      "INSERT INTO external_social_communities(" +
-        "id,source_id,feed_uri,name,emoji,avatar,topic,description,like_count,community_url,status,updated_at" +
-      ") VALUES(?,?,?,?,?,?,?,?,?,?,'active',?) " +
-      "ON CONFLICT(id) DO UPDATE SET " +
-        "source_id=excluded.source_id,feed_uri=excluded.feed_uri,name=excluded.name,emoji=excluded.emoji," +
-        "avatar=excluded.avatar,topic=excluded.topic,description=excluded.description," +
-        "like_count=excluded.like_count,community_url=excluded.community_url,status='active',updated_at=excluded.updated_at";
+    const orgData = orgProfRes.status === "fulfilled" ? orgProfRes.value : null;
+    const orgProfiles = Array.isArray(orgData && orgData.profiles) ? orgData.profiles : [];
+    const byActor = new Map();
+    for (const p of orgProfiles) {
+      if (p && p.handle) byActor.set(String(p.handle).toLowerCase(), p);
+    }
 
+    const now = Date.now();
+    const synced = [];
+
+    // 1. Verified Bluesky Uganda, East Africa & international organization communities (with genuine followersCount)
+    for (const c of BSKY_ORG_COMMUNITIES) {
+      const p = byActor.get(c.actor.toLowerCase());
+      if (!p) continue;
+      const handle = cleanPlainText(p.handle || c.actor, 120).replace(/^@/, "");
+      const name = cleanPlainText(p.displayName || handle, 100);
+      if (!name) continue;
+      const avatar = safeHttpsUrl(p.avatar || "");
+      const desc = cleanCommunityDescription(p.description || "", 200);
+      const followers = Number.isInteger(p.followersCount) && p.followersCount >= 0 ? p.followersCount : null;
+      const communityUrl = safeHttpsUrl(`https://bsky.app/profile/${encodeURIComponent(handle)}`);
+      if (!communityUrl) continue;
+      synced.push({
+        id: c.id,
+        source_id: c.source_id,
+        feed_uri: communityUrl,
+        name,
+        emoji: "",
+        avatar,
+        topic: c.topic,
+        desc,
+        like_count: 0,
+        members_count: followers,
+        active_week: null,
+        members_label: followers != null ? "followers" : "",
+        source_platform: "Bluesky",
+        is_uganda: c.is_uganda ? 1 : 0,
+        community_url: communityUrl,
+      });
+    }
+
+    // 2. Verified Lemmy communities (with genuine subscribers + active_week + official icons)
+    for (let idx = 0; idx < LEMMY_COMMUNITIES.length; idx++) {
+      const lc = LEMMY_COMMUNITIES[idx];
+      const settled = lemmyResults[idx];
+      const data = settled && settled.status === "fulfilled" ? settled.value : null;
+      const cv = data && data.community_view;
+      const comm = cv && cv.community;
+      const cnt = cv && cv.counts;
+      if (!comm || comm.nsfw || comm.removed || comm.deleted || !cnt) continue;
+      let name = cleanPlainText(comm.title || comm.name || "", 100);
+      if (name && name[0] === name[0].toLowerCase() && /^[a-z]/.test(name)) {
+        name = name[0].toUpperCase() + name.slice(1);
+      }
+      if (!name) continue;
+      const communityUrl = safeHttpsUrl(comm.actor_id || `https://${lc.host}/c/${encodeURIComponent(lc.slug)}`);
+      if (!communityUrl) continue;
+      const avatar = safeHttpsUrl(comm.icon || "");
+      const desc = cleanCommunityDescription(comm.description || "", 200);
+      const subs = Number.isInteger(cnt.subscribers) && cnt.subscribers >= 0 ? cnt.subscribers : null;
+      const activeWk = Number.isInteger(cnt.users_active_week) && cnt.users_active_week >= 0 ? cnt.users_active_week : null;
+      synced.push({
+        id: lc.id,
+        source_id: `lemmy_${lc.host}_${lc.slug}`,
+        feed_uri: communityUrl,
+        name,
+        emoji: "",
+        avatar,
+        topic: lc.topic,
+        desc,
+        like_count: 0,
+        members_count: subs,
+        active_week: activeWk,
+        members_label: subs != null ? "members" : "",
+        source_platform: "Lemmy",
+        is_uganda: lc.is_uganda ? 1 : 0,
+        community_url: communityUrl,
+      });
+    }
+
+    // 3. Curated Bluesky Feed Generator communities (that also supply posts in For you / Joined)
     for (const c of COMMUNITY_LIST) {
       const fg = byUri.get(c.feed_uri);
       if (!fg) continue;
@@ -1252,38 +1515,67 @@ export async function syncSocialCommunities(env) {
         : "";
       const avatar = safeHttpsUrl(fg.avatar || "");
       const name = c.name || cleanPlainText(fg.displayName || "", 100);
-      const desc = c.desc || cleanPlainText(fg.description || "", 200);
+      const desc = c.desc || cleanCommunityDescription(fg.description || "", 200);
       const likeCount = Number(fg.likeCount || 0) || 0;
-      const row = {
+      synced.push({
         id: c.id,
         source_id: c.source_id,
         feed_uri: c.feed_uri,
         name,
-        emoji: c.emoji,
+        emoji: "",
         avatar,
         topic: c.topic,
         desc,
         like_count: likeCount,
+        members_count: null,
+        active_week: null,
+        members_label: "",
+        source_platform: "Bluesky",
+        is_uganda: 0,
         community_url: communityUrl,
-      };
-      synced.push(row);
-      stmts.push(
-        env.DB.prepare(upsertSql).bind(
-          row.id,
-          row.source_id,
-          row.feed_uri,
-          row.name,
-          row.emoji,
-          row.avatar,
-          row.topic,
-          row.desc,
-          row.like_count,
-          row.community_url,
-          now
-        )
-      );
+      });
     }
-    if (stmts.length) {
+
+    const upsertSql =
+      "INSERT INTO external_social_communities(" +
+        "id,source_id,feed_uri,name,emoji,avatar,topic,description,like_count,members_count,active_week,members_label,source_platform,is_uganda,community_url,status,updated_at" +
+      ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?) " +
+      "ON CONFLICT(id) DO UPDATE SET " +
+        "source_id=excluded.source_id,feed_uri=excluded.feed_uri,name=excluded.name,emoji=excluded.emoji," +
+        "avatar=excluded.avatar,topic=excluded.topic,description=excluded.description," +
+        "like_count=excluded.like_count,members_count=excluded.members_count,active_week=excluded.active_week," +
+        "members_label=excluded.members_label,source_platform=excluded.source_platform,is_uganda=excluded.is_uganda," +
+        "community_url=excluded.community_url,status='active',updated_at=excluded.updated_at";
+
+    const stmts = [];
+    if (synced.length) {
+      const keepIds = synced.map((r) => r.id);
+      const placeholders = keepIds.map(() => "?").join(",");
+      stmts.push(
+        env.DB.prepare(`UPDATE external_social_communities SET status='inactive', updated_at=? WHERE id NOT IN (${placeholders})`).bind(now, ...keepIds)
+      );
+      for (const row of synced) {
+        stmts.push(
+          env.DB.prepare(upsertSql).bind(
+            row.id,
+            row.source_id,
+            row.feed_uri,
+            row.name,
+            row.emoji,
+            row.avatar,
+            row.topic,
+            row.desc,
+            row.like_count,
+            row.members_count,
+            row.active_week,
+            row.members_label,
+            row.source_platform,
+            row.is_uganda,
+            row.community_url,
+            now
+          )
+        );
+      }
       for (let j = 0; j < stmts.length; j += 20) {
         await env.DB.batch(stmts.slice(j, j + 20));
       }
@@ -1475,16 +1767,17 @@ export async function getPublicSocialFeed(env, {
 
   if (cleanSection === "community") {
     let commRows = [];
+    const selectCommSql =
+      "SELECT id, source_id, feed_uri, name, emoji, avatar, topic, description AS desc, like_count, " +
+      "members_count, active_week, members_label, source_platform, is_uganda, community_url " +
+      "FROM external_social_communities WHERE status='active' ORDER BY rowid ASC";
     try {
-      const existing = await env.DB.prepare(
-        "SELECT id, source_id, feed_uri, name, emoji, avatar, topic, description AS desc, like_count, community_url FROM external_social_communities WHERE status='active' ORDER BY rowid ASC"
-      ).all();
+      const existing = await env.DB.prepare(selectCommSql).all();
       commRows = existing.results || [];
-      if (!commRows.length) {
+      const needsUpgrade = !commRows.length || !commRows.some((c) => c.members_count != null);
+      if (needsUpgrade) {
         await syncSocialCommunities(env);
-        const refreshed = await env.DB.prepare(
-          "SELECT id, source_id, feed_uri, name, emoji, avatar, topic, description AS desc, like_count, community_url FROM external_social_communities WHERE status='active' ORDER BY rowid ASC"
-        ).all();
+        const refreshed = await env.DB.prepare(selectCommSql).all();
         commRows = refreshed.results || [];
       }
     } catch {
@@ -1493,7 +1786,7 @@ export async function getPublicSocialFeed(env, {
     const filteredComms = commRows.filter((c) => {
       if (cleanCommunity && cleanCommunity !== "all" && String(c.id || "").toLowerCase() !== cleanCommunity) return false;
       if (cleanQ) {
-        const hay = `${c.name || ""} ${c.desc || ""} ${c.topic || ""}`.toLowerCase();
+        const hay = `${c.name || ""} ${c.desc || ""} ${c.topic || ""} ${c.source_platform || ""}`.toLowerCase();
         if (!hay.includes(cleanQ)) return false;
       }
       return true;
@@ -1511,7 +1804,8 @@ export async function getPublicSocialFeed(env, {
 
     const cSql =
       "SELECT id, source_kind, source_id, source_name, author_name, author_handle, author_avatar, author_url, " +
-      "title, content, original_url, image_url, external_link_url, external_link_title, published_at, published_ts, topic, feed_section, extra_json " +
+      "title, content, original_url, image_url, external_link_url, external_link_title, published_at, published_ts, topic, feed_section, extra_json, " +
+      "orig_likes, orig_comments, orig_reposts " +
       "FROM external_social_posts WHERE " +
       cWhere.join(" AND ") +
       " ORDER BY published_ts DESC LIMIT ?";
@@ -1519,14 +1813,20 @@ export async function getPublicSocialFeed(env, {
     let commPosts = (cRes.results || []).map((r) => {
       let extra = {};
       try { extra = JSON.parse(r.extra_json || "{}"); } catch {}
+      const origLikes = r.orig_likes != null ? Number(r.orig_likes) : (typeof extra.orig_likes === "number" ? extra.orig_likes : null);
+      const origComments = r.orig_comments != null ? Number(r.orig_comments) : (typeof extra.orig_comments === "number" ? extra.orig_comments : null);
+      const origReposts = r.orig_reposts != null ? Number(r.orig_reposts) : (typeof extra.orig_reposts === "number" ? extra.orig_reposts : null);
       return {
         ...r,
         role: extra.role || "",
         profession: extra.profession || "",
         community_id: extra.community_id || "",
         community_name: extra.community_name || r.source_name || "",
-        community_emoji: extra.community_emoji || "",
+        community_emoji: "",
         community_desc: extra.community_desc || "",
+        orig_likes: origLikes,
+        orig_comments: origComments,
+        orig_reposts: origReposts,
       };
     });
 
@@ -1568,7 +1868,8 @@ export async function getPublicSocialFeed(env, {
 
   const sql =
     "SELECT id, source_kind, source_id, source_name, author_name, author_handle, author_avatar, author_url, " +
-    "title, content, original_url, image_url, external_link_url, external_link_title, published_at, published_ts, topic, feed_section, extra_json " +
+    "title, content, original_url, image_url, external_link_url, external_link_title, published_at, published_ts, topic, feed_section, extra_json, " +
+    "orig_likes, orig_comments, orig_reposts " +
     "FROM external_social_posts WHERE " +
     where.join(" AND ") +
     " ORDER BY published_ts DESC LIMIT ?";
@@ -1582,15 +1883,21 @@ export async function getPublicSocialFeed(env, {
   const formattedItems = pageItems.map((r) => {
     let extra = {};
     try { extra = JSON.parse(r.extra_json || "{}"); } catch {}
+    const origLikes = r.orig_likes != null ? Number(r.orig_likes) : (typeof extra.orig_likes === "number" ? extra.orig_likes : null);
+    const origComments = r.orig_comments != null ? Number(r.orig_comments) : (typeof extra.orig_comments === "number" ? extra.orig_comments : null);
+    const origReposts = r.orig_reposts != null ? Number(r.orig_reposts) : (typeof extra.orig_reposts === "number" ? extra.orig_reposts : null);
     return {
       ...r,
       role: extra.role || "",
       profession: extra.profession || "",
       community_id: extra.community_id || "",
       community_name: extra.community_name || "",
-      community_emoji: extra.community_emoji || "",
+      community_emoji: "",
       community_desc: extra.community_desc || "",
       community_members: extra.community_members || "",
+      orig_likes: origLikes,
+      orig_comments: origComments,
+      orig_reposts: origReposts,
     };
   });
 

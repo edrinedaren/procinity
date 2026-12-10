@@ -9804,6 +9804,22 @@ function socAgo(isoOrTs){
   if(diff<604800)return Math.floor(diff/86400)+"d";
   try{return new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric"})}catch(e){return Math.floor(diff/604800)+"w"}
 }
+function fmtSocCount(n){
+  if(typeof n!=="number"||!isFinite(n)||n<0)return "";
+  if(n>=1000000)return (n/1000000).toFixed(1).replace(/\.0$/,"")+"M";
+  if(n>=1000)return (n/1000).toFixed(1).replace(/\.0$/,"")+"k";
+  return String(n);
+}
+function socOrigEngagement(x){
+  var hasL=typeof x.orig_likes==="number"&&isFinite(x.orig_likes)&&x.orig_likes>=0;
+  var hasC=typeof x.orig_comments==="number"&&isFinite(x.orig_comments)&&x.orig_comments>=0;
+  if(!hasL&&!hasC)return '<span class="mu" data-orig-eng="unavailable" style="opacity:.82">Original engagement unavailable</span>';
+  var parts=[];
+  if(hasL)parts.push(fmtSocCount(x.orig_likes)+' '+(x.orig_likes===1?'like':'likes'));
+  if(hasC)parts.push(fmtSocCount(x.orig_comments)+' '+(x.orig_comments===1?'comment':'comments'));
+  var plat=x.source_kind==="bluesky"?"Bluesky":(x.source_name||"Original");
+  return '<span data-orig-eng="1">'+esc(plat)+': '+esc(parts.join(" · "))+'</span>';
+}
 function externalPostCard(x){
   var origUrl=socSafeUrl(x.original_url);
   if(!origUrl)return "";
@@ -9843,7 +9859,7 @@ function externalPostCard(x){
     +(bodyStr?'<p style="margin:'+(titleStr?'0':'12px')+' 14px 12px;line-height:1.5;font-size:15px;color:'+(titleStr?'var(--mu)':'var(--tx)')+'">'+esc(bodyStr)+'</p>':'')
     +(isBsky&&extUrl&&x.external_link_title?'<a href="'+esc(extUrl)+'" target="_blank" rel="noopener noreferrer" style="display:block;margin:0 14px 12px;padding:10px 12px;border-radius:10px;border:1px solid #2b2b2e;background:#111113;text-decoration:none"><div style="font-size:14px;font-weight:600;color:var(--tx);line-height:1.35">'+esc(x.external_link_title)+'</div>'+(linkHost?'<div class="mu" style="font-size:12px;margin-top:3px">'+esc(linkHost)+'</div>':'')+'</a>':'')
     +(imgUrl?'<a href="'+esc(origUrl)+'" target="_blank" rel="noopener noreferrer" style="display:block;aspect-ratio:16/9;position:relative;overflow:hidden;background:#111113"><img loading="lazy" referrerpolicy="no-referrer" src="'+esc(imgUrl)+'" alt="" decoding="async" onerror="this.parentNode.style.display=\'none\'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block"></a>':'')
-    +'<div class="mu" style="padding:9px 14px;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:8px"><span>Source: '+esc(x.source_name)+(isBsky&&x.author_handle?' · @'+esc(x.author_handle):'')+'</span><span style="white-space:nowrap">External link</span></div>'
+    +'<div class="mu" style="padding:9px 14px;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><span>'+socOrigEngagement(x)+'</span><span style="white-space:nowrap">Source: '+esc(x.source_name)+(isBsky&&x.author_handle?' · @'+esc(x.author_handle):'')+'</span></div>'
     +'<div style="display:flex;border-top:1px solid #2b2b2e">'
       +'<a href="'+esc(origUrl)+'" target="_blank" rel="noopener noreferrer" style="'+ab+'color:var(--act);font-weight:600">'+(isBsky?'Open on Bluesky ↗':'Read original ↗')+'</a>'
       +'<button type="button" data-share-url="'+esc(origUrl)+'" data-share-title="'+esc(titleStr||displayName)+'" onclick="postShare(this.dataset.shareUrl,this.dataset.shareTitle)" style="'+ab+'color:var(--mu)">'+postIc('<path d="M4 12v7h16v-7M12 3v12M8 7l4-4 4 4"/>')+'Share</button>'
@@ -9935,9 +9951,12 @@ function externalCommPost(x){
     +(bodyStr?'<p style="margin:'+(titleStr?'0':'12px')+' 14px 12px;line-height:1.5;font-size:15px;color:'+(titleStr?'var(--mu)':'var(--tx)')+'">'+esc(bodyStr)+'</p>':'')
     +(extUrl&&x.external_link_title?'<a href="'+esc(extUrl)+'" target="_blank" rel="noopener noreferrer" style="display:block;margin:0 14px 12px;padding:10px 12px;border-radius:10px;border:1px solid #2b2b2e;background:#111113;text-decoration:none"><div style="font-size:14px;font-weight:600;color:var(--tx);line-height:1.35">'+esc(x.external_link_title)+'</div>'+(linkHost?'<div class="mu" style="font-size:12px;margin-top:3px">'+esc(linkHost)+'</div>':'')+'</a>':'')
     +(imgUrl?'<a href="'+esc(origUrl)+'" target="_blank" rel="noopener noreferrer" style="display:block;aspect-ratio:16/9;position:relative;overflow:hidden;background:#111113"><img loading="lazy" referrerpolicy="no-referrer" src="'+esc(imgUrl)+'" alt="" decoding="async" onerror="this.parentNode.style.display=\'none\'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block"></a>':'')
-    +'<div class="mu" style="padding:10px 14px;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px">'
-      +'<span data-pid="'+esc(pidStr)+'" onclick="postCmt(this.dataset.pid)" style="cursor:pointer">'+(lk?1:0)+' '+(lk?'like':'likes')+' · '+cc+' '+(cc===1?'comment':'comments')+'</span>'
+    +'<div class="mu" style="padding:8px 14px 4px;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+      +'<span>'+socOrigEngagement(x)+'</span>'
       +'<a href="'+esc(origUrl)+'" target="_blank" rel="noopener noreferrer" style="color:var(--act);text-decoration:none;white-space:nowrap;font-size:12px;font-weight:600">Open on Bluesky ↗</a>'
+    +'</div>'
+    +'<div class="mu" style="padding:2px 14px 10px;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px">'
+      +'<span data-pid="'+esc(pidStr)+'" data-procinity-eng="1" onclick="postCmt(this.dataset.pid)" style="cursor:pointer">Procinity: '+(lk?1:0)+' '+(lk?'like':'likes')+' · '+cc+' '+(cc===1?'comment':'comments')+'</span>'
     +'</div>'
     +'<div style="display:flex;border-top:1px solid #2b2b2e">'
       +'<button type="button" data-pid="'+esc(pidStr)+'" onclick="postLike(this.dataset.pid)" style="'+ab+'color:var(--mu)">'+postIc('<path d="M7 11v9H4v-9h3zM7 11l4-7c1.5 0 2.5 1 2.2 2.5L12.8 9H19a2 2 0 0 1 2 2.3l-1.3 7A2 2 0 0 1 17.7 20H7"/>').replace('<svg ','<svg style="color:'+(lk?'var(--act)':'var(--mu)')+'" ')+'Like</button>'
@@ -10182,8 +10201,8 @@ var CPOSTS=[
 {c:0,ago:"1d",l:63,m:1,t:"Hiring a line cook for a busy lunch kitchen in Nakasero. Message me if you are interested."},
 {c:2,ago:"2d",l:101,m:0,t:"Pick one thing your shop is known for and say it everywhere. Clear beats clever."},
 {c:1,ago:"2d",l:29,m:2,t:"Beef prices are up this week. What are you all paying per kilo at the wholesale market?"}];
-function readCJ(){return (S.cj&&typeof S.cj==="object")?S.cj:((window.PX&&PX.u)?(S.cj={smallbiz:true,design:true,flipboard_biz:true,0:true,2:true,6:true}):{})}
-window.toggleCommJoin=function(i){var wg=!(window.PX&&PX.u);authRun("Sign in to join communities.",function(){S.cj=(S.cj&&typeof S.cj==="object")?S.cj:{smallbiz:true,design:true,flipboard_biz:true,0:true,2:true,6:true};S.cj[i]=wg?true:!S.cj[i];render()})};
+function readCJ(){return (S.cj&&typeof S.cj==="object")?S.cj:((window.PX&&PX.u)?(S.cj={ug_visit:true,smallbiz:true,design:true,bsky_devto:true,0:true,2:true,6:true}):{})}
+window.toggleCommJoin=function(i){var wg=!(window.PX&&PX.u);authRun("Sign in to join communities.",function(){S.cj=(S.cj&&typeof S.cj==="object")?S.cj:{ug_visit:true,smallbiz:true,design:true,bsky_devto:true,0:true,2:true,6:true};S.cj[i]=wg?true:!S.cj[i];render()})};
 function commPost(o){var cj=readCJ(),pl=S.pl||{},c=o.c,ci=o.p.c,j=cj[ci],id=400+o.k,lk=pl[id],cc=getPostComments(id).length,ab='flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 0;border:0;background:none;font:inherit;font-size:14px;cursor:pointer;';
 return '<div class="card" style="border-color:#2b2b2e;margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;padding:12px 14px 0"><div class="av" style="width:46px;height:46px;font-size:24px;background:'+COLORS[ci%6]+'">'+c.e+'</div><div style="min-width:0;flex:1"><div class="name" style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(c.n)+'</div><div class="mu" style="font-size:12px">'+c.m+' members</div></div><button class="'+(j?'sec':'pri')+'" style="padding:4px 16px;font-size:14px;flex:none;border-radius:9px" onclick="toggleCommJoin('+ci+')">'+(j?'Joined':'Join')+'</button></div>'+
 '<p style="margin:12px 14px;line-height:1.5;font-size:15px">'+esc(o.p.t)+'</p>'+
@@ -10226,7 +10245,17 @@ function commList(){
   }
   var cj=readCJ();
   var q=(S.cq||S.q||"").toLowerCase();
-  var COMM_EXT_MAP={smallbiz:[6,0],marketing:[2],design:[5,8],arch:[4],tech:[9]};
+  var COMM_EXT_MAP={
+    smallbiz:[6,0,"lemmy_business","lemmy_frugal","lemmy_personalfinance","af_econ_history"],
+    flipboard_biz:["lemmy_business","af_econ_history","lemmy_personalfinance"],
+    founders:["lemmy_business","lemmy_frugal"],
+    marketing:[2,"ug_hype"],
+    design:[5,8,"lemmy_art"],
+    arch:[4,"lemmy_permaculture"],
+    photo:["lemmy_photography","lemmy_wildlife_photo","lemmy_film_photo"],
+    tech:[9,"lemmy_technology","lemmy_selfhosted","lemmy_webdev","bsky_devto","bsky_atmosphere","bsky_restofworld"],
+    ug_visit:["ug_hype","ug_wakiso_cycling","ug_gorilla_safaris","ea_cordio","lemmy_africa_baraza","af_country"]
+  };
   function isCommJoinedForPost(x){
     var cid=String(x.community_id||"");
     if(cid&&cj[cid])return true;
@@ -10244,12 +10273,6 @@ function commList(){
 
   if(!items.length){
     if(S.cs===1){
-      var fallbackJoined=CPOSTS.map(function(p,k){return {p:p,k:k,c:COMM[p.c]}}).filter(function(o){
-        return !!cj[o.p.c]&&(!q||(o.c.n+" "+o.p.t).toLowerCase().indexOf(q)>-1);
-      });
-      if(fallbackJoined.length){
-        return fallbackJoined.map(commPost).join("");
-      }
       return '<div style="min-height:42vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px 16px"><div class="mu" style="max-width:280px;font-size:15px;line-height:1.45">Posts from communities you follow will appear here. Tap Discover to find and join communities.</div></div>';
     }
     return '<div style="min-height:42vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px 16px"><div class="mu" style="max-width:280px;font-size:15px;line-height:1.45">'+(q?'No posts found.':'No community posts available yet.')+'</div></div>';
@@ -10267,17 +10290,21 @@ function commRefresh(){var l=$("commList");if(l)l.innerHTML=commList()}
 function commView(){
   readCJ();S.cs=S.cs||0;S.cq=S.cq||"";
   var chips='<div class="chips" style="padding:0 0 12px"><button class="chip'+(S.cs===0?' on':'')+'" style="padding:3px 16px;font-size:14px" onclick="S.cs=0;S.cjs=null;render()">For you</button><button class="chip'+(S.cs===1?' on':'')+'" style="padding:3px 16px;font-size:14px" onclick="S.cs=1;S.cjs=null;render()">Joined</button><button class="chip'+(S.cs===2?' on':'')+'" style="padding:3px 16px;font-size:14px" onclick="S.cs=2;S.cjs=null;render()">Discover</button></div>';
-  if(S.cs===2){
-    return chips+'<div id="commList">'+commDiscover()+'</div>';
-  }
-  if(_soc.mode==="placeholder"||_soc.fallbackPlaceholder||_soc.commFallbackPlaceholder){
-    return chips+'<div id="commList">'+buildPlaceholderCommList()+'</div>';
-  }
-  if(!_soc.commLoaded&&!_soc.commLoading){
+  var isPlaceholder=(_soc.mode==="placeholder"||_soc.fallbackPlaceholder||_soc.commFallbackPlaceholder);
+  if(!isPlaceholder&&!_soc.commLoaded&&!_soc.commLoading){
     setTimeout(function(){loadSocialCommunities({force:true})},0);
-  }else if(_soc.commLoaded&&_soc.mode!=="placeholder"&&String(S.cq||S.q||"").trim()!==_soc.commQLoaded){
+  }else if(!isPlaceholder&&S.cs!==2&&_soc.commLoaded&&String(S.cq||S.q||"").trim()!==_soc.commQLoaded){
     clearTimeout(_soc.commQTimer);
     _soc.commQTimer=setTimeout(function(){loadSocialCommunities({q:S.cq||S.q||"",force:true})},280);
+  }
+  if(S.cs===2){
+    if(!isPlaceholder&&!_soc.commLoaded&&!(_soc.commCommunities&&_soc.commCommunities.length)){
+      return chips+'<div class="card pad" style="border-color:#2b2b2e;text-align:center;padding:28px 16px"><div class="name" style="font-size:16px">Loading Communities…</div><div class="mu" style="margin-top:6px;font-size:13px">Fetching genuine communities</div></div>';
+    }
+    return chips+'<div id="commList">'+commDiscover()+'</div>';
+  }
+  if(isPlaceholder){
+    return chips+'<div id="commList">'+buildPlaceholderCommList()+'</div>';
   }
   if(!_soc.commLoaded){
     return chips+'<div class="card pad" style="border-color:#2b2b2e;text-align:center;padding:28px 16px"><div class="name" style="font-size:16px">Loading Communities…</div><div class="mu" style="margin-top:6px;font-size:13px">Fetching community posts</div></div>';
@@ -10298,8 +10325,155 @@ var mv=function(m){return parseFloat(m)*(/k/i.test(m)?1000:1)};out+=dRow('<span 
 all.filter(function(i){return cj[i]}).slice(0,3).forEach(function(i){var k=CTOP[i];out+=dRow('<span style="color:var(--ac)">More like '+esc(COMM[i].n)+'</span>',(function(){var a=all.filter(function(x){return x!==i&&!cj[x]});return a.filter(function(x){return CTOP[x]===k}).concat(a.filter(function(x){return CTOP[x]!==k}))})().slice(0,6),k)});
 out+=dRow('<span style="color:var(--ac)">Most active this week</span>',all.slice().sort(function(a,b){return mv(COMM[b].m)-mv(COMM[a].m)}).slice(0,6),null);
 return out}
+function dCardExt(c){
+  var cj=readCJ();
+  var cId=String(c.id||"");
+  var j=!!cj[cId];
+  var name=String(c.name||"Community").trim();
+  var desc=String(c.desc||"").trim();
+  var avUrl=socSafeUrl(c.avatar||"");
+  var initStr=socInitials(name);
+  var avHTML=avUrl
+    ?'<img src="'+esc(avUrl)+'" alt="" data-init="'+esc(initStr)+'" referrerpolicy="no-referrer" decoding="async" onerror="var p=this.parentNode,t=this.dataset.init||\'C\';this.remove();if(p){p.textContent=t;}" style="width:100%;height:100%;object-fit:cover;display:block">'
+    :esc(initStr);
+  var hasMembers=typeof c.members_count==="number"&&isFinite(c.members_count)&&c.members_count>=0;
+  var subStr="";
+  if(hasMembers){
+    var lbl=c.members_label==="followers"?"followers":"members";
+    subStr=fmtSocCount(c.members_count)+" "+lbl;
+    if(typeof c.active_week==="number"&&isFinite(c.active_week)&&c.active_week>0){
+      subStr+=" · "+fmtSocCount(c.active_week)+" active/wk";
+    }
+  }else if(c.topic){
+    subStr=String(c.topic);
+  }
+  var commUrl=socSafeUrl(c.community_url||"");
+  var nameHtml=commUrl
+    ?'<a href="'+esc(commUrl)+'" target="_blank" rel="noopener noreferrer" class="name" style="font-size:16px;font-weight:600;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx);text-decoration:none;display:block">'+esc(name)+'</a>'
+    :'<div class="name" style="font-size:16px;font-weight:600;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(name)+'</div>';
+  return '<div class="card" data-ext-comm-card="1" data-comm-id="'+esc(cId)+'" style="border-radius:12px;border-color:#2b2b2e;padding:8px 12px 10px;min-height:94px;flex:1;min-width:0">'
+    +'<div style="display:flex;align-items:center;gap:12px">'
+      +'<div class="av" style="width:40px;height:40px;font-size:14px;font-weight:700;background:#18181b;border:1px solid #2b2b2e;color:var(--act);overflow:hidden;flex:none">'+avHTML+'</div>'
+      +'<div style="flex:1;min-width:0">'
+        +nameHtml
+        +(subStr?'<div class="mu" style="font-size:13px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(subStr)+'</div>':'')
+      +'</div>'
+      +'<button type="button" class="'+(j?'sec':'pri')+'" style="border-radius:13px;height:26px;min-width:0;padding:0 12px;font-size:13px;line-height:1;flex:none" onclick="toggleCommJoin(\''+esc(cId)+'\')">'+(j?'Joined':'Join')+'</button>'
+    +'</div>'
+    +(desc?'<div class="mu" style="margin-top:4px;font-size:14px;line-height:16px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(desc)+'</div>':'')
+  +'</div>';
+}
+function dRowExt(h,list,topicStr){
+  if(!list||!list.length)return "";
+  var seeAllBtn=topicStr
+    ?'<button type="button" data-topic="'+esc(topicStr)+'" onclick="S.dt=this.dataset.topic;render()" aria-label="See all" style="border:0;background:none;color:var(--tx);font-size:28px;line-height:1;cursor:pointer;padding:0 4px">›</button>'
+    :'';
+  return '<div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 10px"><div style="font-size:16px;font-weight:700">'+h+'</div>'+seeAllBtn+'</div>'
+    +'<div style="display:grid;grid-template-rows:auto auto;grid-auto-flow:column;grid-auto-columns:min(305px,calc(100vw - 56px));gap:10px 12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 14px;scrollbar-width:none;margin:0 -14px;padding:0 14px 2px">'
+    +list.map(function(c){return '<div style="scroll-snap-align:start;min-width:0;display:flex">'+dCardExt(c)+'</div>'}).join("")
+    +'</div>';
+}
 function commDiscover(){
-  return buildPlaceholderCommDiscover();
+  if(_soc.mode==="placeholder"||_soc.fallbackPlaceholder||_soc.commFallbackPlaceholder){
+    return buildPlaceholderCommDiscover();
+  }
+  var raw=(_soc.commCommunities&&_soc.commCommunities.length)?_soc.commCommunities:[];
+  if(!raw.length){
+    return '<div style="min-height:42vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px 16px"><div class="mu" style="max-width:280px;font-size:15px;line-height:1.45">No verified communities available right now.</div></div>';
+  }
+  // Deduplicate by community id and keep only verifiable entries with a real name
+  var seenAll={},list=[];
+  raw.forEach(function(c){
+    if(!c||!c.id||!c.name||seenAll[c.id])return;
+    seenAll[c.id]=1;
+    list.push(c);
+  });
+  var cj=readCJ();
+  var qStr=String(S.cq||S.q||"").trim().toLowerCase();
+  if(qStr){
+    var matched=list.filter(function(c){
+      return ((c.name||"")+" "+(c.desc||"")+" "+(c.topic||"")+" "+(c.source_platform||"")).toLowerCase().indexOf(qStr)>-1;
+    });
+    return matched.map(function(c){return '<div style="margin-bottom:10px">'+dCardExt(c)+'</div>'}).join("")||'<div class="mu">No communities found.</div>';
+  }
+  // Dynamic topic rows preserving exact 3-row horizontally scrollable topic strip
+  var topicOrder=[],topicSeen={};
+  var preferredTopics=["Uganda & East Africa","Business & finance","Technology","Food & Dining","Design","Photography","Web & App Developers","Farming & Gardening","Marketing","Science","Reading & writing","Lawyers & Legal","Education & Research"];
+  preferredTopics.forEach(function(t){
+    if(list.some(function(c){return c.topic===t})){topicSeen[t]=1;topicOrder.push(t)}
+  });
+  list.forEach(function(c){
+    var t=String(c.topic||"").trim();
+    if(t&&!topicSeen[t]){topicSeen[t]=1;topicOrder.push(t)}
+  });
+  var rows=[[],[],[]];
+  topicOrder.forEach(function(t,idx){rows[idx%3].push(t)});
+  var activeTopic=(typeof S.dt==="string"&&S.dt)?S.dt:"";
+  var chips='<div style="font-size:16px;font-weight:700;margin:8px 0 12px;color:var(--ac)">Explore communities by topic</div>'
+    +'<div style="overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px"><div style="display:flex;flex-direction:column;gap:10px;width:max-content">'
+    +rows.filter(function(R){return R.length}).map(function(R){
+      return '<div style="display:flex;gap:8px">'+R.map(function(t){
+        var on=activeTopic===t;
+        return '<button type="button" data-topic="'+esc(t)+'" class="chip'+(on?' on':'')+'" style="height:30px;padding:0 11px;font-size:14px;line-height:1;white-space:nowrap" onclick="S.dt=(S.dt===this.dataset.topic?null:this.dataset.topic);render()">'+esc(t)+'</button>';
+      }).join("")+'</div>';
+    }).join("")
+    +'</div></div>';
+
+  if(activeTopic){
+    var byTopic=list.filter(function(c){return c.topic===activeTopic});
+    return chips+'<div style="font-size:16px;font-weight:700;margin:16px 0 10px;color:var(--ac)">'+esc(activeTopic)+'</div><div style="padding:0">'
+      +(byTopic.map(function(c){return '<div style="margin-bottom:10px">'+dCardExt(c)+'</div>'}).join("")||'<div class="mu">No communities in this topic yet.</div>')
+      +'</div>';
+  }
+
+  // 1. Recommended for you: unjoined communities prioritizing Uganda & East Africa + diverse business/creative picks
+  var unjoined=list.filter(function(c){return !cj[c.id]});
+  var ugPicks=unjoined.filter(function(c){return !!c.is_uganda}).sort(function(a,b){
+    var au=/^(ug_|ea_)/.test(a.id)?1:0,bu=/^(ug_|ea_)/.test(b.id)?1:0;
+    return (bu-au)||((b.members_count||0)-(a.members_count||0));
+  });
+  var bizCreativePicks=unjoined.filter(function(c){return !c.is_uganda&&(c.topic==="Business & finance"||c.topic==="Design"||c.topic==="Marketing"||c.topic==="Food & Dining"||c.topic==="Web & App Developers")}).sort(function(a,b){return (b.members_count||0)-(a.members_count||0)});
+  var otherUnjoined=unjoined.filter(function(c){return !c.is_uganda}).sort(function(a,b){return (b.members_count||0)-(a.members_count||0)});
+  var rec=[],usedRec={};
+  function pushRec(c){if(c&&!usedRec[c.id]&&rec.length<6){usedRec[c.id]=1;rec.push(c)}}
+  for(var rIdx=0;rIdx<4&&rIdx<ugPicks.length;rIdx++)pushRec(ugPicks[rIdx]);
+  for(var bIdx=0;bIdx<bizCreativePicks.length&&rec.length<6;bIdx++)pushRec(bizCreativePicks[bIdx]);
+  for(var oIdx=0;oIdx<otherUnjoined.length&&rec.length<6;oIdx++)pushRec(otherUnjoined[oIdx]);
+
+  // 2. Most popular: highest verified member/follower counts, deduplicated against Recommended
+  var popPool=list.filter(function(c){return typeof c.members_count==="number"&&isFinite(c.members_count)&&!usedRec[c.id]});
+  if(popPool.length<6)popPool=list.filter(function(c){return typeof c.members_count==="number"&&isFinite(c.members_count)});
+  var pop=popPool.slice().sort(function(a,b){return (b.members_count||0)-(a.members_count||0)}).slice(0,6);
+  var usedPop={};
+  pop.forEach(function(c){usedPop[c.id]=1});
+
+  var out=chips;
+  out+=dRowExt('<span style="color:var(--ac)">Recommended for you</span>',rec,"");
+  out+=dRowExt('<span style="color:var(--ac)">Most popular</span>',pop,"");
+
+  // 3. More like [joined community name] sections (up to 3)
+  var joinedList=list.filter(function(c){return !!cj[c.id]}).slice(0,3);
+  joinedList.forEach(function(jc){
+    var candidates=list.filter(function(c){return c.id!==jc.id&&!cj[c.id]});
+    var sameTopic=candidates.filter(function(c){return c.topic===jc.topic});
+    var freshSame=sameTopic.filter(function(c){return !usedRec[c.id]&&!usedPop[c.id]});
+    var restSame=sameTopic.filter(function(c){return usedRec[c.id]||usedPop[c.id]});
+    var otherUnused=candidates.filter(function(c){return c.topic!==jc.topic&&!usedRec[c.id]&&!usedPop[c.id]});
+    var picked=[],pSeen={};
+    freshSame.concat(restSame).concat(otherUnused).concat(candidates).forEach(function(c){
+      if(!pSeen[c.id]&&picked.length<6){pSeen[c.id]=1;picked.push(c)}
+    });
+    out+=dRowExt('<span style="color:var(--ac)">More like '+esc(jc.name)+'</span>',picked,jc.topic||"");
+  });
+
+  // 4. Most active this week: verified weekly active counts descending, deduplicated against Recommended & Most popular
+  var activePool=list.filter(function(c){return typeof c.active_week==="number"&&isFinite(c.active_week)&&c.active_week>0&&!usedRec[c.id]&&!usedPop[c.id]});
+  if(activePool.length<6){
+    activePool=list.filter(function(c){return typeof c.active_week==="number"&&isFinite(c.active_week)&&c.active_week>0&&!usedRec[c.id]});
+  }
+  var mostActive=activePool.slice().sort(function(a,b){return (b.active_week||0)-(a.active_week||0)||(b.members_count||0)-(a.members_count||0)}).slice(0,6);
+  out+=dRowExt('<span style="color:var(--ac)">Most active this week</span>',mostActive,"");
+  return out;
 }
 function commProfiles(){var cj=readCJ();var q=(S.cq||"").toLowerCase();
 return COMM.map(function(c,i){var j=cj[i];if((S.cs===1&&!j)||(q&&(c.n+" "+c.d).toLowerCase().indexOf(q)<0))return "";
@@ -11978,8 +12152,8 @@ window.openMenu=function(){var o=document.createElement("div");o.id="menuPage";o
     var cj=readCJ();
     var fl=[];Object.keys(S.follow||{}).forEach(function(k){if(!S.follow[k])return;if(k.indexOf("ep_")===0){var eid=k.slice(3),ep=(_soc&&_soc.persProfiles||[]).filter(function(p){return String(p.id)===eid})[0];if(ep){var eav=socSafeUrl(ep.avatar||"");var avEl=eav?'<div style="width:44px;height:44px;flex:none;border-radius:50%;overflow:hidden;background:#18181b"><img src="'+esc(eav)+'" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block"></div>':av(null,socInitials(ep.name),"#18181b");fl.push(item(avEl,ep.name,ep.role||ep.profession||""));return}}var i=+k.slice(1);if(k[0]==="p"&&PEOPLE[i])fl.push(item(av(AVS[i]),PEOPLE[i].n,PEOPLE[i].role));else if(k[0]==="b"&&BIZ[i])fl.push(item(av(IMGS[i],BIZ[i].e,COLORS[i%6]),BIZ[i].n,BIZ[i].c))});
     var cl=[],seenC={};
-    (_soc&&_soc.commCommunities||[]).forEach(function(c,i){if(cj[c.id]&&!seenC[c.id]){seenC[c.id]=1;var cav=socSafeUrl(c.avatar||"");var cavEl=cav?'<div style="width:44px;height:44px;flex:none;border-radius:50%;overflow:hidden;background:#18181b"><img src="'+esc(cav)+'" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block"></div>':av(null,c.emoji||"👥",COLORS[i%6]);cl.push(item(cavEl,c.name,c.topic||"Community"))}});
-    COMM.forEach(function(c,i){if(cj[i]&&!seenC[i]){seenC[i]=1;cl.push(item(av(null,c.e,COLORS[i%6]),c.n,c.m+" members"))}});
+    (_soc&&_soc.commCommunities||[]).forEach(function(c,i){if(cj[c.id]&&!seenC[c.id]){seenC[c.id]=1;var cav=socSafeUrl(c.avatar||"");var cavEl=cav?'<div style="width:44px;height:44px;flex:none;border-radius:50%;overflow:hidden;background:#18181b"><img src="'+esc(cav)+'" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block"></div>':av(null,socInitials(c.name),"#18181b");cl.push(item(cavEl,c.name,c.topic||"Community"))}});
+    if(_soc&&_soc.mode==="placeholder"){COMM.forEach(function(c,i){if(cj[i]&&!seenC[i]){seenC[i]=1;cl.push(item(av(null,c.e,COLORS[i%6]),c.n,c.m+" members"))}});}
     return {f:fl,c:cl,s:[],m:[]};
   }
   function draw(){
