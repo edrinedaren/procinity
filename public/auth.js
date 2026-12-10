@@ -4,7 +4,7 @@
   "use strict";
   var PX = (window.PX = { u: null, pk: [], cfg: {}, offline: false, synced: false, guest: false });
   PX.isGuest = function () { return !PX.u; };
-  var KEYS = ["likes", "follow", "liked", "cart", "cur", "priv", "applied", "cj", "pl", "ship", "pay", "wish", "orders", "rev", "notif", "offered", "dloc", "dres", "blocked", "hidden", "learnSaved", "learnProgress"];
+  var KEYS = ["likes", "follow", "liked", "cart", "cur", "priv", "applied", "cj", "pl", "ship", "pay", "wish", "orders", "rev", "notif", "offered", "dloc", "dres", "blocked", "blockedKeys", "saved", "savedKeys", "hidden", "learnSaved", "learnProgress"];
   var $ = function (id) { return document.getElementById(id); };
   var ls = {
     get: function (k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
@@ -594,6 +594,9 @@
     window._adminPayErr = "";
     lastSnap = snap(); PX.synced = true;
     hideGate();
+    if (typeof PX.refreshSavedAndBlocked === "function") {
+      PX.refreshSavedAndBlocked();
+    }
     if (window.render) { try { render(); } catch (e) { console.error(e); } }
     if (typeof PX.onAuthRefresh === "function") {
       try { PX.onAuthRefresh(); } catch (e) { console.error(e); }
@@ -603,6 +606,49 @@
       try { fn(); } catch (e) { console.error(e); }
     }
   }
+
+  PX.refreshSavedAndBlocked = function () {
+    if (!PX.u) {
+      window._savedItems = [];
+      window._blockedEntities = [];
+      return Promise.resolve();
+    }
+    return Promise.allSettled([
+      api("GET", "saved"),
+      api("GET", "blocks")
+    ]).then(function (results) {
+      var changed = false;
+      if (results[0].status === "fulfilled" && results[0].value.ok && results[0].value.d) {
+        window._savedItems = results[0].value.d.items || [];
+        if (window.S) {
+          S.saved = S.saved || {};
+          S.savedKeys = S.savedKeys || {};
+          window._savedItems.forEach(function (it) {
+            if (it.item_id && !S.saved[it.item_id]) { S.saved[it.item_id] = true; changed = true; }
+            if (it.item_key && !S.savedKeys[it.item_key]) { S.savedKeys[it.item_key] = true; changed = true; }
+            if (it.item_type === "course" && it.item_id) {
+              S.learnSaved = S.learnSaved || {};
+              if (!S.learnSaved[it.item_id]) { S.learnSaved[it.item_id] = true; changed = true; }
+            }
+          });
+        }
+      }
+      if (results[1].status === "fulfilled" && results[1].value.ok && results[1].value.d) {
+        window._blockedEntities = results[1].value.d.blocked || [];
+        if (window.S) {
+          S.blocked = S.blocked || {};
+          S.blockedKeys = S.blockedKeys || {};
+          window._blockedEntities.forEach(function (b) {
+            if (b.entity_id && !S.blocked[b.entity_id]) { S.blocked[b.entity_id] = true; changed = true; }
+            if (b.entity_key && !S.blockedKeys[b.entity_key]) { S.blockedKeys[b.entity_key] = true; changed = true; }
+          });
+        }
+      }
+      if (changed && window.render) {
+        try { render(); } catch (e) {}
+      }
+    });
+  };
   setInterval(function () {
     if (!PX.u || PX.offline || !PX.synced) return;
     var s = snap(); if (s === lastSnap) return;

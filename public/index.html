@@ -11367,6 +11367,8 @@ function persView(fm){
   }
   var extProfiles=(_soc.persProfiles||[]).filter(function(p){
     var matchField=!S.field||S.field==="Main"||String(p.profession||"").toLowerCase()===S.field.toLowerCase();
+    var isBlocked=(S.blocked&&(S.blocked[p.id]||S.blocked[String(p.id)]))||(S.blockedKeys&&(S.blockedKeys[p.id]||S.blockedKeys[String(p.id)]||(p.handle&&S.blockedKeys["h:"+String(p.handle).toLowerCase()])));
+    if(isBlocked)return false;
     return matchField&&fm((p.name||"")+" "+(p.role||"")+" "+(p.profession||"")+" "+(p.location||""));
   });
   if(!extProfiles.length){
@@ -11737,6 +11739,100 @@ function openNotifications(){
   o._pxRefresh=draw;
   draw();document.body.appendChild(o);
 }
+function openBlockedAccountsPage(){
+  var o=document.createElement("div");o.id="blockedAccountsPage";
+  o.style.cssText="position:fixed;inset:0;z-index:35;background:var(--bg);overflow:auto;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
+
+  function renderContent(blocks,loading){
+    var content="";
+    if(loading){
+      content='<div style="padding:48px 16px;text-align:center;color:var(--mu);font-size:15px">Loading blocked accounts…</div>';
+    }else if(!blocks||!blocks.length){
+      content='<div style="padding:70px 20px;text-align:center">'
+        +'<div style="width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,0.06);margin:0 auto 16px;display:grid;place-items:center;color:var(--mu)">'
+          +'<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M4.93 4.93l14.14 14.14"/></svg>'
+        +'</div>'
+        +'<div style="font-size:18px;font-weight:600;margin-bottom:6px">No blocked accounts</div>'
+        +'<div class="mu" style="font-size:14px;line-height:1.5;max-width:320px;margin:0 auto">When you block accounts or businesses, they will appear here. You won’t see their posts, listings, or recommendations.</div>'
+      +'</div>';
+    }else{
+      content='<div style="padding:8px 0">'
+        +blocks.map(function(item){
+          var name=item.name||"Blocked account";
+          var details=item.details||"Business";
+          var safeKey=esc(item.entity_key||item.entity_id||"");
+          return '<div class="blocked-item-row" data-bk="'+safeKey+'" style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.06);gap:12px">'
+            +'<div style="min-width:0;flex:1">'
+              +'<div style="font-size:16px;font-weight:600;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(name)+'</div>'
+              +'<div class="mu" style="font-size:13px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(details)+'</div>'
+            +'</div>'
+            +'<button type="button" class="unblock-btn" data-id="'+esc(item.entity_id||"")+'" data-key="'+safeKey+'" data-name="'+esc(name)+'" style="flex:none;padding:7px 14px;border:1px solid #4a4a4f;border-radius:8px;background:none;color:#fff;font-size:14px;font-weight:500;cursor:pointer">Unblock</button>'
+          +'</div>';
+        }).join("")
+      +'</div>';
+    }
+
+    o.innerHTML='<div style="max-width:520px;margin:0 auto">'
+      +'<div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,0.06)">'
+        +'<button id="blBack" aria-label="Back" style="border:0;background:none;color:var(--tx);padding:4px;line-height:0;cursor:pointer"><svg viewBox="0 0 24 24" width="27" height="27" style="flex:none;display:block"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill="currentColor"/></svg></button>'
+        +'<div style="font-size:20px;font-weight:600">Blocked accounts</div>'
+      +'</div>'
+      +'<div id="blContent">'+content+'</div>'
+      +'<div style="height:24px"></div>'
+    +'</div>';
+
+    var backBtn=o.querySelector("#blBack");
+    if(backBtn)backBtn.onclick=function(){o.remove()};
+
+    Array.prototype.forEach.call(o.querySelectorAll(".unblock-btn"),function(btn){
+      btn.onclick=function(){
+        var eId=btn.getAttribute("data-id");
+        var eKey=btn.getAttribute("data-key");
+        var bName=btn.getAttribute("data-name");
+        btn.disabled=true;
+        btn.textContent="Unblocking…";
+        fetch("/api/blocks/unblock",{
+          method:"POST",
+          headers:{"content-type":"application/json"},
+          body:JSON.stringify({entity_id:eId,entity_key:eKey})
+        }).then(function(r){return r.json()}).then(function(res){
+          if(res&&res.ok){
+            toast("Unblocked "+(bName||"account"));
+            if(eId&&S.blocked)delete S.blocked[eId];
+            if(eKey&&S.blockedKeys)delete S.blockedKeys[eKey];
+            blocks=blocks.filter(function(b){
+              return !(b.entity_id===eId||b.entity_key===eKey);
+            });
+            renderContent(blocks,false);
+            render();
+          }else{
+            btn.disabled=false;
+            btn.textContent="Unblock";
+            toast((res&&res.error)||"Could not unblock");
+          }
+        }).catch(function(){
+          btn.disabled=false;
+          btn.textContent="Unblock";
+          toast("Could not unblock");
+        });
+      };
+    });
+  }
+
+  renderContent([],true);
+  document.body.appendChild(o);
+
+  fetch("/api/blocks").then(function(r){return r.json()}).then(function(res){
+    if(res&&res.ok){
+      var blocks=res.blocks||[];
+      renderContent(blocks,false);
+    }else{
+      renderContent([],false);
+    }
+  }).catch(function(){
+    renderContent([],false);
+  });
+}
 function openPrivacy(){
   var def={vis:0,msg:0,tag:true,online:true,read:true,act:true,reco:true,list:true};
   var o=document.createElement("div");o.id="privacyPage";
@@ -11768,7 +11864,7 @@ function openPrivacy(){
     o.querySelector("#pvBack").onclick=function(){o.remove()};
     Array.prototype.forEach.call(o.querySelectorAll("[data-t]"),function(x){x.onclick=function(){var key=x.dataset.t;authRun("Sign in to update privacy settings.",function(){var t=o.scrollTop;S.priv=(S.priv&&typeof S.priv==="object")?S.priv:Object.assign({},def);S.priv[key]=!S.priv[key];draw();o.scrollTop=t})}});
     Array.prototype.forEach.call(o.querySelectorAll("[data-c]"),function(x){x.onclick=function(){var k=x.dataset.c;authRun("Sign in to update privacy settings.",function(){var t=o.scrollTop;S.priv=(S.priv&&typeof S.priv==="object")?S.priv:Object.assign({},def);S.priv[k]=((S.priv[k]||0)+1)%3;draw();o.scrollTop=t})}});
-    Array.prototype.forEach.call(o.querySelectorAll("[data-x]"),function(x){x.onclick=function(){var k=x.dataset.x;authRun("Sign in to manage account privacy and data.",function(){if(k==="clear"){S.q="";if($("q"))$("q").value="";render()}if(MSGS[k])toast(MSGS[k])})}});
+    Array.prototype.forEach.call(o.querySelectorAll("[data-x]"),function(x){x.onclick=function(){var k=x.dataset.x;authRun("Sign in to manage account privacy and data.",function(){if(k==="clear"){S.q="";if($("q"))$("q").value="";render()}else if(k==="blocked"){openBlockedAccountsPage()}else if(MSGS[k]){toast(MSGS[k])}})}});
   }
   o._pxRefresh=draw;
   draw();document.body.appendChild(o);
@@ -12339,9 +12435,173 @@ function render(){
       return interleaved;
     };
   }
+window.openBlockConfirmModal = function(opts) {
+  opts = opts || {};
+  var name = opts.name || "this account";
+  var html = '<div style="padding:4px 0 16px">' +
+    '<div class="name" style="font-size:20px;font-weight:700;color:#fff;margin-bottom:8px">Block ' + esc(name) + '?</div>' +
+    '<p class="mu" style="font-size:15px;line-height:1.5;margin-bottom:20px;color:#a1a1aa">' +
+      'You will no longer see posts, listings, or recommendations from <b style="color:#fff">' + esc(name) + '</b> in Discover or Social feeds. If you follow this account, you will stop following them automatically.' +
+    '</p>' +
+    '<div style="display:flex;gap:10px">' +
+      '<button type="button" id="blCancelBtn" class="sec" style="flex:1;padding:12px 16px;font-size:15px;font-weight:600;border:1px solid #4a4a4f;border-radius:12px;background:#18181b;color:#fff;cursor:pointer">Cancel</button>' +
+      '<button type="button" id="blConfirmBtn" class="pri" style="flex:1;padding:12px 16px;font-size:15px;font-weight:600;border-radius:12px;background:#ef4444;border:1px solid #ef4444;color:#fff;cursor:pointer">Block</button>' +
+    '</div>' +
+  '</div>';
+  openModal(html);
+  var cancelBtn = document.getElementById("blCancelBtn");
+  var confirmBtn = document.getElementById("blConfirmBtn");
+  if (cancelBtn) cancelBtn.onclick = function() {
+    closeModal();
+    if (typeof opts.onCancel === "function") opts.onCancel();
+  };
+  if (confirmBtn) confirmBtn.onclick = function() {
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = "Blocking…";
+    if (typeof opts.onConfirm === "function") {
+      opts.onConfirm(function() {
+        closeModal();
+      });
+    } else {
+      closeModal();
+    }
+  };
+};
+
+window.confirmBlockBusiness = function(biz, idx, bk, onDone) {
+  if (!biz) return;
+  if (!window.PX || !PX.u) {
+    authRun("Signing in or creating an account is required to block accounts.", function() {
+      window.confirmBlockBusiness(biz, idx, bk, onDone);
+    });
+    return;
+  }
+  var name = biz.n || biz.name || "Business";
+  var bId = biz.id != null ? String(biz.id) : (idx != null ? String(idx) : "");
+  var cleanBk = bk || (window._discBizKey ? window._discBizKey(biz) : "");
+
+  window.openBlockConfirmModal({
+    name: name,
+    onConfirm: function(doneCb) {
+      var payload = {
+        entity_type: "business",
+        entity_id: bId,
+        entity_key: cleanBk,
+        name: name,
+        details: (biz.c || biz.category || "") + ((biz.loc || biz.location) ? " · " + (biz.loc || biz.location) : "")
+      };
+      fetch("/api/blocks", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload)
+      }).then(function(r) { return r.json(); }).then(function(res) {
+        doneCb();
+        if (res && res.ok) {
+          S.blocked = S.blocked || {};
+          S.blockedKeys = S.blockedKeys || {};
+          if (idx != null) S.blocked[idx] = true;
+          if (bId) S.blocked[bId] = true;
+          if (cleanBk) S.blockedKeys[cleanBk] = true;
+          if (S.follow) {
+            delete S.follow["b" + idx];
+            delete S.follow[bId];
+            if (cleanBk) delete S.follow[cleanBk];
+          }
+          toast("Blocked " + name);
+          if (cleanBk) {
+            var cards = document.querySelectorAll('[data-disc-biz-key="' + cleanBk + '"]');
+            cards.forEach(function(c) { c.remove(); });
+          }
+          if (idx != null) {
+            var mCards = document.querySelectorAll('[data-dm="' + idx + '"]');
+            mCards.forEach(function(m) {
+              var card = m.closest(".card");
+              if (card) card.remove();
+            });
+          }
+          render();
+          if (typeof onDone === "function") onDone();
+        } else {
+          toast(res.error || "Could not block. Please try again.");
+        }
+      }).catch(function() {
+        doneCb();
+        toast("Could not block. Please try again.");
+      });
+    }
+  });
+};
+
+window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
+  if (!biz) return;
+  if (!window.PX || !PX.u) {
+    authRun("Signing in or creating an account is required to save items.", function() {
+      window.toggleSaveBusiness(biz, idx, bk, btnEl, onDone);
+    });
+    return;
+  }
+  var bId = biz.id != null ? String(biz.id) : (idx != null ? String(idx) : "");
+  var cleanBk = bk || (window._discBizKey ? window._discBizKey(biz) : "");
+  var isSaved = !!((idx != null && S.saved && S.saved[idx]) || (cleanBk && S.savedKeys && S.savedKeys[cleanBk]) || (bId && S.saved && S.saved[bId]));
+
+  if (btnEl) btnEl.style.opacity = "0.6";
+
+  var url = isSaved ? "/api/saved/remove" : "/api/saved";
+  var payload = isSaved
+    ? { item_id: bId, item_key: cleanBk }
+    : {
+        item_type: "business",
+        item_id: bId,
+        item_key: cleanBk,
+        title: biz.n || biz.name || "",
+        subtitle: (biz.c || biz.category || "") + ((biz.loc || biz.location) ? " · " + (biz.loc || biz.location) : ""),
+        image: (biz.img || biz.logo || (IMGS && idx != null && IMGS[idx]) || "")
+      };
+
+  fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload)
+  }).then(function(r) { return r.json(); }).then(function(res) {
+    if (btnEl) btnEl.style.opacity = "";
+    if (res && res.ok) {
+      var nxt = !!res.saved;
+      S.saved = S.saved || {};
+      S.savedKeys = S.savedKeys || {};
+      if (nxt) {
+        if (idx != null) S.saved[idx] = true;
+        if (bId) S.saved[bId] = true;
+        if (cleanBk) S.savedKeys[cleanBk] = true;
+        toast("Saved");
+      } else {
+        if (idx != null) delete S.saved[idx];
+        if (bId) delete S.saved[bId];
+        if (cleanBk) delete S.savedKeys[cleanBk];
+        toast("Removed from saved");
+      }
+      if (btnEl) {
+        btnEl.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="' + (nxt ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg>' + (nxt ? 'Saved' : 'Save');
+      }
+      if (S.cat === "Saved") {
+        render();
+      }
+      if (typeof onDone === "function") onDone(nxt);
+    } else {
+      toast(res.error || "Could not update saved items.");
+    }
+  }).catch(function() {
+    if (btnEl) btnEl.style.opacity = "";
+    toast("Could not update saved items.");
+  });
+};
+
   if(S.tab==="discover"){
-    chips(["Browse"].concat(CATS),S.cat||"Browse",function(x){
+    chips(["Browse", "Saved"].concat(CATS),S.cat||"Browse",function(x){
       S.cat=(!x||x==="Browse")?null:x;
+      if(S.cat==="Saved"){
+        render();
+        return;
+      }
       if(window._discLive){
         window._discLive.hasMore=S.cat?((window._discLive.catState&&window._discLive.catState[S.cat])?window._discLive.catState[S.cat].hasMore!==false:true):(window._discLive.mainHasMore!==false);
       }
@@ -12350,13 +12610,30 @@ function render(){
         setTimeout(function(){window.fetchDiscoverMore()},20);
       }
     });
-    var distVal=function(b){var n=parseFloat(b.d);return isFinite(n)?n:999999};
-    var l=BIZ.filter(function(b){
-      var idx=BIZ.indexOf(b),bk=window._discBizKey(b);
-      return IMGS[idx]&&!(S.hidden&&S.hidden[idx])&&!(S.hiddenKeys&&S.hiddenKeys[bk])&&!(S.blocked&&S.blocked[idx])&&!(S.blockedKeys&&S.blockedKeys[bk])&&(!S.cat||b.c===S.cat)&&match(b.n+b.c+b.t);
-    }).sort(function(a,b){return S.near?distVal(a)-distVal(b):score(b)-score(a)});
-    h=window._discBuildCardsForList(l).join("")||'<p class="mu">No results.</p>';
-    if(S.near)h='<div class="mu" style="color:var(--ac2);font-weight:600">📍 Showing closest to you first</div>'+h;
+    if(S.cat==="Saved"){
+      if(!window.PX||!PX.u){
+        h='<div class="card pad" style="text-align:center;padding:32px 16px;margin-top:12px"><div class="name" style="font-size:18px">Sign in to view saved items</div><p class="mu" style="margin:8px 0 16px">Your saved businesses will appear here once you sign in.</p><button class="pri" onclick="authRun(\'Signing in or creating an account is required to view saved items.\',function(){render()})" style="padding:10px 24px">Sign in</button></div>';
+      }else{
+        var savedList=BIZ.filter(function(b,idx){
+          var bk=window._discBizKey?window._discBizKey(b):"";
+          return !(S.blocked&&S.blocked[idx])&&!(S.blockedKeys&&S.blockedKeys[bk])&&
+            !!((S.saved&&S.saved[idx])||(bk&&S.savedKeys&&S.savedKeys[bk])||(b&&b.id&&S.saved&&S.saved[b.id]));
+        });
+        if(savedList.length){
+          h=window._discBuildCardsForList(savedList).join("");
+        }else{
+          h='<div class="card pad" style="text-align:center;padding:32px 16px;margin-top:12px"><div class="name" style="font-size:18px">No saved businesses yet</div><div class="mu" style="margin-top:6px;font-size:14px">Tap the menu (···) on any business card and choose Save to keep it here.</div></div>';
+        }
+      }
+    }else{
+      var distVal=function(b){var n=parseFloat(b.d);return isFinite(n)?n:999999};
+      var l=BIZ.filter(function(b){
+        var idx=BIZ.indexOf(b),bk=window._discBizKey(b);
+        return IMGS[idx]&&!(S.hidden&&S.hidden[idx])&&!(S.hiddenKeys&&S.hiddenKeys[bk])&&!(S.blocked&&S.blocked[idx])&&!(S.blockedKeys&&S.blockedKeys[bk])&&(!S.cat||b.c===S.cat)&&match(b.n+b.c+b.t);
+      }).sort(function(a,b){return S.near?distVal(a)-distVal(b):score(b)-score(a)});
+      h=window._discBuildCardsForList(l).join("")||'<p class="mu">No results.</p>';
+      if(S.near)h='<div class="mu" style="color:var(--ac2);font-weight:600">📍 Showing closest to you first</div>'+h;
+    }
   }
   if(S.tab==="people"){
     var F=["Main","Lawyers","Photographers","Secretaries","Accountants","Brand Managers","Designers","Marketing"];
@@ -12389,7 +12666,7 @@ function render(){
         var bk=window._discBizKey?window._discBizKey(biz):"";
         var r=b.getBoundingClientRect(),m=document.createElement("div");
         m.id="discPop";m.dataset.dm=b.dataset.dm;
-        var saved=!!((S.saved&&S.saved[idx])||(bk&&S.savedKeys&&S.savedKeys[bk]));
+        var saved=!!((S.saved&&S.saved[idx])||(bk&&S.savedKeys&&S.savedKeys[bk])||(biz.id&&S.saved&&S.saved[biz.id]));
         m.style.cssText="position:fixed;z-index:40;right:"+Math.max(8,window.innerWidth-r.right)+"px;min-width:172px;padding:7px;display:flex;flex-direction:column;gap:5px;background:var(--card);border:1px solid var(--bd);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.55);color:var(--tx)";
         var btnCss="display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:none;color:var(--tx);font:inherit;font-size:15px;text-align:left;cursor:pointer";
         m.innerHTML='<button type="button" data-dm-act="save" style="'+btnCss+'"><svg viewBox="0 0 24 24" width="18" height="18" fill="'+(saved?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg>'+(saved?'Saved':'Save')+'</button>'+
@@ -12417,9 +12694,17 @@ function render(){
           var k=act.dataset.dmAct;
           closePop();
           if(k==="share"){try{if(navigator.share){navigator.share({title:biz.n,url:location.href}).catch(function(){})}else if(navigator.clipboard){navigator.clipboard.writeText(location.href);toast("Link copied")}else toast("Link copied")}catch(x){toast("Link copied")}}
-          else if(k==="save"){S.saved=S.saved||{};S.savedKeys=S.savedKeys||{};var nxt=!((S.saved[idx])||(bk&&S.savedKeys[bk]));S.saved[idx]=nxt;if(bk)S.savedKeys[bk]=nxt;toast(nxt?"Saved":"Removed from saved")}
+          else if(k==="save"){
+            window.toggleSaveBusiness(biz, idx, bk, act, function() {
+              render();
+            });
+          }
           else if(k==="hide"){S.hidden=S.hidden||{};S.hiddenKeys=S.hiddenKeys||{};S.hidden[idx]=true;if(bk)S.hiddenKeys[bk]=true;toast("Post hidden");render()}
-          else if(k==="block"){S.blocked=S.blocked||{};S.blockedKeys=S.blockedKeys||{};S.blocked[idx]=true;if(bk)S.blockedKeys[bk]=true;if(S.follow&&S.follow["b"+idx])delete S.follow["b"+idx];toast("Blocked "+biz.n);render()}
+          else if(k==="block"){
+            window.confirmBlockBusiness(biz, idx, bk, function() {
+              render();
+            });
+          }
         };
         window.addEventListener("scroll",closePop,{passive:true});
         document.addEventListener("scroll",closePop,{capture:true,passive:true});
@@ -12777,7 +13062,8 @@ window.openNearMap=function(){
             +'<div style="position:relative;flex:none">'
               +'<button id="pcMore" aria-label="More options" style="'+ib+';width:40px;height:34px;border-radius:10px"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="display:block"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg></button>'
               +'<div id="pcMenu" style="display:'+(menuOpen?'block':'none')+';position:absolute;right:0;top:40px;z-index:20;min-width:150px;padding:6px;border-radius:14px;background:#1c1c1f;border:1px solid #2b2b2e;box-shadow:0 8px 24px rgba(0,0,0,.6)">'
-                +'<button id="pcBm" style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:none;color:var(--tx);font:inherit;font-size:15px;cursor:pointer"><svg viewBox="0 0 24 24" width="20" height="20" fill="'+(bmk[b.id]?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg>'+(bmk[b.id]?'Saved':'Save')+'</button>'
+                +'<button id="pcBm" style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:none;color:var(--tx);font:inherit;font-size:15px;cursor:pointer"><svg viewBox="0 0 24 24" width="20" height="20" fill="'+(bmk[b.id]||(S.saved&&S.saved[b.id])||(S.savedKeys&&S.savedKeys[b.id])?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg>'+(bmk[b.id]||(S.saved&&S.saved[b.id])||(S.savedKeys&&S.savedKeys[b.id])?'Saved':'Save')+'</button>'
+                +'<button id="pcBlock" style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:none;color:#ef4444;font:inherit;font-size:15px;cursor:pointer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="12" r="10"/><path d="M4.93 4.93l14.14 14.14"/></svg>Block</button>'
                 +'<button id="pcShare" style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:none;color:var(--tx);font:inherit;font-size:15px;cursor:pointer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="6" cy="12" r="2.5"/><circle cx="17.5" cy="6" r="2.5"/><circle cx="17.5" cy="18" r="2.5"/><path d="M8.3 10.8l7-3.6M8.3 13.2l7 3.6"/></svg>Share</button>'
               +'</div>'
             +'</div>'
@@ -12812,7 +13098,20 @@ window.openNearMap=function(){
     if(selItem){
       var bSel=selItem.b;
       if(box.querySelector("#pcClose"))box.querySelector("#pcClose").onclick=function(){selId=list[0].b.id;syncMarkers();renderDetails();};
-      if(box.querySelector("#pcBm"))box.querySelector("#pcBm").onclick=function(){bmk[bSel.id]=!bmk[bSel.id];menuOpen=0;renderDetails();if(bmk[bSel.id])toast("Saved");};
+      if(box.querySelector("#pcBm"))box.querySelector("#pcBm").onclick=function(){
+        var bmBtn=box.querySelector("#pcBm");
+        window.toggleSaveBusiness(bSel,null,bSel.id,bmBtn,function(){
+          bmk[bSel.id]=!!((S.saved&&S.saved[bSel.id])||(S.savedKeys&&S.savedKeys[bSel.id]));
+          menuOpen=0;
+          renderDetails();
+        });
+      };
+      if(box.querySelector("#pcBlock"))box.querySelector("#pcBlock").onclick=function(){
+        window.confirmBlockBusiness(bSel,null,bSel.id,function(){
+          menuOpen=0;
+          fetchMapBusinesses();
+        });
+      };
       if(box.querySelector("#pcShare"))box.querySelector("#pcShare").onclick=function(){
         var url=location.origin+"/?biz="+encodeURIComponent(bSel.id);
         menuOpen=0;renderDetails();
@@ -12862,7 +13161,11 @@ window.openNearMap=function(){
         if(closed)return;
         loadingBiz=false;
         if(!res.ok){loadErr=(res.d&&res.d.error)||"Could not load businesses.";renderDetails();return;}
-        businesses=((res.d&&res.d.businesses)||[]).filter(window.hasValidCoords);
+        businesses=((res.d&&res.d.businesses)||[]).filter(window.hasValidCoords).filter(function(b){
+          if(S.blocked&&(S.blocked[b.id]||S.blocked[String(b.id)]))return false;
+          if(S.blockedKeys&&(S.blockedKeys[b.id]||S.blockedKeys[String(b.id)]))return false;
+          return true;
+        });
         if(window._biz)window._biz.dir=null;
         if(lmap){fitMapToData(!!userPos);syncMarkers();}
         renderDetails();
@@ -13098,18 +13401,117 @@ window.openMenu=function(){var o=document.createElement("div");o.id="menuPage";o
     var cl=[],seenC={};
     (_soc&&_soc.commCommunities||[]).forEach(function(c,i){if(cj[c.id]&&!seenC[c.id]){seenC[c.id]=1;var cav=socSafeUrl(c.avatar||"");var cavEl=cav?'<div style="width:44px;height:44px;flex:none;border-radius:50%;overflow:hidden;background:#18181b"><img src="'+esc(cav)+'" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block"></div>':av(null,socInitials(c.name),"#18181b");cl.push(item(cavEl,c.name,c.topic||"Community"))}});
     if(_soc&&_soc.mode==="placeholder"){COMM.forEach(function(c,i){if(cj[i]&&!seenC[i]){seenC[i]=1;cl.push(item(av(null,c.e,COLORS[i%6]),c.n,c.m+" members"))}});}
-    return {f:fl,c:cl,s:[],m:[]};
+    var sl=[];
+    var rawSaved=(window._savedItems&&window._savedItems.length)?window._savedItems.slice():[];
+    if(!rawSaved.length&&S.saved){
+      Object.keys(S.saved).forEach(function(k){
+        if(!S.saved[k])return;
+        if(rawSaved.some(function(x){return String(x.item_id)===String(k)}))return;
+        var b=BIZ[k];
+        if(!b&&window._discRegBiz)b=window._discRegBiz.filter(function(x){return String(x.id)===String(k)})[0];
+        if(b){
+          rawSaved.push({
+            item_type:"business",
+            item_id:String(k),
+            item_key:window._discBizKey?window._discBizKey(b):"",
+            title:b.n||b.name,
+            subtitle:(b.c||b.category||"")+((b.loc||b.location)?" · "+(b.loc||b.location):""),
+            image:b.img||b.logo||(IMGS&&IMGS[k])||""
+          });
+        }
+      });
+    }
+    if(S.learnSaved){
+      Object.keys(S.learnSaved).forEach(function(cid){
+        if(!S.learnSaved[cid])return;
+        if(rawSaved.some(function(x){return String(x.item_id)===String(cid)}))return;
+        var cr=(window.PRO_COURSES||[]).find(function(c){return c.id===cid});
+        if(cr){
+          rawSaved.push({
+            item_type:"course",
+            item_id:cid,
+            item_key:"course:"+cid,
+            title:cr.title||cid,
+            subtitle:(cr.category||"Course")+(cr.author?" · "+cr.author:""),
+            image:cr.image||""
+          });
+        }
+      });
+    }
+    sl=rawSaved.map(function(it){
+      var imgEl=it.image
+        ?'<div style="width:44px;height:44px;flex:none;border-radius:10px;overflow:hidden;background:#18181b"><img src="'+esc(it.image)+'" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></div>'
+        :'<div style="width:44px;height:44px;flex:none;border-radius:10px;background:#27272a;display:grid;place-items:center;color:var(--ac)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg></div>';
+      return '<div class="saved-item-row" data-sit="'+esc(it.item_type||"business")+'" data-sid="'+esc(it.item_id||"")+'" data-sk="'+esc(it.item_key||"")+'" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,0.06);cursor:pointer">'
+        +imgEl
+        +'<div style="flex:1;min-width:0">'
+          +'<div style="font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(it.title||"Saved item")+'</div>'
+          +'<div class="mu" style="font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(it.subtitle||"")+'</div>'
+        +'</div>'
+        +'<button type="button" class="unsave-btn" data-sit="'+esc(it.item_type||"business")+'" data-sid="'+esc(it.item_id||"")+'" data-sk="'+esc(it.item_key||"")+'" style="flex:none;padding:6px 12px;border:1px solid #4a4a4f;border-radius:8px;background:none;color:#fff;font-size:13px;cursor:pointer">Remove</button>'
+      +'</div>';
+    });
+    return {f:fl,c:cl,s:sl,m:[]};
   }
   function draw(){
     var L=lists();var eb=$("mEdit");if(eb){eb.style.display=cur?"none":"";eb.onclick=function(){authRun("Sign in to edit your profile.",function(){if(window.PX&&PX.editProfile)PX.editProfile();else toast("Edit profile")})}}var mm=$("mMore");if(mm){mm.style.display=cur?"none":"";mm.onclick=function(e){e.stopPropagation();profMenu(this,o)}}
     if(!cur){
       var socModeLbl=(_soc&&_soc.mode==="placeholder")?"Original":"Live + Procinity";
-      box.innerHTML=(function(){var im=(meOver().match(/<img src="([^"]+)"/)||[])[1]||"",st=function(v,l){return '<div style="flex:1;min-width:0;text-align:center"><div style="font-size:18px;font-weight:600">'+v+'</div><div class="mu" style="font-size:12px;margin-top:1px">'+l+'</div></div>'},sp='<div style="width:1px;height:30px;background:#2b2b2e"></div>';return '<div style="padding:4px 14px 12px"><div style="display:flex;align-items:center;gap:16px"><div style="width:80px;height:80px;border-radius:50%;overflow:hidden;flex:none;background:#1a1a1c;border:1px solid rgba(255,255,255,0.7)">'+PX.avatar()+'</div><div style="min-width:0"><div style="font-size:20px;font-weight:600">'+PX.e(PX.name())+'</div><div class="mu" style="font-size:14px">@'+PX.e(PX.handle())+'</div>'+(PX.u&&PX.u.headline?'<div class="mu" style="font-size:14px"><span>'+PX.e(PX.u.headline)+'</span></div>':'')+'</div></div><div style="display:flex;align-items:center;margin-top:16px">'+st(0,"Posts")+sp+st(0,"Followers")+sp+st(0,"Likes")+'</div><div style="font-size:15px;line-height:1.4;margin-top:16px">'+PX.e(PX.u&&PX.u.bio||"")+'</div></div><div style="height:1px;background:#2b2b2e;margin:4px 0 0"></div>'})()+row("f","Following",L.f.length)+row("c","My communities",L.c.length)+row("s","Saved posts",0)+row("m","Comments &amp; replies",0)+'<div id="mSocMode" style="display:flex;align-items:center;gap:8px;padding:16px 14px;cursor:pointer;border-top:1px solid #2b2b2e"><span style="font-size:17px;flex:1">Social feed source</span><span class="mu" style="font-size:15px">'+esc(socModeLbl)+'</span><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;display:block;color:var(--mu);margin-right:-4px"><path d="M9 5l7 7-7 7"/></svg></div>';
+      box.innerHTML=(function(){var im=(meOver().match(/<img src="([^"]+)"/)||[])[1]||"",st=function(v,l){return '<div style="flex:1;min-width:0;text-align:center"><div style="font-size:18px;font-weight:600">'+v+'</div><div class="mu" style="font-size:12px;margin-top:1px">'+l+'</div></div>'},sp='<div style="width:1px;height:30px;background:#2b2b2e"></div>';return '<div style="padding:4px 14px 12px"><div style="display:flex;align-items:center;gap:16px"><div style="width:80px;height:80px;border-radius:50%;overflow:hidden;flex:none;background:#1a1a1c;border:1px solid rgba(255,255,255,0.7)">'+PX.avatar()+'</div><div style="min-width:0"><div style="font-size:20px;font-weight:600">'+PX.e(PX.name())+'</div><div class="mu" style="font-size:14px">@'+PX.e(PX.handle())+'</div>'+(PX.u&&PX.u.headline?'<div class="mu" style="font-size:14px"><span>'+PX.e(PX.u.headline)+'</span></div>':'')+'</div></div><div style="display:flex;align-items:center;margin-top:16px">'+st(0,"Posts")+sp+st(0,"Followers")+sp+st(0,"Likes")+'</div><div style="font-size:15px;line-height:1.4;margin-top:16px">'+PX.e(PX.u&&PX.u.bio||"")+'</div></div><div style="height:1px;background:#2b2b2e;margin:4px 0 0"></div>'})()+row("f","Following",L.f.length)+row("c","My communities",L.c.length)+row("s","Saved items",L.s.length)+row("m","Comments &amp; replies",0)+'<div id="mSocMode" style="display:flex;align-items:center;gap:8px;padding:16px 14px;cursor:pointer;border-top:1px solid #2b2b2e"><span style="font-size:17px;flex:1">Social feed source</span><span class="mu" style="font-size:15px">'+esc(socModeLbl)+'</span><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;display:block;color:var(--mu);margin-right:-4px"><path d="M9 5l7 7-7 7"/></svg></div>';
       var smRow=$("mSocMode");if(smRow)smRow.onclick=function(){o.remove();openSocialModeSheet()};
       Array.prototype.forEach.call(box.querySelectorAll("[data-so]"),function(b){b.onclick=function(){cur=b.dataset.so;window.scrollTo(0,0);draw();if(window._nav)_nav.pushSub(o,function(){return!!cur},function(){if(cur){cur=null;draw()}})}});
     }else{
-      var T={f:["Following","You're not following anyone yet."],c:["My communities","You haven't joined any communities yet."],s:["Saved posts","No saved posts yet."],m:["Comments &amp; replies","No comments or replies yet."]}[cur];
+      var T={f:["Following","You're not following anyone yet."],c:["My communities","You haven't joined any communities yet."],s:["Saved items","No saved items yet."],m:["Comments &amp; replies","No comments or replies yet."]}[cur];
       box.innerHTML='<div style="font-size:22px;font-weight:600;padding:4px 14px 10px">'+T[0]+'</div>'+(L[cur].join("")||'<div class="mu" style="padding:6px 14px;font-size:16px">'+T[1]+'</div>');
+      if(cur==="s"){
+        Array.prototype.forEach.call(box.querySelectorAll(".saved-item-row"),function(row){
+          row.onclick=function(e){
+            if(e.target&&e.target.closest&&e.target.closest(".unsave-btn"))return;
+            var sit=row.dataset.sit,sid=row.dataset.sid;
+            if(sit==="course"){
+              if(window.openCourseDetails){o.remove();openCourseDetails(sid);}
+            }else if(sit==="business"){
+              if(/^\d+$/.test(sid)&&BIZ[+sid]){o.remove();openProfile(+sid);}
+              else if(window.openRegisteredBusiness){
+                var reg=(window._discRegBiz||[]).filter(function(x){return String(x.id)===sid})[0];
+                if(reg){o.remove();openRegisteredBusiness(reg);}
+              }
+            }
+          };
+        });
+        Array.prototype.forEach.call(box.querySelectorAll(".unsave-btn"),function(btn){
+          btn.onclick=function(e){
+            e.stopPropagation();
+            var sid=btn.dataset.sid,sk=btn.dataset.sk,sit=btn.dataset.sit;
+            btn.disabled=true;btn.textContent="Removing…";
+            fetch("/api/saved/remove",{
+              method:"POST",
+              headers:{"content-type":"application/json"},
+              body:JSON.stringify({item_id:sid,item_key:sk})
+            }).then(function(r){return r.json()}).then(function(res){
+              if(res&&res.ok){
+                if(sid&&S.saved)delete S.saved[sid];
+                if(sk&&S.savedKeys)delete S.savedKeys[sk];
+                if(sit==="course"&&sid&&S.learnSaved)delete S.learnSaved[sid];
+                if(window._savedItems){
+                  window._savedItems=window._savedItems.filter(function(x){
+                    return !(String(x.item_id)===String(sid)||(sk&&x.item_key===sk));
+                  });
+                }
+                toast("Removed from saved");
+                draw();
+                if(window.render)render();
+              }else{
+                btn.disabled=false;btn.textContent="Remove";
+                toast((res&&res.error)||"Could not remove item.");
+              }
+            }).catch(function(){
+              btn.disabled=false;btn.textContent="Remove";
+              toast("Could not remove item.");
+            });
+          };
+        });
+      }
     }
   }
   o._pxRefresh=draw;
@@ -16054,16 +16456,54 @@ window.toggleSaveCourse = function(id, e) {
   }
   var cleanId = learnSafeId(id);
   if (!cleanId) return;
-  S.learnSaved = S.learnSaved || {};
-  if (S.learnSaved[cleanId]) {
-    delete S.learnSaved[cleanId];
-    toast("Removed from saved");
-  } else {
-    S.learnSaved[cleanId] = true;
-    toast("Course saved");
+
+  if (!window.PX || !PX.u) {
+    authRun("Signing in or creating an account is required to save courses.", function() {
+      window.toggleSaveCourse(id, null);
+    });
+    return;
   }
-  persistLearnState();
-  refreshLearningUI();
+
+  var c = (window.PRO_COURSES || []).find(function(x){ return x.id === cleanId; }) || {};
+  S.learnSaved = S.learnSaved || {};
+  var isSaved = !!S.learnSaved[cleanId];
+
+  var url = isSaved ? "/api/saved/remove" : "/api/saved";
+  var payload = isSaved
+    ? { item_id: cleanId, item_key: "course:" + cleanId }
+    : {
+        item_type: "course",
+        item_id: cleanId,
+        item_key: "course:" + cleanId,
+        title: c.title || cleanId,
+        subtitle: (c.category || "Course") + (c.author ? " · " + c.author : ""),
+        image: c.image || ""
+      };
+
+  fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload)
+  }).then(function(r){ return r.json(); }).then(function(res){
+    if (res && res.ok) {
+      if (isSaved) {
+        delete S.learnSaved[cleanId];
+        toast("Removed from saved");
+      } else {
+        S.learnSaved[cleanId] = true;
+        toast("Course saved");
+      }
+      persistLearnState();
+      refreshLearningUI();
+      if (typeof PX.refreshSavedAndBlocked === "function") {
+        PX.refreshSavedAndBlocked();
+      }
+    } else {
+      toast((res && res.error) || "Could not update saved course.");
+    }
+  }).catch(function(){
+    toast("Could not update saved course.");
+  });
 };
 
 window.handleCourseCardTap = function(id, e) {

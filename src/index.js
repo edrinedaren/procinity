@@ -897,6 +897,48 @@ async function ensureBusinessPostsTable(env) {
   _bpReadyDbs.add(env.DB);
 }
 
+const _savedBlockedReadyDbs = new WeakSet();
+async function ensureSavedAndBlockedTables(env) {
+  if (!env || !env.DB || _savedBlockedReadyDbs.has(env.DB)) return;
+  await env.DB.batch([
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS saved_items (" +
+        "id TEXT PRIMARY KEY," +
+        "user_id TEXT NOT NULL," +
+        "item_type TEXT NOT NULL DEFAULT 'business'," +
+        "item_id TEXT NOT NULL," +
+        "item_key TEXT NOT NULL DEFAULT ''," +
+        "title TEXT NOT NULL DEFAULT ''," +
+        "subtitle TEXT NOT NULL DEFAULT ''," +
+        "image TEXT NOT NULL DEFAULT ''," +
+        "data_json TEXT NOT NULL DEFAULT '{}'," +
+        "created_at INTEGER NOT NULL," +
+        "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE," +
+        "UNIQUE(user_id, item_type, item_id)" +
+      ")"
+    ),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_saved_items_user ON saved_items(user_id, created_at DESC)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_saved_items_user_type ON saved_items(user_id, item_type, item_id)"),
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS blocked_entities (" +
+        "id TEXT PRIMARY KEY," +
+        "user_id TEXT NOT NULL," +
+        "entity_type TEXT NOT NULL DEFAULT 'business'," +
+        "entity_id TEXT NOT NULL," +
+        "entity_key TEXT NOT NULL DEFAULT ''," +
+        "name TEXT NOT NULL DEFAULT ''," +
+        "details TEXT NOT NULL DEFAULT ''," +
+        "created_at INTEGER NOT NULL," +
+        "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE," +
+        "UNIQUE(user_id, entity_type, entity_id)" +
+      ")"
+    ),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_blocked_entities_user ON blocked_entities(user_id, created_at DESC)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_blocked_entities_user_type ON blocked_entities(user_id, entity_type, entity_id)"),
+  ]);
+  _savedBlockedReadyDbs.add(env.DB);
+}
+
 const _bizCoordsReadyDbs = new WeakSet();
 async function ensureBusinessCoordsColumns(env) {
   if (!env || !env.DB || _bizCoordsReadyDbs.has(env.DB)) return;
@@ -1977,6 +2019,8 @@ async function handle(request, env, url) {
       env.DB.prepare("DELETE FROM passkeys WHERE user_id=?").bind(user.id),
       env.DB.prepare("DELETE FROM challenges WHERE user_id=?").bind(user.id),
       env.DB.prepare("DELETE FROM reset_codes WHERE email=?").bind(user.email),
+      env.DB.prepare("DELETE FROM saved_items WHERE user_id=?").bind(user.id),
+      env.DB.prepare("DELETE FROM blocked_entities WHERE user_id=?").bind(user.id),
       env.DB.prepare("DELETE FROM users WHERE id=?").bind(user.id),
     ]);
 
@@ -2659,6 +2703,234 @@ async function handle(request, env, url) {
       if (k) await b2DeleteObject(env, k);
     }
     return json({ ok: true });
+  }
+
+  // --- persistent saved items ---
+  if (path === "saved" && method === "GET") {
+    await ensureSavedAndBlockedTables(env);
+    const r = await env.DB.prepare(
+      "SELECT id, user_id, item_type, item_id, item_key, title, subtitle, image, data_json, created_at FROM saved_items WHERE user_id=? ORDER BY created_at DESC"
+    ).bind(user.id).all();
+    const items = (r.results || []).map((row) => ({
+      id: row.id,
+      item_type: row.item_type,
+      item_id: row.item_id,
+      item_key: row.item_key || "",
+      title: row.title || "",
+      subtitle: row.subtitle || "",
+      image: row.image || "",
+      data: (function () { try { return JSON.parse(row.data_json || "{}"); } catch { return {}; } })(),
+      created_at: row.created_at,
+    }));
+    return json({ ok: true, items });
+  }
+
+  if (path === "saved" && method === "POST") {
+    await ensureSavedAndBlockedTables(env);
+    await limit(env, "save:" + user.id, 120, 600);
+    const b = await body();
+    const itemType = cleanText(b.item_type || "business", 40, "Item type").toLowerCase();
+    const itemId = cleanText(b.item_id, 120, "Item ID");
+    if (!itemId) throw bad("Missing item_id.", 400);
+    const itemKey = cleanText(b.item_key || "", 120, "Item key");
+    const title = cleanText(b.title || "", 120, "Title");
+    const subtitle = cleanText(b.subtitle || "", 120, "Subtitle");
+    const image = cleanText(b.image || "", 500, "Image");
+    const dataObj = (b.data && typeof b.data === "object" && !Array.isArray(b.data)) ? b.data : {};
+    const dataJson = JSON.stringify(dataObj);
+
+    const existing = await env.DB.prepare(
+      "SELECT id, user_id, item_type, item_id, item_key, title, subtitle, image, data_json, created_at FROM saved_items WHERE user_id=? AND item_type=? AND item_id=?"
+    ).bind(user.id, itemType, itemId).first();
+
+    if (existing) {
+      return json({
+        ok: true,
+        saved: true,
+        already_saved: true,
+        item: {
+          id: existing.id,
+          item_type: existing.item_type,
+          item_id: existing.item_id,
+          item_key: existing.item_key,
+          title: existing.title,
+          subtitle: existing.subtitle,
+          image: existing.image,
+          data: (function () { try { return JSON.parse(existing.data_json || "{}"); } catch { return {}; } })(),
+          created_at: existing.created_at,
+        },
+      });
+    }
+
+    const id = crypto.randomUUID();
+    const now = Date.now();
+    await env.DB.prepare(
+      "INSERT INTO saved_items(id, user_id, item_type, item_id, item_key, title, subtitle, image, data_json, created_at) VALUES(?,?,?,?,?,?,?,?,?,?)"
+    ).bind(id, user.id, itemType, itemId, itemKey, title, subtitle, image, dataJson, now).run();
+
+    try {
+      const userRow = await env.DB.prepare("SELECT state FROM users WHERE id=?").bind(user.id).first();
+      let state = {};
+      try { state = JSON.parse((userRow && userRow.state) || "{}"); } catch {}
+      state.saved = state.saved || {};
+      state.savedKeys = state.savedKeys || {};
+      state.saved[itemId] = true;
+      if (itemKey) state.savedKeys[itemKey] = true;
+      await env.DB.prepare("UPDATE users SET state=?, updated_at=? WHERE id=?").bind(JSON.stringify(state), now, user.id).run();
+    } catch (e) {
+      console.warn("[Saved State Sync Warning]", e.message);
+    }
+
+    return json({
+      ok: true,
+      saved: true,
+      item: {
+        id,
+        item_type: itemType,
+        item_id: itemId,
+        item_key: itemKey,
+        title,
+        subtitle,
+        image,
+        data: dataObj,
+        created_at: now,
+      },
+    }, 201);
+  }
+
+  if ((path === "saved/remove" && method === "POST") || (path === "saved" && method === "DELETE") || (path.startsWith("saved/") && method === "DELETE")) {
+    await ensureSavedAndBlockedTables(env);
+    await limit(env, "unsave:" + user.id, 120, 600);
+    const b = await body();
+    let itemId = cleanText(b.item_id || "", 120, "Item ID");
+    let itemKey = cleanText(b.item_key || "", 120, "Item key");
+    let idVal = cleanText(b.id || "", 120, "ID");
+    if (!itemId && !itemKey && !idVal && path.startsWith("saved/")) {
+      idVal = decodeURIComponent(path.slice("saved/".length));
+    }
+    if (!itemId && !itemKey && !idVal) throw bad("Missing item_id, item_key, or id.", 400);
+
+    const conditions = ["user_id=?"];
+    const params = [user.id];
+    const subConds = [];
+    if (idVal) { subConds.push("id=?"); params.push(idVal); }
+    if (itemId) { subConds.push("item_id=?"); params.push(itemId); }
+    if (itemKey) { subConds.push("item_key=?"); params.push(itemKey); }
+    conditions.push("(" + subConds.join(" OR ") + ")");
+
+    await env.DB.prepare(`DELETE FROM saved_items WHERE ${conditions.join(" AND ")}`).bind(...params).run();
+
+    try {
+      const userRow = await env.DB.prepare("SELECT state FROM users WHERE id=?").bind(user.id).first();
+      let state = {};
+      try { state = JSON.parse((userRow && userRow.state) || "{}"); } catch {}
+      if (state.saved) {
+        if (itemId) delete state.saved[itemId];
+        if (idVal) delete state.saved[idVal];
+      }
+      if (state.savedKeys && itemKey) {
+        delete state.savedKeys[itemKey];
+      }
+      await env.DB.prepare("UPDATE users SET state=?, updated_at=? WHERE id=?").bind(JSON.stringify(state), Date.now(), user.id).run();
+    } catch (e) {
+      console.warn("[Saved State Sync Warning]", e.message);
+    }
+
+    return json({ ok: true, saved: false });
+  }
+
+  // --- persistent blocked entities ---
+  if (path === "blocks" && method === "GET") {
+    await ensureSavedAndBlockedTables(env);
+    const r = await env.DB.prepare(
+      "SELECT id, user_id, entity_type, entity_id, entity_key, name, details, created_at FROM blocked_entities WHERE user_id=? ORDER BY created_at DESC"
+    ).bind(user.id).all();
+    return json({ ok: true, blocked: r.results || [] });
+  }
+
+  if (path === "blocks" && method === "POST") {
+    await ensureSavedAndBlockedTables(env);
+    await limit(env, "block:" + user.id, 60, 600);
+    const b = await body();
+    const entityType = cleanText(b.entity_type || "business", 40, "Entity type").toLowerCase();
+    const entityId = cleanText(b.entity_id, 120, "Entity ID");
+    if (!entityId) throw bad("Missing entity_id.", 400);
+    const entityKey = cleanText(b.entity_key || "", 120, "Entity key");
+    const name = cleanText(b.name || "", 120, "Name");
+    const details = cleanText(b.details || "", 200, "Details");
+
+    const existing = await env.DB.prepare(
+      "SELECT id FROM blocked_entities WHERE user_id=? AND entity_type=? AND entity_id=?"
+    ).bind(user.id, entityType, entityId).first();
+
+    const id = existing ? existing.id : crypto.randomUUID();
+    const now = Date.now();
+    if (!existing) {
+      await env.DB.prepare(
+        "INSERT INTO blocked_entities(id, user_id, entity_type, entity_id, entity_key, name, details, created_at) VALUES(?,?,?,?,?,?,?,?)"
+      ).bind(id, user.id, entityType, entityId, entityKey, name, details, now).run();
+    }
+
+    try {
+      const userRow = await env.DB.prepare("SELECT state FROM users WHERE id=?").bind(user.id).first();
+      let state = {};
+      try { state = JSON.parse((userRow && userRow.state) || "{}"); } catch {}
+      state.blocked = state.blocked || {};
+      state.blockedKeys = state.blockedKeys || {};
+      state.blocked[entityId] = true;
+      if (entityKey) state.blockedKeys[entityKey] = true;
+      if (state.follow) {
+        delete state.follow["b" + entityId];
+        delete state.follow[entityId];
+        if (entityKey) delete state.follow[entityKey];
+      }
+      await env.DB.prepare("UPDATE users SET state=?, updated_at=? WHERE id=?").bind(JSON.stringify(state), now, user.id).run();
+    } catch (e) {
+      console.warn("[Blocked State Sync Warning]", e.message);
+    }
+
+    return json({ ok: true, blocked: true, entity: { id, entity_type: entityType, entity_id: entityId, entity_key: entityKey, name, details, created_at: now } }, 201);
+  }
+
+  if ((path === "blocks/unblock" && method === "POST") || (path === "blocks" && method === "DELETE") || (path.startsWith("blocks/") && method === "DELETE")) {
+    await ensureSavedAndBlockedTables(env);
+    await limit(env, "unblock:" + user.id, 60, 600);
+    const b = await body();
+    let entityId = cleanText(b.entity_id || "", 120, "Entity ID");
+    let entityKey = cleanText(b.entity_key || "", 120, "Entity key");
+    let idVal = cleanText(b.id || "", 120, "ID");
+    if (!entityId && !entityKey && !idVal && path.startsWith("blocks/")) {
+      idVal = decodeURIComponent(path.slice("blocks/".length));
+    }
+    if (!entityId && !entityKey && !idVal) throw bad("Missing entity_id, entity_key, or id.", 400);
+
+    const conditions = ["user_id=?"];
+    const params = [user.id];
+    const subConds = [];
+    if (idVal) { subConds.push("id=?"); params.push(idVal); }
+    if (entityId) { subConds.push("entity_id=?"); params.push(entityId); }
+    if (entityKey) { subConds.push("entity_key=?"); params.push(entityKey); }
+    conditions.push("(" + subConds.join(" OR ") + ")");
+
+    await env.DB.prepare(`DELETE FROM blocked_entities WHERE ${conditions.join(" AND ")}`).bind(...params).run();
+
+    try {
+      const userRow = await env.DB.prepare("SELECT state FROM users WHERE id=?").bind(user.id).first();
+      let state = {};
+      try { state = JSON.parse((userRow && userRow.state) || "{}"); } catch {}
+      if (state.blocked) {
+        if (entityId) delete state.blocked[entityId];
+        if (idVal) delete state.blocked[idVal];
+      }
+      if (state.blockedKeys && entityKey) {
+        delete state.blockedKeys[entityKey];
+      }
+      await env.DB.prepare("UPDATE users SET state=?, updated_at=? WHERE id=?").bind(JSON.stringify(state), Date.now(), user.id).run();
+    } catch (e) {
+      console.warn("[Blocked State Sync Warning]", e.message);
+    }
+
+    return json({ ok: true, unblocked: true });
   }
 
   throw bad("Not found.", 404);
