@@ -9881,20 +9881,35 @@ function socFeedPid(x){
   if(!x)return "";
   return "ext_"+String(x.id||"");
 }
-function socOrigEngagement(x,showPlatform){
-  var hasL=typeof x.orig_likes==="number"&&isFinite(x.orig_likes)&&x.orig_likes>=0;
-  var hasC=typeof x.orig_comments==="number"&&isFinite(x.orig_comments)&&x.orig_comments>=0;
-  var hasR=showPlatform&&typeof x.orig_reposts==="number"&&isFinite(x.orig_reposts)&&x.orig_reposts>0;
-  if(!hasL&&!hasC)return '<span class="mu" data-orig-eng="unavailable" style="opacity:.82">'+(showPlatform?'Original engagement unavailable':'Engagement unavailable')+'</span>';
+function socUnifiedEngagement(x){
+  if(!x)return '<span class="mu" style="opacity:.82">Engagement unavailable</span>';
+  var pidStr=socFeedPid(x);
+  var pl=S.pl||{},lk=(typeof x.procinity_liked==="boolean")?x.procinity_liked:!!(pl[pidStr]||pl["ext_comm_"+x.id]);
+  var procLikes=(typeof x.procinity_likes==="number"&&isFinite(x.procinity_likes)&&x.procinity_likes>=0)?x.procinity_likes:(lk?1:0);
+  var procCmts=(typeof x.procinity_comments==="number"&&isFinite(x.procinity_comments)&&x.procinity_comments>=0)?x.procinity_comments:getPostComments(pidStr).length;
+
+  var hasOrigL=typeof x.orig_likes==="number"&&isFinite(x.orig_likes)&&x.orig_likes>=0;
+  var hasOrigC=typeof x.orig_comments==="number"&&isFinite(x.orig_comments)&&x.orig_comments>=0;
+
   var parts=[];
-  if(hasL)parts.push(fmtSocCount(x.orig_likes)+' '+(x.orig_likes===1?'like':'likes'));
-  if(hasC)parts.push(fmtSocCount(x.orig_comments)+' '+(x.orig_comments===1?'comment':'comments'));
-  if(hasR)parts.push(fmtSocCount(x.orig_reposts)+' '+(x.orig_reposts===1?'repost':'reposts'));
-  if(showPlatform){
-    var plat=x.source_kind==="bluesky"?"Bluesky":x.source_kind==="lemmy"?"Lemmy":(x.source_name||"Original");
-    return '<span data-orig-eng="1">'+esc(plat)+': '+esc(parts.join(" · "))+'</span>';
+  var totalLikes=(hasOrigL?x.orig_likes:0)+procLikes;
+  if(hasOrigL||procLikes>0){
+    parts.push(fmtSocCount(totalLikes)+' '+(totalLikes===1?'like':'likes'));
   }
-  return '<span data-orig-eng="1">'+esc(parts.join(" · "))+'</span>';
+
+  var totalCmts=(hasOrigC?x.orig_comments:0)+procCmts;
+  if(hasOrigC||procCmts>0){
+    parts.push(fmtSocCount(totalCmts)+' '+(totalCmts===1?'comment':'comments'));
+  }
+
+  if(typeof x.orig_reposts==="number"&&isFinite(x.orig_reposts)&&x.orig_reposts>0){
+    parts.push(fmtSocCount(x.orig_reposts)+' '+(x.orig_reposts===1?'repost':'reposts'));
+  }
+
+  if(!hasOrigL&&!hasOrigC&&parts.length===0){
+    return '<span class="mu" style="opacity:.82">Engagement unavailable</span>';
+  }
+  return '<span data-unified-eng="1">'+esc(parts.join(" · "))+'</span>';
 }
 function externalPostCard(x){
   var origUrl=socSafeUrl(x.original_url);
@@ -9917,8 +9932,6 @@ function externalPostCard(x){
   var postId=String(x.id||"");
   var pidStr=socFeedPid(x);
   var pl=S.pl||{},lk=(typeof x.procinity_liked==="boolean")?x.procinity_liked:!!pl[pidStr];
-  var procLkCount=(typeof x.procinity_likes==="number"&&isFinite(x.procinity_likes))?x.procinity_likes:(lk?1:0);
-  var cc=(typeof x.procinity_comments==="number"&&isFinite(x.procinity_comments))?x.procinity_comments:getPostComments(pidStr).length;
   var ab='flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 0;border:0;background:none;font:inherit;font-size:14px;cursor:pointer;text-decoration:none;';
   var initStr=socInitials(displayName);
   var avHTML=avUrl
@@ -9940,9 +9953,8 @@ function externalPostCard(x){
     +(bodyStr?'<p style="margin:'+(titleStr?'0':'12px')+' 14px 12px;line-height:1.5;font-size:15px;color:'+(titleStr?'var(--mu)':'var(--tx)')+'">'+esc(bodyStr)+'</p>':'')
     +((isBsky||isLemmy)&&extUrl&&x.external_link_title?'<div style="display:block;margin:0 14px 12px;padding:10px 12px;border-radius:10px;border:1px solid #2b2b2e;background:#111113"><div style="font-size:14px;font-weight:600;color:var(--tx);line-height:1.35">'+esc(x.external_link_title)+'</div></div>':'')
     +(imgUrl?'<div style="display:block;aspect-ratio:16/9;position:relative;overflow:hidden;background:#111113"><img loading="lazy" referrerpolicy="no-referrer" src="'+esc(imgUrl)+'" alt="" decoding="async" onerror="this.parentNode.style.display=\'none\'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block"></div>':'')
-    +'<div class="mu" style="padding:9px 14px;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'
-      +'<span>'+socOrigEngagement(x,false)+'</span>'
-      +((procLkCount||cc)?'<span data-procinity-eng="1">Procinity: '+procLkCount+' '+(procLkCount===1?'like':'likes')+' · '+cc+' '+(cc===1?'comment':'comments')+'</span>':'')
+    +'<div class="mu" style="padding:9px 14px;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;cursor:pointer" onclick="event.stopPropagation();openSocialPost(\''+esc(postId)+'\',{focusComments:true})">'
+      +'<span>'+socUnifiedEngagement(x)+'</span>'
     +'</div>'
     +'<div style="display:flex;border-top:1px solid #2b2b2e">'
       +'<button type="button" data-pid="'+esc(pidStr)+'" onclick="event.stopPropagation();postLike(this.dataset.pid)" style="'+ab+'color:var(--mu)">'+postIc('<path d="M7 11v9H4v-9h3zM7 11l4-7c1.5 0 2.5 1 2.2 2.5L12.8 9H19a2 2 0 0 1 2 2.3l-1.3 7A2 2 0 0 1 17.7 20H7"/>').replace('<svg ','<svg style="color:'+(lk?'var(--act)':'var(--mu)')+'" ')+'Like</button>'
@@ -10015,8 +10027,6 @@ function externalCommPost(x){
   var agoStr=socAgo(x.published_ts||x.published_at);
   var pidStr=socFeedPid(x);
   var pl=S.pl||{},lk=(typeof x.procinity_liked==="boolean")?x.procinity_liked:!!pl[pidStr];
-  var procLkCount=(typeof x.procinity_likes==="number"&&isFinite(x.procinity_likes))?x.procinity_likes:(lk?1:0);
-  var cc=(typeof x.procinity_comments==="number"&&isFinite(x.procinity_comments))?x.procinity_comments:getPostComments(pidStr).length;
   var ab='flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 0;border:0;background:none;font:inherit;font-size:14px;cursor:pointer;text-decoration:none;';
   var initStr=socInitials(authorName);
   var avHTML=authorAvatar
@@ -10040,11 +10050,8 @@ function externalCommPost(x){
     +(bodyStr?'<p style="margin:'+(titleStr?'0':'12px')+' 14px 12px;line-height:1.5;font-size:15px;color:'+(titleStr?'var(--mu)':'var(--tx)')+'">'+esc(bodyStr)+'</p>':'')
     +(extUrl&&x.external_link_title?'<div style="display:block;margin:0 14px 12px;padding:10px 12px;border-radius:10px;border:1px solid #2b2b2e;background:#111113"><div style="font-size:14px;font-weight:600;color:var(--tx);line-height:1.35">'+esc(x.external_link_title)+'</div></div>':'')
     +(imgUrl?'<div style="display:block;aspect-ratio:16/9;position:relative;overflow:hidden;background:#111113"><img loading="lazy" referrerpolicy="no-referrer" src="'+esc(imgUrl)+'" alt="" decoding="async" onerror="this.parentNode.style.display=\'none\'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block"></div>':'')
-    +'<div class="mu" style="padding:8px 14px 4px;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'
-      +'<span>'+socOrigEngagement(x,false)+'</span>'
-    +'</div>'
-    +'<div class="mu" style="padding:2px 14px 10px;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px">'
-      +'<span data-pid="'+esc(pidStr)+'" data-procinity-eng="1" onclick="event.stopPropagation();openSocialPost(\''+esc(postId)+'\',{focusComments:true})" style="cursor:pointer">Procinity: '+procLkCount+' '+(procLkCount===1?'like':'likes')+' · '+cc+' '+(cc===1?'comment':'comments')+'</span>'
+    +'<div class="mu" style="padding:9px 14px;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;cursor:pointer" onclick="event.stopPropagation();openSocialPost(\''+esc(postId)+'\',{focusComments:true})">'
+      +'<span>'+socUnifiedEngagement(x)+'</span>'
     +'</div>'
     +'<div style="display:flex;border-top:1px solid #2b2b2e">'
       +'<button type="button" data-pid="'+esc(pidStr)+'" onclick="event.stopPropagation();postLike(this.dataset.pid)" style="'+ab+'color:var(--mu)">'+postIc('<path d="M7 11v9H4v-9h3zM7 11l4-7c1.5 0 2.5 1 2.2 2.5L12.8 9H19a2 2 0 0 1 2 2.3l-1.3 7A2 2 0 0 1 17.7 20H7"/>').replace('<svg ','<svg style="color:'+(lk?'var(--act)':'var(--mu)')+'" ')+'Like</button>'
@@ -10859,7 +10866,7 @@ window.openSocialPost=function(postId,opts){
     var p=st.post;
     var origUrl=p?socSafeUrl(p.original_url):"";
     var shareTitle=p?(p.title||p.author_name||p.source_name||"Procinity"):"Procinity";
-    var topBar='<div style="position:sticky;top:0;z-index:3;background:rgba(0,0,0,.92);backdrop-filter:blur(10px);border-bottom:1px solid #2b2b2e">'
+    var topBar='<div style="position:sticky;top:0;z-index:3;background:rgba(0,0,0,.92);backdrop-filter:blur(10px)">'
       +'<div style="max-width:520px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 14px">'
         +'<button type="button" id="socPostBack" aria-label="Back" style="border:0;background:none;color:var(--tx);padding:4px;line-height:0;cursor:pointer"><svg viewBox="0 0 24 24" width="26" height="26" style="display:block"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill="currentColor"/></svg></button>'
         +'<div style="font-size:18px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Post</div>'

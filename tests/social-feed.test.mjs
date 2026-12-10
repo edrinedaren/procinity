@@ -297,10 +297,10 @@ assert(renderedComm.includes("Small Business Community"), "Must display communit
 assert(renderedComm.includes("Jane Merchant"), "Must display post author");
 assert(renderedComm.includes("Tips for managing inventory during holiday rush."), "Must display post content");
 assert(renderedComm.includes("img2.jpg"), "Must display original post image when available");
-assert(renderedComm.includes("18 likes · 3 comments"), "Community post must show original engagement figures cleanly");
+assert(renderedComm.includes("18 likes · 3 comments"), "Community post must show unified engagement figures");
 assert(!renderedComm.includes("Bluesky:") && !renderedComm.includes("Open on Bluesky"), "Community post initial card must hide Bluesky platform labels and links");
 assert(!renderedComm.includes('href="https://'), "Community post initial card must not render external links");
-assert(renderedComm.includes("Procinity: 0 likes · 0 comments"), "Community post must separate Procinity user engagement from platform counts");
+assert(!renderedComm.includes("Procinity:"), "Community post must not display separate Procinity metrics row");
 assert(renderedComm.includes("Like") && renderedComm.includes("Comment") && renderedComm.includes("Share"), "Must include normal post interactions");
 assert(!renderedComm.includes(">Join<") && !renderedComm.includes(">Joined<") && !renderedComm.includes("View Community"), "Community post cards must not display Join or View Community buttons");
 
