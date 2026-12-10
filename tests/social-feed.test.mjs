@@ -304,8 +304,10 @@ assert(renderedComm.includes("Procinity: 0 likes · 0 comments"), "Community pos
 assert(renderedComm.includes("Like") && renderedComm.includes("Comment") && renderedComm.includes("Share"), "Must include normal post interactions");
 assert(!renderedComm.includes(">Join<") && !renderedComm.includes(">Joined<") && !renderedComm.includes("View Community"), "Community post cards must not display Join or View Community buttons");
 
-// Personnel view rendering tests in live mode
+// Personnel view rendering tests in live mode (honest pool, pagination, shuffle, no placeholder inflation)
 sandbox._soc.persLoaded = true;
+sandbox._soc.persHasMore = true;
+sandbox._soc.persTotal = 24;
 sandbox._soc.persProfiles = [{
   id: "bsky_prof_simon",
   name: "Simon Willison",
@@ -319,13 +321,24 @@ sandbox.S.field = "Main";
 const persHtmlMain = sandbox.persView(() => true);
 assert(persHtmlMain.includes("data-pers-profile=\"1\""), "Personnel Main tab must display profile cards");
 assert(persHtmlMain.includes("Simon Willison"), "Personnel Main tab must display verified professional profile");
+assert(persHtmlMain.includes("Showing 1 of 24 profiles"), "Personnel must display honest profile count summary");
+assert(persHtmlMain.includes("id=\"socPersShuffle\""), "Personnel must provide Shuffle order control");
+assert(persHtmlMain.includes("id=\"socPersLoadMore\""), "Personnel must render Load more people control when hasMore is true");
 assert(!persHtmlMain.includes("data-ext-personnel=\"1\""), "Personnel must not render social post cards");
 
-// Categories without external profiles retain original PEOPLE placeholder profile cards
+// External mode categories with 0 verified matches show honest empty state instead of fabricating placeholder people
 sandbox.S.field = "Accountants";
 const persHtmlAcc = sandbox.persView(() => true);
-assert(persHtmlAcc.includes("Jake Miller") && persHtmlAcc.includes("Accountant"), "Categories without external profiles must retain original placeholder profile cards");
-assert(persHtmlAcc.includes("Message") && persHtmlAcc.includes("Follow"), "Retained placeholder profiles must include Message and Follow buttons");
+assert(persHtmlAcc.includes("data-pers-empty=\"1\"") && !persHtmlAcc.includes("Jake Miller"), "External mode must not inflate empty categories with placeholder profiles");
+
+// Explicit placeholder mode still preserves original PEOPLE placeholder cards
+sandbox._soc.mode = "placeholder";
+const persHtmlPhAcc = sandbox.persView(() => true);
+assert(persHtmlPhAcc.includes("Jake Miller") && persHtmlPhAcc.includes("Accountant"), "Placeholder mode must still retain original PEOPLE profile cards");
+assert(persHtmlPhAcc.includes("Message") && persHtmlPhAcc.includes("Follow"), "Placeholder profiles must include Message and Follow buttons");
+sandbox._soc.mode = "external";
+sandbox._soc.persHasMore = false;
+sandbox._soc.persTotal = 1;
 sandbox.S.field = "Main";
 
 // Communities For you tab rendering tests in live mode
@@ -416,11 +429,21 @@ const origLoadSocialFeed = sandbox.loadSocialFeed;
 sandbox.loadSocialFeed = (...args) => { feedReloadCount++; return origLoadSocialFeed(...args); };
 sandbox.PX = { u: { id: "u1", name: "Alex" } };
 sandbox.S.pl = { ext_soc_1: true };
+sandbox._socPostMap.soc_1.topic = "Business & Entrepreneurs";
 sandbox.fetch = async (url, init) => {
   if (String(url).includes("/api/social/post/like")) {
     const body = JSON.parse((init && init.body) || "{}");
     const liked = !!body.liked;
     return { ok: true, json: async () => ({ ok: true, post_id: body.post_id, procinity_likes: liked ? 3 : 2, procinity_liked: liked }) };
+  }
+  if (String(url).includes("/api/social/comment/like")) {
+    const body = JSON.parse((init && init.body) || "{}");
+    const liked = !!body.liked;
+    return { ok: true, json: async () => ({ ok: true, post_id: body.post_id, comment_id: body.comment_id, procinity_likes: liked ? 1 : 0, procinity_liked: liked }) };
+  }
+  if (String(url).includes("/api/social/comment")) {
+    const body = JSON.parse((init && init.body) || "{}");
+    return { ok: true, json: async () => ({ ok: true, found: true, comment: { id: "scmt_new_1", post_id: body.post_id, parent_comment_id: body.parent_comment_id || "", parent_source: body.parent_source || "procinity", user_id: "u1", author_name: "Alex", text: body.text, created_at: Date.now(), procinity_likes: 0, procinity_liked: false } }) };
   }
   return {
     ok: true,
@@ -429,12 +452,16 @@ sandbox.fetch = async (url, init) => {
       post: { ...sandbox._socPostMap.soc_1, procinity_likes: 3, procinity_liked: true },
       procinity_likes: 3,
       procinity_liked: true,
+      procinity_comments: [
+        { id: "scmt_reply_1", post_id: "soc_1", parent_comment_id: "c1", parent_source: "external", user_id: "u2", author_name: "Samira", text: "Agree with this point!", created_at: Date.now() - 5000, procinity_likes: 2, procinity_liked: false },
+      ],
+      procinity_comments_count: 1,
       platform_name: "Bluesky",
       source_attribution: "Bluesky · @oconnor.bsky.social",
       open_label: "Open on Bluesky",
       comments_supported: true,
       comments_status: "ok",
-      comments: [{ id: "c1", depth: 0, author_name: "Reply Author", author_handle: "reply.bsky.social", text: "Great breakdown!", published_ts: Date.now() - 10000, like_count: 3, reply_count: 0 }],
+      comments: [{ id: "c1", parent_id: "", depth: 0, author_name: "Reply Author", author_handle: "reply.bsky.social", text: "Great breakdown!", published_ts: Date.now() - 10000, like_count: 3, reply_count: 0, procinity_likes: 1, procinity_liked: false }],
       hasMore: false,
       nextOffset: null,
     }),
@@ -448,12 +475,23 @@ assert(!postOverlay.innerHTML.includes("socPostShareTop"), "Post detail header m
 assert(postOverlay.innerHTML.includes('id="socPostShareBtn"'), "Post detail lower action row must keep the Share button");
 assert(!postOverlay.innerHTML.includes("data-post-source-box="), "Post detail must NOT wrap source info/metrics in a bordered card box");
 assert(postOverlay.innerHTML.includes("data-post-source-info=\"1\""), "Post detail must render source attribution directly on the page");
+const srcInfoIdx = postOverlay.innerHTML.indexOf('data-post-source-info="1"');
+const catIdx = postOverlay.innerHTML.indexOf('data-post-category="1"');
+const bodyIdx = postOverlay.innerHTML.indexOf("Founder&#39;s checklist") > -1 ? postOverlay.innerHTML.indexOf("Founder&#39;s checklist") : postOverlay.innerHTML.indexOf("Founder's checklist");
+assert(srcInfoIdx > bodyIdx && catIdx > srcInfoIdx, "Category label must appear in the lower metadata line below post content, not near the top author area");
+assert(postOverlay.innerHTML.includes("Business &amp; Entrepreneurs"), "Lower metadata line must display the post category label");
+assert(/data-post-category="1"[^>]*color:var\(--tx\)/.test(postOverlay.innerHTML), "Category label on post detail must be white (var(--tx)) instead of mint");
 assert(postOverlay.innerHTML.includes("Open on Bluesky"), "Full-page post view must include 'Open on Bluesky' link");
+assert(/data-open-original="1"[^>]*color:var\(--act\)/.test(postOverlay.innerHTML), "Open on Bluesky link must remain mint (var(--act))");
 assert(postOverlay.innerHTML.includes("Bluesky · @oconnor.bsky.social"), "Full-page post view must display original source attribution");
 assert(!/data-open-original="1"[^>]*background:var\(--ac\)/.test(postOverlay.innerHTML), "Open on Bluesky link must NOT sit inside a filled button container");
 assert(!postOverlay.innerHTML.includes("Bluesky:") && !postOverlay.innerHTML.includes("Procinity:"), "Post detail must NOT display separate platform and Procinity like counters");
-assert(postOverlay.innerHTML.includes(">45</b> likes") && postOverlay.innerHTML.includes(">5</b> comments"), "Post detail must display single combined likes (42+3=45, without double-counting S.pl) and comments (5)");
+assert(postOverlay.innerHTML.includes(">45</b> likes") && postOverlay.innerHTML.includes(">6</b> comments"), "Post detail must display single combined likes (42+3=45) and comments (5+1=6)");
 assert(postOverlay.innerHTML.includes("Great breakdown!"), "Full-page post view must display retrieved comments");
+assert(postOverlay.innerHTML.includes('data-cmt-like="c1"') && postOverlay.innerHTML.includes('data-cmt-reply="c1"'), "Comments must include Like and Reply actions");
+assert(postOverlay.innerHTML.includes('data-cmt-children="c1"') && postOverlay.innerHTML.includes("Agree with this point!"), "Replies must render nested under their parent comment");
+assert(postOverlay.innerHTML.includes('data-toggle-replies="c1"'), "Parent comments with replies must include a reply toggle control");
+assert(postOverlay.innerHTML.includes("not posted to Bluesky"), "Imported post comments must honestly state interactions save on Procinity only");
 
 // Verify lower Share action triggers postShare with the original URL and title
 let shareCall = null;
@@ -718,16 +756,33 @@ assert.equal(hotRes.status, 200, "Bookings endpoint must remain unaffected and h
 assert.equal(discRes.status, 200, "Discover endpoint must remain unaffected and healthy");
 
 // ---------- 5. Live Server Personnel & Communities Profiles/Cards Checks ----------
-const persRes = await fetch(`${baseUrl}/api/social/feed?section=personnel&limit=50`);
-assert.equal(persRes.status, 200, "Personnel endpoint must return 200");
-const persData = await persRes.json();
-assert.equal(persData.ok, true);
-assert.equal(persData.items.length, 0, "Personnel endpoint must not return social posts");
-assert(Array.isArray(persData.profiles) && persData.profiles.length >= 10, "Personnel endpoint must return verified professional profiles");
-for (const p of persData.profiles) {
+const persPage1Res = await fetch(`${baseUrl}/api/social/feed?section=personnel&limit=15&offset=0&seed=seed_alpha`);
+assert.equal(persPage1Res.status, 200, "Personnel endpoint must return 200");
+const persPage1 = await persPage1Res.json();
+assert.equal(persPage1.ok, true);
+assert.equal(persPage1.items.length, 0, "Personnel endpoint must not return social posts");
+assert(persPage1.total >= 30, `Personnel pool must be expanded with real profiles, got total=${persPage1.total}`);
+assert.equal(persPage1.profiles.length, 15, "Personnel page 1 must return 15 profiles");
+assert.equal(persPage1.hasMore, true, "Personnel page 1 must expose hasMore=true for progressive scrolling");
+assert.equal(persPage1.nextOffset, 15, "Personnel page 1 must return nextOffset=15");
+for (const p of persPage1.profiles) {
   assert(p.name && p.role && p.profession, "Every professional profile must include real name, occupation, and category");
-  assert(p.profile_url.startsWith("https://bsky.app/"), `Professional profile URL must be Bluesky: ${p.profile_url}`);
+  assert(p.is_procinity_user || p.profile_url.startsWith("https://bsky.app/"), `Professional profile URL must be genuine: ${p.profile_url}`);
 }
+
+const persPage2Res = await fetch(`${baseUrl}/api/social/feed?section=personnel&limit=15&offset=15&seed=seed_alpha`);
+assert.equal(persPage2Res.status, 200);
+const persPage2 = await persPage2Res.json();
+assert.equal(persPage2.profiles.length, 15, "Personnel page 2 must load additional 15 profiles");
+const persPage1Ids = new Set(persPage1.profiles.map((p) => p.id));
+const persOverlap = persPage2.profiles.filter((p) => persPage1Ids.has(p.id));
+assert.equal(persOverlap.length, 0, "Personnel pagination must not duplicate profiles across pages");
+
+const persRotatedRes = await fetch(`${baseUrl}/api/social/feed?section=personnel&limit=15&offset=0&seed=seed_beta`);
+const persRotated = await persRotatedRes.json();
+const orderA = persPage1.profiles.map((p) => p.id).join(",");
+const orderB = persRotated.profiles.map((p) => p.id).join(",");
+assert.notEqual(orderA, orderB, "Refreshing/reopening Personnel with a new seed must rotate profile order");
 
 const commRes = await fetch(`${baseUrl}/api/social/feed?section=community&limit=20`);
 assert.equal(commRes.status, 200, "Communities endpoint must return 200");
@@ -822,7 +877,96 @@ assert.equal(afterLikeDetail.procinity_likes, baseProcLikes + 1);
 assert.equal(afterLikeDetail.procinity_liked, true);
 assert(afterLikeDetail.post.orig_likes >= baseOrigLikes, "orig_likes remains pure external platform count");
 
-// Unlike restores exact baseline
+// Live Comment creation, nested replies, comment likes, deduplication & persistence checks
+const unauthCmtRes = await fetch(`${baseUrl}/api/social/comment`, {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ post_id: bskySample.id, text: "Unauthenticated test" }),
+});
+assert.equal(unauthCmtRes.status, 401, "Signed-out users must authenticate to comment");
+
+const unauthCmtLikeRes = await fetch(`${baseUrl}/api/social/comment/like`, {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ post_id: bskySample.id, comment_id: "c_any", liked: true }),
+});
+assert.equal(unauthCmtLikeRes.status, 401, "Signed-out users must authenticate to like comments");
+
+const rootCmtRes = await fetch(`${baseUrl}/api/social/comment`, {
+  method: "POST",
+  headers: { "content-type": "application/json", cookie: userCookie },
+  body: JSON.stringify({ post_id: bskySample.id, text: "Helpful post — testing persisted root comment." }),
+});
+assert.equal(rootCmtRes.status, 200);
+const rootCmt = await rootCmtRes.json();
+assert(rootCmt.ok && rootCmt.comment && rootCmt.comment.id, "Root comment must persist and return comment record");
+
+const replyProcRes = await fetch(`${baseUrl}/api/social/comment`, {
+  method: "POST",
+  headers: { "content-type": "application/json", cookie: userCookie },
+  body: JSON.stringify({
+    post_id: bskySample.id,
+    text: "Persisted reply to Procinity comment.",
+    parent_comment_id: rootCmt.comment.id,
+    parent_source: "procinity",
+  }),
+});
+assert.equal(replyProcRes.status, 200);
+const replyProc = await replyProcRes.json();
+assert.equal(replyProc.comment.parent_comment_id, rootCmt.comment.id);
+
+const firstOrigCmt = (bskyDetail.comments && bskyDetail.comments[0]) || null;
+if (firstOrigCmt) {
+  const replyExtRes = await fetch(`${baseUrl}/api/social/comment`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie: userCookie },
+    body: JSON.stringify({
+      post_id: bskySample.id,
+      text: "Persisted reply to imported Bluesky comment.",
+      parent_comment_id: firstOrigCmt.id,
+      parent_source: "external",
+    }),
+  });
+  assert.equal(replyExtRes.status, 200);
+  const replyExt = await replyExtRes.json();
+  assert.equal(replyExt.comment.parent_comment_id, firstOrigCmt.id);
+  assert.equal(replyExt.comment.parent_source, "external");
+}
+
+const cmtLike1 = await (await fetch(`${baseUrl}/api/social/comment/like`, {
+  method: "POST",
+  headers: { "content-type": "application/json", cookie: userCookie },
+  body: JSON.stringify({ post_id: bskySample.id, comment_id: rootCmt.comment.id, liked: true }),
+})).json();
+assert.equal(cmtLike1.procinity_likes, 1, "Comment like must increment to 1");
+assert.equal(cmtLike1.procinity_liked, true);
+
+// Duplicate comment like must be deduplicated per user
+const cmtLikeDup = await (await fetch(`${baseUrl}/api/social/comment/like`, {
+  method: "POST",
+  headers: { "content-type": "application/json", cookie: userCookie },
+  body: JSON.stringify({ post_id: bskySample.id, comment_id: rootCmt.comment.id, liked: true }),
+})).json();
+assert.equal(cmtLikeDup.procinity_likes, 1, "Duplicate comment like must not inflate count");
+
+// Re-fetch post detail and confirm comments, replies, and comment likes persisted
+const persistedPostDetail = await (await fetch(`${baseUrl}/api/social/post?id=${encodeURIComponent(bskySample.id)}`, {
+  headers: { cookie: userCookie },
+})).json();
+const loadedRoot = (persistedPostDetail.procinity_comments || []).find((c) => c.id === rootCmt.comment.id);
+const loadedReply = (persistedPostDetail.procinity_comments || []).find((c) => c.id === replyProc.comment.id);
+assert(loadedRoot && loadedRoot.procinity_likes === 1 && loadedRoot.procinity_liked === true, "Liked Procinity comment must persist across reload");
+assert(loadedReply && loadedReply.parent_comment_id === rootCmt.comment.id, "Persisted reply must remain linked to parent comment across reload");
+
+// Unlike restores 0
+const cmtUnlike = await (await fetch(`${baseUrl}/api/social/comment/like`, {
+  method: "POST",
+  headers: { "content-type": "application/json", cookie: userCookie },
+  body: JSON.stringify({ post_id: bskySample.id, comment_id: rootCmt.comment.id, liked: false }),
+})).json();
+assert.equal(cmtUnlike.procinity_likes, 0, "Unliking comment must restore count to 0");
+assert.equal(cmtUnlike.procinity_liked, false);
+
 const unlikeRes = await fetch(`${baseUrl}/api/social/post/like`, {
   method: "POST",
   headers: { "content-type": "application/json", cookie: userCookie },
@@ -876,6 +1020,9 @@ console.log(
       pass: true,
       liveTotalCached: feed1.total,
       page1Count: feed1.items.length,
+      personnelTotalProfiles: persPage1.total,
+      personnelPage1Count: persPage1.profiles.length,
+      personnelPage2Count: persPage2.profiles.length,
       sourcesConnected: (feed1.sources || []).filter((s) => s.status === "connected").length,
       sourcesTotal: (feed1.sources || []).length,
       communitiesCount: commData.communities.length,

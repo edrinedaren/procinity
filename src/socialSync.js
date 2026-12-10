@@ -670,6 +670,31 @@ export async function ensureSocialTables(env) {
       ")"
     ),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_soc_post_likes_post ON social_post_likes(post_id)"),
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS social_comments (" +
+        "id TEXT PRIMARY KEY," +
+        "post_id TEXT NOT NULL," +
+        "parent_comment_id TEXT NOT NULL DEFAULT ''," +
+        "parent_source TEXT NOT NULL DEFAULT 'procinity'," +
+        "user_id TEXT NOT NULL," +
+        "author_name TEXT NOT NULL DEFAULT ''," +
+        "text TEXT NOT NULL," +
+        "created_at INTEGER NOT NULL," +
+        "status TEXT NOT NULL DEFAULT 'active'" +
+      ")"
+    ),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_soc_comments_post ON social_comments(post_id, status, created_at ASC)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_soc_comments_parent ON social_comments(post_id, parent_comment_id, status)"),
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS social_comment_likes (" +
+        "comment_id TEXT NOT NULL," +
+        "post_id TEXT NOT NULL," +
+        "user_id TEXT NOT NULL," +
+        "created_at INTEGER NOT NULL," +
+        "PRIMARY KEY (comment_id, post_id, user_id)" +
+      ")"
+    ),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_soc_cmt_likes_post ON social_comment_likes(post_id, comment_id)"),
   ]);
 
   const alterStmts = [
@@ -1303,21 +1328,72 @@ export async function syncSocialFeed(env, { force = false } = {}) {
   }
 }
 
+const BSKY_PERSONNEL_DISCOVERY_QUERIES = [
+  { q: "attorney lawyer legal", profession: "Lawyers", rx: /\b(lawyer|attorney|advocate|counsel|solicitor|barrister|legal)\b/i },
+  { q: "photographer photography", profession: "Photographers", rx: /\b(photographer|photography|photojournalist)\b/i },
+  { q: "CPA accountant bookkeeper", profession: "Accountants", rx: /\b(accountant|cpa|bookkeeper|auditor|chartered|tax)\b/i },
+  { q: "executive assistant", profession: "Secretaries", rx: /\b(executive assistant|administrative assistant|admin assistant|office manager|company secretary|virtual assistant)\b/i },
+  { q: "brand strategist manager", profession: "Brand Managers", rx: /\b(brand|branding|brand strategist|brand manager|communications)\b/i },
+  { q: "UX UI product designer", profession: "Designers", rx: /\b(designer|ux|ui|creative director|graphic design|product design)\b/i },
+  { q: "digital marketing", profession: "Marketing", rx: /\b(marketing|seo|growth|content strategist|digital marketing)\b/i },
+  { q: "founder entrepreneur uganda kampala", profession: "Main", rx: /\b(founder|entrepreneur|ceo|consultant|director|uganda|kampala|owner|architect|engineer|writer)\b/i },
+  { q: "startup founder entrepreneur", profession: "Main", rx: /\b(founder|entrepreneur|ceo|co-founder|business owner)\b/i },
+];
+
+function summarizeProfileRole(desc, fallback = "") {
+  const firstLine = String(desc || "")
+    .split(/\r?\n/)
+    .map((l) => cleanPlainText(l, 160))
+    .find((l) => l.length >= 8);
+  const raw = firstLine || cleanPlainText(desc || "", 160) || String(fallback || "");
+  if (!raw) return "";
+  if (raw.length <= 92) return raw;
+  const cut = raw.slice(0, 91);
+  const sp = cut.lastIndexOf(" ");
+  return (sp > 48 ? cut.slice(0, sp) : cut).trim() + "…";
+}
+
+function inferProfessionFromText(text) {
+  const s = String(text || "");
+  if (/\b(lawyer|attorney|advocate|legal counsel|solicitor|barrister)\b/i.test(s)) return "Lawyers";
+  if (/\b(photographer|photography|photojournalist)\b/i.test(s)) return "Photographers";
+  if (/\b(accountant|cpa|bookkeeper|auditor|chartered accountant|tax)\b/i.test(s)) return "Accountants";
+  if (/\b(executive assistant|administrative assistant|secretary|office manager|virtual assistant)\b/i.test(s)) return "Secretaries";
+  if (/\b(brand manager|brand strategist|branding)\b/i.test(s)) return "Brand Managers";
+  if (/\b(designer|ux|ui|creative director|graphic design)\b/i.test(s)) return "Designers";
+  if (/\b(marketing|seo|growth|digital marketing)\b/i.test(s)) return "Marketing";
+  return "Main";
+}
+
 export async function syncSocialProfiles(env) {
   if (!env || !env.DB) return [];
   await ensureSocialTables(env);
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 10500);
+  const timer = setTimeout(() => ctrl.abort(), 11000);
   try {
     const actorsQuery = BSKY_PROFESSIONAL_SOURCES.map((s) => `actors=${encodeURIComponent(s.actor)}`).join("&");
-    const res = await fetch(`https://public.api.bsky.app/xrpc/app.bsky.actor.getProfiles?${actorsQuery}`, {
-      method: "GET",
-      headers: { ...REQUEST_HEADERS, accept: "application/json" },
-      signal: ctrl.signal,
-    });
-    if (!res.ok) return [];
-    const data = await res.json().catch(() => null);
-    const profiles = Array.isArray(data && data.profiles) ? data.profiles : [];
+    const [curatedRes, ...searchResults] = await Promise.allSettled([
+      fetch(`https://public.api.bsky.app/xrpc/app.bsky.actor.getProfiles?${actorsQuery}`, {
+        method: "GET",
+        headers: { ...REQUEST_HEADERS, accept: "application/json" },
+        signal: ctrl.signal,
+      }).then((r) => (r.ok ? r.json() : null)),
+      ...BSKY_PERSONNEL_DISCOVERY_QUERIES.map((dq) =>
+        fetch(
+          `https://public.api.bsky.app/xrpc/app.bsky.actor.searchActors?q=${encodeURIComponent(dq.q)}&limit=25`,
+          {
+            method: "GET",
+            headers: { ...REQUEST_HEADERS, accept: "application/json" },
+            signal: ctrl.signal,
+          }
+        )
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => ({ dq, actors: Array.isArray(data && data.actors) ? data.actors : [] }))
+      ),
+    ]);
+
+    const curatedData = curatedRes.status === "fulfilled" ? curatedRes.value : null;
+    const profiles = Array.isArray(curatedData && curatedData.profiles) ? curatedData.profiles : [];
     const byHandle = new Map();
     for (const p of profiles) {
       if (p && p.handle) byHandle.set(String(p.handle).toLowerCase(), p);
@@ -1327,6 +1403,7 @@ export async function syncSocialProfiles(env) {
     const now = Date.now();
     const stmts = [];
     const synced = [];
+    const seenHandles = new Set();
     const upsertSql =
       "INSERT INTO external_social_profiles(" +
         "id,source_id,actor,did,name,handle,avatar,profession,role,location,profile_url,status,updated_at" +
@@ -1336,28 +1413,7 @@ export async function syncSocialProfiles(env) {
         "avatar=excluded.avatar,profession=excluded.profession,role=excluded.role," +
         "location=excluded.location,profile_url=excluded.profile_url,status='active',updated_at=excluded.updated_at";
 
-    for (const src of BSKY_PROFESSIONAL_SOURCES) {
-      const p = byHandle.get(src.actor.toLowerCase());
-      if (!p) continue;
-      const handle = cleanPlainText(p.handle || src.actor, 120).replace(/^@/, "");
-      const name = cleanPlainText(p.displayName || src.name, 100);
-      const avatar = safeHttpsUrl(p.avatar || "");
-      const profileUrl = safeHttpsUrl(`https://bsky.app/profile/${encodeURIComponent(handle || src.actor)}`);
-      if (!name || !profileUrl) continue;
-      const row = {
-        id: "prof_" + src.id,
-        source_id: src.id,
-        actor: src.actor,
-        did: String(p.did || ""),
-        name,
-        handle,
-        avatar,
-        profession: src.profession || "Main",
-        role: src.role || "",
-        location: "",
-        profile_url: profileUrl,
-      };
-      synced.push(row);
+    const pushRow = (row) => {
       stmts.push(
         env.DB.prepare(upsertSql).bind(
           row.id,
@@ -1374,7 +1430,74 @@ export async function syncSocialProfiles(env) {
           now
         )
       );
+      synced.push(row);
+    };
+
+    for (const src of BSKY_PROFESSIONAL_SOURCES) {
+      const p = byHandle.get(src.actor.toLowerCase());
+      if (!p) continue;
+      const handle = cleanPlainText(p.handle || src.actor, 120).replace(/^@/, "");
+      const name = cleanPlainText(p.displayName || src.name, 100);
+      const avatar = safeHttpsUrl(p.avatar || "");
+      const profileUrl = safeHttpsUrl(`https://bsky.app/profile/${encodeURIComponent(handle || src.actor)}`);
+      if (!name || !profileUrl) continue;
+      seenHandles.add(handle.toLowerCase());
+      pushRow({
+        id: "prof_" + src.id,
+        source_id: src.id,
+        actor: src.actor,
+        did: String(p.did || ""),
+        name,
+        handle,
+        avatar,
+        profession: src.profession || "Main",
+        role: src.role || "",
+        location: "",
+        profile_url: profileUrl,
+      });
     }
+
+    const badBioRx = /\b(nsfw|onlyfans|porn|erotic|nude|18\+|minors dni|parody|fan account|vtuber|pngtuber|roleplay|cosplay|shipper|crypto giveaway)\b/i;
+    const adultLabelSet = new Set(["porn", "sexual", "nudity", "graphic-media"]);
+
+    for (const sr of searchResults) {
+      if (sr.status !== "fulfilled" || !sr.value) continue;
+      const { dq, actors } = sr.value;
+      for (const p of actors) {
+        if (!p || !p.handle || !p.displayName || !p.avatar || !p.description) continue;
+        if (Array.isArray(p.labels) && p.labels.some((l) => l && adultLabelSet.has(String(l.val || "").toLowerCase()))) continue;
+        const handle = cleanPlainText(p.handle, 120).replace(/^@/, "");
+        const hLower = handle.toLowerCase();
+        if (!handle || seenHandles.has(hLower)) continue;
+        const name = cleanPlainText(p.displayName, 100);
+        const descClean = cleanPlainText(p.description, 240);
+        if (!name || descClean.length < 12) continue;
+        const combined = `${name} ${descClean}`;
+        if (badBioRx.test(combined) || /🔞/.test(p.displayName + p.description)) continue;
+        if (!dq.rx.test(combined)) continue;
+        const avatar = safeHttpsUrl(p.avatar || "");
+        const profileUrl = safeHttpsUrl(`https://bsky.app/profile/${encodeURIComponent(handle)}`);
+        if (!avatar || !profileUrl) continue;
+        const role = summarizeProfileRole(p.description);
+        if (!role) continue;
+        seenHandles.add(hLower);
+        const hKey = hashString(hLower);
+        pushRow({
+          id: "prof_bsky_" + hKey,
+          source_id: "bsky_actor_" + hKey,
+          actor: handle,
+          did: String(p.did || ""),
+          name,
+          handle,
+          avatar,
+          profession: dq.profession || "Main",
+          role,
+          location: "",
+          profile_url: profileUrl,
+        });
+      }
+    }
+
     if (stmts.length) {
       for (let j = 0; j < stmts.length; j += 20) {
         await env.DB.batch(stmts.slice(j, j + 20));
@@ -1896,6 +2019,7 @@ export async function getPublicSocialFeed(env, {
   limit = 20,
   offset = 0,
   viewerId = "",
+  seed = "",
 } = {}) {
   await ensureSocialTables(env);
   const cleanViewerId = String(viewerId || "").trim();
@@ -1929,7 +2053,7 @@ export async function getPublicSocialFeed(env, {
         "SELECT id, source_id, actor, did, name, handle, avatar, profession, role, location, profile_url FROM external_social_profiles WHERE status='active' ORDER BY rowid ASC"
       ).all();
       profRows = existing.results || [];
-      if (!profRows.length) {
+      if (profRows.length < 25) {
         await syncSocialProfiles(env);
         const refreshed = await env.DB.prepare(
           "SELECT id, source_id, actor, did, name, handle, avatar, profession, role, location, profile_url FROM external_social_profiles WHERE status='active' ORDER BY rowid ASC"
@@ -1939,7 +2063,50 @@ export async function getPublicSocialFeed(env, {
     } catch {
       profRows = [];
     }
-    const filteredProfiles = profRows.filter((p) => {
+
+    // Include eligible genuine registered Procinity users (excluding automated test accounts and self)
+    let regUsers = [];
+    try {
+      const uRes = await env.DB.prepare(
+        "SELECT id, name, handle, headline, bio, location, avatar FROM users WHERE TRIM(COALESCE(name,'')) <> '' AND LOWER(COALESCE(email,'')) NOT LIKE '%@example.com' AND id <> ? ORDER BY created_at DESC LIMIT 200"
+      )
+        .bind(cleanViewerId || "")
+        .all();
+      regUsers = (uRes.results || []).map((u) => {
+        const headline = cleanPlainText(u.headline || "", 90);
+        const bioSummary = summarizeProfileRole(u.bio || "", "");
+        const roleText = headline || bioSummary || "Procinity Member";
+        const prof = inferProfessionFromText(`${headline} ${u.bio || ""}`);
+        return {
+          id: "usr_" + String(u.id),
+          source_id: "procinity_user_" + String(u.id),
+          actor: u.handle || "",
+          did: "",
+          name: cleanPlainText(u.name || "", 100),
+          handle: cleanPlainText(u.handle || "", 80),
+          avatar: typeof u.avatar === "string" && (u.avatar.startsWith("/api/images/") || safeHttpsUrl(u.avatar)) ? u.avatar : "",
+          profession: prof,
+          role: roleText,
+          location: cleanPlainText(u.location || "", 80),
+          profile_url: "",
+          is_procinity_user: true,
+        };
+      });
+    } catch {
+      regUsers = [];
+    }
+
+    const dedupedPool = [];
+    const seenKeys = new Set();
+    for (const p of regUsers.concat(profRows)) {
+      if (!p || !p.id || !p.name) continue;
+      const key = p.handle ? "h:" + String(p.handle).toLowerCase() : "id:" + String(p.id).toLowerCase();
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      dedupedPool.push(p);
+    }
+
+    const filteredProfiles = dedupedPool.filter((p) => {
       if (cleanProfession && cleanProfession !== "Main" && cleanProfession !== "All") {
         if (String(p.profession || "").toLowerCase() !== cleanProfession.toLowerCase()) return false;
       }
@@ -1949,14 +2116,29 @@ export async function getPublicSocialFeed(env, {
       }
       return true;
     });
+
+    const activeSeed = String(seed || "").trim().slice(0, 64) || (Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8));
+    const rotated = filteredProfiles
+      .map((p) => ({
+        p,
+        k: hashString(`${activeSeed}:${p.id}`),
+      }))
+      .sort((a, b) => a.k.localeCompare(b.k) || String(a.p.id).localeCompare(String(b.p.id)))
+      .map((x) => x.p);
+
+    const persLimit = Math.max(1, Math.min(50, Number(limit) || 15));
+    const pageProfiles = rotated.slice(cleanOffset, cleanOffset + persLimit);
+    const hasMorePers = cleanOffset + pageProfiles.length < rotated.length;
+
     return {
-      profiles: filteredProfiles,
+      profiles: pageProfiles,
       items: [],
       userPosts: [],
       communities: [],
-      total: filteredProfiles.length,
-      hasMore: false,
-      nextOffset: null,
+      total: rotated.length,
+      hasMore: hasMorePers,
+      nextOffset: hasMorePers ? cleanOffset + pageProfiles.length : null,
+      seed: activeSeed,
       sources,
       last_sync_at: lastSyncAt,
     };
@@ -2254,7 +2436,7 @@ function formatSocialPostRow(r) {
   };
 }
 
-function flattenBlueskyReplies(replies, out, depth = 0) {
+function flattenBlueskyReplies(replies, out, depth = 0, parentId = "") {
   if (!Array.isArray(replies) || depth > 3 || out.length >= 160) return;
   for (const node of replies) {
     if (!node || !node.post || node.$type === "app.bsky.feed.defs#blockedPost" || node.$type === "app.bsky.feed.defs#notFoundPost") continue;
@@ -2264,9 +2446,11 @@ function flattenBlueskyReplies(replies, out, depth = 0) {
     const author = cp.author || {};
     const handle = cleanPlainText(author.handle || "", 120).replace(/^@/, "");
     const parsedDate = parseTimestamp(rec.createdAt || cp.indexedAt || "");
+    const cid = String(cp.uri || `bsky_cmt_${out.length}`);
     if (text) {
       out.push({
-        id: String(cp.uri || `bsky_cmt_${out.length}`),
+        id: cid,
+        parent_id: parentId || "",
         depth,
         author_name: cleanPlainText(author.displayName || handle || "Bluesky user", 100),
         author_handle: handle,
@@ -2280,7 +2464,7 @@ function flattenBlueskyReplies(replies, out, depth = 0) {
       });
     }
     if (Array.isArray(node.replies) && node.replies.length) {
-      flattenBlueskyReplies(node.replies, out, depth + 1);
+      flattenBlueskyReplies(node.replies, out, depth + 1, text ? cid : parentId);
     }
   }
 }
@@ -2299,6 +2483,8 @@ async function attachProcinityLikes(env, posts, viewerId = "") {
   if (!ids.length) return posts;
   const countMap = new Map();
   const lastAtMap = new Map();
+  const cmtCountMap = new Map();
+  const cmtLastAtMap = new Map();
   const likedSet = new Set();
   const cleanViewer = String(viewerId || "").trim();
   try {
@@ -2314,6 +2500,16 @@ async function attachProcinityLikes(env, posts, viewerId = "") {
         const pidKey = String(r.post_id);
         countMap.set(pidKey, Number(r.cnt) || 0);
         lastAtMap.set(pidKey, Number(r.last_at) || 0);
+      }
+      const cmtRes = await env.DB.prepare(
+        `SELECT post_id, COUNT(*) AS cnt, MAX(created_at) AS last_at FROM social_comments WHERE status='active' AND post_id IN (${ph}) GROUP BY post_id`
+      )
+        .bind(...chunk)
+        .all();
+      for (const r of cmtRes.results || []) {
+        const pidKey = String(r.post_id);
+        cmtCountMap.set(pidKey, Number(r.cnt) || 0);
+        cmtLastAtMap.set(pidKey, Number(r.last_at) || 0);
       }
       if (cleanViewer) {
         const likedRes = await env.DB.prepare(
@@ -2331,10 +2527,170 @@ async function attachProcinityLikes(env, posts, viewerId = "") {
     if (!p || !p.id) continue;
     const pid = String(p.id);
     p.procinity_likes = countMap.get(pid) || 0;
+    p.procinity_comments = cmtCountMap.get(pid) || 0;
     p.procinity_liked = cleanViewer ? likedSet.has(pid) : false;
     p._latest_proc_like_ts = lastAtMap.get(pid) || 0;
+    p._latest_proc_cmt_ts = cmtLastAtMap.get(pid) || 0;
   }
   return posts;
+}
+
+async function attachCommentLikes(env, postId, comments, viewerId = "") {
+  if (!env || !env.DB || !Array.isArray(comments) || !comments.length) return comments;
+  const countMap = new Map();
+  const likedSet = new Set();
+  const cleanViewer = String(viewerId || "").trim();
+  try {
+    const cntRes = await env.DB.prepare(
+      "SELECT comment_id, COUNT(*) AS cnt FROM social_comment_likes WHERE post_id=? GROUP BY comment_id"
+    )
+      .bind(postId)
+      .all();
+    for (const r of cntRes.results || []) {
+      countMap.set(String(r.comment_id), Number(r.cnt) || 0);
+    }
+    if (cleanViewer) {
+      const likedRes = await env.DB.prepare(
+        "SELECT comment_id FROM social_comment_likes WHERE post_id=? AND user_id=?"
+      )
+        .bind(postId, cleanViewer)
+        .all();
+      for (const r of likedRes.results || []) {
+        likedSet.add(String(r.comment_id));
+      }
+    }
+  } catch {}
+  for (const c of comments) {
+    if (!c || !c.id) continue;
+    const cid = String(c.id);
+    c.procinity_likes = countMap.get(cid) || 0;
+    c.procinity_liked = cleanViewer ? likedSet.has(cid) : false;
+  }
+  return comments;
+}
+
+export async function createSocialComment(env, {
+  postId = "",
+  userId = "",
+  authorName = "",
+  text = "",
+  parentCommentId = "",
+  parentSource = "procinity",
+} = {}) {
+  if (!env || !env.DB) return { found: false };
+  await ensureSocialTables(env);
+  const cleanPostId = String(postId || "").trim().slice(0, 120);
+  const cleanUserId = String(userId || "").trim().slice(0, 120);
+  const cleanText = cleanPlainText(text || "", 1000);
+  const cleanParentId = String(parentCommentId || "").trim().slice(0, 300);
+  const cleanParentSrc = cleanParentId
+    ? (String(parentSource || "").toLowerCase() === "external" ? "external" : "procinity")
+    : "procinity";
+  const cleanAuthor = cleanPlainText(authorName || "Procinity Member", 80) || "Procinity Member";
+
+  if (!cleanPostId || !cleanUserId || !cleanText) return { invalid: true };
+
+  const exists = await env.DB.prepare("SELECT id FROM external_social_posts WHERE id=? AND status='active'")
+    .bind(cleanPostId)
+    .first();
+  if (!exists) return { found: false };
+
+  if (cleanParentId && cleanParentSrc === "procinity") {
+    const parentRow = await env.DB.prepare(
+      "SELECT id FROM social_comments WHERE id=? AND post_id=? AND status='active'"
+    )
+      .bind(cleanParentId, cleanPostId)
+      .first();
+    if (!parentRow) return { invalidParent: true };
+  }
+
+  const now = Date.now();
+  const id = "scmt_" + crypto.randomUUID().replace(/-/g, "").slice(0, 16);
+  await env.DB.prepare(
+    "INSERT INTO social_comments(id, post_id, parent_comment_id, parent_source, user_id, author_name, text, created_at, status) " +
+    "VALUES(?,?,?,?,?,?,?,?,'active')"
+  )
+    .bind(id, cleanPostId, cleanParentId, cleanParentSrc, cleanUserId, cleanAuthor, cleanText, now)
+    .run();
+
+  return {
+    ok: true,
+    found: true,
+    comment: {
+      id,
+      post_id: cleanPostId,
+      parent_comment_id: cleanParentId,
+      parent_source: cleanParentSrc,
+      user_id: cleanUserId,
+      author_name: cleanAuthor,
+      text: cleanText,
+      created_at: now,
+      procinity_likes: 0,
+      procinity_liked: false,
+    },
+  };
+}
+
+export async function toggleSocialCommentLike(env, {
+  postId = "",
+  commentId = "",
+  userId = "",
+  liked = true,
+} = {}) {
+  if (!env || !env.DB) return { found: false };
+  await ensureSocialTables(env);
+  const cleanPostId = String(postId || "").trim().slice(0, 120);
+  const cleanCommentId = String(commentId || "").trim().slice(0, 300);
+  const cleanUserId = String(userId || "").trim().slice(0, 120);
+  if (!cleanPostId || !cleanCommentId || !cleanUserId) return { found: false };
+
+  const exists = await env.DB.prepare("SELECT id FROM external_social_posts WHERE id=? AND status='active'")
+    .bind(cleanPostId)
+    .first();
+  if (!exists) return { found: false };
+
+  if (cleanCommentId.startsWith("scmt_")) {
+    const cmtExists = await env.DB.prepare(
+      "SELECT id FROM social_comments WHERE id=? AND post_id=? AND status='active'"
+    )
+      .bind(cleanCommentId, cleanPostId)
+      .first();
+    if (!cmtExists) return { found: false };
+  }
+
+  if (liked) {
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO social_comment_likes(comment_id, post_id, user_id, created_at) VALUES(?,?,?,?)"
+    )
+      .bind(cleanCommentId, cleanPostId, cleanUserId, Date.now())
+      .run();
+  } else {
+    await env.DB.prepare(
+      "DELETE FROM social_comment_likes WHERE comment_id=? AND post_id=? AND user_id=?"
+    )
+      .bind(cleanCommentId, cleanPostId, cleanUserId)
+      .run();
+  }
+
+  const cntRow = await env.DB.prepare(
+    "SELECT COUNT(*) AS cnt FROM social_comment_likes WHERE comment_id=? AND post_id=?"
+  )
+    .bind(cleanCommentId, cleanPostId)
+    .first();
+  const likedRow = await env.DB.prepare(
+    "SELECT 1 AS ok FROM social_comment_likes WHERE comment_id=? AND post_id=? AND user_id=?"
+  )
+    .bind(cleanCommentId, cleanPostId, cleanUserId)
+    .first();
+
+  return {
+    ok: true,
+    found: true,
+    post_id: cleanPostId,
+    comment_id: cleanCommentId,
+    procinity_likes: Number((cntRow && cntRow.cnt) || 0),
+    procinity_liked: !!likedRow,
+  };
 }
 
 export async function toggleSocialPostLike(env, { postId = "", userId = "", liked = true } = {}) {
@@ -2569,10 +2925,13 @@ export async function getSocialPostDetail(env, { id = "", offset = 0, limit = 15
             if (!txt) continue;
             const parts = String(c.path || "").split(".").filter(Boolean);
             const depth = Math.max(0, Math.min(3, parts.length - 2));
+            const parentRawId = parts.length >= 3 ? parts[parts.length - 2] : "";
+            const parentId = parentRawId && parentRawId !== "0" ? `lemmy_cmt_${parentRawId}` : "";
             const handleRaw = cleanPlainText((cr && cr.name) || "", 80);
             const parsedDate = parseTimestamp(c.published || "");
             allCmts.push({
               id: `lemmy_cmt_${c.id}`,
+              parent_id: parentId,
               depth,
               author_name: cleanPlainText((cr && (cr.display_name || cr.name)) || "Lemmy member", 100),
               author_handle: handleRaw ? `${handleRaw}@${lemmyHost}` : "",
@@ -2616,14 +2975,41 @@ export async function getSocialPostDetail(env, { id = "", offset = 0, limit = 15
       "Open the original article to view reader discussions there.";
   }
 
+  let procComments = [];
+  try {
+    const pcRes = await env.DB.prepare(
+      "SELECT id, post_id, parent_comment_id, parent_source, user_id, author_name, text, created_at " +
+      "FROM social_comments WHERE post_id=? AND status='active' ORDER BY created_at ASC LIMIT 200"
+    )
+      .bind(cleanId)
+      .all();
+    procComments = (pcRes.results || []).map((r) => ({
+      id: r.id,
+      post_id: r.post_id,
+      parent_comment_id: r.parent_comment_id || "",
+      parent_source: r.parent_source || "procinity",
+      user_id: r.user_id,
+      author_name: r.author_name,
+      text: r.text,
+      created_at: Number(r.created_at) || 0,
+      procinity_likes: 0,
+      procinity_liked: false,
+    }));
+  } catch {
+    procComments = [];
+  }
+
   await attachProcinityLikes(env, [post], cleanViewerId);
   stripInternalPostFields([post]);
+  await attachCommentLikes(env, cleanId, comments.concat(procComments), cleanViewerId);
 
   return {
     found: true,
     post,
     procinity_likes: Number(post.procinity_likes || 0),
     procinity_liked: !!post.procinity_liked,
+    procinity_comments: procComments,
+    procinity_comments_count: procComments.length,
     platform_name: platformName,
     source_attribution: sourceAttribution,
     open_label: openLabel,

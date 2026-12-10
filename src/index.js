@@ -19,6 +19,8 @@ import {
   getSocialPostDetail,
   getSocialCommunityDetail,
   toggleSocialPostLike,
+  createSocialComment,
+  toggleSocialCommentLike,
   getSocialFeedMode,
   setSocialFeedMode,
   getSocialPlaceholderBackup,
@@ -1596,7 +1598,9 @@ async function handle(request, env, url) {
     const section = String(url.searchParams.get("section") || "all").trim().toLowerCase();
     const profession = String(url.searchParams.get("profession") || "").trim();
     const community = String(url.searchParams.get("community") || "").trim();
-    const limitParam = Number(url.searchParams.get("limit") || 20);
+    const seed = String(url.searchParams.get("seed") || "").trim().slice(0, 64);
+    const defaultLimit = section === "personnel" ? 15 : 20;
+    const limitParam = Number(url.searchParams.get("limit") || defaultLimit);
     const offsetParam = Number(url.searchParams.get("offset") || 0);
     const allowAutoRefresh = url.searchParams.get("refresh") !== "0";
 
@@ -1605,7 +1609,7 @@ async function handle(request, env, url) {
     const cookieMode = cookies(request)["pc_social_mode"] || "";
     const mode = await getSocialFeedMode(env, viewer, cookieMode);
 
-    let data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId });
+    let data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, seed });
     const isStale = !data.last_sync_at || Date.now() - data.last_sync_at >= SOCIAL_SYNC_INTERVAL_MS;
     const missingOrigEngagement =
       (section === "all" || section === "explore" || section === "community") &&
@@ -1613,10 +1617,10 @@ async function handle(request, env, url) {
 
     if (mode !== "placeholder" && allowAutoRefresh) {
       if (section === "personnel") {
-        const isEmpty = (data.profiles || []).length === 0 && !q && !profession;
-        if (isEmpty || isStale) {
+        const needsExpansion = (data.total || 0) < 25 && !q && !profession;
+        if (needsExpansion || isStale) {
           await syncSocialProfiles(env);
-          data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId });
+          data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, seed: data.seed || seed });
         }
       } else if (section === "community") {
         const isEmpty = ((data.items || []).length === 0 || (data.communities || []).length === 0) && !q && !community;
@@ -1651,6 +1655,7 @@ async function handle(request, env, url) {
       total: data.total,
       hasMore: data.hasMore,
       nextOffset: data.nextOffset,
+      seed: data.seed || "",
       sources: data.sources,
       last_sync_at: data.last_sync_at,
       refresh_interval_ms: SOCIAL_SYNC_INTERVAL_MS,
@@ -1664,10 +1669,14 @@ async function handle(request, env, url) {
     const section = String(url.searchParams.get("section") || "all").trim().toLowerCase();
     const profession = String(url.searchParams.get("profession") || "").trim();
     const community = String(url.searchParams.get("community") || "").trim();
-    const limitParam = Number(url.searchParams.get("limit") || 20);
-    const syncRes = await syncSocialFeed(env, { force: true });
+    const seed = String(url.searchParams.get("seed") || "").trim().slice(0, 64);
+    const defaultLimit = section === "personnel" ? 15 : 20;
+    const limitParam = Number(url.searchParams.get("limit") || defaultLimit);
+    const syncRes = section === "personnel"
+      ? await syncSocialProfiles(env)
+      : await syncSocialFeed(env, { force: true });
     const viewer = await currentUser(env, request);
-    const data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: 0, viewerId: viewer ? viewer.id : "" });
+    const data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: 0, viewerId: viewer ? viewer.id : "", seed });
     const cookieMode = cookies(request)["pc_social_mode"] || "";
     const mode = await getSocialFeedMode(env, viewer, cookieMode);
     const fallbackPlaceholder =
@@ -1688,6 +1697,7 @@ async function handle(request, env, url) {
       total: data.total,
       hasMore: data.hasMore,
       nextOffset: data.nextOffset,
+      seed: data.seed || "",
       sources: data.sources,
       last_sync_at: data.last_sync_at,
       refresh_interval_ms: SOCIAL_SYNC_INTERVAL_MS,
@@ -1752,6 +1762,42 @@ async function handle(request, env, url) {
     }
     const res = await toggleSocialPostLike(env, { postId, userId: user.id, liked: b.liked });
     if (!res || !res.found) return json({ ok: false, error: "Post not found." }, 404);
+    return json(res);
+  }
+
+  if (path === "social/comment" && method === "POST") {
+    await limit(env, "social_cmt:" + user.id, 40, 600);
+    const b = await body();
+    const postId = String((b && b.post_id) || "").trim().slice(0, 120);
+    const textVal = String((b && b.text) || "").trim();
+    const parentCommentId = String((b && b.parent_comment_id) || "").trim().slice(0, 300);
+    const parentSource = String((b && b.parent_source) || "procinity").trim().toLowerCase();
+    if (!postId || !textVal) throw bad("Write a comment first.");
+    if (textVal.length > 1000) throw bad("Comment cannot exceed 1000 characters.");
+    const res = await createSocialComment(env, {
+      postId,
+      userId: user.id,
+      authorName: user.name || (user.handle ? "@" + user.handle : "Procinity Member"),
+      text: textVal,
+      parentCommentId,
+      parentSource,
+    });
+    if (res && res.invalid) throw bad("Write a valid comment first.");
+    if (res && res.invalidParent) throw bad("The comment you are replying to no longer exists.", 404);
+    if (!res || !res.found) return json({ ok: false, error: "Post not found." }, 404);
+    return json(res);
+  }
+
+  if (path === "social/comment/like" && method === "POST") {
+    await limit(env, "social_cmt_like:" + user.id, 90, 600);
+    const b = await body();
+    const postId = String((b && b.post_id) || "").trim().slice(0, 120);
+    const commentId = String((b && b.comment_id) || "").trim().slice(0, 300);
+    if (!postId || !commentId || typeof (b && b.liked) !== "boolean") {
+      throw bad("Missing post_id, comment_id, or liked boolean.");
+    }
+    const res = await toggleSocialCommentLike(env, { postId, commentId, userId: user.id, liked: b.liked });
+    if (!res || !res.found) return json({ ok: false, error: "Comment or post not found." }, 404);
     return json(res);
   }
 
