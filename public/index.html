@@ -8392,7 +8392,7 @@ function openBizContact(i){
   var rows=bizContactRowsHTML(b);
   var body=rows.length?'<div style="display:grid;gap:8px">'+rows.join("")+'</div>':'<p class="mu" style="margin:0">No verified contact methods available for this business.</p>';
   $("modal").style.zIndex="50";
-  openModal('<div class="row" style="gap:10px;align-items:flex-start"><div style="min-width:0"><div class="name" style="font-size:18px">'+esc(b.n)+'</div><div class="mu" style="margin-top:2px">'+esc(b.loc)+'</div></div><button type="button" class="sec" onclick="closeModal()" style="padding:6px 12px;flex:none">Close</button></div><div class="mu" style="font-size:13px">Contact methods</div>'+body);
+  openModal('<div class="row" style="gap:10px;align-items:flex-start"><div style="min-width:0"><div class="name" style="font-size:18px">'+esc(b.n)+'</div><div class="mu" style="margin-top:2px">'+esc(b.loc)+'</div></div><button type="button" class="sec" onclick="closeModal()" aria-label="Close" style="width:36px;height:36px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;flex:none">\u00d7</button></div><div class="name" style="font-size:16px;margin:12px 0 6px">Contact via...</div>'+body);
 }
 window.openBizContact=openBizContact;
 function openProfile(i){
@@ -12935,9 +12935,110 @@ window.openSearch=function(){
   inp.focus();
 };
 
-function openModal(h){$("sheet").innerHTML=h;$("modal").className="show";if(window._nav&&_nav.sync)_nav.sync()}
-function closeModal(){$("modal").className="";$("modal").style.zIndex="";if(window._nav&&_nav.sync)_nav.sync()}
+function openModal(h){
+  $("sheet").innerHTML='<div style="width:36px;height:4px;border-radius:2px;background:#4a4a4f;margin:0 auto 8px;cursor:pointer"></div>'+h;
+  $("modal").className="show";
+  var sheet=$("sheet");
+  if(sheet){
+    sheet.style.transform="";
+    sheet.style.transition="";
+  }
+  if(window._nav&&_nav.sync)_nav.sync();
+}
+function closeModal(){
+  var sheet=$("sheet");
+  if(sheet){
+    sheet.style.transition="transform 0.25s ease";
+    sheet.style.transform="translateY(100%)";
+    setTimeout(function(){
+      $("modal").className="";
+      $("modal").style.zIndex="";
+      sheet.style.transform="";
+      sheet.style.transition="";
+      if(window._nav&&_nav.sync)_nav.sync();
+    },220);
+  }else{
+    $("modal").className="";
+    $("modal").style.zIndex="";
+    if(window._nav&&_nav.sync)_nav.sync();
+  }
+}
 $("modal").onclick=function(e){if(e.target===this)closeModal()};
+$("modal").addEventListener("touchstart",function(e){if(e.target===this)closeModal()},{passive:true});
+$("modal").addEventListener("pointerdown",function(e){if(e.target===this)closeModal()});
+
+(function(){
+  var sheet=$("sheet");
+  if(!sheet)return;
+  var startY=0,startX=0,currentDeltaY=0,isDragging=false;
+  sheet.addEventListener("touchstart",function(e){
+    if(e.touches.length!==1)return;
+    startY=e.touches[0].clientY;
+    startX=e.touches[0].clientX;
+    currentDeltaY=0;
+    isDragging=true;
+    sheet.style.transition="none";
+  },{passive:true});
+  sheet.addEventListener("touchmove",function(e){
+    if(!isDragging||e.touches.length!==1)return;
+    var deltaY=e.touches[0].clientY-startY;
+    var deltaX=Math.abs(e.touches[0].clientX-startX);
+    if(deltaY<0){
+      isDragging=false;
+      sheet.style.transition="transform 0.25s ease";
+      sheet.style.transform="translateY(0)";
+      return;
+    }
+    if(deltaX>deltaY*1.5)return;
+    currentDeltaY=deltaY;
+    sheet.style.transform="translateY("+deltaY+"px)";
+  },{passive:true});
+  sheet.addEventListener("touchend",function(e){
+    if(!isDragging)return;
+    isDragging=false;
+    sheet.style.transition="transform 0.25s ease";
+    if(currentDeltaY>75){
+      sheet.style.transform="translateY(100%)";
+      setTimeout(function(){closeModal()},220);
+    }else{
+      sheet.style.transform="translateY(0)";
+    }
+  },{passive:true});
+
+  sheet.addEventListener("pointerdown",function(e){
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    startY=e.clientY;
+    startX=e.clientX;
+    currentDeltaY=0;
+    isDragging=true;
+    sheet.style.transition="none";
+  });
+  window.addEventListener("pointermove",function(e){
+    if(!isDragging)return;
+    var deltaY=e.clientY-startY;
+    var deltaX=Math.abs(e.clientX-startX);
+    if(deltaY<0){
+      isDragging=false;
+      sheet.style.transition="transform 0.25s ease";
+      sheet.style.transform="translateY(0)";
+      return;
+    }
+    if(deltaX>deltaY*1.5)return;
+    currentDeltaY=deltaY;
+    sheet.style.transform="translateY("+deltaY+"px)";
+  });
+  window.addEventListener("pointerup",function(e){
+    if(!isDragging)return;
+    isDragging=false;
+    sheet.style.transition="transform 0.25s ease";
+    if(currentDeltaY>75){
+      sheet.style.transform="translateY(100%)";
+      setTimeout(function(){closeModal()},220);
+    }else{
+      sheet.style.transform="translateY(0)";
+    }
+  });
+})();
 window.openShopPage=function(name){
   if((name==="Orders"||name==="Wishlist")&&window.PX&&!PX.u){authRun("Sign in to view your "+name.toLowerCase()+".",function(){openShopPage(name)});return}
   var o=document.createElement("div");o.id="shopPage";
