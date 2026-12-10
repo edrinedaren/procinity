@@ -11350,7 +11350,7 @@ function persView(fm){
     return ch+buildPlaceholderPersHTML(fm);
   }
   if(!_soc.persLoaded&&!_soc.persLoading){
-    setTimeout(function(){loadSocialPersonnel({force:true,rotate:true})},0);
+    setTimeout(function(){loadSocialPersonnel({force:true,rotate:false})},0);
   }else if(_soc.persLoaded&&_soc.mode!=="placeholder"&&String(S.q||"").trim()!==_soc.persQLoaded){
     clearTimeout(_soc.persQTimer);
     _soc.persQTimer=setTimeout(function(){loadSocialPersonnel({q:S.q||"",force:true})},280);
@@ -11365,15 +11365,7 @@ function persView(fm){
   if(!extProfiles.length){
     return ch+'<div class="card pad" data-pers-empty="1" style="border-color:#2b2b2e;text-align:center;padding:24px 16px"><div class="name" style="font-size:15px">No verified profiles found</div><div class="mu" style="margin-top:6px;font-size:13px">No matching real user or professional profiles are available here right now.</div></div>';
   }
-  var totCount=Math.max(extProfiles.length,Number(_soc.persTotal||0));
-  var metaBar='<div data-pers-meta="1" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px 10px;font-size:12px;color:var(--mu)">'
-    +'<span data-pers-count="1">Showing '+extProfiles.length+' of '+totCount+' '+(totCount===1?'profile':'profiles')+'</span>'
-    +(totCount>1?'<button type="button" id="socPersShuffle" onclick="loadSocialPersonnel({force:true,rotate:true})" style="border:0;background:none;color:var(--act);font:inherit;font-size:12px;font-weight:600;cursor:pointer;padding:2px 4px">Shuffle order</button>':'')
-  +'</div>';
-  var loadMoreHTML=_soc.persHasMore
-    ?'<div style="padding:6px 0 18px"><button type="button" id="socPersLoadMore" class="sec" onclick="loadSocialPersonnel({append:true})" style="width:100%;padding:11px 16px;border-radius:12px;border:1px solid #2b2b2e;font-size:14px">'+(_soc.persLoadingMore?'Loading more people…':'Load more people')+'</button></div>'
-    :'';
-  return ch+metaBar+extProfiles.map(persProfileCard).join("")+loadMoreHTML;
+  return ch+extProfiles.map(persProfileCard).join("");
 }
 function buildPlaceholderExploreHTML(fmatch){
   var AGO=["1h","3h","6h","10h","1d","2d","2d","3d","3d","4d","4d","5d","5d","6d","1w","1w"];

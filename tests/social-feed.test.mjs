@@ -321,9 +321,9 @@ sandbox.S.field = "Main";
 const persHtmlMain = sandbox.persView(() => true);
 assert(persHtmlMain.includes("data-pers-profile=\"1\""), "Personnel Main tab must display profile cards");
 assert(persHtmlMain.includes("Simon Willison"), "Personnel Main tab must display verified professional profile");
-assert(persHtmlMain.includes("Showing 1 of 24 profiles"), "Personnel must display honest profile count summary");
-assert(persHtmlMain.includes("id=\"socPersShuffle\""), "Personnel must provide Shuffle order control");
-assert(persHtmlMain.includes("id=\"socPersLoadMore\""), "Personnel must render Load more people control when hasMore is true");
+assert(!persHtmlMain.includes("Showing 1 of"), "Personnel must not display profile counter text");
+assert(!persHtmlMain.includes("socPersShuffle"), "Personnel must not display Shuffle order control");
+assert(!persHtmlMain.includes("socPersLoadMore"), "Personnel must not display Load more people button");
 assert(!persHtmlMain.includes("data-ext-personnel=\"1\""), "Personnel must not render social post cards");
 
 // External mode categories with 0 verified matches show honest empty state instead of fabricating placeholder people
