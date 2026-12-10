@@ -13,6 +13,8 @@ import { syncCourses, getPublicCourses, getCourseLessons, getCourseLessonContent
 import { syncStudies, getPublicStudies, isStudiesSyncInProgress, STUDIES_SYNC_INTERVAL_MS, STUDY_TOPICS } from "./studiesSync.js";
 import {
   syncSocialFeed,
+  syncSocialProfiles,
+  syncSocialCommunities,
   getPublicSocialFeed,
   getSocialFeedMode,
   setSocialFeedMode,
@@ -1601,14 +1603,40 @@ async function handle(request, env, url) {
 
     let data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam });
     const isStale = !data.last_sync_at || Date.now() - data.last_sync_at >= SOCIAL_SYNC_INTERVAL_MS;
-    if (mode !== "placeholder" && allowAutoRefresh && ((data.items.length === 0 && !q) || isStale || isSocialSyncInProgress())) {
-      await syncSocialFeed(env, { force: data.items.length === 0 && !q });
-      data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam });
+
+    if (mode !== "placeholder" && allowAutoRefresh) {
+      if (section === "personnel") {
+        const isEmpty = (data.profiles || []).length === 0 && !q && !profession;
+        if (isEmpty || isStale) {
+          await syncSocialProfiles(env);
+          data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam });
+        }
+      } else if (section === "community") {
+        const isEmpty = ((data.items || []).length === 0 || (data.communities || []).length === 0) && !q && !community;
+        if (isEmpty || isStale || isSocialSyncInProgress()) {
+          await syncSocialFeed(env, { force: (data.items || []).length === 0 && !q && !community });
+          if ((data.communities || []).length === 0) await syncSocialCommunities(env);
+          data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam });
+        }
+      } else if ((data.items.length === 0 && !q) || isStale || isSocialSyncInProgress()) {
+        await syncSocialFeed(env, { force: data.items.length === 0 && !q });
+        data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam });
+      }
     }
+
+    const fallbackPlaceholder =
+      mode === "placeholder" ||
+      (section === "personnel"
+        ? ((data.profiles || []).length === 0 && !q && !profession)
+        : section === "community"
+          ? false
+          : (data.items.length === 0 && !q && data.userPosts.length === 0));
+
     return json({
       ok: true,
       mode,
-      fallbackPlaceholder: mode === "placeholder" || (data.items.length === 0 && !q && data.userPosts.length === 0),
+      fallbackPlaceholder,
+      profiles: data.profiles || [],
       items: data.items,
       userPosts: data.userPosts,
       communities: data.communities || [],
@@ -1634,10 +1662,18 @@ async function handle(request, env, url) {
     const viewer = await currentUser(env, request);
     const cookieMode = cookies(request)["pc_social_mode"] || "";
     const mode = await getSocialFeedMode(env, viewer, cookieMode);
+    const fallbackPlaceholder =
+      mode === "placeholder" ||
+      (section === "personnel"
+        ? ((data.profiles || []).length === 0 && !q && !profession)
+        : section === "community"
+          ? false
+          : (data.items.length === 0 && !q && data.userPosts.length === 0));
     return json({
       ok: true,
       mode,
-      fallbackPlaceholder: mode === "placeholder" || (data.items.length === 0 && !q && data.userPosts.length === 0),
+      fallbackPlaceholder,
+      profiles: data.profiles || [],
       items: data.items,
       userPosts: data.userPosts,
       communities: data.communities || [],

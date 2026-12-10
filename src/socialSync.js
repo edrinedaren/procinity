@@ -20,92 +20,92 @@ export const COMMUNITY_LIST = [
   {
     id: "smallbiz",
     source_id: "bsky_feed_smallbiz",
+    feed_uri: "at://did:plc:3g7ts53ig22cpwqca2ur6ewf/app.bsky.feed.generator/aaaco6n35p2mo",
     name: "Small Business Community",
     emoji: "🏪",
     topic: "Retail & Small Business",
     desc: "Small business owners, retail shopkeepers, and independent merchants sharing tips and stock updates.",
-    members: "3.4k",
   },
   {
     id: "flipboard_biz",
     source_id: "bsky_feed_biz",
+    feed_uri: "at://did:plc:cndfx4udwgvpjaakvxvh7wm5/app.bsky.feed.generator/flipboard-biz",
     name: "Business by Flipboard",
     emoji: "💼",
     topic: "Business & Commerce",
     desc: "Curated business, commerce, and industry news and discussions from active business leaders.",
-    members: "2.8k",
   },
   {
     id: "founders",
     source_id: "bsky_feed_founders",
+    feed_uri: "at://did:plc:3de7p3yicqz3nu3ca6pgulqu/app.bsky.feed.generator/aaacxw3eh2sjs",
     name: "Business & Entrepreneurs",
     emoji: "🚀",
     topic: "Entrepreneurs & Startups",
     desc: "Community of startup founders, solo entrepreneurs, and business builders sharing operational insights.",
-    members: "2.1k",
   },
   {
     id: "design",
     source_id: "bsky_feed_design",
+    feed_uri: "at://did:plc:fyal4ypom4hpb35m5wrtkg5l/app.bsky.feed.generator/aaacramas6xd4",
     name: "Graphic Design",
     emoji: "🎨",
     topic: "Designers Collective",
     desc: "Visual design, branding, packaging, typography, and creative projects.",
-    members: "1.5k",
   },
   {
     id: "marketing",
     source_id: "bsky_feed_marketing",
+    feed_uri: "at://did:plc:5fezrezwgacemycc7zl33wgm/app.bsky.feed.generator/aaakqruzvjp32",
     name: "Digital Marketing",
     emoji: "📣",
     topic: "Small Business Marketing",
     desc: "Customer acquisition, digital campaigns, content strategy, and business growth ideas.",
-    members: "2.8k",
   },
   {
     id: "legal",
     source_id: "bsky_feed_legal",
+    feed_uri: "at://did:plc:wxesy5dxtsjsdc6pra5fwnhc/app.bsky.feed.generator/aaabpmwhwbpiy",
     name: "LawSky Legal Community",
     emoji: "⚖️",
     topic: "Lawyers & Legal",
     desc: "Legal professionals, attorneys, and law specialists discussing contracts, compliance, and policy.",
-    members: "1.2k",
   },
   {
     id: "photo",
     source_id: "bsky_feed_photo",
+    feed_uri: "at://did:plc:ojisdwhv5b7tzitkipo3yx3f/app.bsky.feed.generator/aaao3rw3oxwku",
     name: "Photography Community",
     emoji: "📷",
     topic: "Photographers Guild",
     desc: "Professional photographers, camera techniques, lighting, portfolio work, and photo shoots.",
-    members: "1.8k",
   },
   {
     id: "arch",
     source_id: "bsky_feed_arch",
+    feed_uri: "at://did:plc:vh47ujvk4v5tlix3c7tgjihk/app.bsky.feed.generator/aaacf5pqpkr74",
     name: "Architecture & Design",
     emoji: "🏛️",
     topic: "Architecture & Trades",
     desc: "Architects, spatial planners, interior concepts, and structural trades discussing projects.",
-    members: "940",
   },
   {
     id: "academic",
     source_id: "bsky_feed_academicsky",
+    feed_uri: "at://did:plc:4jb3re5tvklsvhuc3lkerj5q/app.bsky.feed.generator/aaak6p5s2f3cu",
     name: "AcademicSky Education",
     emoji: "🎓",
     topic: "Education & Research",
     desc: "Educators, academic researchers, curriculum leads, and university scholars.",
-    members: "2.5k",
   },
   {
     id: "tech",
     source_id: "bsky_feed_tech",
+    feed_uri: "at://did:plc:cndfx4udwgvpjaakvxvh7wm5/app.bsky.feed.generator/flipboard-tech",
     name: "Tech by Flipboard",
     emoji: "💻",
     topic: "Web & App Developers",
     desc: "Software engineers, app builders, developer tools, and technology infrastructure.",
-    members: "2.2k",
   },
 ];
 
@@ -318,10 +318,10 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     kind: "bluesky",
     method: "author",
     actor: "photosbykyle.bsky.social",
-    name: "Kyle Thompson",
+    name: "Kyle",
     section: "personnel",
     profession: "Photographers",
-    role: "Street & Commercial Photographer",
+    role: "Street & Film Photographer",
     topic: "Photographers & Visuals",
     feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=photosbykyle.bsky.social&filter=posts_no_replies&limit=8",
   },
@@ -333,7 +333,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     name: "Dominik Wilkowski",
     section: "personnel",
     profession: "Designers",
-    role: "Design Systems & Engineering Lead",
+    role: "CTO & Design Systems Lead",
     topic: "Designers & UX Architecture",
     feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=dominik-wilkowski.com&filter=posts_no_replies&limit=8",
   },
@@ -348,21 +348,9 @@ export const BSKY_COMMUNITY_SOURCES = COMMUNITY_LIST.map((c) => ({
   community_name: c.name,
   community_emoji: c.emoji,
   community_desc: c.desc,
-  community_members: c.members,
   name: c.name,
   topic: c.topic,
-  feedUrl: `https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=${encodeURIComponent(
-    c.id === "smallbiz" ? "at://did:plc:3g7ts53ig22cpwqca2ur6ewf/app.bsky.feed.generator/aaaco6n35p2mo" :
-    c.id === "flipboard_biz" ? "at://did:plc:cndfx4udwgvpjaakvxvh7wm5/app.bsky.feed.generator/flipboard-biz" :
-    c.id === "founders" ? "at://did:plc:3de7p3yicqz3nu3ca6pgulqu/app.bsky.feed.generator/aaacxw3eh2sjs" :
-    c.id === "design" ? "at://did:plc:fyal4ypom4hpb35m5wrtkg5l/app.bsky.feed.generator/aaacramas6xd4" :
-    c.id === "marketing" ? "at://did:plc:5fezrezwgacemycc7zl33wgm/app.bsky.feed.generator/aaakqruzvjp32" :
-    c.id === "legal" ? "at://did:plc:wxesy5dxtsjsdc6pra5fwnhc/app.bsky.feed.generator/aaabpmwhwbpiy" :
-    c.id === "photo" ? "at://did:plc:ojisdwhv5b7tzitkipo3yx3f/app.bsky.feed.generator/aaao3rw3oxwku" :
-    c.id === "arch" ? "at://did:plc:vh47ujvk4v5tlix3c7tgjihk/app.bsky.feed.generator/aaacf5pqpkr74" :
-    c.id === "academic" ? "at://did:plc:4jb3re5tvklsvhuc3lkerj5q/app.bsky.feed.generator/aaak6p5s2f3cu" :
-    "at://did:plc:cndfx4udwgvpjaakvxvh7wm5/app.bsky.feed.generator/flipboard-tech"
-  )}&limit=12`,
+  feedUrl: `https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=${encodeURIComponent(c.feed_uri)}&limit=12`,
 }));
 
 export const BSKY_SOURCES = [
@@ -519,6 +507,39 @@ export async function ensureSocialTables(env) {
       "CREATE TABLE IF NOT EXISTS social_feed_settings (" +
         "setting_key TEXT PRIMARY KEY," +
         "setting_value TEXT NOT NULL," +
+        "updated_at INTEGER NOT NULL" +
+      ")"
+    ),
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS external_social_profiles (" +
+        "id TEXT PRIMARY KEY," +
+        "source_id TEXT NOT NULL UNIQUE," +
+        "actor TEXT NOT NULL," +
+        "did TEXT NOT NULL DEFAULT ''," +
+        "name TEXT NOT NULL," +
+        "handle TEXT NOT NULL DEFAULT ''," +
+        "avatar TEXT NOT NULL DEFAULT ''," +
+        "profession TEXT NOT NULL DEFAULT ''," +
+        "role TEXT NOT NULL DEFAULT ''," +
+        "location TEXT NOT NULL DEFAULT ''," +
+        "profile_url TEXT NOT NULL," +
+        "status TEXT NOT NULL DEFAULT 'active'," +
+        "updated_at INTEGER NOT NULL" +
+      ")"
+    ),
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS external_social_communities (" +
+        "id TEXT PRIMARY KEY," +
+        "source_id TEXT NOT NULL UNIQUE," +
+        "feed_uri TEXT NOT NULL," +
+        "name TEXT NOT NULL," +
+        "emoji TEXT NOT NULL DEFAULT '👥'," +
+        "avatar TEXT NOT NULL DEFAULT ''," +
+        "topic TEXT NOT NULL DEFAULT ''," +
+        "description TEXT NOT NULL DEFAULT ''," +
+        "like_count INTEGER NOT NULL DEFAULT 0," +
+        "community_url TEXT NOT NULL DEFAULT ''," +
+        "status TEXT NOT NULL DEFAULT 'active'," +
         "updated_at INTEGER NOT NULL" +
       ")"
     ),
@@ -1082,6 +1103,11 @@ export async function syncSocialFeed(env, { force = false } = {}) {
       .bind(MAX_ACTIVE_POSTS_KEPT)
       .run();
 
+    await Promise.allSettled([
+      syncSocialProfiles(env),
+      syncSocialCommunities(env),
+    ]);
+
     return {
       ok: true,
       connectedSources,
@@ -1095,6 +1121,178 @@ export async function syncSocialFeed(env, { force = false } = {}) {
     return await _syncPromise;
   } finally {
     _syncPromise = null;
+  }
+}
+
+export async function syncSocialProfiles(env) {
+  if (!env || !env.DB) return [];
+  await ensureSocialTables(env);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 10500);
+  try {
+    const actorsQuery = BSKY_PROFESSIONAL_SOURCES.map((s) => `actors=${encodeURIComponent(s.actor)}`).join("&");
+    const res = await fetch(`https://public.api.bsky.app/xrpc/app.bsky.actor.getProfiles?${actorsQuery}`, {
+      method: "GET",
+      headers: { ...REQUEST_HEADERS, accept: "application/json" },
+      signal: ctrl.signal,
+    });
+    if (!res.ok) return [];
+    const data = await res.json().catch(() => null);
+    const profiles = Array.isArray(data && data.profiles) ? data.profiles : [];
+    const byHandle = new Map();
+    for (const p of profiles) {
+      if (p && p.handle) byHandle.set(String(p.handle).toLowerCase(), p);
+      if (p && p.did) byHandle.set(String(p.did).toLowerCase(), p);
+    }
+
+    const now = Date.now();
+    const stmts = [];
+    const synced = [];
+    const upsertSql =
+      "INSERT INTO external_social_profiles(" +
+        "id,source_id,actor,did,name,handle,avatar,profession,role,location,profile_url,status,updated_at" +
+      ") VALUES(?,?,?,?,?,?,?,?,?,?,?,'active',?) " +
+      "ON CONFLICT(source_id) DO UPDATE SET " +
+        "actor=excluded.actor,did=excluded.did,name=excluded.name,handle=excluded.handle," +
+        "avatar=excluded.avatar,profession=excluded.profession,role=excluded.role," +
+        "location=excluded.location,profile_url=excluded.profile_url,status='active',updated_at=excluded.updated_at";
+
+    for (const src of BSKY_PROFESSIONAL_SOURCES) {
+      const p = byHandle.get(src.actor.toLowerCase());
+      if (!p) continue;
+      const handle = cleanPlainText(p.handle || src.actor, 120).replace(/^@/, "");
+      const name = cleanPlainText(p.displayName || src.name, 100);
+      const avatar = safeHttpsUrl(p.avatar || "");
+      const profileUrl = safeHttpsUrl(`https://bsky.app/profile/${encodeURIComponent(handle || src.actor)}`);
+      if (!name || !profileUrl) continue;
+      const row = {
+        id: "prof_" + src.id,
+        source_id: src.id,
+        actor: src.actor,
+        did: String(p.did || ""),
+        name,
+        handle,
+        avatar,
+        profession: src.profession || "Main",
+        role: src.role || "",
+        location: "",
+        profile_url: profileUrl,
+      };
+      synced.push(row);
+      stmts.push(
+        env.DB.prepare(upsertSql).bind(
+          row.id,
+          row.source_id,
+          row.actor,
+          row.did,
+          row.name,
+          row.handle,
+          row.avatar,
+          row.profession,
+          row.role,
+          row.location,
+          row.profile_url,
+          now
+        )
+      );
+    }
+    if (stmts.length) {
+      for (let j = 0; j < stmts.length; j += 20) {
+        await env.DB.batch(stmts.slice(j, j + 20));
+      }
+    }
+    return synced;
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function syncSocialCommunities(env) {
+  if (!env || !env.DB) return [];
+  await ensureSocialTables(env);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 10500);
+  try {
+    const feedsQuery = COMMUNITY_LIST.map((c) => `feeds=${encodeURIComponent(c.feed_uri)}`).join("&");
+    const res = await fetch(`https://public.api.bsky.app/xrpc/app.bsky.feed.getFeedGenerators?${feedsQuery}`, {
+      method: "GET",
+      headers: { ...REQUEST_HEADERS, accept: "application/json" },
+      signal: ctrl.signal,
+    });
+    if (!res.ok) return [];
+    const data = await res.json().catch(() => null);
+    const feeds = Array.isArray(data && data.feeds) ? data.feeds : [];
+    const byUri = new Map();
+    for (const fg of feeds) {
+      if (fg && fg.uri) byUri.set(String(fg.uri), fg);
+    }
+
+    const now = Date.now();
+    const stmts = [];
+    const synced = [];
+    const upsertSql =
+      "INSERT INTO external_social_communities(" +
+        "id,source_id,feed_uri,name,emoji,avatar,topic,description,like_count,community_url,status,updated_at" +
+      ") VALUES(?,?,?,?,?,?,?,?,?,?,'active',?) " +
+      "ON CONFLICT(id) DO UPDATE SET " +
+        "source_id=excluded.source_id,feed_uri=excluded.feed_uri,name=excluded.name,emoji=excluded.emoji," +
+        "avatar=excluded.avatar,topic=excluded.topic,description=excluded.description," +
+        "like_count=excluded.like_count,community_url=excluded.community_url,status='active',updated_at=excluded.updated_at";
+
+    for (const c of COMMUNITY_LIST) {
+      const fg = byUri.get(c.feed_uri);
+      if (!fg) continue;
+      const parts = String(c.feed_uri).match(/^at:\/\/([^/]+)\/app\.bsky\.feed\.generator\/([^/]+)$/);
+      const creatorId = (fg.creator && (fg.creator.handle || fg.creator.did)) || (parts ? parts[1] : "");
+      const rkey = parts ? parts[2] : "";
+      const communityUrl = creatorId && rkey
+        ? safeHttpsUrl(`https://bsky.app/profile/${encodeURIComponent(creatorId)}/feed/${encodeURIComponent(rkey)}`)
+        : "";
+      const avatar = safeHttpsUrl(fg.avatar || "");
+      const name = c.name || cleanPlainText(fg.displayName || "", 100);
+      const desc = c.desc || cleanPlainText(fg.description || "", 200);
+      const likeCount = Number(fg.likeCount || 0) || 0;
+      const row = {
+        id: c.id,
+        source_id: c.source_id,
+        feed_uri: c.feed_uri,
+        name,
+        emoji: c.emoji,
+        avatar,
+        topic: c.topic,
+        desc,
+        like_count: likeCount,
+        community_url: communityUrl,
+      };
+      synced.push(row);
+      stmts.push(
+        env.DB.prepare(upsertSql).bind(
+          row.id,
+          row.source_id,
+          row.feed_uri,
+          row.name,
+          row.emoji,
+          row.avatar,
+          row.topic,
+          row.desc,
+          row.like_count,
+          row.community_url,
+          now
+        )
+      );
+    }
+    if (stmts.length) {
+      for (let j = 0; j < stmts.length; j += 20) {
+        await env.DB.batch(stmts.slice(j, j + 20));
+      }
+    }
+    return synced;
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -1225,24 +1423,140 @@ export async function getPublicSocialFeed(env, {
   const cleanCommunity = String(community || "").trim().toLowerCase();
   const cleanQ = String(q || "").trim().toLowerCase().slice(0, 80);
 
+  const syncRes = await env.DB.prepare(
+    "SELECT source_id, source_kind, source_name, status, detail, posts_count, last_sync_at FROM social_sync_state ORDER BY source_kind ASC, source_name ASC"
+  ).all();
+  const sources = syncRes.results || [];
+  let lastSyncAt = 0;
+  for (const s of sources) {
+    const t = Number(s.last_sync_at) || 0;
+    if (t > lastSyncAt) lastSyncAt = t;
+  }
+
+  if (cleanSection === "personnel") {
+    let profRows = [];
+    try {
+      const existing = await env.DB.prepare(
+        "SELECT id, source_id, actor, did, name, handle, avatar, profession, role, location, profile_url FROM external_social_profiles WHERE status='active' ORDER BY rowid ASC"
+      ).all();
+      profRows = existing.results || [];
+      if (!profRows.length) {
+        await syncSocialProfiles(env);
+        const refreshed = await env.DB.prepare(
+          "SELECT id, source_id, actor, did, name, handle, avatar, profession, role, location, profile_url FROM external_social_profiles WHERE status='active' ORDER BY rowid ASC"
+        ).all();
+        profRows = refreshed.results || [];
+      }
+    } catch {
+      profRows = [];
+    }
+    const filteredProfiles = profRows.filter((p) => {
+      if (cleanProfession && cleanProfession !== "Main" && cleanProfession !== "All") {
+        if (String(p.profession || "").toLowerCase() !== cleanProfession.toLowerCase()) return false;
+      }
+      if (cleanQ) {
+        const hay = `${p.name || ""} ${p.handle || ""} ${p.role || ""} ${p.profession || ""} ${p.location || ""}`.toLowerCase();
+        if (!hay.includes(cleanQ)) return false;
+      }
+      return true;
+    });
+    return {
+      profiles: filteredProfiles,
+      items: [],
+      userPosts: [],
+      communities: [],
+      total: filteredProfiles.length,
+      hasMore: false,
+      nextOffset: null,
+      sources,
+      last_sync_at: lastSyncAt,
+    };
+  }
+
+  if (cleanSection === "community") {
+    let commRows = [];
+    try {
+      const existing = await env.DB.prepare(
+        "SELECT id, source_id, feed_uri, name, emoji, avatar, topic, description AS desc, like_count, community_url FROM external_social_communities WHERE status='active' ORDER BY rowid ASC"
+      ).all();
+      commRows = existing.results || [];
+      if (!commRows.length) {
+        await syncSocialCommunities(env);
+        const refreshed = await env.DB.prepare(
+          "SELECT id, source_id, feed_uri, name, emoji, avatar, topic, description AS desc, like_count, community_url FROM external_social_communities WHERE status='active' ORDER BY rowid ASC"
+        ).all();
+        commRows = refreshed.results || [];
+      }
+    } catch {
+      commRows = [];
+    }
+    const filteredComms = commRows.filter((c) => {
+      if (cleanCommunity && cleanCommunity !== "all" && String(c.id || "").toLowerCase() !== cleanCommunity) return false;
+      if (cleanQ) {
+        const hay = `${c.name || ""} ${c.desc || ""} ${c.topic || ""}`.toLowerCase();
+        if (!hay.includes(cleanQ)) return false;
+      }
+      return true;
+    });
+
+    const cWhere = ["status='active'", "feed_section='community'"];
+    const cBinds = [];
+    if (cleanQ) {
+      const pat = "%" + cleanQ.replace(/[!%_]/g, "!$&") + "%";
+      cWhere.push(
+        "(LOWER(title) LIKE ? ESCAPE '!' OR LOWER(content) LIKE ? ESCAPE '!' OR LOWER(author_name) LIKE ? ESCAPE '!' OR LOWER(author_handle) LIKE ? ESCAPE '!' OR LOWER(source_name) LIKE ? ESCAPE '!' OR LOWER(topic) LIKE ? ESCAPE '!' OR LOWER(extra_json) LIKE ? ESCAPE '!')"
+      );
+      cBinds.push(pat, pat, pat, pat, pat, pat, pat);
+    }
+
+    const cSql =
+      "SELECT id, source_kind, source_id, source_name, author_name, author_handle, author_avatar, author_url, " +
+      "title, content, original_url, image_url, external_link_url, external_link_title, published_at, published_ts, topic, feed_section, extra_json " +
+      "FROM external_social_posts WHERE " +
+      cWhere.join(" AND ") +
+      " ORDER BY published_ts DESC LIMIT ?";
+    const cRes = await env.DB.prepare(cSql).bind(...cBinds, MAX_ACTIVE_POSTS_KEPT).all();
+    let commPosts = (cRes.results || []).map((r) => {
+      let extra = {};
+      try { extra = JSON.parse(r.extra_json || "{}"); } catch {}
+      return {
+        ...r,
+        role: extra.role || "",
+        profession: extra.profession || "",
+        community_id: extra.community_id || "",
+        community_name: extra.community_name || r.source_name || "",
+        community_emoji: extra.community_emoji || "",
+        community_desc: extra.community_desc || "",
+      };
+    });
+
+    if (cleanCommunity && cleanCommunity !== "all") {
+      commPosts = commPosts.filter((p) => String(p.community_id || "").toLowerCase() === cleanCommunity);
+    }
+
+    const interleavedComm = cleanQ ? commPosts : interleaveBySource(commPosts);
+    const totalCommPosts = interleavedComm.length;
+    const pageCommPosts = interleavedComm.slice(cleanOffset, cleanOffset + cleanLimit);
+    const hasMoreComm = cleanOffset + pageCommPosts.length < totalCommPosts;
+
+    return {
+      communities: filteredComms,
+      profiles: [],
+      items: pageCommPosts,
+      userPosts: [],
+      total: totalCommPosts,
+      hasMore: hasMoreComm,
+      nextOffset: hasMoreComm ? cleanOffset + pageCommPosts.length : null,
+      sources,
+      last_sync_at: lastSyncAt,
+    };
+  }
+
   const where = ["status='active'"];
   const binds = [];
   if (cleanSource !== "all") {
     where.push("source_kind=?");
     binds.push(cleanSource);
-  }
-  if (cleanSection === "personnel") {
-    where.push("(feed_section='personnel' OR source_id LIKE 'bsky_prof_%')");
-    if (cleanProfession && cleanProfession !== "Main" && cleanProfession !== "All") {
-      where.push("(extra_json LIKE ? OR LOWER(topic) LIKE ?)");
-      binds.push(`%"profession":"${cleanProfession}"%`, `%${cleanProfession.toLowerCase()}%`);
-    }
-  } else if (cleanSection === "community") {
-    where.push("(feed_section='community' OR source_id LIKE 'bsky_feed_%')");
-    if (cleanCommunity && cleanCommunity !== "all") {
-      where.push("(source_id=? OR extra_json LIKE ?)");
-      binds.push(`bsky_feed_${cleanCommunity}`, `%"community_id":"${cleanCommunity}"%`);
-    }
   }
   if (cleanQ) {
     const pat = "%" + cleanQ.replace(/[!%_]/g, "!$&") + "%";
@@ -1291,11 +1605,6 @@ export async function getPublicSocialFeed(env, {
         bpWhere.push("(LOWER(bp.content) LIKE ? ESCAPE '!' OR LOWER(b.name) LIKE ? ESCAPE '!' OR LOWER(b.category) LIKE ? ESCAPE '!' OR LOWER(b.location) LIKE ? ESCAPE '!')");
         bpBinds.push(pat, pat, pat, pat);
       }
-      if (cleanSection === "personnel" && cleanProfession && cleanProfession !== "Main" && cleanProfession !== "All") {
-        const pat = "%" + cleanProfession.toLowerCase() + "%";
-        bpWhere.push("(LOWER(b.category) LIKE ? OR LOWER(bp.content) LIKE ?)");
-        bpBinds.push(pat, pat);
-      }
       const bpSql =
         "SELECT bp.id, bp.business_id, bp.user_id, bp.content, bp.image, bp.created_at, " +
         "b.name AS business_name, b.category AS business_category, b.location AS business_location, b.logo AS business_logo " +
@@ -1320,19 +1629,10 @@ export async function getPublicSocialFeed(env, {
     }
   }
 
-  const syncRes = await env.DB.prepare(
-    "SELECT source_id, source_kind, source_name, status, detail, posts_count, last_sync_at FROM social_sync_state ORDER BY source_kind ASC, source_name ASC"
-  ).all();
-  const sources = syncRes.results || [];
-  let lastSyncAt = 0;
-  for (const s of sources) {
-    const t = Number(s.last_sync_at) || 0;
-    if (t > lastSyncAt) lastSyncAt = t;
-  }
-
   return {
     items: formattedItems,
     userPosts,
+    profiles: [],
     communities: COMMUNITY_LIST,
     total: totalExternal,
     hasMore,

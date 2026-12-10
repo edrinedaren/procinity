@@ -170,79 +170,74 @@ assert(renderedBsky.includes("Open on Bluesky"), "External Bluesky card must lin
 assert(renderedBsky.includes("data-share-title="), "Must use safe data-* share attribute");
 assert(!renderedBsky.includes(" likes"), "External card must not invent fake likes counts");
 
-// External Personnel card tests
-const renderedProf = sandbox.externalPersonnelCard({
-  id: "soc_prof_1",
-  source_kind: "bluesky",
-  source_name: "Simon Willison",
-  author_name: "Simon Willison",
-  author_handle: "simonwillison.net",
-  author_avatar: "https://cdn.bsky.app/img/avatar/plain/did:plc:123/img.jpg",
-  author_url: "https://bsky.app/profile/simonwillison.net",
+// Personnel profile card tests
+const renderedProf = sandbox.persProfileCard({
+  id: "bsky_prof_simon",
+  name: "Simon Willison",
+  handle: "simonwillison.net",
+  avatar: "https://cdn.bsky.app/img/avatar/plain/did:plc:123/img.jpg",
   role: "Creator of Datasette, co-creator of Django",
   profession: "Designers",
-  title: "",
-  content: "Notes on testing SQLite migrations and web applications.",
-  original_url: "https://bsky.app/profile/simonwillison.net/post/abc1",
-  published_ts: Date.now() - 7200_000,
-  topic: "Software Development & Architecture",
+  location: "",
 });
-assert(renderedProf.includes("data-ext-personnel=\"1\""), "Must output external personnel card container");
-assert(renderedProf.includes("Open on Bluesky"), "Must link to author Bluesky post");
-assert(renderedProf.includes("Creator of Datasette"), "Must display author headline/role");
-assert(renderedProf.includes("@simonwillison.net"), "Must display author handle");
-assert(!renderedProf.includes(" likes"), "Must not invent fake likes for external professional posts");
+assert(renderedProf.includes("data-pers-profile=\"1\""), "Must output Personnel profile card container");
+assert(renderedProf.includes("Simon Willison"), "Must display professional's real name");
+assert(renderedProf.includes("Creator of Datasette"), "Must display professional's occupation/title");
+assert(renderedProf.includes("https://cdn.bsky.app/img/avatar/plain/did:plc:123/img.jpg"), "Must render profile picture");
+assert(renderedProf.includes("Message"), "Personnel card must include Message button");
+assert(renderedProf.includes("Follow"), "Personnel card must include Follow button");
+assert(!renderedProf.includes("Open on Bluesky"), "Personnel card must not display Bluesky social posts");
+assert(!renderedProf.includes("<svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\""), "Must omit location pin when external profile lacks location");
 
-// External Communities card tests
+// Communities For You post card tests (actual posts with normal interactions, no Join/View Community buttons)
 const renderedComm = sandbox.externalCommPost({
   id: "soc_comm_1",
   source_kind: "bluesky",
   source_name: "Small Business Community",
   community_id: "smallbiz",
   community_name: "Small Business Community",
-  community_emoji: "🏪",
-  community_members: "3.4k",
   author_name: "Jane Merchant",
   author_handle: "janemerchant.bsky.social",
   author_avatar: "https://cdn.bsky.app/img/avatar/plain/did:plc:456/img.jpg",
   author_url: "https://bsky.app/profile/janemerchant.bsky.social",
   content: "Tips for managing inventory during holiday rush.",
+  image_url: "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:456/img2.jpg",
   original_url: "https://bsky.app/profile/janemerchant.bsky.social/post/def2",
   published_ts: Date.now() - 3600_000,
 });
-assert(renderedComm.includes("data-ext-comm=\"1\""), "Must output external community post card");
-assert(renderedComm.includes("Small Business Community"), "Must display community name");
-assert(renderedComm.includes("Open on Bluesky"), "Must link to genuine original post");
-assert(renderedComm.includes("3.4k members"), "Must show community members");
-assert(renderedComm.includes("toggleCommJoin('smallbiz')"), "Must bind join toggle with community id");
+assert(renderedComm.includes("data-ext-comm=\"1\""), "Must output community post card");
+assert(renderedComm.includes("Small Business Community"), "Must display community identity");
+assert(renderedComm.includes("Jane Merchant"), "Must display post author");
+assert(renderedComm.includes("Tips for managing inventory during holiday rush."), "Must display post content");
+assert(renderedComm.includes("img2.jpg"), "Must display original post image when available");
+assert(renderedComm.includes("Like") && renderedComm.includes("Comment") && renderedComm.includes("Share"), "Must include normal post interactions");
+assert(!renderedComm.includes(">Join<") && !renderedComm.includes(">Joined<") && !renderedComm.includes("View Community"), "Community post cards must not display Join or View Community buttons");
 
 // Personnel view rendering tests in live mode
 sandbox._soc.persLoaded = true;
-sandbox._soc.persItems = [{
-  id: "soc_p_1",
-  source_kind: "bluesky",
-  source_name: "Simon Willison",
-  author_name: "Simon Willison",
-  author_handle: "simonwillison.net",
-  author_url: "https://bsky.app/profile/simonwillison.net",
-  role: "Creator of Datasette",
+sandbox._soc.persProfiles = [{
+  id: "bsky_prof_simon",
+  name: "Simon Willison",
+  handle: "simonwillison.net",
+  avatar: "https://cdn.bsky.app/img/avatar/plain/did:plc:123/img.jpg",
+  role: "Creator of Datasette, co-creator of Django",
   profession: "Designers",
-  content: "Design systems and typography.",
-  original_url: "https://bsky.app/profile/simonwillison.net/post/xyz",
-  published_ts: Date.now() - 1000,
+  location: "",
 }];
-sandbox._soc.persUserPosts = [];
 sandbox.S.field = "Main";
 const persHtmlMain = sandbox.persView(() => true);
-assert(persHtmlMain.includes("Simon Willison"), "Personnel Main tab must display genuine external professional post");
+assert(persHtmlMain.includes("data-pers-profile=\"1\""), "Personnel Main tab must display profile cards");
+assert(persHtmlMain.includes("Simon Willison"), "Personnel Main tab must display verified professional profile");
+assert(!persHtmlMain.includes("data-ext-personnel=\"1\""), "Personnel must not render social post cards");
 
-// Limitation explanation when an unapproved field is selected
+// Categories without external profiles retain original PEOPLE placeholder profile cards
 sandbox.S.field = "Accountants";
 const persHtmlAcc = sandbox.persView(() => true);
-assert(persHtmlAcc.includes("No verified Accountants posts available"), "Must explain limitation rather than invent fake posts");
+assert(persHtmlAcc.includes("Jake Miller") && persHtmlAcc.includes("Accountant"), "Categories without external profiles must retain original placeholder profile cards");
+assert(persHtmlAcc.includes("Message") && persHtmlAcc.includes("Follow"), "Retained placeholder profiles must include Message and Follow buttons");
 sandbox.S.field = "Main";
 
-// Communities view rendering tests in live mode
+// Communities For you tab rendering tests in live mode
 sandbox._soc.commLoaded = true;
 sandbox._soc.commItems = [{
   id: "soc_c_1",
@@ -250,20 +245,39 @@ sandbox._soc.commItems = [{
   source_name: "Small Business Community",
   community_id: "smallbiz",
   community_name: "Small Business Community",
-  community_emoji: "🏪",
-  community_members: "3.4k",
   author_name: "Shopkeeper",
   author_handle: "shop.bsky.social",
   content: "Wholesale deals discussion.",
   original_url: "https://bsky.app/profile/shop.bsky.social/post/111",
   published_ts: Date.now() - 500,
 }];
-sandbox._soc.commCommunities = [
-  { id: "smallbiz", name: "Small Business Community", emoji: "🏪", members: "3.4k", desc: "Small business tips", topic: "Retail & Small Business" }
-];
 sandbox.S.cs = 0; // For you
 const commHtmlForYou = sandbox.commView();
-assert(commHtmlForYou.includes("Small Business Community"), "Communities For You must display genuine community discussion post");
+assert(commHtmlForYou.includes("data-ext-comm=\"1\""), "Communities For You must display actual community posts");
+assert(commHtmlForYou.includes("Wholesale deals discussion."), "Communities For You must render post content");
+assert(!commHtmlForYou.includes("View Community"), "Communities For You must not render View Community listing cards");
+
+// Empty For you posts shows empty state rather than substituting community cards
+sandbox._soc.commItems = [];
+const commHtmlEmpty = sandbox.commView();
+assert(commHtmlEmpty.includes("No community posts available"), "Empty For You posts must render empty state");
+assert(!commHtmlEmpty.includes("Recommended for you"), "Empty For You must not substitute community cards");
+
+// Communities Discover tab restores original multi-section horizontal layout
+sandbox.PX = { u: { id: "u1", name: "Alex" } };
+sandbox.S.cj = null;
+sandbox.S.cs = 2; // Discover
+const commHtmlDiscover = sandbox.commView();
+assert(commHtmlDiscover.includes("Explore communities by topic"), "Communities Discover must include Explore communities by topic");
+assert(commHtmlDiscover.includes("Recommended for you"), "Communities Discover must include Recommended for you");
+assert(commHtmlDiscover.includes("Most popular"), "Communities Discover must include Most popular");
+assert(commHtmlDiscover.includes("More like Kampala Chefs Network"), "Communities Discover must include More like sections for joined communities");
+assert(commHtmlDiscover.includes("Most active this week"), "Communities Discover must include Most active this week");
+assert(commHtmlDiscover.includes("grid-auto-flow:column") && commHtmlDiscover.includes("overflow-x:auto"), "Communities Discover sections must scroll horizontally");
+assert(!commHtmlDiscover.includes("data-ext-comm=\"1\""), "Communities Discover must not show posts as substitute for community listings");
+sandbox.S.cs = 0;
+sandbox.S.cj = null;
+delete sandbox.PX;
 
 // Empty external pool must gracefully fall back to original placeholder cards (zero blank screen)
 sandbox._soc.loaded = true;
@@ -374,28 +388,28 @@ const [hotRes, discRes] = await Promise.all([
 assert.equal(hotRes.status, 200, "Bookings endpoint must remain unaffected and healthy");
 assert.equal(discRes.status, 200, "Discover endpoint must remain unaffected and healthy");
 
-// ---------- 5. Live Server Personnel & Communities Feeds Checks ----------
-const persRes = await fetch(`${baseUrl}/api/social/feed?section=personnel&limit=10`);
-assert.equal(persRes.status, 200, "Personnel feed must return 200");
+// ---------- 5. Live Server Personnel & Communities Profiles/Cards Checks ----------
+const persRes = await fetch(`${baseUrl}/api/social/feed?section=personnel&limit=50`);
+assert.equal(persRes.status, 200, "Personnel endpoint must return 200");
 const persData = await persRes.json();
 assert.equal(persData.ok, true);
-assert(persData.items.length > 0, "Personnel feed must return genuine verified professional posts");
-for (const p of persData.items) {
-  assert(p.original_url.startsWith("https://bsky.app/"), `Professional post original URL must be Bluesky: ${p.original_url}`);
-  assert(p.author_name && p.author_handle, "Professional posts must preserve author name and handle");
-  assert(p.role, "Professional posts must include verified professional headline/role");
+assert.equal(persData.items.length, 0, "Personnel endpoint must not return social posts");
+assert(Array.isArray(persData.profiles) && persData.profiles.length >= 10, "Personnel endpoint must return verified professional profiles");
+for (const p of persData.profiles) {
+  assert(p.name && p.role && p.profession, "Every professional profile must include real name, occupation, and category");
+  assert(p.profile_url.startsWith("https://bsky.app/"), `Professional profile URL must be Bluesky: ${p.profile_url}`);
 }
 
-const commRes = await fetch(`${baseUrl}/api/social/feed?section=community&limit=10`);
-assert.equal(commRes.status, 200, "Communities feed must return 200");
+const commRes = await fetch(`${baseUrl}/api/social/feed?section=community&limit=20`);
+assert.equal(commRes.status, 200, "Communities endpoint must return 200");
 const commData = await commRes.json();
 assert.equal(commData.ok, true);
-assert(commData.items.length > 0, "Communities feed must return genuine public community discussions");
-assert(Array.isArray(commData.communities) && commData.communities.length >= 10, "Communities endpoint must return verified communities list");
+assert(Array.isArray(commData.items) && commData.items.length > 0, "Communities endpoint must return community posts for For You");
 for (const c of commData.items) {
   assert(c.original_url.startsWith("https://bsky.app/"), `Community post URL must be Bluesky: ${c.original_url}`);
-  assert(c.community_name, "Community posts must preserve community name");
+  assert(c.community_name && c.content, "Community posts must include community identity and post content");
 }
+assert(Array.isArray(commData.communities) && commData.communities.length >= 10, "Communities endpoint must also return communities metadata");
 
 console.log(
   JSON.stringify(
