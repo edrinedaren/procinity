@@ -54,9 +54,10 @@ const avsIdx = dataBlock.indexOf('var AVS=[');
 const discoverPipelineScript = avsIdx !== -1 ? dataBlock.slice(0, avsIdx) : dataBlock;
 
 const buildStart = html.indexOf('window._discBuildCardsForList=function(list){');
-const buildEnd = html.indexOf('if(S.tab==="discover"){', buildStart);
+const buildMarker = 'return interleaved;\n    };';
+const buildEnd = html.indexOf(buildMarker, buildStart);
 assert(buildStart !== -1 && buildEnd !== -1, 'Could not extract _discBuildCardsForList');
-const buildCardsSnippet = html.slice(buildStart, buildEnd).replace(/\}\s*$/, '');
+const buildCardsSnippet = html.slice(buildStart, buildEnd + buildMarker.length);
 
 // Set up an actual Procinity SQLite database with 1 registered business (with logo) and 1 registered business (without logo)
 const sqlite = new DatabaseSync(':memory:');
