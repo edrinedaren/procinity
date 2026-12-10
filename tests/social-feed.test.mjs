@@ -116,16 +116,73 @@ assert.equal(SOCIAL_PLACEHOLDER_COUNTS.posts, SOCIAL_PLACEHOLDERS_BACKUP.POSTS.l
 assert.equal(SOCIAL_PLACEHOLDER_COUNTS.communities, SOCIAL_PLACEHOLDERS_BACKUP.COMM.length);
 
 // ---------- 3. Client Social Renderer & Empty-Source Fallback Test ----------
+const domById = new Map();
+const appendedOverlays = [];
+let scrollRestoreLog = [];
+let currentScrollY = 0;
+function makeMockEl(tag = "div") {
+  let _innerHTML = "";
+  const attrs = {};
+  const listeners = {};
+  const el = {
+    tagName: tag.toUpperCase(),
+    nodeType: 1,
+    id: "",
+    dataset: {},
+    style: { cssText: "" },
+    scrollTop: 0,
+    isConnected: false,
+    classList: { contains: () => false },
+    setAttribute(k, v) { attrs[k] = String(v); if (k === "id") { el.id = String(v); domById.set(el.id, el); } },
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+    remove() { el.isConnected = false; if (el.id && domById.get(el.id) === el) domById.delete(el.id); },
+    querySelector(sel) {
+      if (!sel || !sel.startsWith("#")) return null;
+      const targetId = sel.slice(1);
+      if (!_innerHTML.includes(`id="${targetId}"`)) return null;
+      const child = makeMockEl("button");
+      child.id = targetId;
+      return child;
+    },
+    get innerHTML() { return _innerHTML; },
+    set innerHTML(v) { _innerHTML = String(v || ""); },
+    addEventListener(ev, fn) { listeners[ev] = fn; },
+  };
+  return el;
+}
 const sandbox = {
   window: null,
   addEventListener: () => {},
-  document: { getElementById: () => null, addEventListener: () => {}, documentElement: { clientHeight: 800, scrollHeight: 0 }, body: { scrollHeight: 0 } },
+  scrollTo: (x, y) => { scrollRestoreLog.push([x, y]); currentScrollY = y; },
+  requestAnimationFrame: (fn) => fn(),
+  get scrollY() { return currentScrollY; },
+  get pageYOffset() { return currentScrollY; },
+  document: {
+    getElementById: (id) => domById.get(id) || null,
+    createElement: (tag) => makeMockEl(tag),
+    addEventListener: () => {},
+    documentElement: { clientHeight: 800, scrollHeight: 0 },
+    body: {
+      scrollHeight: 0,
+      children: [],
+      appendChild(el) {
+        el.isConnected = true;
+        if (el.id) domById.set(el.id, el);
+        appendedOverlays.push(el);
+      },
+    },
+  },
   navigator: {},
   location: { origin: "https://procinity.test", href: "https://procinity.test/" },
   S: { tab: "me", mt: "", ft: 1, q: "", pl: {}, pc: {}, follow: {}, blocked: {} },
+  $: (id) => domById.get(id) || null,
+  authRun: (_msg, fn) => { if (typeof fn === "function") fn(); return true; },
+  render: () => {},
+  toast: () => {},
   COLORS: ["#111", "#222", "#333", "#444", "#555", "#666"],
   esc: (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])),
   fmtTextPrice: (s) => String(s ?? ""),
+  fetch: async () => ({ ok: true, json: async () => ({ ok: true, platform_name: "Bluesky", source_attribution: "Bluesky · @oconnor.bsky.social", open_label: "Open on Bluesky", comments_supported: true, comments_status: "ok", comments: [{ id: "c1", depth: 0, author_name: "Reply Author", author_handle: "reply.bsky.social", text: "Great breakdown!", published_ts: Date.now() - 10000, like_count: 3, reply_count: 0 }], hasMore: false, nextOffset: null }) }),
   setTimeout,
   clearTimeout,
   URL,
@@ -151,7 +208,7 @@ assert(helpersStart > 0 && helpersEnd > helpersStart, "Could not locate Social r
 const socialUiSnippet = html.slice(helpersStart, helpersEnd);
 vm.runInNewContext(socialUiSnippet, sandbox);
 
-// External Bluesky card with apostrophe/quote edge case should safely escape via data-* attrs, show real original engagement, and not invent counts when missing
+// External Bluesky card: clean initial feed card hides platform labels/links while keeping author identity, content, and engagement counts
 const renderedBsky = sandbox.externalPostCard({
   id: "soc_1",
   source_kind: "bluesky",
@@ -168,9 +225,13 @@ const renderedBsky = sandbox.externalPostCard({
   orig_likes: 42,
   orig_comments: 5,
 });
-assert(renderedBsky.includes("Open on Bluesky"), "External Bluesky card must link to original post");
+assert(!renderedBsky.includes("Open on Bluesky"), "Initial feed card must hide 'Open on Bluesky' label");
+assert(!renderedBsky.includes("Source:"), "Initial feed card must hide 'Source:' indicator");
+assert(!renderedBsky.includes(">Bluesky<") && !renderedBsky.includes("Bluesky:"), "Initial feed card must hide platform name badge/prefix");
+assert(!renderedBsky.includes('href="https://'), "Initial feed card must not display external source links");
+assert(renderedBsky.includes('onclick="openSocialPost('), "Tapping initial post card must open full-page post detail view");
 assert(renderedBsky.includes("data-share-title="), "Must use safe data-* share attribute");
-assert(renderedBsky.includes("Bluesky: 42 likes · 5 comments"), "External Bluesky card must show original platform likes and comments");
+assert(renderedBsky.includes("42 likes · 5 comments"), "Initial feed card must show clean likes and comments figures");
 
 const renderedRssNoEng = sandbox.externalPostCard({
   id: "soc_rss_1",
@@ -184,8 +245,10 @@ const renderedRssNoEng = sandbox.externalPostCard({
   orig_likes: null,
   orig_comments: null,
 });
-assert(renderedRssNoEng.includes("Original engagement unavailable"), "Unavailable RSS engagement must show unavailable state instead of zero");
+assert(renderedRssNoEng.includes("Engagement unavailable"), "Unavailable RSS engagement must show unavailable state instead of zero");
 assert(!renderedRssNoEng.includes("0 likes"), "Unavailable RSS engagement must never render 0 likes");
+assert(!renderedRssNoEng.includes("Read original"), "Initial RSS card must hide 'Read original' external link");
+assert(!renderedRssNoEng.includes('href="https://'), "Initial RSS card must not render external links");
 
 // Personnel profile card tests
 const renderedProf = sandbox.persProfileCard({
@@ -206,7 +269,7 @@ assert(renderedProf.includes("Follow"), "Personnel card must include Follow butt
 assert(!renderedProf.includes("Open on Bluesky"), "Personnel card must not display Bluesky social posts");
 assert(!renderedProf.includes("<svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\""), "Must omit location pin when external profile lacks location");
 
-// Communities For You post card tests (actual posts with normal interactions, original vs Procinity counts separated)
+// Communities For You post card tests (clean feed card: hidden platform/source links, original vs Procinity counts separated)
 const renderedComm = sandbox.externalCommPost({
   id: "soc_comm_1",
   source_kind: "bluesky",
@@ -229,7 +292,9 @@ assert(renderedComm.includes("Small Business Community"), "Must display communit
 assert(renderedComm.includes("Jane Merchant"), "Must display post author");
 assert(renderedComm.includes("Tips for managing inventory during holiday rush."), "Must display post content");
 assert(renderedComm.includes("img2.jpg"), "Must display original post image when available");
-assert(renderedComm.includes("Bluesky: 18 likes · 3 comments"), "Community post must show original Bluesky engagement");
+assert(renderedComm.includes("18 likes · 3 comments"), "Community post must show original engagement figures cleanly");
+assert(!renderedComm.includes("Bluesky:") && !renderedComm.includes("Open on Bluesky"), "Community post initial card must hide Bluesky platform labels and links");
+assert(!renderedComm.includes('href="https://'), "Community post initial card must not render external links");
 assert(renderedComm.includes("Procinity: 0 likes · 0 comments"), "Community post must separate Procinity user engagement from platform counts");
 assert(renderedComm.includes("Like") && renderedComm.includes("Comment") && renderedComm.includes("Share"), "Must include normal post interactions");
 assert(!renderedComm.includes(">Join<") && !renderedComm.includes(">Joined<") && !renderedComm.includes("View Community"), "Community post cards must not display Join or View Community buttons");
@@ -314,11 +379,20 @@ assert(commHtmlDiscover.includes("More like Visit Uganda Today"), "Communities D
 assert(commHtmlDiscover.includes("Most active this week"), "Communities Discover must include Most active this week");
 assert(commHtmlDiscover.includes("grid-auto-flow:column") && commHtmlDiscover.includes("overflow-x:auto"), "Communities Discover sections must scroll horizontally");
 assert(commHtmlDiscover.includes("data-ext-comm-card=\"1\""), "Communities Discover must render external genuine community cards");
+assert(commHtmlDiscover.includes('onclick="openSocialCommunity('), "Tapping Discover community card must open full-page community view");
+assert(commHtmlDiscover.includes('onclick="event.stopPropagation();toggleCommJoin('), "Join button on community card must stop propagation");
 assert(!commHtmlDiscover.includes("Kampala Chefs Network") && !commHtmlDiscover.includes("Shop Owners Uganda"), "Communities Discover must not display COMM placeholders when genuine communities are loaded");
 assert(!commHtmlDiscover.includes("data-ext-comm=\"1\""), "Communities Discover must not show posts as substitute for community listings");
+
+// Signed-out visitors must also see More like [community name] and genuine communities without placeholders
+delete sandbox.PX;
+sandbox.S.cj = null;
+const commHtmlDiscoverAnon = sandbox.commView();
+assert(commHtmlDiscoverAnon.includes("More like Visit Uganda Today"), "Signed-out Discover must still display More like [community name]");
+assert(!commHtmlDiscoverAnon.includes("Kampala Chefs Network"), "Signed-out Discover must not fall back to placeholder COMM");
+
 sandbox.S.cs = 0;
 sandbox.S.cj = null;
-delete sandbox.PX;
 
 // Empty external pool must gracefully fall back to original placeholder cards (zero blank screen)
 sandbox._soc.loaded = true;
@@ -328,6 +402,118 @@ sandbox._soc.items = [];
 sandbox._soc.userPosts = [];
 const fallbackFeedHtml = sandbox.feedView();
 assert(fallbackFeedHtml.includes("Closing Q4 books"), "Empty external feed must fall back to preserved placeholder posts");
+
+// Full-page Post & Community detail overlays + cardless source/metrics + combined likes & scroll restoration checks
+currentScrollY = 420;
+scrollRestoreLog = [];
+let feedReloadCount = 0;
+const origLoadSocialFeed = sandbox.loadSocialFeed;
+sandbox.loadSocialFeed = (...args) => { feedReloadCount++; return origLoadSocialFeed(...args); };
+sandbox.PX = { u: { id: "u1", name: "Alex" } };
+sandbox.S.pl = { ext_soc_1: true };
+sandbox.fetch = async (url, init) => {
+  if (String(url).includes("/api/social/post/like")) {
+    const body = JSON.parse((init && init.body) || "{}");
+    const liked = !!body.liked;
+    return { ok: true, json: async () => ({ ok: true, post_id: body.post_id, procinity_likes: liked ? 3 : 2, procinity_liked: liked }) };
+  }
+  return {
+    ok: true,
+    json: async () => ({
+      ok: true,
+      post: { ...sandbox._socPostMap.soc_1, procinity_likes: 3, procinity_liked: true },
+      procinity_likes: 3,
+      procinity_liked: true,
+      platform_name: "Bluesky",
+      source_attribution: "Bluesky · @oconnor.bsky.social",
+      open_label: "Open on Bluesky",
+      comments_supported: true,
+      comments_status: "ok",
+      comments: [{ id: "c1", depth: 0, author_name: "Reply Author", author_handle: "reply.bsky.social", text: "Great breakdown!", published_ts: Date.now() - 10000, like_count: 3, reply_count: 0 }],
+      hasMore: false,
+      nextOffset: null,
+    }),
+  };
+};
+sandbox.openSocialPost("soc_1");
+await new Promise((r) => setTimeout(r, 20));
+const postOverlay = domById.get("socPostPage");
+assert(postOverlay && postOverlay.isConnected, "openSocialPost must mount #socPostPage full-page view");
+assert(!postOverlay.innerHTML.includes("data-post-source-box="), "Post detail must NOT wrap source info/metrics in a bordered card box");
+assert(postOverlay.innerHTML.includes("data-post-source-info=\"1\""), "Post detail must render source attribution directly on the page");
+assert(postOverlay.innerHTML.includes("Open on Bluesky"), "Full-page post view must include 'Open on Bluesky' link");
+assert(postOverlay.innerHTML.includes("Bluesky · @oconnor.bsky.social"), "Full-page post view must display original source attribution");
+assert(!/data-open-original="1"[^>]*background:var\(--ac\)/.test(postOverlay.innerHTML), "Open on Bluesky link must NOT sit inside a filled button container");
+assert(!postOverlay.innerHTML.includes("Bluesky:") && !postOverlay.innerHTML.includes("Procinity:"), "Post detail must NOT display separate platform and Procinity like counters");
+assert(postOverlay.innerHTML.includes(">45</b> likes") && postOverlay.innerHTML.includes(">5</b> comments"), "Post detail must display single combined likes (42+3=45, without double-counting S.pl) and comments (5)");
+assert(postOverlay.innerHTML.includes("Great breakdown!"), "Full-page post view must display retrieved comments");
+
+// Procinity unlike decrements by 1 (45 -> 44) and re-like increments by 1 (44 -> 45)
+sandbox.postLike("ext_soc_1");
+await new Promise((r) => setTimeout(r, 20));
+assert(postOverlay.innerHTML.includes(">44</b> likes"), "Unliking must decrease combined total by 1 (45 -> 44)");
+sandbox.postLike("ext_soc_1");
+await new Promise((r) => setTimeout(r, 20));
+assert(postOverlay.innerHTML.includes(">45</b> likes"), "Liking must increase combined total by 1 (44 -> 45)");
+
+postOverlay._navClose();
+assert(!domById.has("socPostPage"), "Closing post detail view must unmount #socPostPage");
+assert(scrollRestoreLog.some(([, y]) => y === 420), "Closing post detail view must restore previous feed scroll position");
+assert.equal(feedReloadCount, 0, "Closing post detail view must not reload the feed");
+
+// Unsupported comment source & missing metrics (RSS) honest state inside #socPostPage
+sandbox.S.pl = {};
+sandbox.fetch = async (url, init) => {
+  if (String(url).includes("/api/social/post/like")) {
+    const body = JSON.parse((init && init.body) || "{}");
+    const liked = !!body.liked;
+    return { ok: true, json: async () => ({ ok: true, post_id: body.post_id, procinity_likes: liked ? 1 : 0, procinity_liked: liked }) };
+  }
+  return {
+    ok: true,
+    json: async () => ({
+      ok: true,
+      post: { ...sandbox._socPostMap.soc_rss_1, orig_likes: null, orig_comments: null, procinity_likes: 0, procinity_liked: false },
+      procinity_likes: 0,
+      procinity_liked: false,
+      platform_name: "MIT Sloan Management Review",
+      source_attribution: "MIT Sloan Management Review · Article Feed",
+      open_label: "Open on MIT Sloan Management Review",
+      comments_supported: false,
+      comments_status: "unsupported",
+      comments_reason: "RSS/Atom publisher feeds do not expose article comments.",
+      comments: [],
+    }),
+  };
+};
+sandbox.openSocialPost("soc_rss_1");
+await new Promise((r) => setTimeout(r, 20));
+const rssOverlay = domById.get("socPostPage");
+assert(rssOverlay && rssOverlay.innerHTML.includes("Source engagement metrics unavailable"), "Missing source metrics must report unavailability honestly");
+assert(!rssOverlay.innerHTML.includes(">0</b> likes") && !rssOverlay.innerHTML.includes(">0</b> comments"), "Missing source metrics must NEVER invent 0 likes or 0 comments");
+assert(rssOverlay.innerHTML.includes("data-orig-cmt-unavailable=\"1\""), "Unsupported comment source must render explicit unavailability explanation");
+assert(rssOverlay.innerHTML.includes("Open on MIT Sloan Management Review"), "Unsupported comment source must offer Open on publisher link");
+sandbox.postLike("ext_soc_rss_1");
+await new Promise((r) => setTimeout(r, 20));
+assert(rssOverlay.innerHTML.includes(">1</b> like") && rssOverlay.innerHTML.includes("Source metrics unavailable"), "Liking an RSS post must increment likes to 1 while honestly keeping source metrics unavailable");
+rssOverlay._navClose();
+delete sandbox.PX;
+
+// Full-page Community detail view + scroll restoration check
+currentScrollY = 310;
+scrollRestoreLog = [];
+sandbox.fetch = async () => ({ ok: true, json: async () => ({ ok: true, community: sandbox._soc.commCommunities[3], posts: [{ id: "lemmy_p1", source_kind: "lemmy", source_name: "Technology", community_id: "lemmy_tech", community_name: "Technology", author_name: "alice", content: "Open hardware benchmark.", original_url: "https://lemmy.world/post/123", published_ts: Date.now() - 3600_000, orig_likes: 31, orig_comments: 4 }], hasMore: false, nextOffset: null }) });
+sandbox.openSocialCommunity("lemmy_tech");
+await new Promise((r) => setTimeout(r, 20));
+const commOverlay = domById.get("socCommPage");
+assert(commOverlay && commOverlay.isConnected, "openSocialCommunity must mount #socCommPage full-page view");
+assert(commOverlay.innerHTML.includes("91.1k members") && commOverlay.innerHTML.includes("9.8k active this week"), "Full-page community view must display verified member and weekly activity counts");
+assert(commOverlay.innerHTML.includes("Open on Lemmy"), "Full-page community view must include Open on Lemmy link");
+assert(commOverlay.innerHTML.includes("Open hardware benchmark."), "Full-page community view must display retrieved community posts");
+commOverlay._navClose();
+assert(!domById.has("socCommPage"), "Closing community detail view must unmount #socCommPage");
+assert(scrollRestoreLog.some(([, y]) => y === 310), "Closing community detail view must restore previous scroll position");
+sandbox.loadSocialFeed = origLoadSocialFeed;
 
 // Empty D1 mock sanity check on getPublicSocialFeed
 const mockDb = {
@@ -465,6 +651,128 @@ for (const c of commData.communities) {
   assert(!["Kampala Chefs Network", "Local Butchers Guild", "Shop Owners Uganda", "Delivery & Boda Riders"].includes(c.name), `Placeholder community leaked into API: ${c.name}`);
 }
 
+// ---------- 6. Live Post Detail, Live Comment Retrieval & Community Detail Endpoints ----------
+const feedBigRes = await fetch(`${baseUrl}/api/social/feed?limit=50&offset=0`);
+const feedBig = await feedBigRes.json();
+const bskySample = feedBig.items.find((x) => x.source_kind === "bluesky" && (x.orig_comments || 0) > 0)
+  || feed1.items.find((x) => x.source_kind === "bluesky");
+assert(bskySample, "Expected a Bluesky post in live feed for detail check");
+const bskyDetailRes = await fetch(`${baseUrl}/api/social/post?id=${encodeURIComponent(bskySample.id)}&limit=15&offset=0`);
+assert.equal(bskyDetailRes.status, 200, "Bluesky /api/social/post must return 200");
+const bskyDetail = await bskyDetailRes.json();
+assert.equal(bskyDetail.ok, true);
+assert.equal(bskyDetail.platform_name, "Bluesky");
+assert.equal(bskyDetail.open_label, "Open on Bluesky");
+assert(bskyDetail.post && bskyDetail.post.original_url.startsWith("https://bsky.app/"), "Detail endpoint must return full post metadata internally");
+assert(
+  bskyDetail.comments_supported === true || ["restricted", "unavailable"].includes(bskyDetail.comments_status),
+  "Bluesky post detail must either return supported replies or explicit restricted/unavailable status"
+);
+if ((bskySample.orig_comments || 0) > 0 && bskyDetail.comments_supported) {
+  assert(bskyDetail.comments.length > 0, "Bluesky post with replies must retrieve live comments");
+}
+
+// Per-user Procinity like persistence, deduplication, unlike, and non-double-counting on live server
+const unauthLikeRes = await fetch(`${baseUrl}/api/social/post/like`, {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ post_id: bskySample.id, liked: true }),
+});
+assert.equal(unauthLikeRes.status, 401, "Signed-out users must authenticate to like posts");
+
+const testEmail = `soctest_${Date.now()}_${Math.random().toString(36).slice(2, 7)}@example.com`;
+const signupRes = await fetch(`${baseUrl}/api/auth/signup`, {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ email: testEmail, password: "Password123!", name: "Social Tester" }),
+});
+assert.equal(signupRes.status, 200, "Signup for social like test should succeed");
+const userCookie = (signupRes.headers.get("set-cookie") || "").split(";")[0];
+assert(userCookie, "Signup should return session cookie");
+
+const beforeLikeDetail = await (await fetch(`${baseUrl}/api/social/post?id=${encodeURIComponent(bskySample.id)}`, {
+  headers: { cookie: userCookie },
+})).json();
+const baseOrigLikes = beforeLikeDetail.post.orig_likes;
+const baseProcLikes = Number(beforeLikeDetail.procinity_likes || 0);
+assert.equal(beforeLikeDetail.procinity_liked, false);
+
+const like1Res = await fetch(`${baseUrl}/api/social/post/like`, {
+  method: "POST",
+  headers: { "content-type": "application/json", cookie: userCookie },
+  body: JSON.stringify({ post_id: bskySample.id, liked: true }),
+});
+assert.equal(like1Res.status, 200);
+const like1 = await like1Res.json();
+assert.equal(like1.procinity_likes, baseProcLikes + 1, "Liking must increase Procinity likes by 1");
+assert.equal(like1.procinity_liked, true);
+
+// Same user attempting a duplicate like must NOT increase count again
+const likeDupRes = await fetch(`${baseUrl}/api/social/post/like`, {
+  method: "POST",
+  headers: { "content-type": "application/json", cookie: userCookie },
+  body: JSON.stringify({ post_id: bskySample.id, liked: true }),
+});
+assert.equal(likeDupRes.status, 200);
+const likeDup = await likeDupRes.json();
+assert.equal(likeDup.procinity_likes, baseProcLikes + 1, "Same user must not contribute multiple likes to the same post");
+
+// Detail refresh must keep orig_likes pure (not polluted by procinity_likes)
+const afterLikeDetail = await (await fetch(`${baseUrl}/api/social/post?id=${encodeURIComponent(bskySample.id)}`, {
+  headers: { cookie: userCookie },
+})).json();
+assert.equal(afterLikeDetail.procinity_likes, baseProcLikes + 1);
+assert.equal(afterLikeDetail.procinity_liked, true);
+assert(afterLikeDetail.post.orig_likes >= baseOrigLikes, "orig_likes remains pure external platform count");
+
+// Unlike restores exact baseline
+const unlikeRes = await fetch(`${baseUrl}/api/social/post/like`, {
+  method: "POST",
+  headers: { "content-type": "application/json", cookie: userCookie },
+  body: JSON.stringify({ post_id: bskySample.id, liked: false }),
+});
+assert.equal(unlikeRes.status, 200);
+const unlikeData = await unlikeRes.json();
+assert.equal(unlikeData.procinity_likes, baseProcLikes, "Unliking must decrease Procinity likes back by 1");
+assert.equal(unlikeData.procinity_liked, false);
+
+const rssSample = feed1.items.find((x) => x.source_kind === "rss");
+assert(rssSample, "Expected an RSS post in live feed for detail check");
+const rssDetailRes = await fetch(`${baseUrl}/api/social/post?id=${encodeURIComponent(rssSample.id)}`);
+assert.equal(rssDetailRes.status, 200, "RSS /api/social/post must return 200");
+const rssDetail = await rssDetailRes.json();
+assert.equal(rssDetail.ok, true);
+assert.equal(rssDetail.comments_supported, false, "RSS/Atom feed must honestly report comments_supported=false");
+assert.equal(rssDetail.comments_status, "unsupported");
+assert(rssDetail.comments_reason && rssDetail.comments_reason.length > 10, "Unsupported comment source must explain why comments cannot be loaded");
+
+// Community detail endpoints (Lemmy + Bluesky Uganda org)
+const lemmyTechRes = await fetch(`${baseUrl}/api/social/community?id=lemmy_technology&limit=10`);
+assert.equal(lemmyTechRes.status, 200, "Lemmy community detail must return 200");
+const lemmyTech = await lemmyTechRes.json();
+assert.equal(lemmyTech.ok, true);
+assert(lemmyTech.community && lemmyTech.community.name === "Technology" && lemmyTech.community.members_count > 1000, "Lemmy community detail must include verified community metadata");
+assert(Array.isArray(lemmyTech.posts) && lemmyTech.posts.length > 0, "Lemmy community detail must retrieve community posts");
+
+const lemmyWithCmt = lemmyTech.posts.find((p) => (p.orig_comments || 0) > 0) || lemmyTech.posts[0];
+const lemmyPostDetailRes = await fetch(`${baseUrl}/api/social/post?id=${encodeURIComponent(lemmyWithCmt.id)}&limit=10`);
+assert.equal(lemmyPostDetailRes.status, 200, "Lemmy post detail must return 200");
+const lemmyPostDetail = await lemmyPostDetailRes.json();
+assert.equal(lemmyPostDetail.ok, true);
+assert.equal(lemmyPostDetail.platform_name, "Lemmy");
+assert.equal(lemmyPostDetail.open_label, "Open on Lemmy");
+if ((lemmyWithCmt.orig_comments || 0) > 0) {
+  assert.equal(lemmyPostDetail.comments_supported, true, "Lemmy posts with discussions must retrieve real comments");
+  assert(lemmyPostDetail.comments.length > 0, "Expected retrieved comments from Lemmy thread");
+}
+
+const ugHypeRes = await fetch(`${baseUrl}/api/social/community?id=ug_hype&limit=10`);
+assert.equal(ugHypeRes.status, 200, "Uganda community detail must return 200");
+const ugHype = await ugHypeRes.json();
+assert.equal(ugHype.ok, true);
+assert(ugHype.community && /Uganda/i.test(ugHype.community.name));
+assert(Array.isArray(ugHype.posts) && ugHype.posts.length > 0, "Uganda Bluesky org community detail must load live posts");
+
 console.log(
   JSON.stringify(
     {
@@ -476,6 +784,10 @@ console.log(
       communitiesCount: commData.communities.length,
       communitiesWithVerifiedMembers: commWithMembers.length,
       ugandaCommunities: ugandaComms.length,
+      bskyDetailComments: bskyDetail.comments.length,
+      lemmyTechPosts: lemmyTech.posts.length,
+      lemmyDetailComments: lemmyPostDetail.comments.length,
+      rssCommentsStatus: rssDetail.comments_status,
       userPostsCount: (feed1.userPosts || []).length,
       placeholderPostsPreserved: bak.counts.posts,
     },

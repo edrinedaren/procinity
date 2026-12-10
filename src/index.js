@@ -16,6 +16,9 @@ import {
   syncSocialProfiles,
   syncSocialCommunities,
   getPublicSocialFeed,
+  getSocialPostDetail,
+  getSocialCommunityDetail,
+  toggleSocialPostLike,
   getSocialFeedMode,
   setSocialFeedMode,
   getSocialPlaceholderBackup,
@@ -1598,10 +1601,11 @@ async function handle(request, env, url) {
     const allowAutoRefresh = url.searchParams.get("refresh") !== "0";
 
     const viewer = await currentUser(env, request);
+    const viewerId = viewer ? viewer.id : "";
     const cookieMode = cookies(request)["pc_social_mode"] || "";
     const mode = await getSocialFeedMode(env, viewer, cookieMode);
 
-    let data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam });
+    let data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId });
     const isStale = !data.last_sync_at || Date.now() - data.last_sync_at >= SOCIAL_SYNC_INTERVAL_MS;
     const missingOrigEngagement =
       (section === "all" || section === "explore" || section === "community") &&
@@ -1612,7 +1616,7 @@ async function handle(request, env, url) {
         const isEmpty = (data.profiles || []).length === 0 && !q && !profession;
         if (isEmpty || isStale) {
           await syncSocialProfiles(env);
-          data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam });
+          data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId });
         }
       } else if (section === "community") {
         const isEmpty = ((data.items || []).length === 0 || (data.communities || []).length === 0) && !q && !community;
@@ -1620,11 +1624,11 @@ async function handle(request, env, url) {
         if (isEmpty || isStale || missingOrigEngagement || missingCommCounts || isSocialSyncInProgress()) {
           await syncSocialFeed(env, { force: ((data.items || []).length === 0 && !q && !community) || missingOrigEngagement });
           if ((data.communities || []).length === 0 || missingCommCounts) await syncSocialCommunities(env);
-          data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam });
+          data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId });
         }
       } else if ((data.items.length === 0 && !q) || isStale || missingOrigEngagement || isSocialSyncInProgress()) {
         await syncSocialFeed(env, { force: (data.items.length === 0 && !q) || missingOrigEngagement });
-        data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam });
+        data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId });
       }
     }
 
@@ -1662,8 +1666,8 @@ async function handle(request, env, url) {
     const community = String(url.searchParams.get("community") || "").trim();
     const limitParam = Number(url.searchParams.get("limit") || 20);
     const syncRes = await syncSocialFeed(env, { force: true });
-    const data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: 0 });
     const viewer = await currentUser(env, request);
+    const data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: 0, viewerId: viewer ? viewer.id : "" });
     const cookieMode = cookies(request)["pc_social_mode"] || "";
     const mode = await getSocialFeedMode(env, viewer, cookieMode);
     const fallbackPlaceholder =
@@ -1691,6 +1695,30 @@ async function handle(request, env, url) {
     });
   }
 
+  if (path === "social/post" && method === "GET") {
+    await limit(env, "social_post:" + ip, 60, 600);
+    const id = String(url.searchParams.get("id") || "").trim();
+    const offset = Number(url.searchParams.get("offset") || 0);
+    const limitParam = Number(url.searchParams.get("limit") || 15);
+    if (!id) throw bad("Missing post id.");
+    const viewer = await currentUser(env, request);
+    const detail = await getSocialPostDetail(env, { id, offset, limit: limitParam, viewerId: viewer ? viewer.id : "" });
+    if (!detail || !detail.found) return json({ ok: false, error: "Post not found." }, 404);
+    return json({ ok: true, ...detail });
+  }
+
+  if (path === "social/community" && method === "GET") {
+    await limit(env, "social_comm:" + ip, 60, 600);
+    const id = String(url.searchParams.get("id") || "").trim();
+    const offset = Number(url.searchParams.get("offset") || 0);
+    const limitParam = Number(url.searchParams.get("limit") || 20);
+    if (!id) throw bad("Missing community id.");
+    const viewer = await currentUser(env, request);
+    const detail = await getSocialCommunityDetail(env, { id, offset, limit: limitParam, viewerId: viewer ? viewer.id : "" });
+    if (!detail || !detail.found) return json({ ok: false, error: "Community not found." }, 404);
+    return json({ ok: true, ...detail });
+  }
+
   if (path === "social/placeholder-backup" && method === "GET") {
     const backup = await getSocialPlaceholderBackup(env);
     return json({ ok: true, ...backup });
@@ -1714,6 +1742,18 @@ async function handle(request, env, url) {
 
   // ===== everything below needs a session =====
   const user = await requireUser(env, request);
+
+  if (path === "social/post/like" && method === "POST") {
+    await limit(env, "social_like:" + user.id, 60, 600);
+    const b = await body();
+    const postId = String((b && b.post_id) || "").trim().slice(0, 120);
+    if (!postId || typeof (b && b.liked) !== "boolean") {
+      throw bad("Missing post_id or liked boolean.");
+    }
+    const res = await toggleSocialPostLike(env, { postId, userId: user.id, liked: b.liked });
+    if (!res || !res.found) return json({ ok: false, error: "Post not found." }, 404);
+    return json(res);
+  }
 
   if (path === "me" && method === "GET") {
     return json({ user: publicUser(user), state: JSON.parse(user.state || "{}"), passkeys: await passkeyList(env, user.id) });

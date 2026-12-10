@@ -661,6 +661,15 @@ export async function ensureSocialTables(env) {
         "updated_at INTEGER NOT NULL" +
       ")"
     ),
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS social_post_likes (" +
+        "post_id TEXT NOT NULL," +
+        "user_id TEXT NOT NULL," +
+        "created_at INTEGER NOT NULL," +
+        "PRIMARY KEY (post_id, user_id)" +
+      ")"
+    ),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_soc_post_likes_post ON social_post_likes(post_id)"),
   ]);
 
   const alterStmts = [
@@ -904,8 +913,13 @@ export function parseRssOrAtomXml(xmlText, source) {
     const rawSummary = isAtom
       ? extractTag(block, "summary") || extractTag(block, "content")
       : extractTag(block, "description") || extractTag(block, "content:encoded");
+    const fullRawSummary = isAtom
+      ? extractTag(block, "content") || extractTag(block, "summary")
+      : extractTag(block, "content:encoded") || extractTag(block, "description");
     let excerpt = cleanPlainText(rawSummary, 320);
     if (excerpt.toLowerCase() === title.toLowerCase()) excerpt = "";
+    let fullContent = cleanPlainText(fullRawSummary, 2400);
+    if (fullContent.toLowerCase() === title.toLowerCase()) fullContent = "";
 
     const imageUrl = extractRssThumbnail(block, baseOrigin);
     const canonical = canonicalDedupeUrl(originalUrl);
@@ -920,6 +934,7 @@ export function parseRssOrAtomXml(xmlText, source) {
       community_desc: source.community_desc || "",
       community_members: source.community_members || "",
       topic: source.topic || "",
+      full_content: fullContent && fullContent.length > excerpt.length ? fullContent : "",
       orig_likes: null,
       orig_comments: null,
       orig_reposts: null,
@@ -980,7 +995,7 @@ function parseBlueskyFeedResponse(data, source) {
     const rec = p.record || {};
     if (source.method === "author" && rec.reply) continue;
 
-    const rawText = cleanPlainText(rec.text || "", 500);
+    const rawText = cleanPlainText(rec.text || "", 1500);
     if (!rawText) continue;
 
     const uri = String(p.uri || "").trim();
@@ -1001,20 +1016,31 @@ function parseBlueskyFeedResponse(data, source) {
     if (!parsedDate.ts) continue;
 
     let imageUrl = "";
+    const images = [];
     let extUrl = "";
     let extTitle = "";
     const embed = p.embed || {};
-    if (Array.isArray(embed.images) && embed.images[0]) {
-      imageUrl = safeHttpsUrl(embed.images[0].fullsize || embed.images[0].thumb || "");
+    if (Array.isArray(embed.images) && embed.images.length) {
+      for (const im of embed.images.slice(0, 4)) {
+        const u = safeHttpsUrl((im && (im.fullsize || im.thumb)) || "");
+        if (u) images.push(u);
+      }
+      imageUrl = images[0] || "";
     } else if (embed.external) {
       imageUrl = safeHttpsUrl(embed.external.thumb || "");
+      if (imageUrl) images.push(imageUrl);
       extUrl = safeHttpsUrl(embed.external.uri || "");
       extTitle = cleanPlainText(embed.external.title || "", 200);
     } else if (embed.media) {
-      if (Array.isArray(embed.media.images) && embed.media.images[0]) {
-        imageUrl = safeHttpsUrl(embed.media.images[0].fullsize || embed.media.images[0].thumb || "");
+      if (Array.isArray(embed.media.images) && embed.media.images.length) {
+        for (const im of embed.media.images.slice(0, 4)) {
+          const u = safeHttpsUrl((im && (im.fullsize || im.thumb)) || "");
+          if (u) images.push(u);
+        }
+        imageUrl = images[0] || "";
       } else if (embed.media.external) {
         imageUrl = safeHttpsUrl(embed.media.external.thumb || "");
+        if (imageUrl) images.push(imageUrl);
         extUrl = safeHttpsUrl(embed.media.external.uri || "");
         extTitle = cleanPlainText(embed.media.external.title || "", 200);
       }
@@ -1034,6 +1060,7 @@ function parseBlueskyFeedResponse(data, source) {
       community_desc: source.community_desc || "",
       community_members: source.community_members || "",
       topic: source.topic || "",
+      images: images.length > 1 ? images : undefined,
       orig_likes: origLikes,
       orig_comments: origComments,
       orig_reposts: origReposts,
@@ -1113,7 +1140,7 @@ export async function syncSocialFeed(env, { force = false } = {}) {
 
   if (!force) {
     const row = await env.DB.prepare("SELECT MAX(last_sync_at) AS last_sync FROM social_sync_state").first();
-    const countRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM external_social_posts WHERE status='active'").first();
+    const countRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM external_social_posts WHERE status='active' AND feed_section<>'community_detail'").first();
     const lastSync = Number(row && row.last_sync) || 0;
     const count = Number(countRow && countRow.n) || 0;
     if (count > 0 && lastSync && Date.now() - lastSync < SOCIAL_SYNC_INTERVAL_MS) {
@@ -1241,14 +1268,19 @@ export async function syncSocialFeed(env, { force = false } = {}) {
       await env.DB.batch(batchStmts.slice(j, j + 40));
     }
 
-    // Cap stored active posts cleanly to the newest MAX_ACTIVE_POSTS_KEPT entries
+    // Cap stored active main-feed posts cleanly to newest MAX_ACTIVE_POSTS_KEPT entries, keeping detail-cache bounded separately
     await env.DB.prepare(
-      "DELETE FROM external_social_posts WHERE id NOT IN (" +
-        "SELECT id FROM external_social_posts WHERE status='active' ORDER BY published_ts DESC LIMIT ?" +
+      "DELETE FROM external_social_posts WHERE feed_section<>'community_detail' AND id NOT IN (" +
+        "SELECT id FROM external_social_posts WHERE status='active' AND feed_section<>'community_detail' ORDER BY published_ts DESC LIMIT ?" +
       ")"
     )
       .bind(MAX_ACTIVE_POSTS_KEPT)
       .run();
+    await env.DB.prepare(
+      "DELETE FROM external_social_posts WHERE feed_section='community_detail' AND id NOT IN (" +
+        "SELECT id FROM external_social_posts WHERE status='active' AND feed_section='community_detail' ORDER BY updated_at DESC LIMIT 200" +
+      ")"
+    ).run();
 
     await Promise.allSettled([
       syncSocialProfiles(env),
@@ -1700,8 +1732,10 @@ export async function getPublicSocialFeed(env, {
   community = "",
   limit = 20,
   offset = 0,
+  viewerId = "",
 } = {}) {
   await ensureSocialTables(env);
+  const cleanViewerId = String(viewerId || "").trim();
 
   const cleanLimit = Math.max(1, Math.min(50, Number(limit) || 20));
   const cleanOffset = Math.max(0, Number(offset) || 0);
@@ -1838,6 +1872,7 @@ export async function getPublicSocialFeed(env, {
     const totalCommPosts = interleavedComm.length;
     const pageCommPosts = interleavedComm.slice(cleanOffset, cleanOffset + cleanLimit);
     const hasMoreComm = cleanOffset + pageCommPosts.length < totalCommPosts;
+    await attachProcinityLikes(env, pageCommPosts, cleanViewerId);
 
     return {
       communities: filteredComms,
@@ -1852,7 +1887,7 @@ export async function getPublicSocialFeed(env, {
     };
   }
 
-  const where = ["status='active'"];
+  const where = ["status='active'", "feed_section<>'community_detail'"];
   const binds = [];
   if (cleanSource !== "all") {
     where.push("source_kind=?");
@@ -1936,6 +1971,8 @@ export async function getPublicSocialFeed(env, {
     }
   }
 
+  await attachProcinityLikes(env, formattedItems, cleanViewerId);
+
   return {
     items: formattedItems,
     userPosts,
@@ -1946,5 +1983,705 @@ export async function getPublicSocialFeed(env, {
     nextOffset: hasMore ? cleanOffset + pageItems.length : null,
     sources,
     last_sync_at: lastSyncAt,
+  };
+}
+
+const POST_UPSERT_SQL =
+  "INSERT INTO external_social_posts(" +
+    "id,dedupe_key,source_kind,source_id,source_name,author_name,author_handle,author_avatar,author_url," +
+    "title,content,original_url,image_url,external_link_url,external_link_title,published_at,published_ts,topic,feed_section,extra_json,orig_likes,orig_comments,orig_reposts,status,fetched_at,updated_at" +
+  ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?) " +
+  "ON CONFLICT(dedupe_key) DO UPDATE SET " +
+    "source_name=excluded.source_name," +
+    "author_name=CASE WHEN excluded.author_name<>'' THEN excluded.author_name ELSE external_social_posts.author_name END," +
+    "author_handle=CASE WHEN excluded.author_handle<>'' THEN excluded.author_handle ELSE external_social_posts.author_handle END," +
+    "author_avatar=CASE WHEN excluded.author_avatar<>'' THEN excluded.author_avatar ELSE external_social_posts.author_avatar END," +
+    "author_url=CASE WHEN excluded.author_url<>'' THEN excluded.author_url ELSE external_social_posts.author_url END," +
+    "title=CASE WHEN excluded.title<>'' THEN excluded.title ELSE external_social_posts.title END," +
+    "content=CASE WHEN excluded.content<>'' THEN excluded.content ELSE external_social_posts.content END," +
+    "image_url=CASE WHEN excluded.image_url<>'' THEN excluded.image_url ELSE external_social_posts.image_url END," +
+    "external_link_url=CASE WHEN excluded.external_link_url<>'' THEN excluded.external_link_url ELSE external_social_posts.external_link_url END," +
+    "external_link_title=CASE WHEN excluded.external_link_title<>'' THEN excluded.external_link_title ELSE external_social_posts.external_link_title END," +
+    "published_at=excluded.published_at," +
+    "published_ts=excluded.published_ts," +
+    "feed_section=CASE WHEN external_social_posts.feed_section IN ('explore','community','personnel') THEN external_social_posts.feed_section ELSE excluded.feed_section END," +
+    "extra_json=excluded.extra_json," +
+    "orig_likes=excluded.orig_likes," +
+    "orig_comments=excluded.orig_comments," +
+    "orig_reposts=excluded.orig_reposts," +
+    "status='active'," +
+    "updated_at=excluded.updated_at";
+
+async function persistCommunityDetailPosts(env, posts) {
+  if (!env || !env.DB || !Array.isArray(posts) || !posts.length) return;
+  const now = Date.now();
+  const stmts = posts.map((p) =>
+    env.DB.prepare(POST_UPSERT_SQL).bind(
+      p.id,
+      p.dedupe_key,
+      p.source_kind,
+      p.source_id,
+      p.source_name,
+      p.author_name || "",
+      p.author_handle || "",
+      p.author_avatar || "",
+      p.author_url || "",
+      p.title || "",
+      p.content || "",
+      p.original_url,
+      p.image_url || "",
+      p.external_link_url || "",
+      p.external_link_title || "",
+      p.published_at || "",
+      p.published_ts || 0,
+      p.topic || "",
+      p.feed_section || "community_detail",
+      p.extra_json || "{}",
+      p.orig_likes != null ? p.orig_likes : null,
+      p.orig_comments != null ? p.orig_comments : null,
+      p.orig_reposts != null ? p.orig_reposts : null,
+      now,
+      now
+    )
+  );
+  for (let i = 0; i < stmts.length; i += 25) {
+    await env.DB.batch(stmts.slice(i, i + 25));
+  }
+}
+
+function formatSocialPostRow(r) {
+  let extra = {};
+  try { extra = JSON.parse(r.extra_json || "{}"); } catch {}
+  const origLikes = r.orig_likes != null ? Number(r.orig_likes) : (typeof extra.orig_likes === "number" ? extra.orig_likes : null);
+  const origComments = r.orig_comments != null ? Number(r.orig_comments) : (typeof extra.orig_comments === "number" ? extra.orig_comments : null);
+  const origReposts = r.orig_reposts != null ? Number(r.orig_reposts) : (typeof extra.orig_reposts === "number" ? extra.orig_reposts : null);
+  const images = Array.isArray(extra.images) && extra.images.length
+    ? extra.images.filter((u) => !!safeHttpsUrl(u))
+    : (r.image_url ? [r.image_url] : []);
+  return {
+    id: r.id,
+    source_kind: r.source_kind,
+    source_id: r.source_id,
+    source_name: r.source_name,
+    author_name: r.author_name,
+    author_handle: r.author_handle,
+    author_avatar: r.author_avatar,
+    author_url: r.author_url,
+    title: r.title,
+    content: r.content,
+    full_content: extra.full_content || r.content,
+    original_url: r.original_url,
+    image_url: r.image_url,
+    images,
+    external_link_url: r.external_link_url,
+    external_link_title: r.external_link_title,
+    published_at: r.published_at,
+    published_ts: r.published_ts,
+    topic: r.topic,
+    feed_section: r.feed_section,
+    role: extra.role || "",
+    profession: extra.profession || "",
+    community_id: extra.community_id || "",
+    community_name: extra.community_name || (r.feed_section === "community" ? r.source_name : ""),
+    community_emoji: "",
+    community_desc: extra.community_desc || "",
+    lemmy_host: extra.lemmy_host || "",
+    orig_likes: origLikes,
+    orig_comments: origComments,
+    orig_reposts: origReposts,
+  };
+}
+
+function flattenBlueskyReplies(replies, out, depth = 0) {
+  if (!Array.isArray(replies) || depth > 3 || out.length >= 160) return;
+  for (const node of replies) {
+    if (!node || !node.post || node.$type === "app.bsky.feed.defs#blockedPost" || node.$type === "app.bsky.feed.defs#notFoundPost") continue;
+    const cp = node.post;
+    const rec = cp.record || {};
+    const text = cleanPlainText(rec.text || "", 1500);
+    const author = cp.author || {};
+    const handle = cleanPlainText(author.handle || "", 120).replace(/^@/, "");
+    const parsedDate = parseTimestamp(rec.createdAt || cp.indexedAt || "");
+    if (text) {
+      out.push({
+        id: String(cp.uri || `bsky_cmt_${out.length}`),
+        depth,
+        author_name: cleanPlainText(author.displayName || handle || "Bluesky user", 100),
+        author_handle: handle,
+        author_avatar: safeHttpsUrl(author.avatar || ""),
+        author_url: handle ? safeHttpsUrl(`https://bsky.app/profile/${encodeURIComponent(handle)}`) : "",
+        text,
+        published_at: parsedDate.iso,
+        published_ts: parsedDate.ts,
+        like_count: Number.isInteger(cp.likeCount) && cp.likeCount >= 0 ? cp.likeCount : null,
+        reply_count: Number.isInteger(cp.replyCount) && cp.replyCount >= 0 ? cp.replyCount : null,
+      });
+    }
+    if (Array.isArray(node.replies) && node.replies.length) {
+      flattenBlueskyReplies(node.replies, out, depth + 1);
+    }
+  }
+}
+
+async function attachProcinityLikes(env, posts, viewerId = "") {
+  if (!env || !env.DB || !Array.isArray(posts) || !posts.length) return posts;
+  const ids = [];
+  const seen = new Set();
+  for (const p of posts) {
+    const pid = String((p && p.id) || "").trim();
+    if (pid && !seen.has(pid)) {
+      seen.add(pid);
+      ids.push(pid);
+    }
+  }
+  if (!ids.length) return posts;
+  const countMap = new Map();
+  const likedSet = new Set();
+  const cleanViewer = String(viewerId || "").trim();
+  try {
+    for (let i = 0; i < ids.length; i += 40) {
+      const chunk = ids.slice(i, i + 40);
+      const ph = chunk.map(() => "?").join(",");
+      const cntRes = await env.DB.prepare(
+        `SELECT post_id, COUNT(*) AS cnt FROM social_post_likes WHERE post_id IN (${ph}) GROUP BY post_id`
+      )
+        .bind(...chunk)
+        .all();
+      for (const r of cntRes.results || []) {
+        countMap.set(String(r.post_id), Number(r.cnt) || 0);
+      }
+      if (cleanViewer) {
+        const likedRes = await env.DB.prepare(
+          `SELECT post_id FROM social_post_likes WHERE user_id=? AND post_id IN (${ph})`
+        )
+          .bind(cleanViewer, ...chunk)
+          .all();
+        for (const r of likedRes.results || []) {
+          likedSet.add(String(r.post_id));
+        }
+      }
+    }
+  } catch {}
+  for (const p of posts) {
+    if (!p || !p.id) continue;
+    const pid = String(p.id);
+    p.procinity_likes = countMap.get(pid) || 0;
+    p.procinity_liked = cleanViewer ? likedSet.has(pid) : false;
+  }
+  return posts;
+}
+
+export async function toggleSocialPostLike(env, { postId = "", userId = "", liked = true } = {}) {
+  if (!env || !env.DB) return { found: false };
+  await ensureSocialTables(env);
+  const cleanPostId = String(postId || "").trim();
+  const cleanUserId = String(userId || "").trim();
+  if (!cleanPostId || !cleanUserId) return { found: false };
+
+  const exists = await env.DB.prepare("SELECT id FROM external_social_posts WHERE id=? AND status='active'")
+    .bind(cleanPostId)
+    .first();
+  if (!exists) return { found: false };
+
+  if (liked) {
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO social_post_likes(post_id, user_id, created_at) VALUES(?, ?, ?)"
+    )
+      .bind(cleanPostId, cleanUserId, Date.now())
+      .run();
+  } else {
+    await env.DB.prepare("DELETE FROM social_post_likes WHERE post_id=? AND user_id=?")
+      .bind(cleanPostId, cleanUserId)
+      .run();
+  }
+
+  const cntRow = await env.DB.prepare("SELECT COUNT(*) AS cnt FROM social_post_likes WHERE post_id=?")
+    .bind(cleanPostId)
+    .first();
+  const likedRow = await env.DB.prepare("SELECT 1 AS ok FROM social_post_likes WHERE post_id=? AND user_id=?")
+    .bind(cleanPostId, cleanUserId)
+    .first();
+
+  return {
+    ok: true,
+    found: true,
+    post_id: cleanPostId,
+    procinity_likes: Number((cntRow && cntRow.cnt) || 0),
+    procinity_liked: !!likedRow,
+  };
+}
+
+export async function getSocialPostDetail(env, { id = "", offset = 0, limit = 15, viewerId = "" } = {}) {
+  if (!env || !env.DB) return { found: false };
+  await ensureSocialTables(env);
+  const cleanId = String(id || "").trim();
+  if (!cleanId) return { found: false };
+  const cleanViewerId = String(viewerId || "").trim();
+  const cleanOffset = Math.max(0, Number(offset) || 0);
+  const cleanLimit = Math.max(1, Math.min(30, Number(limit) || 15));
+
+  const row = await env.DB.prepare(
+    "SELECT id, dedupe_key, source_kind, source_id, source_name, author_name, author_handle, author_avatar, author_url, " +
+      "title, content, original_url, image_url, external_link_url, external_link_title, published_at, published_ts, " +
+      "topic, feed_section, extra_json, orig_likes, orig_comments, orig_reposts " +
+      "FROM external_social_posts WHERE id=? AND status='active'"
+  )
+    .bind(cleanId)
+    .first();
+
+  if (!row) return { found: false };
+
+  let extra = {};
+  try { extra = JSON.parse(row.extra_json || "{}"); } catch {}
+
+  const post = formatSocialPostRow(row);
+  const isBsky = row.source_kind === "bluesky";
+  const isLemmy = row.source_kind === "lemmy";
+
+  const platformName = isBsky ? "Bluesky" : isLemmy ? "Lemmy" : (row.source_name || "Publisher");
+  const openLabel = isBsky
+    ? "Open on Bluesky"
+    : isLemmy
+      ? "Open on Lemmy"
+      : ("Open on " + (row.source_name || "Original Site"));
+  const sourceAttribution = isBsky
+    ? (post.community_name ? `Bluesky · ${post.community_name}` : (post.author_handle ? `Bluesky · @${post.author_handle}` : "Bluesky"))
+    : isLemmy
+      ? `Lemmy · ${post.community_name || extra.lemmy_host || "Community"}`
+      : `${row.source_name || "Publisher"} · Article Feed`;
+
+  let comments = [];
+  let totalCommentsLoaded = 0;
+  let hasMore = false;
+  let nextOffset = null;
+  let commentsSupported = false;
+  let commentsStatus = "unsupported";
+  let commentsReason = "";
+
+  if (isBsky) {
+    let atUri = "";
+    const dk = String(row.dedupe_key || "");
+    if (dk.startsWith("bsky:at://")) {
+      atUri = dk.slice(5);
+    } else {
+      const m = String(row.original_url || "").match(/^https:\/\/bsky\.app\/profile\/([^/]+)\/post\/([^/?#]+)/);
+      if (m) atUri = `at://${decodeURIComponent(m[1])}/app.bsky.feed.post/${decodeURIComponent(m[2])}`;
+    }
+
+    if (atUri) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 9000);
+      try {
+        const res = await fetch(
+          `https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread?uri=${encodeURIComponent(atUri)}&depth=6&parentHeight=0`,
+          { method: "GET", headers: { ...REQUEST_HEADERS, accept: "application/json" }, signal: ctrl.signal }
+        );
+        if (res.ok) {
+          const data = await res.json().catch(() => null);
+          const th = data && data.thread;
+          if (!th || th.$type === "app.bsky.feed.defs#notFoundPost" || th.$type === "app.bsky.feed.defs#blockedPost") {
+            commentsSupported = false;
+            commentsStatus = "unavailable";
+            commentsReason = "This post or its replies could not be retrieved from Bluesky.";
+          } else {
+            if (th.post) {
+              const tp = th.post;
+              const rec = tp.record || {};
+              const freshText = cleanPlainText(rec.text || "", 2000);
+              if (freshText) {
+                post.content = freshText;
+                post.full_content = freshText;
+              }
+              const tpEmbed = tp.embed || {};
+              const freshImgs = [];
+              const imgArr = Array.isArray(tpEmbed.images)
+                ? tpEmbed.images
+                : (tpEmbed.media && Array.isArray(tpEmbed.media.images) ? tpEmbed.media.images : null);
+              if (imgArr) {
+                for (const im of imgArr.slice(0, 4)) {
+                  const u = safeHttpsUrl((im && (im.fullsize || im.thumb)) || "");
+                  if (u) freshImgs.push(u);
+                }
+              }
+              if (freshImgs.length) {
+                post.images = freshImgs;
+                post.image_url = freshImgs[0];
+              }
+              if (Number.isInteger(tp.likeCount) && tp.likeCount >= 0) post.orig_likes = tp.likeCount;
+              if (Number.isInteger(tp.replyCount) && tp.replyCount >= 0) post.orig_comments = tp.replyCount;
+              if (Number.isInteger(tp.repostCount) && tp.repostCount >= 0) post.orig_reposts = tp.repostCount;
+              try {
+                await env.DB.prepare(
+                  "UPDATE external_social_posts SET orig_likes=?, orig_comments=?, orig_reposts=?, updated_at=? WHERE id=?"
+                )
+                  .bind(post.orig_likes, post.orig_comments, post.orig_reposts, Date.now(), post.id)
+                  .run();
+              } catch {}
+            }
+
+            const allReplies = [];
+            flattenBlueskyReplies(th.replies || [], allReplies, 0);
+            if (allReplies.length === 0 && (post.orig_comments || 0) > 0) {
+              commentsSupported = false;
+              commentsStatus = "restricted";
+              commentsReason = "Replies on Bluesky are restricted or could not be retrieved for this thread.";
+            } else {
+              commentsSupported = true;
+              commentsStatus = allReplies.length ? "ok" : "empty";
+              totalCommentsLoaded = allReplies.length;
+              comments = allReplies.slice(cleanOffset, cleanOffset + cleanLimit);
+              hasMore = cleanOffset + comments.length < totalCommentsLoaded;
+              nextOffset = hasMore ? cleanOffset + comments.length : null;
+            }
+          }
+        } else {
+          commentsSupported = false;
+          commentsStatus = "unavailable";
+          commentsReason = "Could not load replies from Bluesky right now.";
+        }
+      } catch {
+        commentsSupported = false;
+        commentsStatus = "unavailable";
+        commentsReason = "Could not reach Bluesky to load replies right now.";
+      } finally {
+        clearTimeout(timer);
+      }
+    } else {
+      commentsSupported = false;
+      commentsStatus = "unavailable";
+      commentsReason = "Missing original Bluesky post identifier.";
+    }
+  } else if (isLemmy) {
+    const allowedHosts = new Set(LEMMY_COMMUNITIES.map((c) => c.host));
+    const lemmyHost = String(extra.lemmy_host || "").trim().toLowerCase();
+    const lemmyPostId = Number(extra.lemmy_post_id || 0);
+    if (allowedHosts.has(lemmyHost) && Number.isInteger(lemmyPostId) && lemmyPostId > 0) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 9000);
+      try {
+        const [postRes, cmtRes] = await Promise.allSettled([
+          fetch(`https://${lemmyHost}/api/v3/post?id=${lemmyPostId}`, {
+            method: "GET",
+            headers: { ...REQUEST_HEADERS, accept: "application/json" },
+            signal: ctrl.signal,
+          }).then((r) => (r.ok ? r.json() : null)),
+          fetch(`https://${lemmyHost}/api/v3/comment/list?post_id=${lemmyPostId}&sort=Top&max_depth=4&limit=80`, {
+            method: "GET",
+            headers: { ...REQUEST_HEADERS, accept: "application/json" },
+            signal: ctrl.signal,
+          }).then((r) => (r.ok ? r.json() : null)),
+        ]);
+
+        const postData = postRes.status === "fulfilled" ? postRes.value : null;
+        const pv = postData && postData.post_view;
+        if (pv && pv.post) {
+          const bodyFull = cleanPlainText(pv.post.body || "", 2400);
+          if (bodyFull) {
+            post.content = bodyFull;
+            post.full_content = bodyFull;
+          }
+          if (pv.counts) {
+            if (Number.isInteger(pv.counts.upvotes) && pv.counts.upvotes >= 0) post.orig_likes = pv.counts.upvotes;
+            if (Number.isInteger(pv.counts.comments) && pv.counts.comments >= 0) post.orig_comments = pv.counts.comments;
+            try {
+              await env.DB.prepare("UPDATE external_social_posts SET orig_likes=?, orig_comments=?, updated_at=? WHERE id=?")
+                .bind(post.orig_likes, post.orig_comments, Date.now(), post.id)
+                .run();
+            } catch {}
+          }
+        }
+
+        const cmtData = cmtRes.status === "fulfilled" ? cmtRes.value : null;
+        if (cmtData && Array.isArray(cmtData.comments)) {
+          const allCmts = [];
+          for (const item of cmtData.comments) {
+            const c = item && item.comment;
+            const cr = item && item.creator;
+            const cnt = item && item.counts;
+            if (!c || c.deleted || c.removed) continue;
+            const txt = cleanPlainText(c.content || "", 1500);
+            if (!txt) continue;
+            const parts = String(c.path || "").split(".").filter(Boolean);
+            const depth = Math.max(0, Math.min(3, parts.length - 2));
+            const handleRaw = cleanPlainText((cr && cr.name) || "", 80);
+            const parsedDate = parseTimestamp(c.published || "");
+            allCmts.push({
+              id: `lemmy_cmt_${c.id}`,
+              depth,
+              author_name: cleanPlainText((cr && (cr.display_name || cr.name)) || "Lemmy member", 100),
+              author_handle: handleRaw ? `${handleRaw}@${lemmyHost}` : "",
+              author_avatar: safeHttpsUrl((cr && cr.avatar) || ""),
+              author_url: safeHttpsUrl((cr && cr.actor_id) || ""),
+              text: txt,
+              published_at: parsedDate.iso,
+              published_ts: parsedDate.ts,
+              like_count: cnt && Number.isInteger(cnt.score) ? cnt.score : null,
+              reply_count: cnt && Number.isInteger(cnt.child_count) && cnt.child_count >= 0 ? cnt.child_count : null,
+            });
+          }
+          commentsSupported = true;
+          commentsStatus = allCmts.length ? "ok" : "empty";
+          totalCommentsLoaded = allCmts.length;
+          comments = allCmts.slice(cleanOffset, cleanOffset + cleanLimit);
+          hasMore = cleanOffset + comments.length < totalCommentsLoaded;
+          nextOffset = hasMore ? cleanOffset + comments.length : null;
+        } else {
+          commentsSupported = false;
+          commentsStatus = "unavailable";
+          commentsReason = "Could not retrieve comments from Lemmy right now.";
+        }
+      } catch {
+        commentsSupported = false;
+        commentsStatus = "unavailable";
+        commentsReason = "Could not reach Lemmy to load comments right now.";
+      } finally {
+        clearTimeout(timer);
+      }
+    } else {
+      commentsSupported = false;
+      commentsStatus = "unavailable";
+      commentsReason = "Invalid Lemmy community reference.";
+    }
+  } else {
+    commentsSupported = false;
+    commentsStatus = "unsupported";
+    commentsReason =
+      `${row.source_name || "This publisher"} distributes articles via RSS/Atom, which does not expose comments. ` +
+      "Open the original article to view reader discussions there.";
+  }
+
+  await attachProcinityLikes(env, [post], cleanViewerId);
+
+  return {
+    found: true,
+    post,
+    procinity_likes: Number(post.procinity_likes || 0),
+    procinity_liked: !!post.procinity_liked,
+    platform_name: platformName,
+    source_attribution: sourceAttribution,
+    open_label: openLabel,
+    comments_supported: commentsSupported,
+    comments_status: commentsStatus,
+    comments_reason: commentsReason,
+    comments,
+    total_comments_loaded: totalCommentsLoaded,
+    hasMore,
+    nextOffset,
+  };
+}
+
+function parseLemmyPostsResponse(data, lemmyCfg, communityRow) {
+  const rawPosts = Array.isArray(data && data.posts) ? data.posts : [];
+  const posts = [];
+  for (const item of rawPosts) {
+    const p = item && item.post;
+    const cr = item && item.creator;
+    const cnt = item && item.counts;
+    if (!p || p.removed || p.deleted || p.nsfw) continue;
+    const title = cleanPlainText(p.name || "", 240);
+    const body = cleanPlainText(p.body || "", 1500);
+    if (!title && !body) continue;
+
+    const discussionUrl = safeHttpsUrl(`https://${lemmyCfg.host}/post/${p.id}`) || safeHttpsUrl(p.ap_id || "");
+    if (!discussionUrl) continue;
+
+    const extUrl = p.url && safeHttpsUrl(p.url) && p.url !== discussionUrl ? safeHttpsUrl(p.url) : "";
+    let imageUrl = safeHttpsUrl(p.thumbnail_url || "");
+    if (!imageUrl && extUrl && /\.(jpg|jpeg|png|webp|gif)(\?|$)/i.test(extUrl)) {
+      imageUrl = extUrl;
+    }
+
+    const parsedDate = parseTimestamp(p.published || p.updated || "");
+    if (!parsedDate.ts) continue;
+
+    const authorHandle = cleanPlainText((cr && cr.name) || "", 80);
+    const authorName = cleanPlainText((cr && (cr.display_name || cr.name)) || communityRow.name, 100);
+    const authorAvatar = safeHttpsUrl((cr && cr.avatar) || "");
+    const authorUrl = safeHttpsUrl((cr && cr.actor_id) || "");
+    const origLikes = cnt && Number.isInteger(cnt.upvotes) && cnt.upvotes >= 0 ? cnt.upvotes : null;
+    const origComments = cnt && Number.isInteger(cnt.comments) && cnt.comments >= 0 ? cnt.comments : null;
+
+    const dedupeKey = `lemmy:${lemmyCfg.host}:${p.id}`;
+    const extra = {
+      community_id: communityRow.id,
+      community_name: communityRow.name,
+      community_emoji: "",
+      community_desc: communityRow.desc || communityRow.description || "",
+      topic: communityRow.topic || lemmyCfg.topic || "",
+      lemmy_host: lemmyCfg.host,
+      lemmy_post_id: p.id,
+      full_content: body,
+      orig_likes: origLikes,
+      orig_comments: origComments,
+      orig_reposts: null,
+    };
+
+    posts.push({
+      id: "soc_" + hashString(dedupeKey),
+      dedupe_key: dedupeKey,
+      source_kind: "lemmy",
+      source_id: communityRow.source_id,
+      source_name: communityRow.name,
+      author_name: authorName,
+      author_handle: authorHandle ? `${authorHandle}@${lemmyCfg.host}` : "",
+      author_avatar: authorAvatar,
+      author_url: authorUrl,
+      title,
+      content: body.length > 360 ? body.slice(0, 359).trimEnd() + "…" : body,
+      original_url: discussionUrl,
+      image_url: imageUrl,
+      external_link_url: extUrl,
+      external_link_title: cleanPlainText(p.embed_title || "", 200),
+      published_at: parsedDate.iso,
+      published_ts: parsedDate.ts,
+      topic: communityRow.topic || lemmyCfg.topic || "",
+      feed_section: "community_detail",
+      extra_json: JSON.stringify(extra),
+      orig_likes: origLikes,
+      orig_comments: origComments,
+      orig_reposts: null,
+    });
+  }
+  return posts;
+}
+
+export async function getSocialCommunityDetail(env, { id = "", limit = 20, offset = 0, viewerId = "" } = {}) {
+  if (!env || !env.DB) return { found: false };
+  await ensureSocialTables(env);
+  const cleanId = String(id || "").trim();
+  if (!cleanId) return { found: false };
+  const cleanViewerId = String(viewerId || "").trim();
+  const cleanLimit = Math.max(1, Math.min(40, Number(limit) || 20));
+  const cleanOffset = Math.max(0, Number(offset) || 0);
+
+  let comm = await env.DB.prepare(
+    "SELECT id, source_id, feed_uri, name, emoji, avatar, topic, description AS desc, like_count, " +
+      "members_count, active_week, members_label, source_platform, is_uganda, community_url " +
+      "FROM external_social_communities WHERE id=? AND status='active'"
+  )
+    .bind(cleanId)
+    .first();
+
+  if (!comm) {
+    await syncSocialCommunities(env);
+    comm = await env.DB.prepare(
+      "SELECT id, source_id, feed_uri, name, emoji, avatar, topic, description AS desc, like_count, " +
+        "members_count, active_week, members_label, source_platform, is_uganda, community_url " +
+        "FROM external_social_communities WHERE id=? AND status='active'"
+    )
+      .bind(cleanId)
+      .first();
+  }
+  if (!comm) return { found: false };
+
+  const lemmyCfg = LEMMY_COMMUNITIES.find((c) => c.id === comm.id);
+  const bskyOrgCfg = BSKY_ORG_COMMUNITIES.find((c) => c.id === comm.id);
+  const bskyFeedCfg = COMMUNITY_LIST.find((c) => c.id === comm.id);
+
+  let postsUnavailableReason = "";
+
+  if (cleanOffset === 0) {
+    if (lemmyCfg) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 9000);
+      try {
+        const res = await fetch(
+          `https://${lemmyCfg.host}/api/v3/post/list?community_name=${encodeURIComponent(lemmyCfg.slug)}&sort=Hot&limit=25`,
+          { method: "GET", headers: { ...REQUEST_HEADERS, accept: "application/json" }, signal: ctrl.signal }
+        );
+        if (res.ok) {
+          const data = await res.json().catch(() => null);
+          const parsed = parseLemmyPostsResponse(data, lemmyCfg, comm);
+          if (parsed.length) await persistCommunityDetailPosts(env, parsed);
+        } else {
+          postsUnavailableReason = `Could not refresh posts from ${lemmyCfg.host} right now.`;
+        }
+      } catch {
+        postsUnavailableReason = `Could not reach ${lemmyCfg.host} to load recent posts.`;
+      } finally {
+        clearTimeout(timer);
+      }
+    } else if (bskyOrgCfg) {
+      const targetSourceId = bskyOrgCfg.include_posts ? (bskyOrgCfg.source_id + "_posts") : (bskyOrgCfg.source_id + "_detail");
+      const existing = await env.DB.prepare(
+        "SELECT COUNT(*) AS n, MAX(updated_at) AS last_up FROM external_social_posts WHERE status='active' AND source_id=?"
+      )
+        .bind(targetSourceId)
+        .first();
+      const stale = !existing || !existing.n || (Date.now() - Number(existing.last_up || 0) > 15 * 60 * 1000);
+      if (stale) {
+        const outcome = await fetchSourcePosts({
+          id: targetSourceId,
+          kind: "bluesky",
+          method: "author",
+          section: bskyOrgCfg.include_posts ? "community" : "community_detail",
+          community_id: comm.id,
+          community_name: comm.name,
+          community_desc: comm.desc || "",
+          name: comm.name,
+          topic: comm.topic || "",
+          feedUrl: `https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(bskyOrgCfg.actor)}&filter=posts_no_replies&limit=20`,
+        });
+        if (outcome.ok && outcome.posts.length) {
+          await persistCommunityDetailPosts(env, outcome.posts);
+        } else if (!outcome.ok) {
+          postsUnavailableReason = "Could not load recent posts from Bluesky right now.";
+        }
+      }
+    } else if (bskyFeedCfg) {
+      const existing = await env.DB.prepare(
+        "SELECT COUNT(*) AS n, MAX(updated_at) AS last_up FROM external_social_posts WHERE status='active' AND source_id=?"
+      )
+        .bind(bskyFeedCfg.source_id)
+        .first();
+      const stale = !existing || !existing.n || (Date.now() - Number(existing.last_up || 0) > 15 * 60 * 1000);
+      if (stale) {
+        const outcome = await fetchSourcePosts({
+          id: bskyFeedCfg.source_id,
+          kind: "bluesky",
+          method: "feed",
+          section: "community",
+          community_id: comm.id,
+          community_name: comm.name,
+          community_desc: comm.desc || "",
+          name: comm.name,
+          topic: comm.topic || "",
+          feedUrl: `https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=${encodeURIComponent(bskyFeedCfg.feed_uri)}&limit=20`,
+        });
+        if (outcome.ok && outcome.posts.length) {
+          await persistCommunityDetailPosts(env, outcome.posts);
+        } else if (!outcome.ok) {
+          postsUnavailableReason = "Could not refresh community feed right now.";
+        }
+      }
+    }
+  }
+
+  let postRows = [];
+  const srcMatches = [comm.source_id, comm.source_id + "_posts", comm.source_id + "_detail"];
+  const ph = srcMatches.map(() => "?").join(",");
+  const res = await env.DB.prepare(
+    "SELECT id, source_kind, source_id, source_name, author_name, author_handle, author_avatar, author_url, " +
+      "title, content, original_url, image_url, external_link_url, external_link_title, published_at, published_ts, " +
+      "topic, feed_section, extra_json, orig_likes, orig_comments, orig_reposts " +
+      `FROM external_social_posts WHERE status='active' AND source_id IN (${ph}) ORDER BY published_ts DESC LIMIT 80`
+  )
+    .bind(...srcMatches)
+    .all();
+
+  postRows = (res.results || []).map(formatSocialPostRow);
+  const total = postRows.length;
+  const pagePosts = postRows.slice(cleanOffset, cleanOffset + cleanLimit);
+  const hasMore = cleanOffset + pagePosts.length < total;
+  await attachProcinityLikes(env, pagePosts, cleanViewerId);
+
+  return {
+    found: true,
+    community: comm,
+    posts: pagePosts,
+    total,
+    hasMore,
+    nextOffset: hasMore ? cleanOffset + pagePosts.length : null,
+    posts_unavailable_reason: !total ? postsUnavailableReason : "",
   };
 }
