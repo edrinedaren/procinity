@@ -429,13 +429,18 @@
               if (!resp || /popup_closed|access_denied|user_cancel/i.test(String(eStr))) {
                 return reset();
               }
-              return reset("Could not sign in with Google. Please try again.");
+              console.error("[PX Google] OAuth token error:", String(eStr || "unknown"));
+              return reset("Could not sign in with Google (" + (eStr || "oauth_error") + "). Please try again.");
             }
             cachedGoogleAccessToken = resp.access_token;
             api("POST", "auth/google", { accessToken: resp.access_token }).then(function (r) {
               if (myAttempt !== gAttempt) return;
               if (r.ok) signedIn(r.d);
-              else reset((r.d && r.d.error) || "Google sign-in failed.");
+              else {
+                var errTxt = (r.d && r.d.error) || ("Google sign-in failed (HTTP " + r.status + ").");
+                console.error("[PX Google] Backend auth/google failed:", r.status, errTxt);
+                reset(errTxt);
+              }
             });
           },
           error_callback: function (errObj) {
@@ -443,12 +448,18 @@
             if (myAttempt !== gAttempt) return;
             var t = errObj && errObj.type ? String(errObj.type) : "";
             if (t === "popup_closed") return reset();
-            if (t === "popup_failed_to_open") return reset("Pop-up was blocked by your browser. Allow pop-ups and try again.");
-            reset("Could not sign in with Google. Please try again.");
+            if (t === "popup_failed_to_open") return reset("Pop-up was blocked by your browser (" + t + "). Allow pop-ups and try again.");
+            console.error("[PX Google] OAuth popup error:", t || "unknown");
+            reset("Could not sign in with Google" + (t ? " (" + t + ")" : "") + ". Please try again.");
           }
         });
         tc.requestAccessToken({ prompt: "select_account" });
       });
+    };
+    var sanitizeFbDiag = function (s) {
+      return String(s || "")
+        .replace(/AIza[A-Za-z0-9_-]{10,}/g, "[redacted]")
+        .replace(/([?&]key=)[^&\s]+/gi, "$1[redacted]");
     };
     var runPopup = function (state, cfg) {
       if (myAttempt !== gAttempt) return;
@@ -470,15 +481,17 @@
             if (r.ok) {
               signedIn(r.d);
             } else {
-              reset((r.d && r.d.error) || "Google sign-in failed.");
+              var errTxt = (r.d && r.d.error) || ("Google sign-in failed (HTTP " + r.status + ").");
+              console.error("[PX Google] Backend auth/google failed:", r.status, errTxt);
+              reset(errTxt);
             }
           });
         });
       }).catch(function (e) {
         window.removeEventListener("focus", onFocusBack);
         if (myAttempt !== gAttempt) return;
-        var code = e && e.code ? String(e.code) : "";
-        var msg = e && e.message ? String(e.message) : "";
+        var code = sanitizeFbDiag(e && e.code ? String(e.code) : "");
+        var msg = sanitizeFbDiag(e && e.message ? String(e.message) : "");
         if (
           code === "auth/popup-closed-by-user" ||
           code === "auth/cancelled-popup-request" ||
@@ -486,13 +499,23 @@
         ) {
           return reset();
         }
+        console.error("[PX Google] Firebase sign-in error:", code || "unknown", msg);
         if (code === "auth/popup-blocked") {
-          return reset("Pop-up was blocked by your browser. Allow pop-ups and try again.");
+          return reset("Pop-up was blocked by your browser (auth/popup-blocked). Allow pop-ups and try again.");
         }
         if (code === "auth/unauthorized-domain") {
-          return reset("This domain (" + location.hostname + ") is not authorized for Google sign-in. Open the hosted preview URL or add it in Firebase Auth Authorized domains.");
+          return reset("This domain (" + location.hostname + ") is not authorized for Google sign-in (auth/unauthorized-domain). Add it in Firebase Auth Authorized domains.");
         }
-        reset("Could not sign in with Google. Please try again.");
+        if (code === "auth/operation-not-allowed") {
+          return reset("Google sign-in is disabled in Firebase Authentication (auth/operation-not-allowed).");
+        }
+        if (code === "auth/invalid-api-key" || /api-key-expired|api-key-not-valid/i.test(code + " " + msg)) {
+          return reset("Firebase API key is invalid or expired (" + (code || "auth/invalid-api-key") + "). Renew the Web API key for project gen-lang-client-0126283944 or set FIREBASE_API_KEY.");
+        }
+        if (code === "auth/internal-error") {
+          return reset("Firebase authentication error (auth/internal-error). Check the Google provider OAuth client ID/secret and authorized domains in Firebase Authentication.");
+        }
+        reset("Could not sign in with Google" + (code ? " (" + code + ")" : "") + ". Please try again.");
       });
     };
     if (fbState) return runPopup(fbState, PX.cfg);
@@ -503,16 +526,18 @@
         return preloadFirebase(cfg.firebaseConfig).then(function (state) {
           return runPopup(state, cfg);
         }).catch(function (fbErr) {
-          console.warn("[PX Google] Firebase unavailable, falling back to OAuth:", fbErr && fbErr.message ? fbErr.message : fbErr);
+          console.warn("[PX Google] Firebase unavailable, falling back to OAuth:", sanitizeFbDiag(fbErr && fbErr.message ? fbErr.message : fbErr));
           if (cfg.googleClientId) return runGisFallback(cfg.googleClientId);
           throw fbErr;
         });
       }
       return runGisFallback(cfg.googleClientId);
     }).catch(function (err) {
-      console.warn("[PX Google] Sign-in start failed:", err && err.message ? err.message : err);
+      var code = sanitizeFbDiag(err && err.code ? String(err.code) : "");
+      var msg = sanitizeFbDiag(err && err.message ? String(err.message) : err);
+      console.error("[PX Google] Sign-in start failed:", code || "unknown", msg);
       window.removeEventListener("focus", onFocusBack);
-      reset("Could not start Google sign-in. Please try again.");
+      reset("Could not start Google sign-in" + (code ? " (" + code + ")" : "") + ". Please try again.");
     });
   }
 

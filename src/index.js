@@ -1053,7 +1053,19 @@ async function handle(request, env, url, ctx = null) {
           body: JSON.stringify({ idToken: firebaseIdToken }),
         }
       );
-      if (!r.ok) throw bad("Google sign-in failed.", 401);
+      if (!r.ok) {
+        const errData = await r.json().catch(() => ({}));
+        const errObj = errData && errData.error ? errData.error : {};
+        const errDetails = Array.isArray(errObj.details) ? errObj.details : [];
+        const errInfo = errDetails.find((d) => d && d.reason);
+        const safeReason = String((errInfo && errInfo.reason) || errObj.status || "").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 64);
+        const safeMsg = String(errObj.message || "").replace(/AIza[A-Za-z0-9_-]{10,}/g, "[redacted]").slice(0, 140);
+        console.error("[Auth Google] Firebase accounts:lookup failed:", r.status, safeReason || "unknown", safeMsg);
+        if (safeReason === "API_KEY_INVALID" || /api key expired|api key not valid/i.test(safeMsg)) {
+          throw bad("Firebase API key is invalid or expired (API_KEY_INVALID). Renew the Web API key for project gen-lang-client-0126283944 or set FIREBASE_API_KEY.", 502);
+        }
+        throw bad("Google sign-in verification failed" + (safeReason ? " (" + safeReason + ")" : safeMsg ? " (" + safeMsg + ")" : "") + ".", 401);
+      }
       const data = await r.json().catch(() => ({}));
       const fbUser = data && Array.isArray(data.users) ? data.users[0] : null;
       if (!fbUser || typeof fbUser.email !== "string" || !fbUser.email.trim()) throw bad("Google sign-in failed.", 401);
@@ -1129,6 +1141,7 @@ async function handle(request, env, url, ctx = null) {
 
     if (!verifiedGoogleEmail || !sub) throw bad("Google sign-in failed.", 401);
     const email = cleanEmail(emailRaw);
+    const safeDisplayName = String(displayName || "").trim().slice(0, 60);
     let user = await env.DB.prepare("SELECT * FROM users WHERE google_sub=?").bind(sub).first();
     if (!user) user = await env.DB.prepare("SELECT * FROM users WHERE email=?").bind(email).first();
     if (user && !user.google_sub) {
@@ -1143,16 +1156,24 @@ async function handle(request, env, url, ctx = null) {
       user = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(user.id).first();
     }
     if (!user) {
-      const id = await createUser(env, { email, name: displayName, googleSub: sub });
+      const id = await createUser(env, { email, name: safeDisplayName, googleSub: sub });
       user = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(id).first();
     }
+    if (!user) throw bad("Could not initialize Google user account.", 500);
     user = await ensureAdminBootstrap(env, user, {
       verified: verifiedGoogleEmail,
       sub,
       email,
     });
+    let parsedState = {};
+    try {
+      parsedState = JSON.parse(user.state || "{}");
+      if (!parsedState || typeof parsedState !== "object" || Array.isArray(parsedState)) parsedState = {};
+    } catch {
+      parsedState = {};
+    }
     return json(
-      { user: publicUser(user), state: JSON.parse(user.state || "{}"), passkeys: await passkeyList(env, user.id) },
+      { user: publicUser(user), state: parsedState, passkeys: await passkeyList(env, user.id) },
       200,
       { "set-cookie": await startSession(env, request, user.id) }
     );
