@@ -950,6 +950,47 @@ async function ensureSavedAndBlockedTables(env) {
   _savedBlockedReadyDbs.add(env.DB);
 }
 
+const _conversationsReadyDbs = new WeakSet();
+async function ensureConversationsTables(env) {
+  if (!env || !env.DB || _conversationsReadyDbs.has(env.DB)) return;
+  await env.DB.batch([
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS conversations (" +
+        "id TEXT PRIMARY KEY," +
+        "user1_id TEXT NOT NULL," +
+        "user2_id TEXT NOT NULL," +
+        "business_id TEXT," +
+        "last_message_text TEXT NOT NULL DEFAULT ''," +
+        "last_message_at INTEGER NOT NULL," +
+        "created_at INTEGER NOT NULL," +
+        "updated_at INTEGER NOT NULL," +
+        "FOREIGN KEY (user1_id) REFERENCES users(id) ON DELETE CASCADE," +
+        "FOREIGN KEY (user2_id) REFERENCES users(id) ON DELETE CASCADE," +
+        "UNIQUE(user1_id, user2_id)" +
+      ")"
+    ),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_conversations_user1 ON conversations(user1_id, last_message_at DESC)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_conversations_user2 ON conversations(user2_id, last_message_at DESC)"),
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS direct_messages (" +
+        "id TEXT PRIMARY KEY," +
+        "conversation_id TEXT NOT NULL," +
+        "sender_id TEXT NOT NULL," +
+        "recipient_id TEXT NOT NULL," +
+        "text TEXT NOT NULL," +
+        "read_at INTEGER," +
+        "created_at INTEGER NOT NULL," +
+        "FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE," +
+        "FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE," +
+        "FOREIGN KEY (recipient_id) REFERENCES users(id) ON DELETE CASCADE" +
+      ")"
+    ),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_direct_messages_convo ON direct_messages(conversation_id, created_at ASC)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_direct_messages_recipient_unread ON direct_messages(recipient_id, read_at) WHERE read_at IS NULL"),
+  ]);
+  _conversationsReadyDbs.add(env.DB);
+}
+
 const _bizCoordsReadyDbs = new WeakSet();
 async function ensureBusinessCoordsColumns(env) {
   if (!env || !env.DB || _bizCoordsReadyDbs.has(env.DB)) return;
@@ -3102,6 +3143,211 @@ async function handle(request, env, url, ctx = null) {
     }
 
     return json({ ok: true, unblocked: true });
+  }
+
+  // ===== direct messaging & conversations =====
+  if (path === "conversations" && method === "GET") {
+    await ensureConversationsTables(env);
+    await limit(env, "conversations_list:" + user.id, 120, 60);
+
+    const rows = await env.DB.prepare(
+      "SELECT id, user1_id, user2_id, business_id, last_message_text, last_message_at, created_at, updated_at " +
+      "FROM conversations WHERE user1_id=? OR user2_id=? ORDER BY last_message_at DESC LIMIT 50"
+    ).bind(user.id, user.id).all();
+
+    const convList = rows.results || [];
+    const otherUserIds = new Set();
+    for (const c of convList) {
+      const other = c.user1_id === user.id ? c.user2_id : c.user1_id;
+      otherUserIds.add(other);
+    }
+
+    const userMap = new Map();
+    if (otherUserIds.size > 0) {
+      const placeholders = Array.from(otherUserIds).map(() => "?").join(",");
+      const uRows = await env.DB.prepare(
+        `SELECT id, name, handle, avatar, headline, location FROM users WHERE id IN (${placeholders})`
+      ).bind(...Array.from(otherUserIds)).all();
+      for (const u of (uRows.results || [])) {
+        userMap.set(u.id, publicUser(u));
+      }
+    }
+
+    const conversations = [];
+    for (const c of convList) {
+      const otherId = c.user1_id === user.id ? c.user2_id : c.user1_id;
+      const unreadRow = await env.DB.prepare(
+        "SELECT COUNT(*) as c FROM direct_messages WHERE conversation_id=? AND recipient_id=? AND read_at IS NULL"
+      ).bind(c.id, user.id).first();
+      conversations.push({
+        id: c.id,
+        user1_id: c.user1_id,
+        user2_id: c.user2_id,
+        business_id: c.business_id,
+        last_message_text: c.last_message_text || "",
+        last_message_at: c.last_message_at || c.created_at,
+        created_at: c.created_at,
+        updated_at: c.updated_at,
+        other_user: userMap.get(otherId) || { id: otherId, name: "Procinity User", handle: "", avatar: "" },
+        unread_count: Number(unreadRow?.c || 0),
+      });
+    }
+
+    return json({ ok: true, conversations });
+  }
+
+  if (path === "conversations" && method === "POST") {
+    await ensureConversationsTables(env);
+    await limit(env, "conversations_create:" + user.id, 60, 60);
+    const b = await body();
+    let recipientId = cleanText(b.recipient_id || "", 120, "Recipient ID");
+    recipientId = recipientId.replace(/^usr_/, "").trim();
+    if (!recipientId) throw bad("Recipient ID is required.", 400);
+    if (recipientId === user.id) throw bad("Cannot message your own account.", 400);
+
+    const recipient = await env.DB.prepare(
+      "SELECT id, name, handle, avatar, headline, location FROM users WHERE id=?"
+    ).bind(recipientId).first();
+    if (!recipient) throw bad("Recipient user not found.", 404);
+
+    const [u1, u2] = user.id < recipientId ? [user.id, recipientId] : [recipientId, user.id];
+    let conv = await env.DB.prepare(
+      "SELECT * FROM conversations WHERE user1_id=? AND user2_id=?"
+    ).bind(u1, u2).first();
+
+    const now = Date.now();
+    const businessId = cleanText(b.business_id || "", 120, "Business ID") || null;
+    let initialMessage = cleanText(b.initial_message || b.message || b.text || "", 2000, "Message");
+
+    if (!conv) {
+      const convId = "conv_" + crypto.randomUUID();
+      await env.DB.prepare(
+        "INSERT INTO conversations(id, user1_id, user2_id, business_id, last_message_text, last_message_at, created_at, updated_at) " +
+        "VALUES(?,?,?,?,?,?,?,?)"
+      ).bind(convId, u1, u2, businessId, initialMessage || "", now, now, now).run();
+      conv = {
+        id: convId,
+        user1_id: u1,
+        user2_id: u2,
+        business_id: businessId,
+        last_message_text: initialMessage || "",
+        last_message_at: now,
+        created_at: now,
+        updated_at: now,
+      };
+    } else if (businessId && !conv.business_id) {
+      await env.DB.prepare("UPDATE conversations SET business_id=?, updated_at=? WHERE id=?").bind(businessId, now, conv.id).run();
+      conv.business_id = businessId;
+    }
+
+    if (initialMessage) {
+      const msgId = "msg_" + crypto.randomUUID();
+      await env.DB.prepare(
+        "INSERT INTO direct_messages(id, conversation_id, sender_id, recipient_id, text, read_at, created_at) " +
+        "VALUES(?,?,?,?,?,NULL,?)"
+      ).bind(msgId, conv.id, user.id, recipientId, initialMessage, now).run();
+      await env.DB.prepare(
+        "UPDATE conversations SET last_message_text=?, last_message_at=?, updated_at=? WHERE id=?"
+      ).bind(initialMessage, now, now, conv.id).run();
+      conv.last_message_text = initialMessage;
+      conv.last_message_at = now;
+    }
+
+    // Mark any unread messages from recipient as read
+    await env.DB.prepare(
+      "UPDATE direct_messages SET read_at=? WHERE conversation_id=? AND recipient_id=? AND read_at IS NULL"
+    ).bind(now, conv.id, user.id).run();
+
+    const msgsRes = await env.DB.prepare(
+      "SELECT id, conversation_id, sender_id, recipient_id, text, read_at, created_at " +
+      "FROM direct_messages WHERE conversation_id=? ORDER BY created_at ASC LIMIT 100"
+    ).bind(conv.id).all();
+
+    return json({
+      ok: true,
+      conversation: conv,
+      recipient: publicUser(recipient),
+      messages: msgsRes.results || [],
+    }, 201);
+  }
+
+  if (path.startsWith("conversations/") && !path.includes("/messages") && method === "GET") {
+    await ensureConversationsTables(env);
+    await limit(env, "conversations_get:" + user.id, 120, 60);
+    const convId = decodeURIComponent(path.slice("conversations/".length)).trim();
+    if (!convId) throw bad("Conversation ID required.", 400);
+
+    const conv = await env.DB.prepare("SELECT * FROM conversations WHERE id=?").bind(convId).first();
+    if (!conv) throw bad("Conversation not found.", 404);
+    if (conv.user1_id !== user.id && conv.user2_id !== user.id) {
+      throw bad("Access denied.", 403);
+    }
+
+    const otherId = conv.user1_id === user.id ? conv.user2_id : conv.user1_id;
+    const recipient = await env.DB.prepare(
+      "SELECT id, name, handle, avatar, headline, location FROM users WHERE id=?"
+    ).bind(otherId).first();
+
+    const now = Date.now();
+    await env.DB.prepare(
+      "UPDATE direct_messages SET read_at=? WHERE conversation_id=? AND recipient_id=? AND read_at IS NULL"
+    ).bind(now, conv.id, user.id).run();
+
+    const msgsRes = await env.DB.prepare(
+      "SELECT id, conversation_id, sender_id, recipient_id, text, read_at, created_at " +
+      "FROM direct_messages WHERE conversation_id=? ORDER BY created_at ASC LIMIT 100"
+    ).bind(conv.id).all();
+
+    return json({
+      ok: true,
+      conversation: conv,
+      recipient: recipient ? publicUser(recipient) : { id: otherId, name: "Procinity User", handle: "", avatar: "" },
+      messages: msgsRes.results || [],
+    });
+  }
+
+  if (path.startsWith("conversations/") && path.endsWith("/messages") && method === "POST") {
+    await ensureConversationsTables(env);
+    await limit(env, "conversations_msg:" + user.id, 120, 60);
+    const parts = path.split("/");
+    const convId = decodeURIComponent(parts[1] || "").trim();
+    if (!convId) throw bad("Conversation ID required.", 400);
+
+    const conv = await env.DB.prepare("SELECT * FROM conversations WHERE id=?").bind(convId).first();
+    if (!conv) throw bad("Conversation not found.", 404);
+    if (conv.user1_id !== user.id && conv.user2_id !== user.id) {
+      throw bad("Access denied.", 403);
+    }
+
+    const b = await body();
+    const text = cleanText(b.text || b.message || "", 2000, "Message");
+    if (!text) throw bad("Message cannot be empty.", 400);
+
+    const otherId = conv.user1_id === user.id ? conv.user2_id : conv.user1_id;
+    const now = Date.now();
+    const msgId = "msg_" + crypto.randomUUID();
+
+    await env.DB.prepare(
+      "INSERT INTO direct_messages(id, conversation_id, sender_id, recipient_id, text, read_at, created_at) " +
+      "VALUES(?,?,?,?,?,NULL,?)"
+    ).bind(msgId, conv.id, user.id, otherId, text, now).run();
+
+    await env.DB.prepare(
+      "UPDATE conversations SET last_message_text=?, last_message_at=?, updated_at=? WHERE id=?"
+    ).bind(text, now, now, conv.id).run();
+
+    return json({
+      ok: true,
+      message: {
+        id: msgId,
+        conversation_id: conv.id,
+        sender_id: user.id,
+        recipient_id: otherId,
+        text,
+        read_at: null,
+        created_at: now,
+      },
+    }, 201);
   }
 
   throw bad("Not found.", 404);

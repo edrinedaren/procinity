@@ -8365,34 +8365,302 @@ function ordIdx(x){var e=(Date.now()-x.t0)/1e3;return e<15?0:e<40?1:e<80?2:3}
 function ordStatus(x){return ordSteps(x)[ordIdx(x)]}
 function stars(n){n=Math.round(n);return "★★★★★".slice(0,n)+"☆☆☆☆☆".slice(0,5-n)}
 var BK='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill="currentColor" stroke="none"/></svg>';
+function normalizePhoneNumber(raw){
+  if(raw==null)return null;
+  var s=String(raw).trim();
+  if(!s)return null;
+  var waMatch=s.match(/wa\.me\/([0-9+]+)/i);
+  if(waMatch)s=waMatch[1];
+  var hasPlus=s.charAt(0)==="+";
+  if(s.indexOf("00")===0){
+    hasPlus=true;
+    s=s.slice(2);
+  }
+  var digits=s.replace(/\D/g,"");
+  if(digits.length<7||digits.length>15)return null;
+  var smsNum=hasPlus?("+"+digits):s.replace(/[^+\d]/g,"");
+  if(!smsNum)smsNum=digits;
+  return {
+    raw:String(raw).trim(),
+    digits:digits,
+    smsNumber:smsNum,
+    waDigits:digits,
+    display:hasPlus?("+"+digits):String(raw).trim()
+  };
+}
+window.normalizePhoneNumber=normalizePhoneNumber;
+
+function pxParseContactMethods(target){
+  if(!target)return [];
+  var methods=[];
+  var seenKeys={};
+  function add(m){
+    var k=m.type+":"+(m.url||m.uid||m.display||"");
+    if(seenKeys[k])return;
+    seenKeys[k]=true;
+    methods.push(m);
+  }
+
+  // 1. Procinity Member Account
+  var isProc=!!(target.is_procinity_user||target.is_proc||target.user_id||(target.id&&String(target.id).indexOf("usr_")===0)||target.owner_id||target.procinity_uid);
+  var pUid=String(target.user_id||target.owner_id||target.procinity_uid||target.id||"").replace(/^usr_/,"").trim();
+  if(isProc&&pUid){
+    add({
+      type:"procinity",
+      kind:"procinity",
+      label:"Message on Procinity",
+      sub:"Direct chat in Procinity",
+      uid:pUid,
+      name:target.name||target.n||"Procinity Member"
+    });
+  }
+
+  // 2. WhatsApp (explicitly identified)
+  var rawWa=(target.whatsapp||(target.contact&&target.contact.whatsapp)||"").trim();
+  if(!rawWa&&typeof target.phone==="string"&&(/wa\.me\//i.test(target.phone)||/whatsapp/i.test(target.phone))){
+    rawWa=target.phone.trim();
+  }
+  if(rawWa){
+    var normWa=normalizePhoneNumber(rawWa);
+    if(normWa){
+      add({
+        type:"whatsapp",
+        kind:"whatsapp",
+        label:"WhatsApp",
+        sub:"+"+normWa.waDigits,
+        url:"https://wa.me/"+normWa.waDigits,
+        display:"+"+normWa.waDigits
+      });
+    }
+  }
+
+  // 3. Ordinary Phone / SMS
+  var rawPhone=String(target.phone||(target.contact&&target.contact.phone)||target.tel||"").trim();
+  if(rawPhone&&!/wa\.me\//i.test(rawPhone)&&!/whatsapp/i.test(rawPhone)){
+    var normPhone=normalizePhoneNumber(rawPhone);
+    if(normPhone){
+      add({
+        type:"sms",
+        kind:"sms",
+        label:"SMS (Text Message)",
+        sub:normPhone.display,
+        url:"sms:"+encodeURIComponent(normPhone.smsNumber),
+        display:normPhone.display,
+        number:normPhone.smsNumber
+      });
+      add({
+        type:"call",
+        kind:"call",
+        label:"Phone Call",
+        sub:normPhone.display,
+        url:"tel:"+encodeURIComponent(normPhone.smsNumber),
+        display:normPhone.display
+      });
+    }
+  }
+
+  // 4. External Social Platform (e.g. Bluesky)
+  var rawUrl=socSafeUrl(target.profile_url||target.url||"");
+  var handle=String(target.handle||target.actor||"").replace(/^@/,"").trim();
+  var isBluesky=(rawUrl&&rawUrl.indexOf("bsky.app")>-1)||String(target.source_id||"").indexOf("bsky")>-1||target.platform==="bluesky"||handle.indexOf(".bsky.social")>-1;
+  if(isBluesky){
+    var bskyUrl=handle?("https://bsky.app/profile/"+encodeURIComponent(handle)):rawUrl;
+    if(bskyUrl&&/^https?:\/\/bsky\.app\/profile\/[^\s/]+/i.test(bskyUrl)){
+      add({
+        type:"external",
+        kind:"external",
+        platform:"bluesky",
+        label:"Bluesky Profile",
+        sub:handle?("@"+handle):"Bluesky Profile",
+        url:bskyUrl,
+        handle:handle
+      });
+    }
+  }else if(rawUrl&&!isProc){
+    var host=rawUrl.replace(/^https?:\/\/(www\.)?/i,"").replace(/\/.*$/,"");
+    if(host){
+      add({
+        type:"external",
+        kind:"external",
+        platform:"external",
+        label:"External Profile ("+host+")",
+        sub:handle?("@"+handle):host,
+        url:rawUrl,
+        handle:handle
+      });
+    }
+  }
+
+  // 5. Email
+  var rawEmail=String(target.email||(target.contact&&target.contact.email)||"").trim();
+  if(rawEmail&&rawEmail.indexOf("@")>-1&&rawEmail.indexOf(".")>-1){
+    add({
+      type:"email",
+      kind:"email",
+      label:"Email",
+      sub:rawEmail,
+      url:"mailto:"+encodeURIComponent(rawEmail),
+      display:rawEmail
+    });
+  }
+
+  // 6. Website
+  var rawSite=socSafeUrl(target.website||(target.contact&&target.contact.website)||"");
+  if(rawSite){
+    var siteHost=rawSite.replace(/^https?:\/\/(www\.)?/i,"").replace(/\/.*$/,"");
+    add({
+      type:"website",
+      kind:"website",
+      label:"Official Website",
+      sub:siteHost,
+      url:rawSite,
+      display:siteHost
+    });
+  }
+
+  return methods;
+}
+window.pxParseContactMethods=pxParseContactMethods;
+
+function pxShowContactChooser(target, methods){
+  var name=String(target.name||target.n||"Professional").trim();
+  var subtitle=String(target.role||target.category||target.location||target.loc||"Choose contact method").trim();
+
+  var rowsHTML=methods.map(function(m){
+    var isPri=m.type==="procinity";
+    var cls=isPri?"pri":"sec";
+    if(m.type==="procinity"){
+      var attr='onclick="closeModal();if(!window.PX||!PX.u){authRun(\'Sign in to message '+esc(name)+'.\',function(){openConversation(\''+esc(m.uid)+'\',{name:\''+esc(name)+'\'})});}else{openConversation(\''+esc(m.uid)+'\',{name:\''+esc(name)+'\'});}"';
+      return '<button type="button" class="'+cls+'" '+attr+' data-contact-method="procinity" style="width:100%;justify-content:space-between;padding:12px 14px;box-sizing:border-box;margin-bottom:8px"><span>Message on Procinity</span><span style="font-size:12px;opacity:0.85">Direct Chat \u203a</span></button>';
+    }
+    if(m.type==="whatsapp"){
+      return '<a class="'+cls+'" href="'+esc(m.url)+'" target="_blank" rel="noopener noreferrer" data-contact-method="whatsapp" onclick="closeModal()" style="width:100%;justify-content:space-between;padding:12px 14px;box-sizing:border-box;margin-bottom:8px;text-decoration:none"><span>WhatsApp</span><span class="mu">'+esc(m.display)+' \u2197</span></a>';
+    }
+    if(m.type==="sms"){
+      return '<a class="'+cls+'" href="'+esc(m.url)+'" data-contact-method="sms" onclick="closeModal()" style="width:100%;justify-content:space-between;padding:12px 14px;box-sizing:border-box;margin-bottom:8px;text-decoration:none"><span>SMS (Text Message)</span><span class="mu">'+esc(m.display)+' \u2197</span></a>';
+    }
+    if(m.type==="external"){
+      var pName=m.platform==="bluesky"?"Bluesky Profile":"External Profile";
+      return '<a class="'+cls+'" href="'+esc(m.url)+'" target="_blank" rel="noopener noreferrer" data-contact-method="external" onclick="closeModal()" style="width:100%;justify-content:space-between;padding:12px 14px;box-sizing:border-box;margin-bottom:8px;text-decoration:none"><span>'+esc(pName)+'</span><span class="mu">'+esc(m.sub)+' \u2197</span></a>';
+    }
+    if(m.type==="call"){
+      return '<a class="'+cls+'" href="'+esc(m.url)+'" data-contact-method="call" onclick="closeModal()" style="width:100%;justify-content:space-between;padding:12px 14px;box-sizing:border-box;margin-bottom:8px;text-decoration:none"><span>Phone Call</span><span class="mu">'+esc(m.display)+' \u2197</span></a>';
+    }
+    if(m.type==="email"){
+      return '<a class="'+cls+'" href="'+esc(m.url)+'" data-contact-method="email" onclick="closeModal()" style="width:100%;justify-content:space-between;padding:12px 14px;box-sizing:border-box;margin-bottom:8px;text-decoration:none"><span>Email</span><span class="mu" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%">'+esc(m.display)+' \u2197</span></a>';
+    }
+    if(m.type==="website"){
+      return '<a class="'+cls+'" href="'+esc(m.url)+'" target="_blank" rel="noopener noreferrer" data-contact-method="website" onclick="closeModal()" style="width:100%;justify-content:space-between;padding:12px 14px;box-sizing:border-box;margin-bottom:8px;text-decoration:none"><span>Official Website</span><span class="mu">'+esc(m.display)+' \u2197</span></a>';
+    }
+    return '';
+  }).filter(Boolean).join("");
+
+  openModal(
+    '<div class="row" style="gap:10px;align-items:flex-start">' +
+      '<div style="min-width:0"><div class="name" style="font-size:18px">' + esc(name) + '</div>' +
+      (subtitle ? '<div class="mu" style="margin-top:2px">' + esc(subtitle) + '</div>' : '') +
+      '</div>' +
+      '<button type="button" class="sec" onclick="closeModal()" aria-label="Close" style="width:36px;height:36px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;flex:none">\u00d7</button>' +
+    '</div>' +
+    '<div class="name" style="font-size:15px;margin:14px 0 8px">Contact via...</div>' +
+    '<div style="display:grid;gap:6px">' + rowsHTML + '</div>'
+  );
+}
+window.pxShowContactChooser=pxShowContactChooser;
+
+function pxHandleMessageAction(target, sourceEl){
+  if(!target)return;
+  var name=String(target.name||target.n||"this professional").trim();
+  var methods=pxParseContactMethods(target);
+
+  var messagingMethods=methods.filter(function(m){
+    return m.type==="procinity"||m.type==="whatsapp"||m.type==="sms"||m.type==="external";
+  });
+
+  if(!methods.length){
+    openModal(
+      '<div style="text-align:center;padding:12px 6px">' +
+        '<div style="width:48px;height:48px;border-radius:50%;background:#18181b;border:1px solid #2b2b2e;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;color:var(--mu)">' +
+          '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>' +
+        '</div>' +
+        '<div class="name" style="font-size:17px;margin-bottom:6px">No contact details available</div>' +
+        '<p class="mu" style="margin:0 auto 16px;font-size:14px;line-height:1.45;max-width:320px">No messaging, phone number, or external contact information has been provided for ' + esc(name) + '.</p>' +
+        '<button type="button" class="sec" onclick="closeModal()" style="padding:9px 24px">Close</button>' +
+      '</div>'
+    );
+    return;
+  }
+
+  if(messagingMethods.length>1||(messagingMethods.length===1&&methods.length>2)){
+    pxShowContactChooser(target, methods);
+    return;
+  }
+
+  var single=messagingMethods[0]||methods[0];
+  if(single.type==="procinity"){
+    if(!window.PX||!PX.u){
+      authRun("Sign in to message "+name+".",function(){
+        openConversation(single.uid,target);
+      });
+      return;
+    }
+    openConversation(single.uid,target);
+    return;
+  }
+
+  if(single.type==="whatsapp"){
+    try{window.open(single.url,"_blank","noopener,noreferrer")}catch(e){location.href=single.url}
+    toast("Opening WhatsApp to "+single.display+"...");
+    return;
+  }
+
+  if(single.type==="sms"){
+    location.href=single.url;
+    toast("Opening SMS to "+single.display+"...");
+    return;
+  }
+
+  if(single.type==="external"){
+    try{window.open(single.url,"_blank","noopener,noreferrer")}catch(e){location.href=single.url}
+    var extLabel=single.platform==="bluesky"?"Bluesky profile":"profile";
+    toast("Opening "+extLabel+" for "+(single.handle?("@"+single.handle):name)+"...");
+    return;
+  }
+
+  pxShowContactChooser(target, methods);
+}
+window.pxHandleMessageAction=pxHandleMessageAction;
+
 function bizContactRowsHTML(b){
-  var c=(b&&b.contact)||{};
-  var rows=[];
-  if(c.phone){
-    var tel=String(c.phone).replace(/[^+\d]/g,"");
-    rows.push('<a class="pri" href="tel:'+esc(tel)+'" style="width:100%;justify-content:space-between;padding:12px 14px;box-sizing:border-box"><span>Phone</span><span style="font-weight:500">'+esc(c.phone)+'</span></a>');
-  }
-  if(c.whatsapp){
-    var waNum=String(c.whatsapp).replace(/^https?:\/\/wa\.me\//i,"").replace(/\?.*$/,"");
-    var waLabel=waNum?("+"+waNum.replace(/^\+/,"")):"Chat";
-    rows.push('<a class="sec" href="'+esc(c.whatsapp)+'" target="_blank" rel="noopener noreferrer" style="width:100%;justify-content:space-between;padding:12px 14px;box-sizing:border-box"><span>WhatsApp</span><span class="mu">'+esc(waLabel)+' \u2197</span></a>');
-  }
-  if(c.email){
-    rows.push('<a class="sec" href="mailto:'+esc(c.email)+'" style="width:100%;justify-content:space-between;padding:12px 14px;box-sizing:border-box"><span>Email</span><span class="mu" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:65%">'+esc(c.email)+'</span></a>');
-  }
-  if(c.website){
-    var host=String(c.website).replace(/^https?:\/\/(www\.)?/i,"").replace(/\/.*$/,"");
-    rows.push('<a class="sec" href="'+esc(c.website)+'" target="_blank" rel="noopener noreferrer" style="width:100%;justify-content:space-between;padding:12px 14px;box-sizing:border-box"><span>Official Website</span><span class="mu">'+esc(host)+' \u2197</span></a>');
-  }
-  return rows;
+  var methods=pxParseContactMethods(b);
+  return methods.map(function(m){
+    var isPri=m.type==="procinity"||m.type==="whatsapp"||m.type==="sms";
+    var cls=isPri?"pri":"sec";
+    if(m.type==="procinity"){
+      var attr='onclick="closeModal();if(!window.PX||!PX.u){authRun(\'Sign in to message '+esc(b.n||b.name)+'.\',function(){openConversation(\''+esc(m.uid)+'\',{name:\''+esc(b.n||b.name)+'\'})});}else{openConversation(\''+esc(m.uid)+'\',{name:\''+esc(b.n||b.name)+'\'});}"';
+      return '<button type="button" class="'+cls+'" '+attr+' data-contact-action="procinity" style="width:100%;justify-content:space-between;padding:12px 14px;box-sizing:border-box"><span>Message on Procinity</span><span style="font-size:12px;opacity:0.85">Direct Chat \u203a</span></button>';
+    }
+    if(m.type==="whatsapp"){
+      return '<a class="sec" href="'+esc(m.url)+'" target="_blank" rel="noopener noreferrer" data-contact-action="whatsapp" style="width:100%;justify-content:space-between;padding:12px 14px;box-sizing:border-box"><span>WhatsApp</span><span class="mu">'+esc(m.display)+' \u2197</span></a>';
+    }
+    if(m.type==="sms"){
+      return '<a class="pri" href="'+esc(m.url)+'" data-contact-action="sms" style="width:100%;justify-content:space-between;padding:12px 14px;box-sizing:border-box"><span>SMS (Text Message)</span><span style="font-weight:500">'+esc(m.display)+' \u2197</span></a>';
+    }
+    if(m.type==="call"){
+      return '<a class="sec" href="'+esc(m.url)+'" data-contact-action="call" style="width:100%;justify-content:space-between;padding:12px 14px;box-sizing:border-box"><span>Phone Call</span><span class="mu">'+esc(m.display)+' \u2197</span></a>';
+    }
+    if(m.type==="email"){
+      return '<a class="sec" href="'+esc(m.url)+'" data-contact-action="email" style="width:100%;justify-content:space-between;padding:12px 14px;box-sizing:border-box"><span>Email</span><span class="mu" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:65%">'+esc(m.display)+'</span></a>';
+    }
+    if(m.type==="website"){
+      return '<a class="sec" href="'+esc(m.url)+'" target="_blank" rel="noopener noreferrer" data-contact-action="website" style="width:100%;justify-content:space-between;padding:12px 14px;box-sizing:border-box"><span>Official Website</span><span class="mu">'+esc(m.display)+' \u2197</span></a>';
+    }
+    return '';
+  }).filter(Boolean);
 }
 function openBizContact(i){
-  var b=BIZ[i];if(!b)return;
-  if(!b.real){authRun("Sign in to message "+b.n+".",function(){openMessages()});return}
-  var rows=bizContactRowsHTML(b);
-  var body=rows.length?'<div style="display:grid;gap:8px">'+rows.join("")+'</div>':'<p class="mu" style="margin:0">No verified contact methods available for this business.</p>';
-  $("modal").style.zIndex="50";
-  openModal('<div class="row" style="gap:10px;align-items:flex-start"><div style="min-width:0"><div class="name" style="font-size:18px">'+esc(b.n)+'</div><div class="mu" style="margin-top:2px">'+esc(b.loc)+'</div></div><button type="button" class="sec" onclick="closeModal()" aria-label="Close" style="width:36px;height:36px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;flex:none">\u00d7</button></div><div class="name" style="font-size:16px;margin:12px 0 6px">Contact via...</div>'+body);
+  var b=typeof i==="number"?BIZ[i]:i;if(!b)return;
+  pxHandleMessageAction(b, null);
 }
 window.openBizContact=openBizContact;
 function openProfile(i){
@@ -8713,7 +8981,22 @@ function syncHeart(){var w=S.wish||[],has=w.indexOf(it)>-1;if(!has){for(var j=0;
 o._pxRefresh=function(){syncHeart();var pr=$("ipPrice");if(pr)pr.textContent=fmtPrice(it.p,it.cur||"USD")};
 $("ipBack").onclick=function(){o.remove()};
 $("ipHeart").onclick=function(){var btn=this,wg=!(window.PX&&PX.u);authRun("Sign in to save items to your wishlist.",function(){S.wish=S.wish||[];var i=S.wish.indexOf(it);if(i<0){for(var j=0;j<S.wish.length;j++){if(S.wish[j]&&S.wish[j].n===it.n&&S.wish[j].by===it.by&&!S.wish[j].id){i=j;break}}}var on;if(wg){if(i<0)S.wish.unshift(it);on=true}else{if(i>-1)S.wish.splice(i,1);else S.wish.unshift(it);on=i<0}if(document.body.contains(o)){btn.style.color=on?"#ff1f3d":"#fff";var sv=btn.querySelector("svg");sv.setAttribute("fill",on?"currentColor":"none");sv.style.animation="none";void sv.getBoundingClientRect();if(on)sv.style.animation="hpop .38s ease-out"}toast(on?(wg&&i>-1?"Saved in wishlist":"Added to wishlist"):"Removed from wishlist");render()})};
-$("ic").onclick=function(){authRun("Sign in to message "+it.by+".",function(){if(document.body.contains(o))o.remove();openMessages()})};
+$("ic").onclick=function(){
+  var biz=null;
+  if(it.business_id&&window._biz&&Array.isArray(_biz.dir)){
+    biz=_biz.dir.find(function(b){return b.id===it.business_id});
+  }
+  if(!biz){
+    for(var bi=0;bi<BIZ.length;bi++){
+      if(BIZ[bi].n===it.by){biz=BIZ[bi];break}
+    }
+  }
+  if(biz){
+    pxHandleMessageAction(biz,this);
+  }else{
+    pxHandleMessageAction({name:it.by},this);
+  }
+};
 $("io").onclick=function(){authRun("Sign in to start your order.",function(){openCheckout(it)})};
 $("ia").onclick=function(){authRun("Sign in to add items to your cart.",function(){openVar(it,function(){if(document.body.contains(o))o.remove();render()})})};
 Array.prototype.forEach.call(o.querySelectorAll("[data-m]"),function(b){b.onclick=function(){openItem(+b.dataset.m)}})}
@@ -9391,7 +9674,7 @@ window.goMe=function(t){S.from="profile";S.tab="me";S.mt=t;if(t==="Learning"){S.
 (function(){
   if(window._pxInstallInit)return;
   window._pxInstallInit=true;
-  var INSTALLED_KEY="px_pwa_installed";
+  var INSTALLED_KEY="px_pwa_installed_v2";
   var DISMISSED_KEY="px_pwa_dismissed";
   var st=window._pxInstall={promptEvent:null,showHelp:false};
   function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
@@ -9402,7 +9685,11 @@ window.goMe=function(t){S.from="profile";S.tab="me";S.mt=t;if(t==="Learning"){S.
       try{render()}catch(e){}
     }
   }
+  function isFramed(){
+    try{return window.self!==window.top}catch(e){return true}
+  }
   function isStandalone(){
+    if(isFramed())return false;
     try{
       if(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)return true;
     }catch(e){}
@@ -9436,13 +9723,13 @@ window.goMe=function(t){S.from="profile";S.tab="me";S.mt=t;if(t==="Learning"){S.
     e.preventDefault();
     st.promptEvent=e;
     st.showHelp=false;
-    if(!isStandalone())lsDel(INSTALLED_KEY);
+    if(!isFramed()&&!isStandalone())lsDel(INSTALLED_KEY);
     rerenderMe();
   });
   window.addEventListener("appinstalled",function(){
     st.promptEvent=null;
     st.showHelp=false;
-    lsSet(INSTALLED_KEY,"1");
+    if(!isFramed())lsSet(INSTALLED_KEY,"1");
     rerenderMe();
   });
   try{
@@ -9473,7 +9760,7 @@ window.goMe=function(t){S.from="profile";S.tab="me";S.mt=t;if(t==="Learning"){S.
           return (p&&p.userChoice)?p.userChoice:res;
         }).then(function(choice){
           st.promptEvent=null;
-          if(choice&&choice.outcome==="accepted")lsSet(INSTALLED_KEY,"1");
+          if(!isFramed()&&choice&&choice.outcome==="accepted")lsSet(INSTALLED_KEY,"1");
           rerenderMe();
         }).catch(function(){
           st.promptEvent=null;
@@ -11516,8 +11803,11 @@ function persProfileCard(p){
   var msgAttr=isPh
     ?'data-m="'+Number(p.placeholderIdx)+'"'
     :(isProcMember
-      ?'data-m="'+esc(fk)+'" data-m-name="'+esc(name)+'" data-m-proc="1"'
-      :'data-m="'+esc(fk)+'" data-m-name="'+esc(name)+'" data-m-handle="'+esc(handleStr)+'" data-m-url="'+esc(profUrl)+'" data-m-external="1"');
+      ?'data-m="'+esc(fk)+'" data-m-name="'+esc(name)+'" data-m-proc="1" data-m-uid="'+esc(String(p.user_id||p.id||"").replace(/^usr_/,""))+'"'
+      :'data-m="'+esc(fk)+'" data-m-name="'+esc(name)+'" data-m-handle="'+esc(handleStr)+'" data-m-url="'+esc(profUrl)+'" data-m-external="1" data-m-platform="'+esc(String(p.platform||"bluesky"))+'"'
+        +(p.phone?' data-m-phone="'+esc(String(p.phone))+'"':'')
+        +(p.whatsapp?' data-m-whatsapp="'+esc(String(p.whatsapp))+'"':'')
+    );
   return '<div class="card pad" data-pers-profile="1" data-prof-id="'+esc(String(p.id||""))+'" data-prof-source="'+(isPh?'placeholder':(isProcMember?'procinity':'external'))+'" style="background:#000;border-color:#2b2b2e;margin-bottom:12px">'
     +'<div style="display:flex;align-items:center">'
       +'<div class="av" style="overflow:hidden;background:'+(avUrl?'none':'#18181b')+';border:'+(avUrl?'none':'1px solid #2b2b2e')+';color:var(--act);font-size:22px;font-weight:700;width:80px;height:80px">'+avHTML+'</div>'
@@ -12954,7 +13244,51 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
         document.addEventListener("scroll",closePop,{capture:true,passive:true});
         setTimeout(function(){if(window._closeDiscPop===closePop)document.addEventListener("click",closePop)},0);
       }});
-      Array.prototype.forEach.call(root.querySelectorAll("[data-p]"),function(b){b.onclick=function(){openProfile(+b.dataset.p)}});
+      Array.prototype.forEach.call(root.querySelectorAll(".card[data-disc-id]"),function(card){
+        card.onclick=function(e){
+          if(e.target.closest("[data-dm]")||e.target.closest(".name")||e.target.closest("button"))return;
+          var i2=+card.dataset.discI2, gKey=card.dataset.discGkey||i2;
+          var b=BIZ[i2];
+          if(!b)return;
+          var pText=(GAL[gKey]&&GAL[gKey].t)||b.t;
+          if(window.openDiscoverPostModal) window.openDiscoverPostModal(b, gKey, pText, i2);
+        };
+      });
+      Array.prototype.forEach.call(root.querySelectorAll(".card[data-disc-id] .name"),function(nEl){
+        nEl.onclick=function(e){
+          e.stopPropagation();
+          var i2=+nEl.dataset.p;
+          if(!isNaN(i2)) openProfile(i2);
+        };
+      });
+      Array.prototype.forEach.call(root.querySelectorAll("[data-p]"),function(b){if(b.closest(".card[data-disc-id]"))return;b.onclick=function(){openProfile(+b.dataset.p)}});
+    };
+  }
+  if(!window.openDiscoverPostModal){
+    window.openDiscoverPostModal=function(b, gKey, pText, i2){
+      var di=discImgs(gKey),pi=di.prod;
+      var old=document.getElementById("discPostModal");
+      if(old)old.remove();
+      var o=document.createElement("div");
+      o.id="discPostModal";
+      o.style.cssText="position:fixed;inset:0;z-index:70;background:var(--bg);overflow:auto;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
+      var mediaHTML=pi.length>1?galHTML(gKey):'<img loading="lazy" src="'+esc(pi[0])+'"'+(String(pi[0]).indexOf("http")===0?' referrerpolicy="no-referrer"':'')+' decoding="async" alt="" style="width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;display:block">';
+      o.innerHTML='<div style="max-width:600px;margin:0 auto"><div style="display:flex;align-items:center;gap:12px;padding:12px 14px"><button id="dpmBack" aria-label="Back" style="border:0;background:none;color:var(--tx);padding:4px;line-height:0;cursor:pointer"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill="currentColor" stroke="none"/></svg></button><div class="name" style="font-size:20px">Post Details</div></div>' +
+        '<div class="cover" '+(pi.length>1?'data-g="'+gKey+'"':'')+' style="background:#000;position:relative;overflow:hidden;width:100%;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center">'+mediaHTML+'</div>' +
+        '<div style="padding:16px"><div class="mu" style="display:flex;align-items:center;gap:6px;font-size:15px;margin-bottom:10px"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>'+esc(b.loc)+(b.d?' · '+esc(b.d):'')+'</span></div>' +
+        '<p style="font-size:16px;line-height:1.5;margin:0 0 16px;color:var(--tx)">'+esc(fmtTextPrice(pText))+'</p>' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;padding-top:12px;border-top:1px solid var(--bd)"><div style="display:flex;align-items:center;gap:10px"><div style="font-size:14px" class="mu">Posted by</div><div data-p="'+i2+'" class="name" style="font-size:16px;color:var(--act);cursor:pointer;text-decoration:underline">'+esc(b.n)+'</div></div><button data-ct="'+i2+'" class="pri" style="padding:8px 16px;border-radius:10px">Contact</button></div>' +
+        '</div></div>';
+      o.querySelector("#dpmBack").onclick=function(){o.remove();};
+      var bizEl=o.querySelector("[data-p]");
+      if(bizEl)bizEl.onclick=function(){o.remove();openProfile(i2);};
+      var ctBtn=o.querySelector("[data-ct]");
+      if(ctBtn)ctBtn.onclick=function(){openBizContact(i2);};
+      if(pi.length>1){
+        var cEl=o.querySelector(".cover");
+        if(cEl)galDown({clientX:0,clientY:0,pointerType:'mouse',button:0},cEl);
+      }
+      document.body.appendChild(o);
     };
   }
   window._discBindDiscoverCardHandlers(v);
@@ -12990,28 +13324,40 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
   Array.prototype.forEach.call(v.querySelectorAll("[data-rp]"),function(b){b.onclick=function(){if(window.openRegisteredProduct)openRegisteredProduct(b.dataset.rp)}});
   Array.prototype.forEach.call(v.querySelectorAll("[data-l]"),function(b){b.onclick=function(){var k=b.dataset.l,biz=BIZ[k],wg=!(window.PX&&PX.u);if(!biz)return;authRun("Sign in to like items.",function(){S.liked=S.liked||{};S.likes=S.likes||{};if(wg){if(!S.liked[k]){S.liked[k]=true;S.likes[biz.c]=(S.likes[biz.c]||0)+1}}else{S.liked[k]=!S.liked[k];S.likes[biz.c]=(S.likes[biz.c]||0)+(S.liked[k]?1:-1)}render()})}});
   Array.prototype.forEach.call(v.querySelectorAll("[data-m]"),function(b){b.onclick=function(){
-    var person=PEOPLE[b.dataset.m];
-    var pname=person?person.n:(b.dataset.mName||"");
-    if(!pname)return;
-    if(b.dataset.mExternal==="1"){
-      var eHandle=b.dataset.mHandle?("@"+String(b.dataset.mHandle).replace(/^@/,"")):"";
-      var eUrl=socSafeUrl(b.dataset.mUrl||"");
-      openModal(
-        '<div data-ext-msg-dialog="1" style="display:grid;gap:12px">'
-          +'<div>'
-            +'<div class="name" style="font-size:18px">'+esc(pname)+'</div>'
-            +(eHandle?'<div class="mu" style="font-size:13px;margin-top:2px">'+esc(eHandle)+' · Bluesky profile</div>':'<div class="mu" style="font-size:13px;margin-top:2px">External Bluesky profile</div>')
-          +'</div>'
-          +'<p class="mu" style="margin:0;font-size:14px;line-height:1.45">Direct messaging inside Procinity is only available for registered Procinity members. This profile is synced from Bluesky.</p>'
-          +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
-            +(eUrl?'<a class="pri" href="'+esc(eUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:1;justify-content:center;text-decoration:none">Open on Bluesky ↗</a>':'')
-            +'<button type="button" class="sec" onclick="closeModal()" style="padding:10px 16px">Close</button>'
-          +'</div>'
-        +'</div>'
-      );
-      return;
+    var key=b.dataset.m;
+    var target=null;
+    if(typeof key==="string"&&/^\d+$/.test(key)&&PEOPLE[Number(key)]){
+      target=Object.assign({},PEOPLE[Number(key)],{placeholderIdx:Number(key)});
     }
-    authRun("Sign in to message "+pname+".",function(){openMessages()});
+    if(!target&&window._soc&&Array.isArray(_soc.persProfiles)){
+      for(var i=0;i<_soc.persProfiles.length;i++){
+        var p=_soc.persProfiles[i];
+        var pFk=String(p.followKey||("ep_"+String(p.id||"")));
+        if(pFk===key||String(p.id)===key||String(p.user_id)===key){
+          target=p;
+          break;
+        }
+      }
+    }
+    if(!target){
+      var isProc=b.dataset.mProc==="1";
+      var isExt=b.dataset.mExternal==="1";
+      var handle=b.dataset.mHandle||"";
+      var name=b.dataset.mName||(PEOPLE[key]?PEOPLE[key].n:"");
+      var url=b.dataset.mUrl||(handle?"https://bsky.app/profile/"+encodeURIComponent(handle.replace(/^@/,"")):"");
+      target={
+        name:name,
+        is_procinity_user:isProc,
+        is_proc:isProc,
+        user_id:b.dataset.mUid||(isProc?key.replace(/^ep_usr_|^ep_|^usr_/,""):""),
+        handle:handle,
+        profile_url:url,
+        phone:b.dataset.mPhone||"",
+        whatsapp:b.dataset.mWhatsapp||"",
+        platform:b.dataset.mPlatform||(isExt?"bluesky":"")
+      };
+    }
+    pxHandleMessageAction(target,b);
   }});
   if(S.tab==="discover"){
     setTimeout(function(){
@@ -13808,6 +14154,245 @@ window.openMenuOld=function(){var o=document.createElement("div");o.id="menuPage
   document.body.appendChild(o);
   $("mBack").onclick=function(){o.remove();S.mt="";window.scrollTo(0,0);render()};
   Array.prototype.forEach.call(o.querySelectorAll("[data-mi]"),function(b){b.onclick=function(){S.mt=b.dataset.mi;o.remove();window.scrollTo(0,0);render()}})};
+window.openConversation=function(recipientOrConvId,opts){
+  opts=opts||{};
+  var old=$("convPage");
+  if(old){
+    if(old._pollTimer)clearInterval(old._pollTimer);
+    old.remove();
+  }
+
+  var rawTarget=String(opts.userId||opts.id||recipientOrConvId||"").replace(/^usr_/,"").trim();
+  var isConvId=typeof recipientOrConvId==="string"&&recipientOrConvId.indexOf("conv_")===0;
+
+  if(!window.PX||!PX.u){
+    var rName=opts.name||"this user";
+    authRun("Sign in to message "+rName+".",function(){
+      openConversation(recipientOrConvId,opts);
+    });
+    return;
+  }
+
+  var myUid=String(PX.u.id||"").replace(/^usr_/,"");
+  if(!isConvId&&rawTarget&&rawTarget===myUid){
+    toast("You cannot message your own account.");
+    return;
+  }
+
+  var currentConvId=isConvId?recipientOrConvId:null;
+  var currentRecipientId=isConvId?null:rawTarget;
+  var recipientInfo={
+    name:opts.name||"Procinity Member",
+    handle:opts.handle||"",
+    avatar:opts.avatar||""
+  };
+  var messages=[];
+  var isSending=false;
+
+  var o=document.createElement("div");
+  o.id="convPage";
+  o.style.cssText="position:fixed;inset:0;z-index:35;background:var(--bg);overflow:hidden;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
+
+  var bk='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill="currentColor" stroke="none"/></svg>';
+  var sendIcon='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>';
+
+  o.innerHTML='<div style="max-width:680px;width:100%;margin:0 auto;height:100%;display:flex;flex-direction:column;min-height:0;background:var(--bg)">'
+    +'<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #2b2b2e;flex:none">'
+      +'<button id="cvBack" aria-label="Back" style="border:0;background:none;color:var(--tx);padding:4px;line-height:0;cursor:pointer">'+bk+'</button>'
+      +'<div id="cvAv" style="width:40px;height:40px;border-radius:50%;overflow:hidden;background:#18181b;border:1px solid #2b2b2e;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;color:var(--act);flex:none"></div>'
+      +'<div style="flex:1;min-width:0">'
+        +'<div id="cvName" class="name" style="font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>'
+        +'<div id="cvSub" class="mu" style="font-size:12px;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>'
+      +'</div>'
+    +'</div>'
+    +'<div id="cvMsgs" style="flex:1;min-height:0;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch"></div>'
+    +'<form id="cvForm" style="display:flex;gap:8px;align-items:center;padding:10px 14px;border-top:1px solid #2b2b2e;background:var(--bg);flex:none;margin:0">'
+      +'<input id="cvInput" placeholder="Write a message..." autocomplete="off" style="flex:1;padding:11px 16px;border-radius:999px;border:1px solid #3a3a40;background:#141416;color:#fff;font-size:15px;outline:none">'
+      +'<button type="submit" id="cvSend" class="pri" style="border-radius:999px;padding:10px 18px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;flex:none"><span>Send</span>'+sendIcon+'</button>'
+    +'</form>'
+  +'</div>';
+
+  document.body.appendChild(o);
+
+  function closeConv(){
+    if(o._pollTimer)clearInterval(o._pollTimer);
+    o.remove();
+    var mp=$("msgPage");
+    if(mp&&mp._pxRefresh)mp._pxRefresh();
+  }
+  o._navClose=closeConv;
+  o.querySelector("#cvBack").onclick=closeConv;
+
+  function updateHeader(rec){
+    if(!rec)return;
+    recipientInfo=Object.assign(recipientInfo,rec);
+    var name=recipientInfo.name||"Procinity Member";
+    var handle=recipientInfo.handle?("@"+recipientInfo.handle.replace(/^@/,"")):"";
+    var nmEl=o.querySelector("#cvName");
+    if(nmEl)nmEl.textContent=name;
+    var subEl=o.querySelector("#cvSub");
+    if(subEl){
+      subEl.innerHTML='<span style="color:var(--act);font-weight:600">● Procinity</span>'+(handle?'<span>'+esc(handle)+'</span>':'');
+    }
+    var avEl=o.querySelector("#cvAv");
+    if(avEl){
+      var avSrc=recipientInfo.avatar;
+      if(avSrc&&(avSrc.startsWith("/api/images/")||/^https?:\/\//i.test(avSrc))){
+        avEl.innerHTML='<img src="'+esc(avSrc)+'" alt="" style="width:100%;height:100%;object-fit:cover;display:block">';
+      }else{
+        var initials=(name.replace(/[^a-zA-Z\s]/g,"").trim().split(/\s+/).map(function(s){return s[0]}).join("")||"P").slice(0,2).toUpperCase();
+        avEl.textContent=initials;
+      }
+    }
+  }
+  updateHeader(recipientInfo);
+
+  function drawMessages(){
+    var cEl=o.querySelector("#cvMsgs");
+    if(!cEl)return;
+    if(!messages.length){
+      cEl.innerHTML='<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px 14px;gap:8px">'
+        +'<div style="width:52px;height:52px;border-radius:50%;background:#18181b;border:1px solid #2b2b2e;display:flex;align-items:center;justify-content:center;color:var(--act);margin-bottom:4px">'
+          +'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
+        +'</div>'
+        +'<div class="name" style="font-size:16px">Direct Chat with '+esc(recipientInfo.name||"Procinity Member")+'</div>'
+        +'<div class="mu" style="font-size:13.5px;max-width:320px;line-height:1.4">Send a message below to start this conversation. Messages are private and securely stored in Procinity.</div>'
+      +'</div>';
+      return;
+    }
+
+    var html=messages.map(function(m){
+      var senderId=String(m.sender_id||"").replace(/^usr_/,"");
+      var isMe=senderId===myUid;
+      var text=m.text||"";
+      var timeStr="";
+      if(m.created_at){
+        try{
+          var d=new Date(m.created_at);
+          timeStr=d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+        }catch(e){}
+      }
+      if(isMe){
+        return '<div style="display:flex;flex-direction:column;align-items:flex-end;max-width:82%;margin-left:auto">'
+          +'<div style="background:var(--ac);color:#000;padding:10px 14px;border-radius:18px 18px 4px 18px;font-size:15px;line-height:1.42;word-break:break-word;font-weight:450">'+esc(text)+'</div>'
+          +(timeStr?'<div class="mu" style="font-size:11px;margin-top:2px;margin-right:4px;opacity:0.8">'+esc(timeStr)+'</div>':'')
+        +'</div>';
+      }else{
+        return '<div style="display:flex;flex-direction:column;align-items:flex-start;max-width:82%;margin-right:auto">'
+          +'<div style="background:#18181b;color:#fff;border:1px solid #2b2b2e;padding:10px 14px;border-radius:18px 18px 18px 4px;font-size:15px;line-height:1.42;word-break:break-word">'+esc(text)+'</div>'
+          +(timeStr?'<div class="mu" style="font-size:11px;margin-top:2px;margin-left:4px;opacity:0.8">'+esc(timeStr)+'</div>':'')
+        +'</div>';
+      }
+    }).join("");
+
+    cEl.innerHTML=html;
+    cEl.scrollTop=cEl.scrollHeight;
+  }
+
+  function fetchConversationData(){
+    if(!currentConvId&&currentRecipientId){
+      fetch("/api/conversations",{
+        method:"POST",
+        headers:{"content-type":"application/json"},
+        credentials:"same-origin",
+        body:JSON.stringify({recipient_id:currentRecipientId,business_id:opts.business_id||null})
+      })
+      .then(function(r){return r.json().catch(function(){return {}})})
+      .then(function(d){
+        if(d&&d.ok){
+          if(d.conversation&&d.conversation.id)currentConvId=d.conversation.id;
+          if(d.recipient)updateHeader(d.recipient);
+          if(Array.isArray(d.messages)){
+            messages=d.messages;
+            drawMessages();
+          }
+        }
+      })
+      .catch(function(){});
+    }else if(currentConvId){
+      fetch("/api/conversations/"+encodeURIComponent(currentConvId),{credentials:"same-origin"})
+      .then(function(r){return r.json().catch(function(){return {}})})
+      .then(function(d){
+        if(d&&d.ok){
+          if(d.recipient)updateHeader(d.recipient);
+          if(Array.isArray(d.messages)){
+            var wasAtBottom=true;
+            var cEl=o.querySelector("#cvMsgs");
+            if(cEl&&cEl.scrollHeight-cEl.scrollTop-cEl.clientHeight>80)wasAtBottom=false;
+            messages=d.messages;
+            drawMessages();
+            if(!wasAtBottom&&cEl)cEl.scrollTop=cEl.scrollTop;
+          }
+        }
+      })
+      .catch(function(){});
+    }
+  }
+
+  fetchConversationData();
+  o._pollTimer=setInterval(function(){
+    if(!document.body.contains(o)){
+      clearInterval(o._pollTimer);
+      return;
+    }
+    fetchConversationData();
+  },4000);
+
+  var form=o.querySelector("#cvForm");
+  var input=o.querySelector("#cvInput");
+  var sendBtn=o.querySelector("#cvSend");
+
+  form.onsubmit=function(e){
+    e.preventDefault();
+    var val=(input.value||"").trim();
+    if(!val||isSending)return;
+    isSending=true;
+    sendBtn.disabled=true;
+
+    var url=currentConvId
+      ?("/api/conversations/"+encodeURIComponent(currentConvId)+"/messages")
+      :"/api/conversations";
+    var bodyData=currentConvId
+      ?JSON.stringify({text:val})
+      :JSON.stringify({recipient_id:currentRecipientId,initial_message:val,business_id:opts.business_id||null});
+
+    fetch(url,{
+      method:"POST",
+      headers:{"content-type":"application/json"},
+      credentials:"same-origin",
+      body:bodyData
+    })
+    .then(function(r){return r.json().catch(function(){return {}})})
+    .then(function(d){
+      isSending=false;
+      sendBtn.disabled=false;
+      if(d&&d.ok){
+        input.value="";
+        if(d.message){
+          messages.push(d.message);
+        }else if(Array.isArray(d.messages)){
+          messages=d.messages;
+        }
+        if(d.conversation&&d.conversation.id){
+          currentConvId=d.conversation.id;
+        }
+        drawMessages();
+        var mp=$("msgPage");
+        if(mp&&mp._pxRefresh)mp._pxRefresh();
+      }else{
+        toast((d&&d.error)||"Could not send message.");
+      }
+    })
+    .catch(function(err){
+      isSending=false;
+      sendBtn.disabled=false;
+      toast((err&&err.message)||"Network error. Could not send.");
+    });
+  };
+
+  setTimeout(function(){if(input)input.focus()},150);
+};
+
 window.openMessages=function(){
   var old=$("msgPage");if(old)old.remove();
   var CV=[];
@@ -13835,20 +14420,56 @@ window.openMessages=function(){
     var t=qs.toLowerCase();
     var rows=CV.filter(function(c){return(!f||c[f])&&(!t||(c.n+" "+c.pv).toLowerCase().indexOf(t)>-1)});
     if(rows.length){
-      q("#mgList").innerHTML=rows.map(function(c){
-        var av='<div style="width:56px;height:56px;flex:none;border-radius:50%;overflow:hidden;background:#fff;display:flex;align-items:center;justify-content:center;font-size:28px">'+(c.av?'<img src="'+c.av+'" alt="" style="width:100%;height:100%;object-fit:cover;object-position:50% 22%;display:block">':c.em)+'</div>';
-        return '<div data-c="'+CV.indexOf(c)+'" style="display:flex;gap:14px;align-items:flex-start;padding:14px 14px 14px;cursor:pointer">'+av+'<div style="flex:1;min-width:0"><div class="row" style="align-items:baseline"><span style="font-size:17px;font-weight:'+(c.un?'700':'500')+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(c.n)+'</span><span class="mu" style="flex:none;font-size:14px">'+c.t+'</span></div><div class="mu" style="font-size:15px;line-height:1.35;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#a3a3a3;font-family:Inter Tight,system-ui,-apple-system,sans-serif;font-weight:'+(c.un?'400':'300')+'">'+esc(c.pv)+'</div></div>'+(c.un?'<span style="flex:none;width:10px;height:10px;border-radius:50%;background:var(--ac);margin-top:8px"></span>':'')+'</div>'}).join("");
-      Array.prototype.forEach.call(o.querySelectorAll("[data-c]"),function(r){r.onclick=function(){}});
+      q("#mgList").innerHTML=rows.map(function(c,idx){
+        var av='<div style="width:56px;height:56px;flex:none;border-radius:50%;overflow:hidden;background:#18181b;display:flex;align-items:center;justify-content:center;font-size:24px;color:var(--act);font-weight:700">'+(c.av?'<img src="'+esc(c.av)+'" alt="" style="width:100%;height:100%;object-fit:cover;object-position:50% 22%;display:block">':esc(c.em))+'</div>';
+        return '<div data-c="'+idx+'" style="display:flex;gap:14px;align-items:flex-start;padding:14px 14px 14px;cursor:pointer">'+av+'<div style="flex:1;min-width:0"><div class="row" style="align-items:baseline"><span style="font-size:17px;font-weight:'+(c.un?'700':'500')+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(c.n)+'</span><span class="mu" style="flex:none;font-size:14px">'+esc(c.t)+'</span></div><div class="mu" style="font-size:15px;line-height:1.35;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#a3a3a3;font-family:Inter Tight,system-ui,-apple-system,sans-serif;font-weight:'+(c.un?'400':'300')+'">'+esc(c.pv)+'</div></div>'+(c.un?'<span style="flex:none;width:10px;height:10px;border-radius:50%;background:var(--ac);margin-top:8px"></span>':'')+'</div>'}).join("");
+      Array.prototype.forEach.call(o.querySelectorAll("[data-c]"),function(r){
+        r.onclick=function(){
+          var idx=Number(r.dataset.c);
+          var conv=rows[idx];
+          if(conv){
+            openConversation(conv.id,{name:conv.n,avatar:conv.av,handle:conv.handle,userId:conv.other_id});
+          }
+        };
+      });
     }else if(qs.trim()){
       q("#mgList").innerHTML='<p class="mu" style="padding:16px 14px">No messages found.</p>';
     }else{
       var signedIn=!!(window.PX&&PX.u);
-      q("#mgList").innerHTML='<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 16px 72px;gap:16px"><div class="mu" style="max-width:280px;font-size:15px;line-height:1.45">Your conversations will appear here</div>'+(!signedIn?'<button class="pri" id="mgSignIn" style="padding:10px 28px">Sign in</button>':'')+'</div>';
+      q("#mgList").innerHTML='<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 16px 72px;gap:16px"><div class="mu" style="max-width:280px;font-size:15px;line-height:1.45">'+(signedIn?'Your conversations will appear here. Start a chat by tapping Message on any member or business.':'Your conversations will appear here')+'</div>'+(!signedIn?'<button class="pri" id="mgSignIn" style="padding:10px 28px">Sign in</button>':'')+'</div>';
       var sb=q("#mgSignIn");if(sb)sb.onclick=function(){authRun("Sign in to view and send messages.",function(){openMessages()})};
     }
   }
-  o._pxRefresh=listDraw;
-  chipsDraw();listDraw();
+  function loadConversations(){
+    if(!window.PX||!PX.u)return;
+    fetch("/api/conversations",{credentials:"same-origin"})
+      .then(function(r){return r.json().catch(function(){return {}})})
+      .then(function(d){
+        if(d&&d.ok&&Array.isArray(d.conversations)){
+          CV=d.conversations.map(function(c){
+            var o=c.other_user||{};
+            var nm=String(o.name||"Procinity Member").trim();
+            var init=(nm.replace(/[^a-zA-Z\s]/g,"").trim().split(/\s+/).map(function(w){return w[0]}).join("")||"P").slice(0,2).toUpperCase();
+            return {
+              id:c.id,
+              other_id:o.id,
+              n:nm,
+              handle:o.handle||"",
+              av:o.avatar||"",
+              em:init,
+              pv:c.last_message_text||"Conversation started",
+              t:c.last_message_at?socAgo(c.last_message_at):"",
+              un:Boolean(c.unread_count>0),
+              biz:Boolean(c.business_id),
+              shop:false
+            };
+          });
+          listDraw();
+        }
+      }).catch(function(){});
+  }
+  o._pxRefresh=function(){loadConversations();listDraw()};
+  chipsDraw();listDraw();loadConversations();
   q("#mgBack").onclick=function(){o.remove()};
   q("#mgQ").oninput=function(){qs=this.value;listDraw()};
   q("#mgMore").onclick=function(){
@@ -13864,7 +14485,54 @@ window.openMessages=function(){
     document.body.appendChild(bg);document.body.appendChild(m);
     Array.prototype.forEach.call(m.querySelectorAll("[data-mm]"),function(x){x.onclick=function(){close();if(x.dataset.mm==="Privacy")openPrivacy()}});
   };
-  q("#mgNew").onclick=function(){};
+  q("#mgNew").onclick=function(){
+    authRun("Sign in to start a new conversation.",function(){
+      var members=[];
+      if(window._soc&&Array.isArray(_soc.persProfiles)){
+        members=_soc.persProfiles.filter(function(p){return p.is_procinity_user||p.user_id;});
+      }
+      openModal(
+        '<div style="display:grid;gap:14px">'
+          +'<div class="name" style="font-size:18px">New Message</div>'
+          +'<p class="mu" style="margin:0;font-size:14px">Enter a Procinity User ID or username, or pick a member below to start a chat.</p>'
+          +'<input id="newMsgTarget" placeholder="Enter User ID or @handle..." style="width:100%;padding:10px 14px;border:1px solid #3a3a40;background:#141416;color:#fff;border-radius:8px;font-size:15px">'
+          +'<button type="button" class="pri" id="newMsgGo" style="width:100%;justify-content:center;padding:10px">Start Chat</button>'
+          +(members.length?'<div class="name" style="font-size:14px;margin-top:4px">Verified Members</div><div style="max-height:180px;overflow-y:auto;display:grid;gap:6px">'+members.slice(0,10).map(function(m){
+            var uid=String(m.user_id||m.id||"").replace(/^usr_/,"");
+            return '<div data-new-uid="'+esc(uid)+'" data-new-name="'+esc(m.name||m.n||"Member")+'" style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:#18181b;border:1px solid #2b2b2e;border-radius:8px;cursor:pointer"><span><b>'+esc(m.name||m.n)+'</b> <span class="mu">('+esc(m.handle||m.role||"Member")+')</span></span></div>';
+          }).join("")+'</div>':'')
+        +'</div>'
+      );
+      setTimeout(function(){
+        var go=$("newMsgGo");
+        var inp=$("newMsgTarget");
+        if(go&&inp){
+          go.onclick=function(){
+            var val=inp.value.trim().replace(/^@/,"");
+            if(!val){toast("Enter a User ID or handle");return;}
+            closeModal();
+            if(o&&document.body.contains(o))o.remove();
+            openConversation(val,{name:val});
+          };
+          inp.onkeydown=function(e){
+            if(e.key==="Enter"){
+              e.preventDefault();
+              go.click();
+            }
+          };
+        }
+        Array.prototype.forEach.call(document.querySelectorAll("[data-new-uid]"),function(el){
+          el.onclick=function(){
+            var uid=el.dataset.newUid;
+            var nm=el.dataset.newName;
+            closeModal();
+            if(o&&document.body.contains(o))o.remove();
+            openConversation(uid,{name:nm});
+          };
+        });
+      },50);
+    });
+  };
 };
 window.listItem=function(){
   if(window.PX&&!PX.u){authRun("Sign in to publish a listing.",function(){listItem()});return}
@@ -14451,6 +15119,7 @@ $("cartBtn").onclick=function(){
           '<button id="bpPubBack" aria-label="Back" style="border:0;background:none;color:var(--tx);padding:4px;line-height:0;cursor:pointer">' + BK + "</button>" +
           '<div class="name" style="font-size:18px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(b.name) + "</div>" +
           (b.is_owner ? '<button id="bpPubEdit" class="pri" style="padding:6px 14px;font-size:14px">Edit</button>' : '<button id="bpPubFollow" class="' + (isFollowingBiz ? 'sec' : 'pri') + '" style="padding:6px 12px;font-size:14px' + (isFollowingBiz ? ';border:1px solid var(--ac);color:var(--act)' : '') + '">' + (isFollowingBiz ? 'Following' : 'Follow') + '</button>') +
+          (!b.is_owner ? '<button id="bpPubMsg" class="sec" style="padding:6px 12px;font-size:14px">Message</button>' : '') +
            '<button id="bpPubQr" class="sec" aria-label="Show QR code" title="Business QR code" style="padding:6px 10px;font-size:14px;display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 21 21" width="18" height="18" fill="currentColor" shape-rendering="crispEdges" style="display:block"><path d="M0 0h7v1h-7zM8 0h2v1h-2zM11 0h1v1h-1zM14 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h2v1h-2zM11 1h2v1h-2zM14 1h1v1h-1zM20 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM8 2h3v1h-3zM12 2h1v1h-1zM14 2h1v1h-1zM16 2h3v1h-3zM20 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h1v1h-1zM12 3h1v1h-1zM14 3h1v1h-1zM16 3h3v1h-3zM20 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM9 4h1v1h-1zM11 4h2v1h-2zM14 4h1v1h-1zM16 4h3v1h-3zM20 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h2v1h-2zM11 5h1v1h-1zM14 5h1v1h-1zM20 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h7v1h-7zM9 7h1v1h-1zM11 7h2v1h-2zM0 8h1v1h-1zM2 8h2v1h-2zM5 8h3v1h-3zM10 8h1v1h-1zM15 8h1v1h-1zM17 8h2v2h-2zM20 8h1v1h-1zM0 9h2v1h-2zM7 9h1v1h-1zM11 9h1v1h-1zM14 9h1v1h-1zM16 9h1v1h-1zM0 10h2v1h-2zM3 10h6v1h-6zM10 10h3v1h-3zM14 10h2v2h-2zM20 10h1v1h-1zM0 11h2v1h-2zM4 11h2v1h-2zM7 11h3v1h-3zM11 11h4v1h-4zM0 12h1v1h-1zM5 12h4v1h-4zM10 12h11v1h-11zM10 13h5v1h-5zM17 13h4v1h-4zM0 14h7v1h-7zM8 14h2v1h-2zM11 14h2v1h-2zM15 14h1v1h-1zM17 14h1v1h-1zM0 15h1v1h-1zM6 15h1v1h-1zM9 15h3v1h-3zM15 15h2v1h-2zM0 16h1v1h-1zM2 16h3v1h-3zM6 16h1v1h-1zM10 16h1v1h-1zM12 16h5v1h-5zM19 16h1v1h-1zM0 17h1v1h-1zM2 17h3v1h-3zM6 17h1v1h-1zM10 17h5v1h-5zM18 17h1v1h-1zM0 18h1v1h-1zM12 18h3v1h-3zM6 18h1v1h-1zM8 18h1v1h-1zM13 18h2v1h-2zM16 18h1v1h-1zM19 18h2v1h-2zM0 19h1v1h-1zM6 19h1v1h-1zM10 19h3v1h-3zM15 19h1v1h-1zM19 19h1v1h-1zM0 20h7v1h-7zM8 20h2v1h-2zM14 20h1v1h-1zM17 20h4v1h-4z"/></svg></button>' +
           '<button id="bpPubShare" class="sec" style="padding:6px 12px;font-size:14px">Share</button>' +
         "</div>" +
@@ -14475,6 +15144,7 @@ $("cartBtn").onclick=function(){
             '<div class="name" style="font-size:15px">Contact information</div>' +
             (b.phone ? '<a href="tel:' + esc(b.phone) + '" style="display:flex;align-items:center;justify-content:space-between;color:var(--act);text-decoration:none;font-size:15px"><span>Phone</span><b>' + esc(b.phone) + "</b></a>" : "") +
             (b.email ? '<a href="mailto:' + esc(b.email) + '" style="display:flex;align-items:center;justify-content:space-between;color:var(--act);text-decoration:none;font-size:15px"><span>Email</span><b>' + esc(b.email) + "</b></a>" : "") +
+            '<button type="button" class="pri" style="margin-top:4px;padding:9px 14px;font-size:14px;width:100%;justify-content:center" id="bpPubContactAct">Contact Business</button>' +
           "</div>" +
           (b.owner_name || b.owner_handle ? '<div class="mu" style="margin-top:14px;font-size:13px">Managed by ' + esc(b.owner_name || ("@" + b.owner_handle)) + (b.owner_name && b.owner_handle ? " (@" + esc(b.owner_handle) + ")" : "") + "</div>" : "") +
           '<div id="bpPubProds" style="margin-top:18px"></div>' +
@@ -14501,6 +15171,18 @@ $("cartBtn").onclick=function(){
           if (document.body.contains(o)) draw(b);
         });
       };
+      var msgBtn = o.querySelector("#bpPubMsg");
+      if (msgBtn) {
+        msgBtn.onclick = function () {
+          pxHandleMessageAction(b, this);
+        };
+      }
+      var contBtn = o.querySelector("#bpPubContactAct");
+      if (contBtn) {
+        contBtn.onclick = function () {
+          pxHandleMessageAction(b, this);
+        };
+      }
       if (window.loadBizProductsInto) window.loadBizProductsInto(o.querySelector("#bpPubProds"), b, function () { draw(b); });
       var qrBtn = o.querySelector("#bpPubQr");
       if (qrBtn) qrBtn.onclick = function () {
@@ -15005,10 +15687,18 @@ $("cartBtn").onclick=function(){
         });
       };
       o.querySelector("#ic").onclick = function () {
-        authRun("Sign in to message " + p.business_name + ".", function () {
-          if (document.body.contains(o)) o.remove();
-          openMessages();
-        });
+        var biz = (window._biz && Array.isArray(_biz.dir)) ? _biz.dir.find(function(b){ return b.id === p.business_id; }) : null;
+        if (biz) {
+          pxHandleMessageAction(biz, this);
+        } else {
+          pxHandleMessageAction({
+            id: p.business_id,
+            name: p.business_name,
+            user_id: p.user_id,
+            is_procinity_user: !!p.user_id,
+            location: p.business_location
+          }, this);
+        }
       };
       o.querySelector("#ia").onclick = function () {
         authRun("Sign in to add items to your cart.", function () {
