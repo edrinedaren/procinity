@@ -159,15 +159,20 @@ function extractScriptBlock(marker) {
 
 console.log('1. Checking curated seed pool integrity & deduplication...');
 const dedupedSeed = deduplicateVideoPool(APPROVED_DISCOVER_VIDEOS);
-assert(dedupedSeed.length >= 30, `Expected >= 30 curated active videos, got ${dedupedSeed.length}`);
+assert(dedupedSeed.length >= 95, `Expected >= 95 curated active videos, got ${dedupedSeed.length}`);
+const allowedCats = new Set(['Shops', 'Boutiques', 'Bakeries', 'Restaurants', 'Resorts', 'Supermarkets', 'Butchers', 'Services']);
 const seenUrls = new Set();
+const seenSources = new Set();
 for (const v of dedupedSeed) {
   assert(v.thumbnailUrl.startsWith('https://'), `Thumbnail must be HTTPS: ${v.id}`);
   assert(v.videoUrl.startsWith('https://'), `Video URL must be HTTPS: ${v.id}`);
-  assert(v.sourceUrl.startsWith('https://'), `Source URL must be HTTPS: ${v.id}`);
+  assert(v.sourceUrl.startsWith('https://commons.wikimedia.org/wiki/File:'), `Source URL must be canonical File URL: ${v.id}`);
+  assert(allowedCats.has(v.category), `Category must match Discover filter tab: ${v.id} -> ${v.category}`);
   assert(v.author && v.licenseName, `Attribution & license must be preserved: ${v.id}`);
   assert(!seenUrls.has(v.videoUrl), `Duplicate videoUrl in seed: ${v.videoUrl}`);
+  assert(!seenSources.has(v.sourceUrl), `Duplicate sourceUrl in seed: ${v.sourceUrl}`);
   seenUrls.add(v.videoUrl);
+  seenSources.add(v.sourceUrl);
 }
 
 // Duplicate & invalid records must be filtered out automatically
