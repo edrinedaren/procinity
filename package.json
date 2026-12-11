@@ -8,7 +8,7 @@
     "start": "node server.js",
     "build": "node --check server.js && node --check src/index.js",
     "lint": "node --check server.js && node --check src/index.js",
-    "test": "node tests/discover-distinct-businesses.test.mjs && node tests/discover-registration-logo.test.mjs && node tests/premium-payments.test.mjs && node tests/social-feed.test.mjs",
+    "test": "node tests/discover-distinct-businesses.test.mjs && node tests/discover-registration-logo.test.mjs && node tests/discover-post-tap.test.mjs && node tests/premium-payments.test.mjs && node tests/social-feed.test.mjs",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
