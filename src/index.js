@@ -636,6 +636,14 @@ async function startSession(env, request, userId) {
   await env.DB.prepare("DELETE FROM sessions WHERE expires_at < ?").bind(now).run();
   return sessionCookie(request, token, SESSION_DAYS * 86400);
 }
+function getBootstrapEmail(env) {
+  const fromEnv = env && typeof env.ADMIN_BOOTSTRAP_EMAIL === "string" ? env.ADMIN_BOOTSTRAP_EMAIL : "";
+  const fromProcess =
+    typeof process !== "undefined" && process && process.env && typeof process.env.ADMIN_BOOTSTRAP_EMAIL === "string"
+      ? process.env.ADMIN_BOOTSTRAP_EMAIL
+      : "";
+  return (fromEnv || fromProcess).trim().toLowerCase();
+}
 async function ensureAdminBootstrap(env, dbUser, verifiedGoogle) {
   if (
     !dbUser ||
@@ -649,7 +657,7 @@ async function ensureAdminBootstrap(env, dbUser, verifiedGoogle) {
     return dbUser;
   }
   try {
-    const bootstrapEmail = (env.ADMIN_BOOTSTRAP_EMAIL || process.env.ADMIN_BOOTSTRAP_EMAIL || "").trim().toLowerCase();
+    const bootstrapEmail = getBootstrapEmail(env);
     const userEmail = dbUser.email.trim().toLowerCase();
     const tokenEmail = verifiedGoogle.email.trim().toLowerCase();
     const tokenSub = verifiedGoogle.sub.trim();
@@ -1029,154 +1037,218 @@ async function handle(request, env, url, ctx = null) {
   }
 
   if (path === "auth/google" && method === "POST") {
-    const b = await body();
-    await limit(env, "google:" + ip, 30, 900);
-    const fbConfig = getFirebaseConfig(env);
-    const effectiveGoogleClientId = env.GOOGLE_CLIENT_ID || (fbConfig && fbConfig.oAuthClientId) || "";
-    const firebaseIdToken = typeof b.firebaseIdToken === "string" ? b.firebaseIdToken.trim() : "";
-    const accessToken = typeof b.accessToken === "string" ? b.accessToken.trim() : "";
-    const credential = typeof b.credential === "string" ? b.credential.trim() : "";
-
-    let sub = "";
-    let emailRaw = "";
-    let displayName = "";
-    let verifiedGoogleEmail = false;
-
-    if (firebaseIdToken) {
-      const apiKey = (fbConfig && fbConfig.apiKey) || env.FIREBASE_API_KEY || "";
-      if (!apiKey) throw bad("Google sign-in is not set up.", 501);
-      const r = await fetch(
-        "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + encodeURIComponent(apiKey),
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ idToken: firebaseIdToken }),
-        }
-      );
-      if (!r.ok) {
-        const errData = await r.json().catch(() => ({}));
-        const errObj = errData && errData.error ? errData.error : {};
-        const errDetails = Array.isArray(errObj.details) ? errObj.details : [];
-        const errInfo = errDetails.find((d) => d && d.reason);
-        const safeReason = String((errInfo && errInfo.reason) || errObj.status || "").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 64);
-        const safeMsg = String(errObj.message || "").replace(/AIza[A-Za-z0-9_-]{10,}/g, "[redacted]").slice(0, 140);
-        console.error("[Auth Google] Firebase accounts:lookup failed:", r.status, safeReason || "unknown", safeMsg);
-        if (safeReason === "API_KEY_INVALID" || /api key expired|api key not valid/i.test(safeMsg)) {
-          throw bad("Firebase API key is invalid or expired (API_KEY_INVALID). Renew the Web API key for project gen-lang-client-0126283944 or set FIREBASE_API_KEY.", 502);
-        }
-        throw bad("Google sign-in verification failed" + (safeReason ? " (" + safeReason + ")" : safeMsg ? " (" + safeMsg + ")" : "") + ".", 401);
-      }
-      const data = await r.json().catch(() => ({}));
-      const fbUser = data && Array.isArray(data.users) ? data.users[0] : null;
-      if (!fbUser || typeof fbUser.email !== "string" || !fbUser.email.trim()) throw bad("Google sign-in failed.", 401);
-      if (fbUser.disabled) throw bad("This account is disabled.", 403);
-      const googleProvider = Array.isArray(fbUser.providerUserInfo)
-        ? fbUser.providerUserInfo.find((p) => p && p.providerId === "google.com")
-        : null;
-      if (!googleProvider) throw bad("Google sign-in failed.", 401);
-      if (fbUser.emailVerified !== true) throw bad("Your Google email is not verified.", 401);
-      const rawSub = typeof googleProvider.rawId === "string" && googleProvider.rawId.trim()
-        ? googleProvider.rawId.trim()
-        : (typeof fbUser.localId === "string" && fbUser.localId.trim() ? "fb:" + fbUser.localId.trim() : "");
-      if (!rawSub) throw bad("Google sign-in failed.", 401);
-      sub = rawSub;
-      emailRaw = fbUser.email;
-      displayName = typeof fbUser.displayName === "string"
-        ? fbUser.displayName
-        : (typeof googleProvider.displayName === "string" ? googleProvider.displayName : "");
-      verifiedGoogleEmail = true;
-    } else if (accessToken) {
-      if (!effectiveGoogleClientId) throw bad("Google sign-in is not set up.", 501);
-      const tiRes = await fetch("https://www.googleapis.com/oauth2/v3/tokeninfo?access_token=" + encodeURIComponent(accessToken));
-      if (!tiRes.ok) throw bad("Google sign-in failed.", 401);
-      const ti = await tiRes.json().catch(() => ({}));
-      const tokenAud = String(ti.aud || ti.azp || "");
-      if (tokenAud !== effectiveGoogleClientId || !Number.isFinite(Number(ti.expires_in)) || Number(ti.expires_in) <= 0) {
-        throw bad("Google sign-in failed.", 401);
-      }
-      const uiRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
-        headers: { authorization: "Bearer " + accessToken },
-      });
-      if (!uiRes.ok) throw bad("Google sign-in failed.", 401);
-      const ui = await uiRes.json().catch(() => ({}));
-      if (!ui || typeof ui.sub !== "string" || !ui.sub.trim() || typeof ui.email !== "string" || !ui.email.trim()) {
-        throw bad("Google sign-in failed.", 401);
-      }
-      if (ui.email_verified !== true) {
-        throw bad("Your Google email is not verified.", 401);
-      }
-      sub = ui.sub.trim();
-      emailRaw = ui.email;
-      displayName = typeof ui.name === "string" ? ui.name : "";
-      verifiedGoogleEmail = true;
-    } else if (credential) {
-      if (!effectiveGoogleClientId) throw bad("Google sign-in is not set up.", 501);
-      const r = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(credential));
-      if (!r.ok) throw bad("Google sign-in failed.", 401);
-      const g = await r.json().catch(() => null);
-      if (
-        !g ||
-        g.aud !== effectiveGoogleClientId ||
-        !/^(https:\/\/)?accounts\.google\.com$/.test(String(g.iss || "")) ||
-        !Number.isFinite(+g.exp) ||
-        +g.exp * 1000 < Date.now()
-      ) {
-        throw bad("Google sign-in failed.", 401);
-      }
-      if (g.email_verified !== true && g.email_verified !== "true") {
-        throw bad("Your Google email is not verified.", 401);
-      }
-      if (typeof g.sub !== "string" || !g.sub.trim() || typeof g.email !== "string" || !g.email.trim()) {
-        throw bad("Google sign-in failed.", 401);
-      }
-      sub = g.sub.trim();
-      emailRaw = g.email;
-      displayName = typeof g.name === "string" ? g.name : "";
-      verifiedGoogleEmail = true;
-    } else {
-      const apiKey = (fbConfig && fbConfig.apiKey) || env.FIREBASE_API_KEY || "";
-      if (!apiKey && !effectiveGoogleClientId) throw bad("Google sign-in is not set up.", 501);
-      throw bad("Missing Google sign-in token.", 400);
-    }
-
-    if (!verifiedGoogleEmail || !sub) throw bad("Google sign-in failed.", 401);
-    const email = cleanEmail(emailRaw);
-    const safeDisplayName = String(displayName || "").trim().slice(0, 60);
-    let user = await env.DB.prepare("SELECT * FROM users WHERE google_sub=?").bind(sub).first();
-    if (!user) user = await env.DB.prepare("SELECT * FROM users WHERE email=?").bind(email).first();
-    if (user && !user.google_sub) {
-      const bootstrapEmail = (env.ADMIN_BOOTSTRAP_EMAIL || process.env.ADMIN_BOOTSTRAP_EMAIL || "").trim().toLowerCase();
-      if (bootstrapEmail && email === bootstrapEmail) {
-        await env.DB.prepare("UPDATE users SET google_sub=?, pw_hash=NULL, updated_at=? WHERE id=?").bind(sub, Date.now(), user.id).run();
-        await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(user.id).run();
-        await env.DB.prepare("DELETE FROM passkeys WHERE user_id=?").bind(user.id).run();
-      } else {
-        await env.DB.prepare("UPDATE users SET google_sub=?, updated_at=? WHERE id=?").bind(sub, Date.now(), user.id).run();
-      }
-      user = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(user.id).first();
-    }
-    if (!user) {
-      const id = await createUser(env, { email, name: safeDisplayName, googleSub: sub });
-      user = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(id).first();
-    }
-    if (!user) throw bad("Could not initialize Google user account.", 500);
-    user = await ensureAdminBootstrap(env, user, {
-      verified: verifiedGoogleEmail,
-      sub,
-      email,
-    });
-    let parsedState = {};
+    let authStage = "request_parse";
+    const sanitizeAuthErr = (val) =>
+      String(val || "")
+        .replace(/AIza[A-Za-z0-9_-]{10,}/g, "[redacted]")
+        .replace(/([?&]key=)[^&\s]+/gi, "$1[redacted]")
+        .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
+        .slice(0, 160);
     try {
-      parsedState = JSON.parse(user.state || "{}");
-      if (!parsedState || typeof parsedState !== "object" || Array.isArray(parsedState)) parsedState = {};
-    } catch {
-      parsedState = {};
+      const b = await body();
+      authStage = "rate_limit";
+      await limit(env, "google:" + ip, 30, 900);
+      const fbConfig = getFirebaseConfig(env);
+      const effectiveGoogleClientId = env.GOOGLE_CLIENT_ID || (fbConfig && fbConfig.oAuthClientId) || "";
+      const firebaseIdToken = typeof b.firebaseIdToken === "string" ? b.firebaseIdToken.trim() : "";
+      const accessToken = typeof b.accessToken === "string" ? b.accessToken.trim() : "";
+      const credential = typeof b.credential === "string" ? b.credential.trim() : "";
+
+      let sub = "";
+      let emailRaw = "";
+      let displayName = "";
+      let verifiedGoogleEmail = false;
+
+      authStage = "token_verify";
+      if (firebaseIdToken) {
+        const apiKey = (fbConfig && fbConfig.apiKey) || env.FIREBASE_API_KEY || "";
+        if (!apiKey) throw bad("Google sign-in is not set up.", 501);
+        let r;
+        try {
+          r = await fetch(
+            "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + encodeURIComponent(apiKey),
+            {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ idToken: firebaseIdToken }),
+            }
+          );
+        } catch (fetchErr) {
+          console.error("[Auth Google] accounts:lookup network error:", sanitizeAuthErr(fetchErr && fetchErr.message ? fetchErr.message : fetchErr));
+          throw bad("Could not verify Google sign-in with Firebase authentication.", 502);
+        }
+        if (!r.ok) {
+          const errData = await r.json().catch(() => ({}));
+          const errObj = errData && errData.error ? errData.error : {};
+          const errDetails = Array.isArray(errObj.details) ? errObj.details : [];
+          const errInfo = errDetails.find((d) => d && d.reason);
+          const safeReason = String((errInfo && errInfo.reason) || errObj.status || "").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 64);
+          const safeMsg = sanitizeAuthErr(errObj.message || "").slice(0, 140);
+          console.error("[Auth Google] Firebase accounts:lookup failed:", r.status, safeReason || "unknown", safeMsg);
+          if (safeReason === "API_KEY_INVALID" || /api key expired|api key not valid/i.test(safeMsg)) {
+            throw bad("Firebase API key is invalid or expired (API_KEY_INVALID). Renew the Web API key for project gen-lang-client-0126283944 or set FIREBASE_API_KEY.", 502);
+          }
+          throw bad("Google sign-in verification failed" + (safeReason ? " (" + safeReason + ")" : safeMsg ? " (" + safeMsg + ")" : "") + ".", 401);
+        }
+        const data = await r.json().catch(() => ({}));
+        const fbUser = data && Array.isArray(data.users) ? data.users[0] : null;
+        if (!fbUser) {
+          console.error("[Auth Google] accounts:lookup returned empty users list");
+          throw bad("Google sign-in failed (missing Firebase user).", 401);
+        }
+        if (fbUser.disabled) throw bad("This account is disabled.", 403);
+        const googleProvider = Array.isArray(fbUser.providerUserInfo)
+          ? fbUser.providerUserInfo.find((p) => p && p.providerId === "google.com")
+          : null;
+        if (!googleProvider) {
+          console.error("[Auth Google] Firebase user missing google.com provider entry");
+          throw bad("Google sign-in failed (missing Google provider).", 401);
+        }
+        const fbEmail =
+          typeof fbUser.email === "string" && fbUser.email.trim()
+            ? fbUser.email
+            : (typeof googleProvider.email === "string" ? googleProvider.email : "");
+        if (!fbEmail.trim()) {
+          console.error("[Auth Google] Firebase user missing email");
+          throw bad("Google sign-in failed (missing email).", 401);
+        }
+        if (fbUser.emailVerified !== true) throw bad("Your Google email is not verified.", 401);
+        const rawSub = typeof googleProvider.rawId === "string" && googleProvider.rawId.trim()
+          ? googleProvider.rawId.trim()
+          : (typeof fbUser.localId === "string" && fbUser.localId.trim() ? "fb:" + fbUser.localId.trim() : "");
+        if (!rawSub) throw bad("Google sign-in failed.", 401);
+        sub = rawSub;
+        emailRaw = fbEmail;
+        displayName = typeof fbUser.displayName === "string"
+          ? fbUser.displayName
+          : (typeof googleProvider.displayName === "string" ? googleProvider.displayName : "");
+        verifiedGoogleEmail = true;
+      } else if (accessToken) {
+        if (!effectiveGoogleClientId) throw bad("Google sign-in is not set up.", 501);
+        let tiRes;
+        try {
+          tiRes = await fetch("https://www.googleapis.com/oauth2/v3/tokeninfo?access_token=" + encodeURIComponent(accessToken));
+        } catch (fetchErr) {
+          console.error("[Auth Google] tokeninfo network error:", sanitizeAuthErr(fetchErr && fetchErr.message ? fetchErr.message : fetchErr));
+          throw bad("Could not verify Google access token.", 502);
+        }
+        if (!tiRes.ok) throw bad("Google sign-in failed.", 401);
+        const ti = await tiRes.json().catch(() => ({}));
+        const tokenAud = String(ti.aud || ti.azp || "");
+        if (tokenAud !== effectiveGoogleClientId || !Number.isFinite(Number(ti.expires_in)) || Number(ti.expires_in) <= 0) {
+          throw bad("Google sign-in failed.", 401);
+        }
+        let uiRes;
+        try {
+          uiRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+            headers: { authorization: "Bearer " + accessToken },
+          });
+        } catch (fetchErr) {
+          console.error("[Auth Google] userinfo network error:", sanitizeAuthErr(fetchErr && fetchErr.message ? fetchErr.message : fetchErr));
+          throw bad("Could not fetch Google user profile.", 502);
+        }
+        if (!uiRes.ok) throw bad("Google sign-in failed.", 401);
+        const ui = await uiRes.json().catch(() => ({}));
+        if (!ui || typeof ui.sub !== "string" || !ui.sub.trim() || typeof ui.email !== "string" || !ui.email.trim()) {
+          throw bad("Google sign-in failed.", 401);
+        }
+        if (ui.email_verified !== true) {
+          throw bad("Your Google email is not verified.", 401);
+        }
+        sub = ui.sub.trim();
+        emailRaw = ui.email;
+        displayName = typeof ui.name === "string" ? ui.name : "";
+        verifiedGoogleEmail = true;
+      } else if (credential) {
+        if (!effectiveGoogleClientId) throw bad("Google sign-in is not set up.", 501);
+        let r;
+        try {
+          r = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(credential));
+        } catch (fetchErr) {
+          console.error("[Auth Google] credential tokeninfo network error:", sanitizeAuthErr(fetchErr && fetchErr.message ? fetchErr.message : fetchErr));
+          throw bad("Could not verify Google sign-in token.", 502);
+        }
+        if (!r.ok) throw bad("Google sign-in failed.", 401);
+        const g = await r.json().catch(() => null);
+        if (
+          !g ||
+          g.aud !== effectiveGoogleClientId ||
+          !/^(https:\/\/)?accounts\.google\.com$/.test(String(g.iss || "")) ||
+          !Number.isFinite(+g.exp) ||
+          +g.exp * 1000 < Date.now()
+        ) {
+          throw bad("Google sign-in failed.", 401);
+        }
+        if (g.email_verified !== true && g.email_verified !== "true") {
+          throw bad("Your Google email is not verified.", 401);
+        }
+        if (typeof g.sub !== "string" || !g.sub.trim() || typeof g.email !== "string" || !g.email.trim()) {
+          throw bad("Google sign-in failed.", 401);
+        }
+        sub = g.sub.trim();
+        emailRaw = g.email;
+        displayName = typeof g.name === "string" ? g.name : "";
+        verifiedGoogleEmail = true;
+      } else {
+        const apiKey = (fbConfig && fbConfig.apiKey) || env.FIREBASE_API_KEY || "";
+        if (!apiKey && !effectiveGoogleClientId) throw bad("Google sign-in is not set up.", 501);
+        throw bad("Missing Google sign-in token.", 400);
+      }
+
+      if (!verifiedGoogleEmail || !sub) throw bad("Google sign-in failed.", 401);
+      const email = cleanEmail(emailRaw);
+      const safeDisplayName = String(displayName || "").trim().slice(0, 60);
+
+      authStage = "user_lookup";
+      let user = await env.DB.prepare("SELECT * FROM users WHERE google_sub=?").bind(sub).first();
+      if (!user) user = await env.DB.prepare("SELECT * FROM users WHERE email=?").bind(email).first();
+      if (!user) user = await env.DB.prepare("SELECT * FROM users WHERE lower(trim(email))=?").bind(email).first();
+      if (user && !user.google_sub) {
+        authStage = "user_link";
+        const bootstrapEmail = getBootstrapEmail(env);
+        if (bootstrapEmail && email === bootstrapEmail) {
+          await env.DB.prepare("UPDATE users SET google_sub=?, pw_hash=NULL, updated_at=? WHERE id=?").bind(sub, Date.now(), user.id).run();
+          await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(user.id).run();
+          await env.DB.prepare("DELETE FROM passkeys WHERE user_id=?").bind(user.id).run();
+        } else {
+          await env.DB.prepare("UPDATE users SET google_sub=?, updated_at=? WHERE id=?").bind(sub, Date.now(), user.id).run();
+        }
+        user = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(user.id).first();
+      }
+      if (!user) {
+        authStage = "user_create";
+        const id = await createUser(env, { email, name: safeDisplayName, googleSub: sub });
+        user = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(id).first();
+      }
+      if (!user) throw bad("Could not initialize Google user account.", 500);
+
+      authStage = "admin_bootstrap";
+      user = await ensureAdminBootstrap(env, user, {
+        verified: verifiedGoogleEmail,
+        sub,
+        email,
+      });
+
+      authStage = "session_create";
+      let parsedState = {};
+      try {
+        parsedState = JSON.parse(user.state || "{}");
+        if (!parsedState || typeof parsedState !== "object" || Array.isArray(parsedState)) parsedState = {};
+      } catch {
+        parsedState = {};
+      }
+      return json(
+        { user: publicUser(user), state: parsedState, passkeys: await passkeyList(env, user.id) },
+        200,
+        { "set-cookie": await startSession(env, request, user.id) }
+      );
+    } catch (err) {
+      if (err instanceof HttpError) throw err;
+      const errName = String((err && err.name) || "Error").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 48) || "Error";
+      const safeErrMsg = sanitizeAuthErr(err && err.message ? err.message : err);
+      console.error(`[Auth Google] Unhandled error at stage=${authStage} (${errName}):`, safeErrMsg);
+      throw bad(`Google sign-in failed during ${authStage} (${errName}).`, 500);
     }
-    return json(
-      { user: publicUser(user), state: parsedState, passkeys: await passkeyList(env, user.id) },
-      200,
-      { "set-cookie": await startSession(env, request, user.id) }
-    );
   }
 
   // --- forgot / reset password (email code) ---

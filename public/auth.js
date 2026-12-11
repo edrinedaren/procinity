@@ -435,7 +435,7 @@
             cachedGoogleAccessToken = resp.access_token;
             api("POST", "auth/google", { accessToken: resp.access_token }).then(function (r) {
               if (myAttempt !== gAttempt) return;
-              if (r.ok) signedIn(r.d);
+              if (r.ok && r.d && r.d.user) signedIn(r.d);
               else {
                 var errTxt = (r.d && r.d.error) || ("Google sign-in failed (HTTP " + r.status + ").");
                 console.error("[PX Google] Backend auth/google failed:", r.status, errTxt);
@@ -478,7 +478,7 @@
         return result.user.getIdToken().then(function (idToken) {
           return api("POST", "auth/google", { firebaseIdToken: idToken }).then(function (r) {
             if (myAttempt !== gAttempt) return;
-            if (r.ok) {
+            if (r.ok && r.d && r.d.user) {
               signedIn(r.d);
             } else {
               var errTxt = (r.d && r.d.error) || ("Google sign-in failed (HTTP " + r.status + ").");
