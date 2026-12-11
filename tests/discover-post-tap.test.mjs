@@ -43,7 +43,36 @@ class MockElement {
     this.classList = new Set();
     this.style = {};
     this.onclick = null;
-    this.innerHTML = '';
+    this._innerHTML = '';
+  }
+  set innerHTML(htmlStr) {
+    this._innerHTML = String(htmlStr);
+    this.children = [];
+    const tagRegex = /<([a-z0-9]+)([^>]*)>(?:([\s\S]*?)<\/\1>)?/gi;
+    let match;
+    while ((match = tagRegex.exec(htmlStr)) !== null) {
+      const tag = match[1];
+      const attrStr = match[2];
+      const inner = match[3] || '';
+      const child = new MockElement(tag);
+      child.parentNode = this;
+      const attrRegex = /([a-z0-9_-]+)(?:=["']([^"']*)["'])?/gi;
+      let attrMatch;
+      while ((attrMatch = attrRegex.exec(attrStr)) !== null) {
+        const attrName = attrMatch[1];
+        const attrVal = attrMatch[2] !== undefined ? attrMatch[2] : '';
+        child.setAttribute(attrName, attrVal);
+        if (attrName === 'id') child.id = attrVal;
+        if (attrName === 'class') {
+          attrVal.split(/\s+/).filter(Boolean).forEach(c => child.classList.add(c));
+        }
+      }
+      if (inner && inner.includes('<')) child.innerHTML = inner;
+      this.children.push(child);
+    }
+  }
+  get innerHTML() {
+    return this._innerHTML ?? '';
   }
   getAttribute(name) { return this.attributes[name] ?? (name.startsWith('data-') ? this.dataset[name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] : null); }
   setAttribute(name, val) {
@@ -74,13 +103,23 @@ class MockElement {
     return null;
   }
   matches(selector) {
+    if (selector.startsWith('#')) {
+      const id = selector.slice(1);
+      return this.id === id || this.getAttribute('id') === id;
+    }
     if (selector.startsWith('.')) {
       const cls = selector.slice(1);
       return this.classList.has(cls);
     }
     if (selector.startsWith('[')) {
-      const attr = selector.slice(1, -1);
-      return this.hasAttribute(attr);
+      const inside = selector.slice(1, -1);
+      if (inside.includes('=')) {
+        const eqIdx = inside.indexOf('=');
+        const k = inside.slice(0, eqIdx).trim();
+        const v = inside.slice(eqIdx + 1).replace(/^["']|["']$/g, '');
+        return this.getAttribute(k) === v;
+      }
+      return this.hasAttribute(inside);
     }
     return this.tagName.toLowerCase() === selector.toLowerCase();
   }
@@ -157,3 +196,45 @@ for (const pc of postCards) {
 }
 
 console.log('PASS: Post cards properly include data-disc-i2, data-disc-gkey, and disc-biz-name attributes.');
+
+// Test openDiscoverPostModal markup & behavior
+const modalStart = html.indexOf('window.openDiscoverPostModal=function(b, gKey, pText, i2){');
+const modalMarker = 'document.body.appendChild(o);\n    };';
+const modalEnd = html.indexOf(modalMarker, modalStart);
+assert(modalStart !== -1 && modalEnd !== -1, 'Could not extract openDiscoverPostModal');
+const modalSnippet = html.slice(modalStart, modalEnd + modalMarker.length);
+
+let openedProfileId = null;
+sandbox.openProfile = function(id) { openedProfileId = id; };
+sandbox.discImgs = function() { return { prod: ['/test.jpg'] }; };
+sandbox.galHTML = function() { return '<div>gallery</div>'; };
+sandbox.IMGS = [];
+
+vm.runInNewContext(modalSnippet, sandbox);
+assert(typeof sandbox.openDiscoverPostModal === 'function', 'openDiscoverPostModal must be a function');
+
+const testBiz = sandbox.BIZ[0] || { n: 'Spotclean Drycleaners', loc: 'Kampala', d: '2.5 km', t: 'Best laundry in town' };
+sandbox.openDiscoverPostModal(testBiz, 0, 'Professional dry cleaning and garment care chain', 0);
+
+const modal = sandbox.document.body.children.find(c => c.id === 'discPostModal');
+assert(modal, '#discPostModal must be appended to body');
+
+// Must include exactly one three horizontal dots button [data-dm]
+const dmButtons = modal.querySelectorAll('[data-dm="0"]');
+assert.equal(dmButtons.length, 1, 'Modal must include exactly one three horizontal dots more options button [data-dm="0"]');
+
+// Must include business name with data-disc-biz / #dpmBizName
+const bizNameEl = modal.querySelector('#dpmBizName');
+assert(bizNameEl, 'Modal must include business name element #dpmBizName');
+assert(modal.innerHTML.includes(testBiz.n), 'Modal must render the business name');
+
+// Must NOT include unrequested UI elements
+assert(!modal.innerHTML.toLowerCase().includes('posted by'), 'Modal must not contain "Posted by"');
+assert(!modal.innerHTML.includes('View Business Profile'), 'Modal must not contain "View Business Profile" button');
+assert(!modal.innerHTML.includes('class="cover"'), 'Modal photo must not use .cover class which shrinks photos');
+
+// Tapping business name should open profile
+if (bizNameEl.onclick) bizNameEl.onclick();
+assert.equal(openedProfileId, 0, 'Tapping business name in post modal must call openProfile(i2)');
+
+console.log('PASS: openDiscoverPostModal includes three dots button, business name, normal photo layout, and no unwanted controls.');
