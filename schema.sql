@@ -370,12 +370,21 @@ CREATE TABLE IF NOT EXISTS discover_videos (
   license_name TEXT NOT NULL DEFAULT '',
   license_url TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'active',
+  business_name TEXT NOT NULL DEFAULT '',
+  business_category TEXT NOT NULL DEFAULT '',
+  business_url TEXT NOT NULL DEFAULT '',
+  procinity_business_id TEXT NOT NULL DEFAULT '',
+  verification_status TEXT NOT NULL DEFAULT 'unverified',
+  verification_source TEXT NOT NULL DEFAULT '',
+  owner_user_id TEXT,
   failure_count INTEGER NOT NULL DEFAULT 0,
   last_verified_at INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_discover_videos_status_cat ON discover_videos(status, category, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_discover_videos_verification ON discover_videos(verification_status, status);
+CREATE INDEX IF NOT EXISTS idx_discover_videos_procinity_biz ON discover_videos(procinity_business_id);
 
 CREATE TABLE IF NOT EXISTS discover_video_history (
   viewer_key TEXT NOT NULL,
@@ -384,4 +393,21 @@ CREATE TABLE IF NOT EXISTS discover_video_history (
   PRIMARY KEY (viewer_key, video_id)
 );
 CREATE INDEX IF NOT EXISTS idx_discover_video_history_seen ON discover_video_history(viewer_key, seen_at DESC);
+
+CREATE TABLE IF NOT EXISTS business_leads (
+  id TEXT PRIMARY KEY,
+  business_id TEXT NOT NULL,
+  customer_name TEXT NOT NULL DEFAULT 'Valued Customer',
+  customer_email TEXT NOT NULL DEFAULT '',
+  customer_phone TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'discover',
+  inquiry_text TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'New',
+  notes TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_business_leads_biz ON business_leads(business_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_business_leads_status ON business_leads(business_id, status);
+
 
