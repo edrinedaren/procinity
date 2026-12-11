@@ -611,11 +611,13 @@
     if (!PX.u) {
       window._savedItems = [];
       window._blockedEntities = [];
+      window._userFollows = [];
       return Promise.resolve();
     }
     return Promise.allSettled([
       api("GET", "saved"),
-      api("GET", "blocks")
+      api("GET", "blocks"),
+      api("GET", "social/follows")
     ]).then(function (results) {
       var changed = false;
       if (results[0].status === "fulfilled" && results[0].value.ok && results[0].value.d) {
@@ -641,6 +643,16 @@
           window._blockedEntities.forEach(function (b) {
             if (b.entity_id && !S.blocked[b.entity_id]) { S.blocked[b.entity_id] = true; changed = true; }
             if (b.entity_key && !S.blockedKeys[b.entity_key]) { S.blockedKeys[b.entity_key] = true; changed = true; }
+          });
+        }
+      }
+      if (results[2] && results[2].status === "fulfilled" && results[2].value.ok && results[2].value.d) {
+        window._userFollows = results[2].value.d.follows || [];
+        if (window.S) {
+          S.follow = S.follow || {};
+          var fkMap = results[2].value.d.keys || {};
+          Object.keys(fkMap).forEach(function (k) {
+            if (fkMap[k] && !S.follow[k]) { S.follow[k] = true; changed = true; }
           });
         }
       }

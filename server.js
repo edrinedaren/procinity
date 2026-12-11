@@ -462,12 +462,12 @@ app.listen(PORT, HOST, () => {
 
   // Warm up and periodically refresh external Social feed (Bluesky + RSS/Atom) & ensure placeholder backup
   setTimeout(() => {
-    syncSocialFeed(env, { force: false }).catch((err) => {
+    syncSocialFeed(env, { force: false, fullSync: true, includeProfiles: true, includeCommunities: true }).catch((err) => {
       console.warn('[Social Sync] Initial warm-up warning:', err?.message || err);
     });
   }, 3000).unref();
   setInterval(() => {
-    syncSocialFeed(env, { force: true }).catch((err) => {
+    syncSocialFeed(env, { force: true, fullSync: true, includeProfiles: true, includeCommunities: true }).catch((err) => {
       console.warn('[Social Sync] Scheduled refresh warning:', err?.message || err);
     });
   }, SOCIAL_SYNC_INTERVAL_MS).unref();

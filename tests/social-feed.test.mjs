@@ -5,10 +5,13 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import {
   cleanPlainText,
+  getOrderedSocialSources,
   getPublicSocialFeed,
+  getSocialSyncStatus,
   parseRssOrAtomXml,
   rankSocialFeedPosts,
   safeHttpsUrl,
+  syncSocialFeed,
 } from "../src/socialSync.js";
 import {
   SOCIAL_PLACEHOLDERS_BACKUP,
@@ -255,17 +258,21 @@ assert(!renderedRssNoEng.includes("0 likes"), "Unavailable RSS engagement must n
 assert(!renderedRssNoEng.includes("Read original"), "Initial RSS card must hide 'Read original' external link");
 assert(!renderedRssNoEng.includes('href="https://'), "Initial RSS card must not render external links");
 
-// Personnel profile card tests
+// Personnel profile card tests (external Bluesky vs registered Procinity member)
 const renderedProf = sandbox.persProfileCard({
   id: "bsky_prof_simon",
   name: "Simon Willison",
   handle: "simonwillison.net",
+  profile_url: "https://bsky.app/profile/simonwillison.net",
   avatar: "https://cdn.bsky.app/img/avatar/plain/did:plc:123/img.jpg",
   role: "Creator of Datasette, co-creator of Django",
   profession: "Designers",
   location: "",
 });
 assert(renderedProf.includes("data-pers-profile=\"1\""), "Must output Personnel profile card container");
+assert(renderedProf.includes('data-prof-source="external"'), "External Personnel profile must carry external source marker");
+assert(renderedProf.includes(">Bluesky<") && renderedProf.includes("@simonwillison.net"), "External Personnel profile must clearly identify external Bluesky source and handle");
+assert(renderedProf.includes('data-m-external="1"'), "External Personnel Message button must trigger external-profile notice instead of Procinity inbox");
 assert(renderedProf.includes("Simon Willison"), "Must display professional's real name");
 assert(renderedProf.includes("Creator of Datasette"), "Must display professional's occupation/title");
 assert(renderedProf.includes("https://cdn.bsky.app/img/avatar/plain/did:plc:123/img.jpg"), "Must render profile picture");
@@ -273,6 +280,19 @@ assert(renderedProf.includes("Message"), "Personnel card must include Message bu
 assert(renderedProf.includes("Follow"), "Personnel card must include Follow button");
 assert(!renderedProf.includes("Open on Bluesky"), "Personnel card must not display Bluesky social posts");
 assert(!renderedProf.includes("<svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\""), "Must omit location pin when external profile lacks location");
+
+const renderedProcMember = sandbox.persProfileCard({
+  id: "u_proc_1",
+  name: "Grace Namukasa",
+  handle: "gracen",
+  is_procinity_user: true,
+  role: "Brand Strategist",
+  profession: "Brand Managers",
+  location: "Kampala",
+});
+assert(renderedProcMember.includes('data-prof-source="procinity"'), "Procinity Personnel profile must carry procinity source marker");
+assert(renderedProcMember.includes(">Procinity<"), "Procinity Personnel profile must display Procinity member badge");
+assert(renderedProcMember.includes('data-m-proc="1"'), "Procinity Personnel Message button must route to member messaging");
 
 // Communities For You post card tests (clean feed card: hidden platform/source links, original vs Procinity counts separated)
 const renderedComm = sandbox.externalCommPost({
@@ -412,14 +432,110 @@ assert(!commHtmlDiscoverAnon.includes("Kampala Chefs Network"), "Signed-out Disc
 sandbox.S.cs = 0;
 sandbox.S.cj = null;
 
-// Empty external pool must gracefully fall back to original placeholder cards (zero blank screen)
+// Error state on Communities and Personnel must show Retry without leaking placeholders
+sandbox._soc.commErr = "Connection lost";
+sandbox.S.cs = 0;
+const commErrHtml = sandbox.commView();
+assert(commErrHtml.includes('data-comm-err="1"') && commErrHtml.includes("Retry"), "Communities API failure must render Retry error state");
+assert(!commErrHtml.includes("Kampala Chefs Network"), "Communities API failure must not leak placeholder communities");
+sandbox._soc.commErr = "";
+
+const savedPersProfiles = sandbox._soc.persProfiles;
+sandbox._soc.persProfiles = [];
+sandbox._soc.persErr = "Directory unavailable";
+const persErrHtml = sandbox.persView(() => true);
+assert(persErrHtml.includes('data-pers-err="1"') && persErrHtml.includes("Retry"), "Personnel API failure must render Retry error state");
+assert(!persErrHtml.includes("Jake Miller"), "Personnel API failure must not leak placeholder profiles");
+sandbox._soc.persErr = "";
+sandbox._soc.persProfiles = savedPersProfiles;
+
+// Empty external pool must show honest empty state (never silently inject placeholder cards)
 sandbox._soc.loaded = true;
 sandbox._soc.mode = "external";
 sandbox._soc.fallbackPlaceholder = false;
 sandbox._soc.items = [];
 sandbox._soc.userPosts = [];
-const fallbackFeedHtml = sandbox.feedView();
-assert(fallbackFeedHtml.includes("Closing Q4 books"), "Empty external feed must fall back to preserved placeholder posts");
+sandbox._soc.err = "";
+sandbox.S.ft = 1;
+const emptyFeedHtml = sandbox.feedView();
+assert(emptyFeedHtml.includes('data-explore-empty="1"'), "Empty external Explore feed must render honest empty state");
+assert(!emptyFeedHtml.includes("Closing Q4 books"), "Empty external Explore feed must NOT inject fabricated placeholder posts");
+
+// Explore API failure must show Retry error state without falling back to placeholders
+sandbox._soc.err = "Social feed request timed out.";
+const errFeedHtml = sandbox.feedView();
+assert(errFeedHtml.includes('data-explore-err="1"') && errFeedHtml.includes("Retry"), "Explore API failure must render Retry error state");
+assert(!errFeedHtml.includes("Closing Q4 books"), "Explore API failure must NOT render placeholder posts");
+sandbox._soc.err = "";
+
+// Explicit placeholder mode still preserves original placeholder Explore & Following content
+sandbox._soc.mode = "placeholder";
+const placeholderExploreHtml = sandbox.feedView();
+assert(placeholderExploreHtml.includes("Closing Q4 books"), "Explicit placeholder mode must preserve original POSTS cards");
+sandbox.S.ft = 0;
+sandbox.PX = { u: { id: "u1", name: "Alex" } };
+sandbox.S.follow = { p0: true };
+const placeholderFollowingHtml = sandbox.feedView();
+assert(placeholderFollowingHtml.includes(sandbox.PEOPLE[0].n), "Explicit placeholder mode must preserve original Following cards");
+sandbox.S.follow = {};
+delete sandbox.PX;
+
+// External Following tab tests: signed-out, 0 follows empty state, error Retry state, and real followed posts
+sandbox._soc.mode = "external";
+sandbox.S.ft = 0;
+delete sandbox.PX;
+sandbox._soc.folLoaded = true;
+sandbox._soc.folAuthenticated = false;
+sandbox._soc.folFollowingCount = 0;
+sandbox._soc.folItems = [];
+sandbox._soc.folUserPosts = [];
+const folSignedOutHtml = sandbox.feedView();
+assert(folSignedOutHtml.includes('data-fol-empty="1"') && folSignedOutHtml.includes("Sign in"), "Signed-out Following tab must prompt sign-in");
+assert(!folSignedOutHtml.includes(sandbox.PEOPLE[0].n) && !folSignedOutHtml.includes("Closing Q4 books"), "Signed-out Following must never render placeholder posts");
+
+sandbox.PX = { u: { id: "u1", name: "Alex" } };
+sandbox._soc.folAuthenticated = true;
+sandbox._soc.folFollowingCount = 0;
+const folEmptyHtml = sandbox.feedView();
+assert(folEmptyHtml.includes('data-fol-empty="1"') && !folEmptyHtml.includes(">Sign in<"), "Following tab with 0 follows must show genuine empty state");
+assert(!folEmptyHtml.includes(sandbox.PEOPLE[0].n), "Empty Following tab must never inject demo posts");
+
+sandbox._soc.folErr = "Could not load following feed.";
+const folErrHtml = sandbox.feedView();
+assert(folErrHtml.includes('data-fol-err="1"') && folErrHtml.includes("Retry"), "Following API error must render Retry state");
+sandbox._soc.folErr = "";
+
+sandbox._soc.folFollowingCount = 2;
+sandbox._soc.folUserPosts = [{
+  id: "bp_fol_1",
+  business_id: "biz_fol_1",
+  business_name: "Kampala Roasters",
+  business_category: "Coffee",
+  user_id: "u_owner_1",
+  owner_name: "Sarah K",
+  owner_handle: "sarahk",
+  content: "Fresh single-origin roast ready today.",
+  created_at: Date.now() - 120_000,
+  updated_at: Date.now() - 120_000,
+}];
+sandbox._soc.folItems = [{
+  id: "ext_fol_1",
+  source_kind: "bluesky",
+  source_name: "Bluesky",
+  author_name: "Followed Pro",
+  author_handle: "followed.bsky.social",
+  content: "Design systems notes from our latest build.",
+  original_url: "https://bsky.app/profile/followed.bsky.social/post/xyz",
+  published_ts: Date.now() - 240_000,
+  topic: "Design",
+  orig_likes: 11,
+  orig_comments: 2,
+}];
+const folRealHtml = sandbox.feedView();
+assert(folRealHtml.includes("Fresh single-origin roast ready today."), "Following tab must render real followed business posts");
+assert(folRealHtml.includes("Design systems notes from our latest build."), "Following tab must render real followed profile posts");
+sandbox.S.ft = 1;
+delete sandbox.PX;
 
 // Full-page Post & Community detail overlays + cardless source/metrics + combined likes & scroll restoration checks
 currentScrollY = 420;
@@ -1014,6 +1130,311 @@ assert.equal(ugHype.ok, true);
 assert(ugHype.community && /Uganda/i.test(ugHype.community.name));
 assert(Array.isArray(ugHype.posts) && ugHype.posts.length > 0, "Uganda Bluesky org community detail must load live posts");
 
+// ---------- 7. Caching Config & Batched Cloudflare-Safe Sync Unit Tests ----------
+const swText = fs.readFileSync(path.join(__dirname, "../public/sw.js"), "utf8");
+assert(swText.includes('const V="procinity-v21"'), "Service worker cache version must be bumped to procinity-v21");
+assert(!swText.includes("procinity-v20"), "Old procinity-v20 cache tag must be removed");
+assert(swText.includes('/api/') && swText.includes('cache:"no-store"'), "Service worker must bypass API caching and revalidate HTML with no-store");
+
+const headersText = fs.readFileSync(path.join(__dirname, "../public/_headers"), "utf8");
+assert(headersText.includes("no-cache, no-store, must-revalidate"), "_headers must configure no-cache/revalidation for HTML and sw.js");
+assert(headersText.includes("/images/*") && headersText.includes("immutable"), "_headers must preserve long-lived caching for static images");
+assert(headersText.includes("/api/*") && headersText.includes("no-store"), "_headers must prevent caching personalized API feeds");
+
+const orderedSources = getOrderedSocialSources();
+assert.equal(orderedSources.length, 43, `Expected 43 ordered external feeds, got ${orderedSources.length}`);
+assert(new Set(orderedSources.map((s) => s.id)).size === 43, "Ordered sources must be unique");
+
+// Batched sync cursor + subrequest cap + D1 lock + failure logging + existing post retention check
+{
+  const settingsMap = new Map();
+  const persistedPosts = new Map();
+  persistedPosts.set("existing_keep_1", {
+    id: "existing_keep_1",
+    dedupe_key: "existing_keep_1",
+    published_ts: Date.now() - 86400_000,
+    feed_section: "explore",
+    status: "active",
+  });
+  let fetchCalls = 0;
+  const origGlobalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    fetchCalls++;
+    if (String(url).includes("bsky.app")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          feed: [{
+            post: {
+              uri: `at://did:plc:test${fetchCalls}/app.bsky.feed.post/p${fetchCalls}`,
+              record: { text: `Batched Bluesky item ${fetchCalls}`, createdAt: new Date().toISOString() },
+              author: { handle: `author${fetchCalls}.bsky.social`, displayName: `Author ${fetchCalls}` },
+              likeCount: 5,
+              replyCount: 1,
+              repostCount: 0,
+            },
+          }],
+        }),
+      };
+    }
+    if (fetchCalls % 4 === 0) {
+      return { ok: false, status: 503, text: async () => "Upstream error" };
+    }
+    return {
+      ok: true,
+      status: 200,
+      text: async () => `<?xml version="1.0"?><rss version="2.0"><channel><item><title>RSS Item ${fetchCalls}</title><link>https://example.org/rss/${fetchCalls}</link><pubDate>${new Date().toUTCString()}</pubDate><description>Valid summary.</description></item></channel></rss>`,
+    };
+  };
+
+  const batchDb = {
+    prepare(sql) {
+      let args = [];
+      const stmt = {
+        bind(...b) { args = b; return stmt; },
+        async run() {
+          if (sql.startsWith("INSERT INTO social_feed_settings")) {
+            settingsMap.set(args[0], args[1]);
+          } else if (sql.startsWith("INSERT INTO external_social_posts")) {
+            persistedPosts.set(args[0], { id: args[0], dedupe_key: args[1], published_ts: args[16], feed_section: args[18], status: "active" });
+          }
+          return { success: true };
+        },
+        async first() {
+          if (sql.includes("COUNT(*) AS n FROM external_social_posts")) return { n: persistedPosts.size };
+          if (sql.includes("MAX(last_sync_at)")) return { last_sync: 0 };
+          return null;
+        },
+        async all() {
+          if (sql.includes("FROM social_feed_settings")) {
+            return { results: Array.from(settingsMap.entries()).map(([setting_key, setting_value]) => ({ setting_key, setting_value })) };
+          }
+          return { results: [] };
+        },
+      };
+      return stmt;
+    },
+    async batch(stmts) {
+      for (const s of stmts) await s.run();
+      return [];
+    },
+  };
+
+  try {
+    const syncRun1 = await syncSocialFeed({ DB: batchDb }, { force: true, maxSources: 8, maxSubrequests: 10, retries: 1 });
+    assert.equal(syncRun1.partial, true);
+    assert(syncRun1.subrequestsUsed <= 10, `Subrequests must stay within cap <=10 (got ${syncRun1.subrequestsUsed})`);
+    assert(fetchCalls <= 10, `Actual HTTP fetch calls must stay <=10 (got ${fetchCalls})`);
+    assert(syncRun1.cursor > 0, `Sync cursor must advance after batch 1 (got ${syncRun1.cursor})`);
+    assert(syncRun1.lastSuccessfulSyncAt > 0, "Successful batch must record lastSuccessfulSyncAt");
+    assert(persistedPosts.has("existing_keep_1"), "Previously cached posts must remain intact across partial batch syncs");
+
+    const syncStatus1 = await getSocialSyncStatus({ DB: batchDb });
+    assert.equal(syncStatus1.sync_cursor, syncRun1.cursor);
+    assert(syncStatus1.last_successful_sync_at > 0);
+    assert(Array.isArray(syncStatus1.last_sync_errors));
+
+    // Active D1 lock prevents overlapping sync execution
+    settingsMap.set("sync_lock_until", String(Date.now() + 60_000));
+    const beforeLockedFetches = fetchCalls;
+    const lockedRes = await syncSocialFeed({ DB: batchDb }, { force: true, maxSources: 8, maxSubrequests: 10 });
+    assert.equal(lockedRes.skipped, true);
+    assert.equal(lockedRes.locked, true);
+    assert.equal(fetchCalls, beforeLockedFetches, "Locked sync must not issue external subrequests");
+  } finally {
+    globalThis.fetch = origGlobalFetch;
+  }
+}
+
+// ---------- 8. Live Server Following, Privacy, Blocks, Headers & Status Tests ----------
+const feedCacheHeader = String(feedRes1.headers.get("cache-control") || "").toLowerCase();
+assert(feedCacheHeader.includes("no-store"), `Personalized /api/social/feed must set Cache-Control no-store (got "${feedCacheHeader}")`);
+assert.equal(feed1.fallbackPlaceholder, false, "Live Explore must not set fallbackPlaceholder=true");
+assert(Array.isArray(feed1.communities) && feed1.communities.length === 0, "Explore must not return community cards inside Explore response");
+
+const syncStatusRes = await fetch(`${baseUrl}/api/social/status`);
+assert.equal(syncStatusRes.status, 200, "/api/social/status must return 200");
+const syncStatusData = await syncStatusRes.json();
+assert.equal(syncStatusData.ok, true);
+assert.equal(typeof syncStatusData.sync_cursor, "number");
+assert(syncStatusData.last_successful_sync_at > 0, "/api/social/status must track last_successful_sync_at");
+assert(Array.isArray(syncStatusData.last_sync_errors));
+
+// Signed-out Following must return empty list + authenticated=false (never demo posts)
+const folAnonRes = await fetch(`${baseUrl}/api/social/feed?section=following&limit=10`);
+assert.equal(folAnonRes.status, 200);
+const folAnon = await folAnonRes.json();
+assert.equal(folAnon.authenticated, false);
+assert.equal(folAnon.followingCount, 0);
+assert.deepEqual(folAnon.items, []);
+assert.deepEqual(folAnon.userPosts, []);
+
+const unauthFollowsRes = await fetch(`${baseUrl}/api/social/follows`);
+assert.equal(unauthFollowsRes.status, 401, "Signed-out GET /api/social/follows must return 401");
+const unauthFollowMutRes = await fetch(`${baseUrl}/api/social/follow`, {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ target_key: "biz_test", follow: true }),
+});
+assert.equal(unauthFollowMutRes.status, 401, "Signed-out POST /api/social/follow must return 401");
+
+// Authenticated Following workflow reusing follower session + one owner account (cleaned up in finally)
+const ownerEmail = `folowner_${Date.now()}_${Math.random().toString(36).slice(2, 6)}@example.com`;
+let ownerCookie = "";
+const followerCookie = userCookie;
+
+try {
+  const ownSignup = await fetch(`${baseUrl}/api/auth/signup`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: ownerEmail, password: "Password123!", name: "Follow Owner" }),
+  });
+  assert.equal(ownSignup.status, 200);
+  ownerCookie = (ownSignup.headers.get("set-cookie") || "").split(";")[0];
+
+  // Viewer initially follows 0 accounts -> Following returns empty
+  const folEmptyRes = await fetch(`${baseUrl}/api/social/feed?section=following&limit=10`, {
+    headers: { cookie: followerCookie },
+  });
+  const folEmpty = await folEmptyRes.json();
+  assert.equal(folEmpty.authenticated, true);
+  assert.equal(folEmpty.followingCount, 0);
+  assert.deepEqual(folEmpty.userPosts, []);
+
+  // Owner registers a real business + publishes a real business post
+  const createBizRes = await fetch(`${baseUrl}/api/businesses`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie: ownerCookie },
+    body: JSON.stringify({
+      name: "Kampala Test Bakery",
+      category: "Bakeries",
+      location: "Kampala, Uganda",
+      latitude: 0.3476,
+      longitude: 32.5825,
+      description: "Temporary bakery for Following feed verification.",
+      phone: "+256700000111",
+    }),
+  });
+  assert.equal(createBizRes.status, 201, `Creating test business failed (${createBizRes.status})`);
+  const createdBiz = (await createBizRes.json()).business;
+
+  const createPostRes = await fetch(`${baseUrl}/api/business-posts`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie: ownerCookie },
+    body: JSON.stringify({
+      business_id: createdBiz.id,
+      content: "Fresh sourdough loaves baked for Following integration test.",
+    }),
+  });
+  assert.equal(createPostRes.status, 201);
+  const createdPost = (await createPostRes.json()).post;
+
+  // Before following: viewer's Following feed must NOT contain owner's post
+  const beforeFollowData = await (await fetch(`${baseUrl}/api/social/feed?section=following&limit=20`, {
+    headers: { cookie: followerCookie },
+  })).json();
+  assert(!beforeFollowData.userPosts.some((p) => p.id === createdPost.id), "Unfollowed account posts must not appear in Following");
+
+  // Viewer follows owner's business + first Personnel profile
+  const sampleProf = persPage1.profiles[0];
+  const followBizRes = await fetch(`${baseUrl}/api/social/follow`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie: followerCookie },
+    body: JSON.stringify({ target_key: `biz_${createdBiz.id}`, follow: true }),
+  });
+  assert.equal(followBizRes.status, 200);
+  const followBizData = await followBizRes.json();
+  assert.equal(followBizData.following, true, "POST /api/social/follow must persist business follow");
+  assert.equal(followBizData.target_key, `biz_${createdBiz.id}`);
+
+  if (sampleProf) {
+    const followProfRes = await fetch(`${baseUrl}/api/social/follow`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: followerCookie },
+      body: JSON.stringify({ target_key: `ep_${sampleProf.id}`, follow: true }),
+    });
+    assert.equal(followProfRes.status, 200);
+  }
+
+  // Reloading GET /api/social/follows confirms DB persistence
+  const followsList = await (await fetch(`${baseUrl}/api/social/follows`, {
+    headers: { cookie: followerCookie },
+  })).json();
+  assert.equal(followsList.keys[`biz_${createdBiz.id}`], true, "GET /api/social/follows must return persisted follow keys");
+
+  // After following: viewer's Following feed returns owner's post
+  const afterFollowData = await (await fetch(`${baseUrl}/api/social/feed?section=following&limit=20`, {
+    headers: { cookie: followerCookie },
+  })).json();
+  assert.equal(afterFollowData.authenticated, true);
+  assert(afterFollowData.followingCount >= 1);
+  assert(afterFollowData.userPosts.some((p) => p.id === createdPost.id), "Followed business post must appear in Following feed");
+
+  // Owner sets privacy to Private (vis: 2) -> followers can no longer see owner's posts
+  const privPrivateRes = await fetch(`${baseUrl}/api/state`, {
+    method: "PUT",
+    headers: { "content-type": "application/json", cookie: ownerCookie },
+    body: JSON.stringify({ state: { priv: { vis: 2 } } }),
+  });
+  assert.equal(privPrivateRes.status, 200);
+  const privateFollowData = await (await fetch(`${baseUrl}/api/social/feed?section=following&limit=20`, {
+    headers: { cookie: followerCookie },
+  })).json();
+  assert(!privateFollowData.userPosts.some((p) => p.id === createdPost.id), "Private (vis=2) owner posts must be hidden from followers");
+
+  // Owner sets privacy to Followers only (vis: 1) -> followed viewer sees it again
+  await fetch(`${baseUrl}/api/state`, {
+    method: "PUT",
+    headers: { "content-type": "application/json", cookie: ownerCookie },
+    body: JSON.stringify({ state: { priv: { vis: 1 } } }),
+  });
+  const followersOnlyData = await (await fetch(`${baseUrl}/api/social/feed?section=following&limit=20`, {
+    headers: { cookie: followerCookie },
+  })).json();
+  assert(followersOnlyData.userPosts.some((p) => p.id === createdPost.id), "Followers-only (vis=1) posts must be visible to followers");
+
+  // Unfollowing removes follow from DB and excludes posts from Following feed
+  const unfollowBizRes = await fetch(`${baseUrl}/api/social/follow`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie: followerCookie },
+    body: JSON.stringify({ target_key: `biz_${createdBiz.id}`, follow: false }),
+  });
+  assert.equal(unfollowBizRes.status, 200);
+  assert.equal((await unfollowBizRes.json()).following, false, "Unfollow must return following=false");
+  const afterUnfollowData = await (await fetch(`${baseUrl}/api/social/feed?section=following&limit=20`, {
+    headers: { cookie: followerCookie },
+  })).json();
+  assert(!afterUnfollowData.userPosts.some((p) => p.id === createdPost.id), "Unfollowed business posts must be removed from Following feed");
+
+  // Re-follow then test blocking removes follow and hides posts
+  await fetch(`${baseUrl}/api/social/follow`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie: followerCookie },
+    body: JSON.stringify({ target_key: `biz_${createdBiz.id}`, follow: true }),
+  });
+  const blkRes = await fetch(`${baseUrl}/api/blocks`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie: followerCookie },
+    body: JSON.stringify({ entity_type: "business", entity_id: createdBiz.id, entity_key: `biz_${createdBiz.id}`, name: createdBiz.name }),
+  });
+  assert.equal(blkRes.status, 201);
+  const afterBlockFollowData = await (await fetch(`${baseUrl}/api/social/feed?section=following&limit=20`, {
+    headers: { cookie: followerCookie },
+  })).json();
+  assert(!afterBlockFollowData.userPosts.some((p) => p.id === createdPost.id), "Blocked business posts must be excluded from Following feed");
+} finally {
+  // Clean up test accounts & test user cleanly so production/dev DB stays clean
+  for (const c of new Set([ownerCookie, userCookie])) {
+    if (!c) continue;
+    await fetch(`${baseUrl}/api/me`, {
+      method: "DELETE",
+      headers: { "content-type": "application/json", cookie: c },
+      body: JSON.stringify({ password: "Password123!" }),
+    }).catch(() => {});
+  }
+}
+
 console.log(
   JSON.stringify(
     {
@@ -1025,6 +1446,7 @@ console.log(
       personnelPage2Count: persPage2.profiles.length,
       sourcesConnected: (feed1.sources || []).filter((s) => s.status === "connected").length,
       sourcesTotal: (feed1.sources || []).length,
+      lastSuccessfulSyncAt: syncStatusData.last_successful_sync_at,
       communitiesCount: commData.communities.length,
       communitiesWithVerifiedMembers: commWithMembers.length,
       ugandaCommunities: ugandaComms.length,
@@ -1039,3 +1461,46 @@ console.log(
     2
   )
 );
+
+// ---------- 9. EnsureSocialTables Failure & Retry Behavior Tests ----------
+import { ensureSocialTables } from "../src/socialSync.js";
+{
+  let initCalls = 0;
+  const failingDb = {
+    prepare(sql) {
+      return {
+        bind() { return this; },
+        async run() {
+          if (sql.includes("social_placeholder_backup")) {
+            initCalls++;
+            throw new Error("Simulated database failure during placeholder backup init");
+          }
+          return { success: true };
+        },
+        async first() { return null; },
+        async all() { return { results: [] }; },
+      };
+    },
+    async batch() { return []; },
+  };
+
+  const failingEnv = { DB: failingDb };
+  let threw = false;
+  try {
+    await ensureSocialTables(failingEnv);
+  } catch (err) {
+    threw = true;
+    assert(err.message.includes("Simulated database failure"), "Must throw expected initialization error");
+  }
+  assert.equal(threw, true, "ensureSocialTables must reject when default initialization fails");
+  assert.equal(initCalls, 1, "Initialization attempted once");
+
+  // Subsequent call should retry because database was not marked ready in _readyDbs
+  let threwSecond = false;
+  try {
+    await ensureSocialTables(failingEnv);
+  } catch {
+    threwSecond = true;
+  }
+  assert.equal(threwSecond, true, "Failed DB must not be marked ready, allowing retry on subsequent request");
+}

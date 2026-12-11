@@ -24,6 +24,9 @@ import {
   getSocialFeedMode,
   setSocialFeedMode,
   getSocialPlaceholderBackup,
+  getSocialSyncStatus,
+  getUserFollows,
+  setUserFollow,
   isSocialSyncInProgress,
   SOCIAL_SYNC_INTERVAL_MS,
 } from "./socialSync.js";
@@ -959,7 +962,7 @@ async function ensureBusinessCoordsColumns(env) {
 }
 
 // ---------- routes ----------
-async function handle(request, env, url) {
+async function handle(request, env, url, ctx = null) {
   if (!env.DB) throw bad("The database is not connected yet. Add the D1 binding named DB.", 503);
   const method = request.method;
   const path = url.pathname.replace(/^\/api\/?/, "").replace(/\/+$/, "");
@@ -1651,57 +1654,88 @@ async function handle(request, env, url) {
     const cookieMode = cookies(request)["pc_social_mode"] || "";
     const mode = await getSocialFeedMode(env, viewer, cookieMode);
 
+    const scheduleBg = (promiseFactory) => {
+      try {
+        const p = Promise.resolve().then(promiseFactory).catch((err) => {
+          console.warn("[Social BG Sync Warning]", err && err.message ? err.message : err);
+        });
+        if (ctx && typeof ctx.waitUntil === "function") {
+          ctx.waitUntil(p);
+        }
+      } catch {}
+    };
+
     let data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, seed });
     const isStale = !data.last_sync_at || Date.now() - data.last_sync_at >= SOCIAL_SYNC_INTERVAL_MS;
     const missingOrigEngagement =
       (section === "all" || section === "explore" || section === "community") &&
       (data.items || []).some((it) => it.source_kind === "bluesky" && it.orig_likes == null);
 
-    if (mode !== "placeholder" && allowAutoRefresh) {
-      if (section === "personnel") {
-        const needsExpansion = (data.total || 0) < 25 && !q && !profession;
-        if (needsExpansion || isStale) {
-          await syncSocialProfiles(env);
-          data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, seed: data.seed || seed });
+    if (mode !== "placeholder" && allowAutoRefresh && section !== "following") {
+      try {
+        if (section === "personnel") {
+          const isEmptyPers = (data.profiles || []).length === 0 && !q && !profession;
+          if (isEmptyPers) {
+            await syncSocialProfiles(env);
+            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, seed: data.seed || seed });
+          } else if (isStale || (data.total || 0) < 25) {
+            scheduleBg(() => syncSocialProfiles(env));
+          }
+        } else if (section === "community") {
+          const hasNoComms = (data.communities || []).length === 0 && !q && !community;
+          const hasNoPosts = (data.items || []).length === 0 && !q && !community;
+          const missingCommCounts = (data.communities || []).length > 0 && !(data.communities || []).some((c) => c.members_count != null);
+          if (hasNoComms || hasNoPosts) {
+            if (hasNoComms) await syncSocialCommunities(env);
+            if (hasNoPosts) await syncSocialFeed(env, { force: true, maxSources: 8, maxSubrequests: 12 });
+            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId });
+          } else if (isStale || missingCommCounts || missingOrigEngagement || isSocialSyncInProgress()) {
+            scheduleBg(async () => {
+              if (missingCommCounts) await syncSocialCommunities(env);
+              await syncSocialFeed(env, { force: false, maxSources: 10, maxSubrequests: 14 });
+            });
+          }
+        } else {
+          const isEmptyExplore = (data.items || []).length === 0 && !q && (data.userPosts || []).length === 0;
+          if (isEmptyExplore) {
+            await syncSocialFeed(env, { force: true, maxSources: 8, maxSubrequests: 14 });
+            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId });
+          } else if (isStale || missingOrigEngagement || isSocialSyncInProgress()) {
+            scheduleBg(() => syncSocialFeed(env, { force: false, maxSources: 12, maxSubrequests: 18 }));
+          }
         }
-      } else if (section === "community") {
-        const isEmpty = ((data.items || []).length === 0 || (data.communities || []).length === 0) && !q && !community;
-        const missingCommCounts = (data.communities || []).length > 0 && !(data.communities || []).some((c) => c.members_count != null);
-        if (isEmpty || isStale || missingOrigEngagement || missingCommCounts || isSocialSyncInProgress()) {
-          await syncSocialFeed(env, { force: ((data.items || []).length === 0 && !q && !community) || missingOrigEngagement });
-          if ((data.communities || []).length === 0 || missingCommCounts) await syncSocialCommunities(env);
-          data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId });
-        }
-      } else if ((data.items.length === 0 && !q) || isStale || missingOrigEngagement || isSocialSyncInProgress()) {
-        await syncSocialFeed(env, { force: (data.items.length === 0 && !q) || missingOrigEngagement });
-        data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId });
+      } catch (err) {
+        console.warn("[Social Feed AutoRefresh Warning]", err && err.message ? err.message : err);
       }
     }
 
-    const fallbackPlaceholder =
-      mode === "placeholder" ||
-      (section === "personnel"
-        ? ((data.profiles || []).length === 0 && !q && !profession)
-        : section === "community"
-          ? false
-          : (data.items.length === 0 && !q && data.userPosts.length === 0));
+    const fallbackPlaceholder = mode === "placeholder";
 
     return json({
       ok: true,
       mode,
       fallbackPlaceholder,
+      authenticated: typeof data.authenticated === "boolean" ? data.authenticated : !!viewerId,
+      followingCount: typeof data.followingCount === "number" ? data.followingCount : undefined,
       profiles: data.profiles || [],
-      items: data.items,
-      userPosts: data.userPosts,
+      items: data.items || [],
+      userPosts: data.userPosts || [],
       communities: data.communities || [],
-      total: data.total,
-      hasMore: data.hasMore,
-      nextOffset: data.nextOffset,
+      total: data.total || 0,
+      hasMore: !!data.hasMore,
+      nextOffset: data.nextOffset ?? null,
       seed: data.seed || "",
-      sources: data.sources,
-      last_sync_at: data.last_sync_at,
+      sources: data.sources || [],
+      last_sync_at: data.last_sync_at || 0,
+      last_successful_sync_at: data.last_successful_sync_at || 0,
+      sync_status: data.sync_status || null,
       refresh_interval_ms: SOCIAL_SYNC_INTERVAL_MS,
     });
+  }
+
+  if (path === "social/status" && method === "GET") {
+    const status = await getSocialSyncStatus(env);
+    return json({ ok: true, ...status });
   }
 
   if (path === "social/refresh" && method === "POST") {
@@ -1714,34 +1748,44 @@ async function handle(request, env, url) {
     const seed = String(url.searchParams.get("seed") || "").trim().slice(0, 64);
     const defaultLimit = section === "personnel" ? 15 : 20;
     const limitParam = Number(url.searchParams.get("limit") || defaultLimit);
-    const syncRes = section === "personnel"
-      ? await syncSocialProfiles(env)
-      : await syncSocialFeed(env, { force: true });
+    let syncRes = null;
+    try {
+      if (section === "personnel") {
+        syncRes = { profiles: (await syncSocialProfiles(env)).length };
+      } else if (section === "community") {
+        const comms = await syncSocialCommunities(env);
+        const feedRes = await syncSocialFeed(env, { force: true, maxSources: 10, maxSubrequests: 14 });
+        syncRes = { communities: comms.length, ...feedRes };
+      } else if (section !== "following") {
+        syncRes = await syncSocialFeed(env, { force: true, maxSources: 12, maxSubrequests: 18 });
+      }
+    } catch (err) {
+      syncRes = { ok: false, error: err && err.message ? err.message : "Refresh failed" };
+    }
     const viewer = await currentUser(env, request);
-    const data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: 0, viewerId: viewer ? viewer.id : "", seed });
+    const viewerId = viewer ? viewer.id : "";
+    const data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: 0, viewerId, seed });
     const cookieMode = cookies(request)["pc_social_mode"] || "";
     const mode = await getSocialFeedMode(env, viewer, cookieMode);
-    const fallbackPlaceholder =
-      mode === "placeholder" ||
-      (section === "personnel"
-        ? ((data.profiles || []).length === 0 && !q && !profession)
-        : section === "community"
-          ? false
-          : (data.items.length === 0 && !q && data.userPosts.length === 0));
+    const fallbackPlaceholder = mode === "placeholder";
     return json({
       ok: true,
       mode,
       fallbackPlaceholder,
+      authenticated: typeof data.authenticated === "boolean" ? data.authenticated : !!viewerId,
+      followingCount: typeof data.followingCount === "number" ? data.followingCount : undefined,
       profiles: data.profiles || [],
-      items: data.items,
-      userPosts: data.userPosts,
+      items: data.items || [],
+      userPosts: data.userPosts || [],
       communities: data.communities || [],
-      total: data.total,
-      hasMore: data.hasMore,
-      nextOffset: data.nextOffset,
+      total: data.total || 0,
+      hasMore: !!data.hasMore,
+      nextOffset: data.nextOffset ?? null,
       seed: data.seed || "",
-      sources: data.sources,
-      last_sync_at: data.last_sync_at,
+      sources: data.sources || [],
+      last_sync_at: data.last_sync_at || 0,
+      last_successful_sync_at: data.last_successful_sync_at || 0,
+      sync_status: data.sync_status || null,
       refresh_interval_ms: SOCIAL_SYNC_INTERVAL_MS,
       sync: syncRes,
     });
@@ -1827,6 +1871,31 @@ async function handle(request, env, url) {
     if (res && res.invalid) throw bad("Write a valid comment first.");
     if (res && res.invalidParent) throw bad("The comment you are replying to no longer exists.", 404);
     if (!res || !res.found) return json({ ok: false, error: "Post not found." }, 404);
+    return json(res);
+  }
+
+  if (path === "social/follows" && method === "GET") {
+    const res = await getUserFollows(env, user.id, user.state);
+    return json({ ok: true, ...res });
+  }
+
+  if (path === "social/follow" && method === "POST") {
+    await limit(env, "social_follow:" + user.id, 120, 600);
+    const b = await body();
+    const targetKey = String((b && b.target_key) || "").trim().slice(0, 140);
+    const targetType = String((b && b.target_type) || "").trim().slice(0, 32);
+    const targetId = String((b && b.target_id) || "").trim().slice(0, 120);
+    if ((!targetKey && (!targetType || !targetId)) || typeof (b && b.follow) !== "boolean") {
+      throw bad("Missing follow target or follow boolean.");
+    }
+    const res = await setUserFollow(env, {
+      userId: user.id,
+      targetKey,
+      targetType,
+      targetId,
+      follow: b.follow,
+    });
+    if (!res || !res.ok) throw bad((res && res.error) || "Could not update follow status.");
     return json(res);
   }
 
@@ -2021,6 +2090,7 @@ async function handle(request, env, url) {
       env.DB.prepare("DELETE FROM reset_codes WHERE email=?").bind(user.email),
       env.DB.prepare("DELETE FROM saved_items WHERE user_id=?").bind(user.id),
       env.DB.prepare("DELETE FROM blocked_entities WHERE user_id=?").bind(user.id),
+      env.DB.prepare("DELETE FROM user_follows WHERE user_id=?").bind(user.id),
       env.DB.prepare("DELETE FROM users WHERE id=?").bind(user.id),
     ]);
 
@@ -2889,6 +2959,14 @@ async function handle(request, env, url) {
       console.warn("[Blocked State Sync Warning]", e.message);
     }
 
+    try {
+      await env.DB.prepare(
+        "DELETE FROM user_follows WHERE user_id=? AND (target_id=? OR (target_key<>'' AND target_key IN (?, ?, ?)))"
+      )
+        .bind(user.id, entityId, entityKey || entityId, "ep_" + entityId, "biz_" + entityId)
+        .run();
+    } catch {}
+
     return json({ ok: true, blocked: true, entity: { id, entity_type: entityType, entity_id: entityId, entity_key: entityKey, name, details, created_at: now } }, 201);
   }
 
@@ -2945,14 +3023,14 @@ function plain(status, text, headers = {}) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
 
     // API
     if (path === "/api" || path.startsWith("/api/")) {
       try {
-        return await handle(request, env, url);
+        return await handle(request, env, url, ctx);
       } catch (e) {
         if (e instanceof HttpError) return json({ error: e.message }, e.status);
         console.error(e && e.stack ? e.stack : e);
@@ -2972,8 +3050,8 @@ export default {
   },
   async scheduled(_event, env, ctx) {
     const runAll = Promise.allSettled([
-      syncJobs(env, { force: true, verify: true }),
-      syncSocialFeed(env, { force: true }),
+      syncJobs(env, { force: true, verify: false }),
+      syncSocialFeed(env, { force: true, maxSources: 10, maxSubrequests: 15 }),
     ]);
     if (ctx && typeof ctx.waitUntil === "function") {
       ctx.waitUntil(runAll);

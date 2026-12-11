@@ -555,6 +555,8 @@ export const RSS_SOURCES = [
 
 const _readyDbs = new WeakSet();
 let _syncPromise = null;
+let _profilesSyncPromise = null;
+let _communitiesSyncPromise = null;
 
 export function isSocialSyncInProgress() {
   return !!_syncPromise;
@@ -695,43 +697,71 @@ export async function ensureSocialTables(env) {
       ")"
     ),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_soc_cmt_likes_post ON social_comment_likes(post_id, comment_id)"),
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS user_follows (" +
+        "id TEXT PRIMARY KEY," +
+        "user_id TEXT NOT NULL," +
+        "target_type TEXT NOT NULL," +
+        "target_id TEXT NOT NULL," +
+        "target_key TEXT NOT NULL DEFAULT ''," +
+        "created_at INTEGER NOT NULL," +
+        "UNIQUE(user_id, target_type, target_id)" +
+      ")"
+    ),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_user_follows_user ON user_follows(user_id, created_at DESC)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_user_follows_target ON user_follows(target_type, target_id)"),
   ]);
 
   const alterStmts = [
-    "ALTER TABLE external_social_posts ADD COLUMN feed_section TEXT NOT NULL DEFAULT 'explore'",
-    "ALTER TABLE external_social_posts ADD COLUMN extra_json TEXT NOT NULL DEFAULT '{}'",
-    "ALTER TABLE external_social_posts ADD COLUMN orig_likes INTEGER DEFAULT NULL",
-    "ALTER TABLE external_social_posts ADD COLUMN orig_comments INTEGER DEFAULT NULL",
-    "ALTER TABLE external_social_posts ADD COLUMN orig_reposts INTEGER DEFAULT NULL",
-    "ALTER TABLE external_social_communities ADD COLUMN members_count INTEGER DEFAULT NULL",
-    "ALTER TABLE external_social_communities ADD COLUMN active_week INTEGER DEFAULT NULL",
-    "ALTER TABLE external_social_communities ADD COLUMN members_label TEXT NOT NULL DEFAULT ''",
-    "ALTER TABLE external_social_communities ADD COLUMN source_platform TEXT NOT NULL DEFAULT 'Bluesky'",
-    "ALTER TABLE external_social_communities ADD COLUMN is_uganda INTEGER NOT NULL DEFAULT 0",
-    "CREATE INDEX IF NOT EXISTS idx_ext_social_section ON external_social_posts(feed_section, status, published_ts DESC)",
+    { table: "external_social_posts", sql: "ALTER TABLE external_social_posts ADD COLUMN feed_section TEXT NOT NULL DEFAULT 'explore'" },
+    { table: "external_social_posts", sql: "ALTER TABLE external_social_posts ADD COLUMN extra_json TEXT NOT NULL DEFAULT '{}'" },
+    { table: "external_social_posts", sql: "ALTER TABLE external_social_posts ADD COLUMN orig_likes INTEGER DEFAULT NULL" },
+    { table: "external_social_posts", sql: "ALTER TABLE external_social_posts ADD COLUMN orig_comments INTEGER DEFAULT NULL" },
+    { table: "external_social_posts", sql: "ALTER TABLE external_social_posts ADD COLUMN orig_reposts INTEGER DEFAULT NULL" },
+    { table: "external_social_communities", sql: "ALTER TABLE external_social_communities ADD COLUMN members_count INTEGER DEFAULT NULL" },
+    { table: "external_social_communities", sql: "ALTER TABLE external_social_communities ADD COLUMN active_week INTEGER DEFAULT NULL" },
+    { table: "external_social_communities", sql: "ALTER TABLE external_social_communities ADD COLUMN members_label TEXT NOT NULL DEFAULT ''" },
+    { table: "external_social_communities", sql: "ALTER TABLE external_social_communities ADD COLUMN source_platform TEXT NOT NULL DEFAULT 'Bluesky'" },
+    { table: "external_social_communities", sql: "ALTER TABLE external_social_communities ADD COLUMN is_uganda INTEGER NOT NULL DEFAULT 0" },
+    { table: "user_follows", sql: "ALTER TABLE user_follows ADD COLUMN target_key TEXT NOT NULL DEFAULT ''" },
+    { table: "user_follows", sql: "CREATE UNIQUE INDEX IF NOT EXISTS idx_user_follows_unique ON user_follows(user_id, target_type, target_id)" },
+    { table: "external_social_posts", sql: "CREATE INDEX IF NOT EXISTS idx_ext_social_section ON external_social_posts(feed_section, status, published_ts DESC)" },
   ];
-  for (const sql of alterStmts) {
-    try { await env.DB.prepare(sql).run(); } catch {}
+  for (const item of alterStmts) {
+    try {
+      await env.DB.prepare(item.sql).run();
+    } catch (e) {
+      const msg = String(e && e.message ? e.message : e).toLowerCase();
+      const isExpectedDuplicate = msg.includes("duplicate column") || msg.includes("already exists") || msg.includes("index");
+      if (!isExpectedDuplicate) {
+        console.error("[Schema Initialization Warning] Table:", item.table, "Operation:", item.sql, "Error:", e && e.message ? e.message : e);
+      }
+    }
   }
 
   const now = Date.now();
-  await env.DB.prepare(
-    "INSERT OR IGNORE INTO social_placeholder_backup(backup_key,payload_json,item_counts_json,created_at,updated_at) VALUES(?,?,?,?,?)"
-  )
-    .bind(
-      SOCIAL_PLACEHOLDER_BACKUP_KEY,
-      JSON.stringify(SOCIAL_PLACEHOLDERS_BACKUP),
-      JSON.stringify(SOCIAL_PLACEHOLDER_COUNTS),
-      now,
-      now
+  try {
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO social_placeholder_backup(backup_key,payload_json,item_counts_json,created_at,updated_at) VALUES(?,?,?,?,?)"
     )
-    .run();
+      .bind(
+        SOCIAL_PLACEHOLDER_BACKUP_KEY,
+        JSON.stringify(SOCIAL_PLACEHOLDERS_BACKUP),
+        JSON.stringify(SOCIAL_PLACEHOLDER_COUNTS),
+        now,
+        now
+      )
+      .run();
 
-  await env.DB.prepare(
-    "INSERT OR IGNORE INTO social_feed_settings(setting_key,setting_value,updated_at) VALUES('feed_mode','external',?)"
-  )
-    .bind(now)
-    .run();
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO social_feed_settings(setting_key,setting_value,updated_at) VALUES('feed_mode','external',?)"
+    )
+      .bind(now)
+      .run();
+  } catch (e) {
+    console.error("[Schema Initialization Error] Failed inserting defaults:", e && e.message ? e.message : e);
+    throw e;
+  }
 
   _readyDbs.add(env.DB);
 }
@@ -1127,58 +1157,230 @@ function parseBlueskyFeedResponse(data, source) {
   return posts;
 }
 
-async function fetchSourcePosts(source) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 10500);
+export function getOrderedSocialSources() {
+  const buckets = [
+    BSKY_PUBLISHER_SOURCES,
+    BSKY_COMMUNITY_SOURCES,
+    RSS_SOURCES,
+    BSKY_PROFESSIONAL_SOURCES,
+  ];
+  const ordered = [];
+  const maxLen = Math.max(...buckets.map((b) => b.length));
+  for (let i = 0; i < maxLen; i++) {
+    for (const bucket of buckets) {
+      if (i < bucket.length) ordered.push(bucket[i]);
+    }
+  }
+  return ordered;
+}
+
+const SYNC_SETTING_UPSERT_SQL =
+  "INSERT INTO social_feed_settings(setting_key,setting_value,updated_at) VALUES(?,?,?) " +
+  "ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value, updated_at=excluded.updated_at";
+
+async function readSyncSettings(env) {
+  if (!env || !env.DB) return {};
   try {
-    const res = await fetch(source.feedUrl, {
-      method: "GET",
-      headers: {
-        ...REQUEST_HEADERS,
-        accept: source.kind === "bluesky" ? "application/json" : "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9",
-      },
-      signal: ctrl.signal,
-    });
-    if (!res.ok) {
-      return { source, ok: false, status: res.status, posts: [], detail: `HTTP ${res.status}` };
+    const r = await env.DB.prepare("SELECT setting_key, setting_value FROM social_feed_settings").all();
+    const out = {};
+    for (const row of r.results || []) {
+      if (row && row.setting_key) out[row.setting_key] = String(row.setting_value || "");
     }
-    if (source.kind === "bluesky") {
-      const data = await res.json().catch(() => null);
-      const posts = parseBlueskyFeedResponse(data, source);
-      return { source, ok: true, status: res.status, posts, detail: `Fetched ${posts.length} posts` };
-    } else {
-      const text = await res.text();
-      const posts = parseRssOrAtomXml(text, source);
-      return { source, ok: true, status: res.status, posts, detail: `Parsed ${posts.length} articles` };
-    }
-  } catch (err) {
-    return { source, ok: false, status: 0, posts: [], detail: String((err && err.message) || "Fetch failed").slice(0, 140) };
-  } finally {
-    clearTimeout(timer);
+    return out;
+  } catch {
+    return {};
   }
 }
 
-export async function syncSocialFeed(env, { force = false } = {}) {
+async function writeSyncSettings(env, entries, now = Date.now()) {
+  if (!env || !env.DB || !entries || typeof entries !== "object") return;
+  const stmts = [];
+  for (const [k, v] of Object.entries(entries)) {
+    if (!k) continue;
+    stmts.push(env.DB.prepare(SYNC_SETTING_UPSERT_SQL).bind(k, String(v == null ? "" : v), now));
+  }
+  if (!stmts.length) return;
+  try {
+    for (let i = 0; i < stmts.length; i += 20) {
+      await env.DB.batch(stmts.slice(i, i + 20));
+    }
+  } catch {}
+}
+
+export async function getSocialSyncStatus(env) {
+  if (!env || !env.DB) {
+    return {
+      sync_cursor: 0,
+      last_sync_attempt_at: 0,
+      last_successful_sync_at: 0,
+      last_full_sync_at: 0,
+      sync_in_progress: false,
+      last_sync_errors: [],
+      sync_stats: null,
+    };
+  }
+  await ensureSocialTables(env);
+  const s = await readSyncSettings(env);
+  const now = Date.now();
+  const lockUntil = Number(s.sync_lock_until || 0) || 0;
+  let errors = [];
+  let stats = null;
+  try {
+    const parsedErr = JSON.parse(s.last_sync_errors || "[]");
+    if (Array.isArray(parsedErr)) errors = parsedErr;
+  } catch {}
+  try {
+    const parsedStats = JSON.parse(s.sync_stats || "null");
+    if (parsedStats && typeof parsedStats === "object") stats = parsedStats;
+  } catch {}
+  return {
+    sync_cursor: Math.max(0, Number(s.sync_cursor || 0) || 0),
+    last_sync_attempt_at: Number(s.last_sync_attempt_at || 0) || 0,
+    last_successful_sync_at: Number(s.last_successful_sync_at || 0) || 0,
+    last_full_sync_at: Number(s.last_full_sync_at || 0) || 0,
+    sync_in_progress: !!_syncPromise || lockUntil > now,
+    last_sync_errors: errors,
+    sync_stats: stats,
+  };
+}
+
+function shouldRetryFeedStatus(status) {
+  return status === 429 || status === 408 || (status >= 500 && status <= 599);
+}
+
+async function fetchSourcePosts(source, { retries = 1, timeoutMs = 6500, budget = null } = {}) {
+  const maxAttempts = Math.max(1, Number(retries || 0) + 1);
+  let lastOutcome = { source, ok: false, status: 0, posts: [], detail: "Fetch failed" };
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    if (budget && budget.used >= budget.limit) {
+      return {
+        source,
+        ok: false,
+        skippedBudget: true,
+        status: 0,
+        posts: [],
+        detail: "Deferred to next scheduled batch (subrequest budget reached)",
+      };
+    }
+    if (budget) budget.used++;
+
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    let canRetry = false;
+    try {
+      const res = await fetch(source.feedUrl, {
+        method: "GET",
+        headers: {
+          ...REQUEST_HEADERS,
+          accept: source.kind === "bluesky" ? "application/json" : "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9",
+        },
+        signal: ctrl.signal,
+      });
+      if (!res.ok) {
+        lastOutcome = { source, ok: false, status: res.status, posts: [], detail: `HTTP ${res.status}` };
+        canRetry = shouldRetryFeedStatus(res.status);
+      } else if (source.kind === "bluesky") {
+        const data = await res.json().catch(() => null);
+        const posts = parseBlueskyFeedResponse(data, source);
+        return { source, ok: true, status: res.status, posts, detail: `Fetched ${posts.length} posts` };
+      } else {
+        const text = await res.text();
+        const posts = parseRssOrAtomXml(text, source);
+        return { source, ok: true, status: res.status, posts, detail: `Parsed ${posts.length} articles` };
+      }
+    } catch (err) {
+      lastOutcome = {
+        source,
+        ok: false,
+        status: 0,
+        posts: [],
+        detail: String((err && err.message) || "Fetch failed").slice(0, 140),
+      };
+      canRetry = true;
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (!canRetry || attempt >= maxAttempts) break;
+    if (budget && budget.used >= budget.limit) break;
+    await new Promise((r) => setTimeout(r, 150 * attempt));
+  }
+
+  console.warn(`[Social Sync] Failed feed ${source.id} (${source.name}): ${lastOutcome.detail}`);
+  return lastOutcome;
+}
+
+export async function syncSocialFeed(env, {
+  force = false,
+  maxSources = 12,
+  fullSync = false,
+  includeProfiles = false,
+  includeCommunities = false,
+  maxSubrequests = 18,
+  retries = 1,
+} = {}) {
   if (!env || !env.DB) return { skipped: true, reason: "no_db" };
   await ensureSocialTables(env);
   if (_syncPromise) return _syncPromise;
 
-  if (!force) {
-    const row = await env.DB.prepare("SELECT MAX(last_sync_at) AS last_sync FROM social_sync_state").first();
+  const settings = await readSyncSettings(env);
+  const nowCheck = Date.now();
+
+  if (!force && !fullSync) {
     const countRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM external_social_posts WHERE status='active' AND feed_section<>'community_detail'").first();
-    const lastSync = Number(row && row.last_sync) || 0;
+    const lastFull = Number(settings.last_full_sync_at || 0) || 0;
+    const lastSucc = Number(settings.last_successful_sync_at || 0) || 0;
+    const row = await env.DB.prepare("SELECT MAX(last_sync_at) AS last_sync FROM social_sync_state").first();
+    const lastSync = Math.max(lastFull, Number(row && row.last_sync) || 0);
     const count = Number(countRow && countRow.n) || 0;
-    if (count > 0 && lastSync && Date.now() - lastSync < SOCIAL_SYNC_INTERVAL_MS) {
-      return { skipped: true, cached: true, count, last_sync_at: lastSync };
+    if (count > 0 && lastSync && nowCheck - lastSync < SOCIAL_SYNC_INTERVAL_MS) {
+      return {
+        skipped: true,
+        cached: true,
+        count,
+        last_sync_at: lastSync,
+        last_successful_sync_at: lastSucc || lastSync,
+      };
     }
+  }
+
+  const lockUntil = Number(settings.sync_lock_until || 0) || 0;
+  if (lockUntil > nowCheck) {
+    return {
+      skipped: true,
+      locked: true,
+      reason: "sync_in_progress",
+      lock_until: lockUntil,
+    };
   }
 
   _syncPromise = (async () => {
     const now = Date.now();
-    const allSources = [...BSKY_SOURCES, ...RSS_SOURCES];
+    await writeSyncSettings(env, {
+      sync_lock_until: String(now + 90_000),
+      last_sync_attempt_at: String(now),
+    }, now);
+
+    const allSources = getOrderedSocialSources();
+    const startCursor = fullSync ? 0 : (Math.max(0, Number(settings.sync_cursor || 0) || 0) % allSources.length);
+    const batchCount = fullSync
+      ? allSources.length
+      : Math.max(1, Math.min(allSources.length, Number(maxSources) || 12));
+
+    const selectedSources = [];
+    for (let k = 0; k < batchCount; k++) {
+      selectedSources.push(allSources[(startCursor + k) % allSources.length]);
+    }
+
+    const budget = fullSync ? null : { used: 0, limit: Math.max(1, Number(maxSubrequests) || 18) };
+    const chunkSize = fullSync ? 7 : 6;
     const results = [];
-    for (let s = 0; s < allSources.length; s += 7) {
-      const chunkRes = await Promise.allSettled(allSources.slice(s, s + 7).map((src) => fetchSourcePosts(src)));
+    for (let s = 0; s < selectedSources.length; s += chunkSize) {
+      const slice = selectedSources.slice(s, s + chunkSize);
+      const chunkRes = await Promise.allSettled(
+        slice.map((src) => fetchSourcePosts(src, { retries, timeoutMs: fullSync ? 8500 : 6500, budget }))
+      );
       results.push(...chunkRes);
     }
 
@@ -1224,13 +1426,20 @@ export async function syncSocialFeed(env, { force = false } = {}) {
     const seenDedupe = new Set();
     let totalFetched = 0;
     let connectedSources = 0;
+    let attemptedSources = 0;
+    const failedErrors = [];
 
-    for (let i = 0; i < allSources.length; i++) {
-      const src = allSources[i];
+    for (let i = 0; i < selectedSources.length; i++) {
+      const src = selectedSources[i];
       const settled = results[i];
       const outcome = settled && settled.status === "fulfilled"
         ? settled.value
         : { source: src, ok: false, posts: [], detail: "Sync error" };
+
+      if (outcome.skippedBudget) {
+        continue;
+      }
+      attemptedSources++;
 
       const uniquePosts = [];
       for (const p of outcome.posts || []) {
@@ -1239,7 +1448,16 @@ export async function syncSocialFeed(env, { force = false } = {}) {
         uniquePosts.push(p);
       }
 
-      if (outcome.ok) connectedSources++;
+      if (outcome.ok) {
+        connectedSources++;
+      } else {
+        failedErrors.push({
+          source_id: src.id,
+          source_name: src.name,
+          detail: outcome.detail || "Unavailable",
+          at: now,
+        });
+      }
       totalFetched += uniquePosts.length;
 
       for (const p of uniquePosts) {
@@ -1293,31 +1511,84 @@ export async function syncSocialFeed(env, { force = false } = {}) {
       await env.DB.batch(batchStmts.slice(j, j + 40));
     }
 
-    // Cap stored active main-feed posts cleanly to newest MAX_ACTIVE_POSTS_KEPT entries, keeping detail-cache bounded separately
-    await env.DB.prepare(
-      "DELETE FROM external_social_posts WHERE feed_section<>'community_detail' AND id NOT IN (" +
-        "SELECT id FROM external_social_posts WHERE status='active' AND feed_section<>'community_detail' ORDER BY published_ts DESC LIMIT ?" +
-      ")"
-    )
-      .bind(MAX_ACTIVE_POSTS_KEPT)
-      .run();
-    await env.DB.prepare(
-      "DELETE FROM external_social_posts WHERE feed_section='community_detail' AND id NOT IN (" +
-        "SELECT id FROM external_social_posts WHERE status='active' AND feed_section='community_detail' ORDER BY updated_at DESC LIMIT 200" +
-      ")"
-    ).run();
+    // Keep previously retrieved genuine posts intact per section so Explore articles never evict Communities posts
+    if (totalFetched > 0) {
+      await env.DB.prepare(
+        "DELETE FROM external_social_posts WHERE feed_section IN ('explore','personnel') AND id NOT IN (" +
+          "SELECT id FROM external_social_posts WHERE status='active' AND feed_section IN ('explore','personnel') ORDER BY published_ts DESC LIMIT ?" +
+        ")"
+      )
+        .bind(MAX_ACTIVE_POSTS_KEPT)
+        .run();
+      await env.DB.prepare(
+        "DELETE FROM external_social_posts WHERE feed_section='community' AND id NOT IN (" +
+          "SELECT id FROM external_social_posts WHERE status='active' AND feed_section='community' ORDER BY published_ts DESC LIMIT 280" +
+        ")"
+      ).run();
+      await env.DB.prepare(
+        "DELETE FROM external_social_posts WHERE feed_section='community_detail' AND id NOT IN (" +
+          "SELECT id FROM external_social_posts WHERE status='active' AND feed_section='community_detail' ORDER BY updated_at DESC LIMIT 200" +
+        ")"
+      ).run();
+    }
 
-    await Promise.allSettled([
-      syncSocialProfiles(env),
-      syncSocialCommunities(env),
-    ]);
+    const nextCursor = fullSync ? 0 : ((startCursor + attemptedSources) % allSources.length);
+    const completedCycle = fullSync || (attemptedSources > 0 && startCursor + attemptedSources >= allSources.length);
+
+    let prevErrors = [];
+    try {
+      const parsed = JSON.parse(settings.last_sync_errors || "[]");
+      if (Array.isArray(parsed)) prevErrors = parsed;
+    } catch {}
+    const succeededIds = new Set(selectedSources.filter((_, idx) => {
+      const st = results[idx];
+      return st && st.status === "fulfilled" && st.value && st.value.ok;
+    }).map((s) => s.id));
+    const mergedErrors = failedErrors
+      .concat(prevErrors.filter((e) => e && !succeededIds.has(e.source_id) && !failedErrors.some((fe) => fe.source_id === e.source_id)))
+      .slice(0, 15);
+
+    const nextSettings = {
+      sync_cursor: String(nextCursor),
+      last_sync_errors: JSON.stringify(mergedErrors),
+      sync_stats: JSON.stringify({
+        cursor: nextCursor,
+        totalSources: allSources.length,
+        batchSources: attemptedSources,
+        connectedSources,
+        fetchedPosts: totalFetched,
+        subrequestsUsed: budget ? budget.used : attemptedSources,
+        fullSync: !!fullSync,
+        syncedAt: now,
+      }),
+    };
+    if (connectedSources > 0) {
+      nextSettings.last_successful_sync_at = String(now);
+    }
+    if (completedCycle && connectedSources > 0) {
+      nextSettings.last_full_sync_at = String(now);
+    }
+    await writeSyncSettings(env, nextSettings, now);
+
+    if (includeProfiles || includeCommunities) {
+      const extraTasks = [];
+      if (includeProfiles) extraTasks.push(syncSocialProfiles(env));
+      if (includeCommunities) extraTasks.push(syncSocialCommunities(env));
+      await Promise.allSettled(extraTasks);
+    }
 
     return {
-      ok: true,
+      ok: connectedSources > 0 || attemptedSources === 0,
+      partial: !fullSync && attemptedSources < allSources.length,
+      batchSources: attemptedSources,
       connectedSources,
       totalSources: allSources.length,
       fetchedPosts: totalFetched,
+      cursor: nextCursor,
+      subrequestsUsed: budget ? budget.used : attemptedSources,
+      failedSources: failedErrors,
       syncedAt: now,
+      lastSuccessfulSyncAt: connectedSources > 0 ? now : (Number(settings.last_successful_sync_at || 0) || 0),
     };
   })();
 
@@ -1325,6 +1596,7 @@ export async function syncSocialFeed(env, { force = false } = {}) {
     return await _syncPromise;
   } finally {
     _syncPromise = null;
+    await writeSyncSettings(env, { sync_lock_until: "0" }, Date.now());
   }
 }
 
@@ -1368,8 +1640,10 @@ function inferProfessionFromText(text) {
 export async function syncSocialProfiles(env) {
   if (!env || !env.DB) return [];
   await ensureSocialTables(env);
+  if (_profilesSyncPromise) return _profilesSyncPromise;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 11000);
+  _profilesSyncPromise = (async () => {
   try {
     const actorsQuery = BSKY_PROFESSIONAL_SOURCES.map((s) => `actors=${encodeURIComponent(s.actor)}`).join("&");
     const [curatedRes, ...searchResults] = await Promise.allSettled([
@@ -1502,13 +1776,18 @@ export async function syncSocialProfiles(env) {
       for (let j = 0; j < stmts.length; j += 20) {
         await env.DB.batch(stmts.slice(j, j + 20));
       }
+      await writeSyncSettings(env, { last_profiles_sync_at: String(now) }, now);
     }
     return synced;
-  } catch {
+  } catch (err) {
+    console.warn("[Social Sync] Profiles sync failed:", err && err.message ? err.message : err);
     return [];
   } finally {
     clearTimeout(timer);
+    _profilesSyncPromise = null;
   }
+  })();
+  return _profilesSyncPromise;
 }
 
 export function cleanCommunityDescription(raw, maxLen = 200) {
@@ -1543,8 +1822,10 @@ export function cleanCommunityDescription(raw, maxLen = 200) {
 export async function syncSocialCommunities(env) {
   if (!env || !env.DB) return [];
   await ensureSocialTables(env);
+  if (_communitiesSyncPromise) return _communitiesSyncPromise;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 14000);
+  _communitiesSyncPromise = (async () => {
   try {
     const feedsQuery = COMMUNITY_LIST.map((c) => `feeds=${encodeURIComponent(c.feed_uri)}`).join("&");
     const actorsQuery = BSKY_ORG_COMMUNITIES.map((c) => `actors=${encodeURIComponent(c.actor)}`).join("&");
@@ -1734,13 +2015,18 @@ export async function syncSocialCommunities(env) {
       for (let j = 0; j < stmts.length; j += 20) {
         await env.DB.batch(stmts.slice(j, j + 20));
       }
+      await writeSyncSettings(env, { last_communities_sync_at: String(now) }, now);
     }
     return synced;
-  } catch {
+  } catch (err) {
+    console.warn("[Social Sync] Communities sync failed:", err && err.message ? err.message : err);
     return [];
   } finally {
     clearTimeout(timer);
+    _communitiesSyncPromise = null;
   }
+  })();
+  return _communitiesSyncPromise;
 }
 
 // Engagement-first, recent-activity, diversity-aware ranking for Social feed posts.
@@ -2010,6 +2296,257 @@ export async function getSocialPlaceholderBackup(env) {
   };
 }
 
+function isOwnerVisibleToViewer(ownerStateJson, { isSelf = false, viewerFollows = false } = {}) {
+  if (isSelf) return true;
+  if (!ownerStateJson) return true;
+  let st = null;
+  try {
+    st = typeof ownerStateJson === "string" ? JSON.parse(ownerStateJson || "{}") : ownerStateJson;
+  } catch {
+    st = null;
+  }
+  if (!st || typeof st !== "object") return true;
+  if (st.priv === true) return false;
+  if (st.priv && typeof st.priv === "object") {
+    const vis = Number(st.priv.vis);
+    if (vis === 2) return false;
+    if (vis === 1) return Boolean(viewerFollows);
+  }
+  return true;
+}
+
+export function parseFollowTarget(rawKey = "", explicitType = "", explicitId = "") {
+  const cleanKey = String(rawKey || "").trim().slice(0, 140);
+  let targetType = String(explicitType || "").trim().toLowerCase().slice(0, 32);
+  let targetId = String(explicitId || "").trim().slice(0, 120);
+
+  if (!targetType || !targetId) {
+    if (cleanKey.startsWith("ep_usr_")) {
+      targetType = "user";
+      targetId = cleanKey.slice("ep_usr_".length);
+    } else if (cleanKey.startsWith("ep_")) {
+      targetType = "profile";
+      targetId = cleanKey.slice("ep_".length);
+    } else if (cleanKey.startsWith("biz_")) {
+      targetType = "business";
+      targetId = cleanKey.slice("biz_".length);
+    } else if (cleanKey.startsWith("u_")) {
+      targetType = "user";
+      targetId = cleanKey.slice("u_".length);
+    } else if (/^b\d+$/.test(cleanKey)) {
+      targetType = "legacy_biz";
+      targetId = cleanKey;
+    } else if (cleanKey) {
+      targetType = targetType || "profile";
+      targetId = targetId || cleanKey;
+    }
+  }
+
+  let resolvedKey = cleanKey;
+  if (!resolvedKey && targetType && targetId) {
+    if (targetType === "user") resolvedKey = "ep_usr_" + targetId;
+    else if (targetType === "business") resolvedKey = "biz_" + targetId;
+    else if (targetType === "profile") resolvedKey = "ep_" + targetId;
+    else resolvedKey = targetId;
+  }
+
+  return {
+    targetType,
+    targetId,
+    targetKey: resolvedKey,
+  };
+}
+
+async function getViewerBlocks(env, viewerId = "") {
+  const blockedIds = new Set();
+  const blockedKeys = new Set();
+  const cleanViewer = String(viewerId || "").trim();
+  if (!env || !env.DB || !cleanViewer) return { blockedIds, blockedKeys };
+
+  try {
+    const bRes = await env.DB.prepare(
+      "SELECT entity_type, entity_id, entity_key FROM blocked_entities WHERE user_id=?"
+    )
+      .bind(cleanViewer)
+      .all();
+    for (const r of bRes.results || []) {
+      if (r.entity_id) {
+        blockedIds.add(String(r.entity_id));
+        if (r.entity_type === "user") blockedIds.add("usr_" + String(r.entity_id));
+      }
+      if (r.entity_key) blockedKeys.add(String(r.entity_key));
+    }
+  } catch {}
+
+  try {
+    const uRow = await env.DB.prepare("SELECT state FROM users WHERE id=?").bind(cleanViewer).first();
+    if (uRow && uRow.state) {
+      const st = JSON.parse(uRow.state || "{}");
+      if (st && st.blocked && typeof st.blocked === "object") {
+        for (const [k, v] of Object.entries(st.blocked)) {
+          if (v) blockedIds.add(String(k));
+        }
+      }
+      if (st && st.blockedKeys && typeof st.blockedKeys === "object") {
+        for (const [k, v] of Object.entries(st.blockedKeys)) {
+          if (v) blockedKeys.add(String(k));
+        }
+      }
+    }
+  } catch {}
+
+  return { blockedIds, blockedKeys };
+}
+
+export async function getUserFollows(env, userId, stateJson = "") {
+  await ensureSocialTables(env);
+  const cleanUserId = String(userId || "").trim();
+  if (!cleanUserId) {
+    return {
+      follows: [],
+      keys: {},
+      followedUserIds: [],
+      followedProfileIds: [],
+      followedBusinessIds: [],
+    };
+  }
+
+  const keys = {};
+  const userSet = new Set();
+  const profileSet = new Set();
+  const businessSet = new Set();
+  const follows = [];
+  const seenTarget = new Set();
+
+  const addEntry = (targetType, targetId, targetKey, createdAt = 0) => {
+    if (!targetType || !targetId) return;
+    const dedupe = `${targetType}:${targetId}`;
+    if (seenTarget.has(dedupe)) return;
+    seenTarget.add(dedupe);
+    const key = targetKey || (
+      targetType === "user"
+        ? "ep_usr_" + targetId
+        : targetType === "business"
+          ? "biz_" + targetId
+          : targetType === "profile"
+            ? "ep_" + targetId
+            : targetId
+    );
+    keys[key] = true;
+    follows.push({ target_type: targetType, target_id: targetId, target_key: key, created_at: Number(createdAt) || 0 });
+    if (targetType === "user") userSet.add(targetId);
+    else if (targetType === "profile") profileSet.add(targetId);
+    else if (targetType === "business") businessSet.add(targetId);
+  };
+
+  try {
+    const r = await env.DB.prepare(
+      "SELECT target_type, target_id, target_key, created_at FROM user_follows WHERE user_id=? ORDER BY created_at DESC"
+    )
+      .bind(cleanUserId)
+      .all();
+    for (const row of r.results || []) {
+      addEntry(String(row.target_type || ""), String(row.target_id || ""), String(row.target_key || ""), row.created_at);
+    }
+  } catch {}
+
+  let rawState = stateJson;
+  if (!rawState) {
+    try {
+      const uRow = await env.DB.prepare("SELECT state FROM users WHERE id=?").bind(cleanUserId).first();
+      rawState = (uRow && uRow.state) || "";
+    } catch {
+      rawState = "";
+    }
+  }
+  if (rawState) {
+    try {
+      const st = typeof rawState === "string" ? JSON.parse(rawState || "{}") : rawState;
+      const fl = st && st.follow && typeof st.follow === "object" ? st.follow : null;
+      if (fl) {
+        for (const [k, v] of Object.entries(fl)) {
+          if (!v) continue;
+          if (/^b\d+$/.test(k)) continue; // Ignore numbered demo placeholders from state.follow
+          const parsed = parseFollowTarget(k);
+          if (parsed.targetType && parsed.targetId && parsed.targetType !== "legacy_biz") {
+            addEntry(parsed.targetType, parsed.targetId, parsed.targetKey, 0);
+          }
+        }
+      }
+    } catch {}
+  }
+
+  return {
+    follows,
+    keys,
+    followedUserIds: [...userSet],
+    followedProfileIds: [...profileSet],
+    followedBusinessIds: [...businessSet],
+  };
+}
+
+export async function setUserFollow(env, { userId = "", targetType = "", targetId = "", targetKey = "", follow = true } = {}) {
+  await ensureSocialTables(env);
+  const cleanUserId = String(userId || "").trim();
+  const parsed = parseFollowTarget(targetKey, targetType, targetId);
+  if (!cleanUserId || !parsed.targetType || !parsed.targetId) {
+    return { ok: false, error: "Invalid follow target." };
+  }
+  const now = Date.now();
+  const shouldFollow = Boolean(follow);
+
+  if (shouldFollow) {
+    const followId = typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${cleanUserId}_${parsed.targetType}_${parsed.targetId}_${now}`;
+    try {
+      await env.DB.prepare(
+        "INSERT INTO user_follows(id, user_id, target_type, target_id, target_key, created_at) VALUES(?,?,?,?,?,?) " +
+        "ON CONFLICT(user_id, target_type, target_id) DO UPDATE SET target_key=excluded.target_key"
+      )
+        .bind(followId, cleanUserId, parsed.targetType, parsed.targetId, parsed.targetKey, now)
+        .run();
+    } catch (err) {
+      if (!/no column named id/i.test(String((err && err.message) || ""))) throw err;
+      await env.DB.prepare(
+        "INSERT INTO user_follows(user_id, target_type, target_id, target_key, created_at) VALUES(?,?,?,?,?) " +
+        "ON CONFLICT(user_id, target_type, target_id) DO UPDATE SET target_key=excluded.target_key"
+      )
+        .bind(cleanUserId, parsed.targetType, parsed.targetId, parsed.targetKey, now)
+        .run();
+    }
+  } else {
+    await env.DB.prepare(
+      "DELETE FROM user_follows WHERE user_id=? AND ((target_type=? AND target_id=?) OR (target_key<>'' AND target_key=?))"
+    )
+      .bind(cleanUserId, parsed.targetType, parsed.targetId, parsed.targetKey)
+      .run();
+  }
+
+  // Keep users.state.follow synchronized with real follow keys
+  try {
+    const uRow = await env.DB.prepare("SELECT state FROM users WHERE id=?").bind(cleanUserId).first();
+    let st = {};
+    try { st = JSON.parse((uRow && uRow.state) || "{}"); } catch { st = {}; }
+    if (!st || typeof st !== "object" || Array.isArray(st)) st = {};
+    if (!st.follow || typeof st.follow !== "object" || Array.isArray(st.follow)) st.follow = {};
+    if (shouldFollow) {
+      st.follow[parsed.targetKey] = true;
+    } else {
+      delete st.follow[parsed.targetKey];
+    }
+    await env.DB.prepare("UPDATE users SET state=?, updated_at=? WHERE id=?").bind(JSON.stringify(st), now, cleanUserId).run();
+  } catch {}
+
+  return {
+    ok: true,
+    following: shouldFollow,
+    target_type: parsed.targetType,
+    target_id: parsed.targetId,
+    target_key: parsed.targetKey,
+  };
+}
+
 export async function getPublicSocialFeed(env, {
   q = "",
   source = "all",
@@ -2029,7 +2566,7 @@ export async function getPublicSocialFeed(env, {
   const cleanSource = ["all", "bluesky", "rss"].includes(String(source || "").toLowerCase())
     ? String(source).toLowerCase()
     : "all";
-  const cleanSection = ["all", "explore", "personnel", "community"].includes(String(section || "").toLowerCase())
+  const cleanSection = ["all", "explore", "following", "personnel", "community"].includes(String(section || "").toLowerCase())
     ? String(section).toLowerCase()
     : "all";
   const cleanProfession = String(profession || "").trim();
@@ -2046,40 +2583,276 @@ export async function getPublicSocialFeed(env, {
     if (t > lastSyncAt) lastSyncAt = t;
   }
 
+  const syncStatus = await getSocialSyncStatus(env);
+  const lastSuccessfulSyncAt = syncStatus.last_successful_sync_at || lastSyncAt;
+  const { blockedIds, blockedKeys } = await getViewerBlocks(env, cleanViewerId);
+
+  const isPostBlocked = (row) => {
+    if (!row || (!blockedIds.size && !blockedKeys.size)) return false;
+    const candidates = [
+      row.id,
+      row.author_handle,
+      row.source_id,
+      row.business_id,
+      row.user_id,
+      row.business_id ? "biz_" + row.business_id : "",
+      row.user_id ? "usr_" + row.user_id : "",
+      row.user_id ? "ep_usr_" + row.user_id : "",
+    ];
+    for (const c of candidates) {
+      if (!c) continue;
+      const sc = String(c);
+      if (blockedIds.has(sc) || blockedKeys.has(sc)) return true;
+    }
+    return false;
+  };
+
+  if (cleanSection === "following") {
+    if (!cleanViewerId) {
+      return {
+        authenticated: false,
+        followingCount: 0,
+        profiles: [],
+        items: [],
+        userPosts: [],
+        communities: [],
+        total: 0,
+        hasMore: false,
+        nextOffset: null,
+        sources,
+        last_sync_at: lastSyncAt,
+        last_successful_sync_at: lastSuccessfulSyncAt,
+        sync_status: syncStatus,
+      };
+    }
+
+    let viewerStateJson = "";
+    try {
+      const vRow = await env.DB.prepare("SELECT state FROM users WHERE id=?").bind(cleanViewerId).first();
+      viewerStateJson = (vRow && vRow.state) || "";
+    } catch {}
+
+    const followData = await getUserFollows(env, cleanViewerId, viewerStateJson);
+    const followedUserIds = followData.followedUserIds.filter((id) => !blockedIds.has(id) && !blockedKeys.has("ep_usr_" + id));
+    const followedProfileIds = followData.followedProfileIds.filter((id) => !blockedIds.has(id) && !blockedKeys.has("ep_" + id));
+    const followedBusinessIds = followData.followedBusinessIds.filter((id) => !blockedIds.has(id) && !blockedKeys.has("biz_" + id));
+    const followingCount = followedUserIds.length + followedProfileIds.length + followedBusinessIds.length;
+
+    if (followingCount === 0) {
+      return {
+        authenticated: true,
+        followingCount: 0,
+        profiles: [],
+        items: [],
+        userPosts: [],
+        communities: [],
+        total: 0,
+        hasMore: false,
+        nextOffset: null,
+        sources,
+        last_sync_at: lastSyncAt,
+        last_successful_sync_at: lastSuccessfulSyncAt,
+        sync_status: syncStatus,
+      };
+    }
+
+    const followedUserSet = new Set(followedUserIds);
+    const followedBizSet = new Set(followedBusinessIds);
+
+    // 1. Genuine Procinity business_posts from followed accounts or followed registered businesses
+    let allUserPosts = [];
+    if (followedUserIds.length || followedBusinessIds.length) {
+      try {
+        const matchParts = [];
+        const bpBinds = [];
+        if (followedBusinessIds.length) {
+          matchParts.push(`bp.business_id IN (${followedBusinessIds.map(() => "?").join(",")})`);
+          bpBinds.push(...followedBusinessIds);
+        }
+        if (followedUserIds.length) {
+          matchParts.push(`bp.user_id IN (${followedUserIds.map(() => "?").join(",")})`);
+          bpBinds.push(...followedUserIds);
+        }
+        const bpWhere = ["(" + matchParts.join(" OR ") + ")"];
+        if (cleanQ) {
+          const pat = "%" + cleanQ.replace(/[!%_]/g, "!$&") + "%";
+          bpWhere.push("(LOWER(bp.content) LIKE ? ESCAPE '!' OR LOWER(b.name) LIKE ? ESCAPE '!' OR LOWER(b.category) LIKE ? ESCAPE '!' OR LOWER(b.location) LIKE ? ESCAPE '!')");
+          bpBinds.push(pat, pat, pat, pat);
+        }
+        const bpSql =
+          "SELECT bp.id, bp.business_id, bp.user_id, bp.content, bp.image, bp.created_at, " +
+          "b.name AS business_name, b.category AS business_category, b.location AS business_location, b.logo AS business_logo, " +
+          "u.state AS owner_state " +
+          "FROM business_posts bp INNER JOIN businesses b ON b.id=bp.business_id " +
+          "LEFT JOIN users u ON u.id=bp.user_id " +
+          "WHERE " + bpWhere.join(" AND ") + " ORDER BY bp.created_at DESC LIMIT 40";
+        const bpRes = await env.DB.prepare(bpSql).bind(...bpBinds).all();
+        for (const row of bpRes.results || []) {
+          if (isPostBlocked(row)) continue;
+          const viewerFollowsOwner = followedUserSet.has(String(row.user_id || "")) || followedBizSet.has(String(row.business_id || ""));
+          if (!isOwnerVisibleToViewer(row.owner_state, { isSelf: row.user_id === cleanViewerId, viewerFollows: viewerFollowsOwner })) {
+            continue;
+          }
+          allUserPosts.push({
+            id: row.id,
+            kind: "procinity_business_post",
+            business_id: row.business_id,
+            user_id: row.user_id,
+            business_name: row.business_name,
+            business_category: row.business_category,
+            business_location: row.business_location,
+            business_logo: row.business_logo,
+            content: row.content,
+            image: row.image,
+            created_at: row.created_at,
+          });
+        }
+      } catch {
+        allUserPosts = [];
+      }
+    }
+
+    // 2. External posts from followed Personnel profiles (matched by handle / actor / source_id)
+    let followedExtPosts = [];
+    if (followedProfileIds.length) {
+      try {
+        const handleSet = new Set();
+        const sourceIdSet = new Set();
+        for (let i = 0; i < followedProfileIds.length; i += 40) {
+          const chunk = followedProfileIds.slice(i, i + 40);
+          const ph = chunk.map(() => "?").join(",");
+          const pRes = await env.DB.prepare(
+            `SELECT id, source_id, actor, handle FROM external_social_profiles WHERE id IN (${ph})`
+          )
+            .bind(...chunk)
+            .all();
+          for (const p of pRes.results || []) {
+            if (p.source_id) sourceIdSet.add(String(p.source_id));
+            if (p.handle) handleSet.add(String(p.handle).trim().toLowerCase().replace(/^@/, ""));
+            if (p.actor) handleSet.add(String(p.actor).trim().toLowerCase().replace(/^@/, ""));
+          }
+        }
+        // Fallback: if followedProfileIds contains prof_<source_id> style keys
+        for (const pid of followedProfileIds) {
+          if (pid.startsWith("prof_")) {
+            sourceIdSet.add("bsky_prof_" + pid.slice(5));
+          } else if (pid) {
+            sourceIdSet.add(pid);
+          }
+        }
+
+        const sourceIds = [...sourceIdSet].filter(Boolean);
+        const handles = [...handleSet].filter(Boolean);
+        if (sourceIds.length || handles.length) {
+          const matchClauses = [];
+          const pBinds = [];
+          if (sourceIds.length) {
+            matchClauses.push(`source_id IN (${sourceIds.map(() => "?").join(",")})`);
+            pBinds.push(...sourceIds);
+          }
+          if (handles.length) {
+            matchClauses.push(`LOWER(author_handle) IN (${handles.map(() => "?").join(",")})`);
+            pBinds.push(...handles);
+          }
+          const eWhere = ["status='active'", "feed_section<>'community_detail'", "(" + matchClauses.join(" OR ") + ")"];
+          if (cleanQ) {
+            const pat = "%" + cleanQ.replace(/[!%_]/g, "!$&") + "%";
+            eWhere.push("(LOWER(title) LIKE ? ESCAPE '!' OR LOWER(content) LIKE ? ESCAPE '!' OR LOWER(author_name) LIKE ? ESCAPE '!' OR LOWER(author_handle) LIKE ? ESCAPE '!' OR LOWER(source_name) LIKE ? ESCAPE '!' OR LOWER(topic) LIKE ? ESCAPE '!')");
+            pBinds.push(pat, pat, pat, pat, pat, pat);
+          }
+          const eSql =
+            "SELECT id, source_kind, source_id, source_name, author_name, author_handle, author_avatar, author_url, " +
+            "title, content, original_url, image_url, external_link_url, external_link_title, published_at, published_ts, topic, feed_section, extra_json, " +
+            "orig_likes, orig_comments, orig_reposts " +
+            "FROM external_social_posts WHERE " + eWhere.join(" AND ") + " ORDER BY published_ts DESC LIMIT ?";
+          const extRes = await env.DB.prepare(eSql).bind(...pBinds, MAX_ACTIVE_POSTS_KEPT).all();
+          followedExtPosts = (extRes.results || []).filter((r) => !isPostBlocked(r)).map((r) => {
+            let extra = {};
+            try { extra = JSON.parse(r.extra_json || "{}"); } catch {}
+            const origLikes = r.orig_likes != null ? Number(r.orig_likes) : (typeof extra.orig_likes === "number" ? extra.orig_likes : null);
+            const origComments = r.orig_comments != null ? Number(r.orig_comments) : (typeof extra.orig_comments === "number" ? extra.orig_comments : null);
+            const origReposts = r.orig_reposts != null ? Number(r.orig_reposts) : (typeof extra.orig_reposts === "number" ? extra.orig_reposts : null);
+            return {
+              ...r,
+              role: extra.role || "",
+              profession: extra.profession || "",
+              community_id: extra.community_id || "",
+              community_name: extra.community_name || "",
+              community_emoji: "",
+              community_desc: extra.community_desc || "",
+              community_members: extra.community_members || "",
+              orig_likes: origLikes,
+              orig_comments: origComments,
+              orig_reposts: origReposts,
+            };
+          });
+          await attachProcinityLikes(env, followedExtPosts, cleanViewerId);
+        }
+      } catch {
+        followedExtPosts = [];
+      }
+    }
+
+    const totalExternal = followedExtPosts.length;
+    const pageItems = stripInternalPostFields(followedExtPosts.slice(cleanOffset, cleanOffset + cleanLimit));
+    const hasMore = cleanOffset + pageItems.length < totalExternal;
+    const pageUserPosts = cleanOffset === 0 ? allUserPosts : [];
+
+    return {
+      authenticated: true,
+      followingCount,
+      profiles: [],
+      items: pageItems,
+      userPosts: pageUserPosts,
+      communities: [],
+      total: totalExternal + allUserPosts.length,
+      hasMore,
+      nextOffset: hasMore ? cleanOffset + pageItems.length : null,
+      sources,
+      last_sync_at: lastSyncAt,
+      last_successful_sync_at: lastSuccessfulSyncAt,
+      sync_status: syncStatus,
+    };
+  }
+
   if (cleanSection === "personnel") {
+    let viewerFollowUserSet = new Set();
+    if (cleanViewerId) {
+      try {
+        const followData = await getUserFollows(env, cleanViewerId);
+        viewerFollowUserSet = new Set(followData.followedUserIds);
+      } catch {}
+    }
+
     let profRows = [];
     try {
       const existing = await env.DB.prepare(
         "SELECT id, source_id, actor, did, name, handle, avatar, profession, role, location, profile_url FROM external_social_profiles WHERE status='active' ORDER BY rowid ASC"
       ).all();
       profRows = existing.results || [];
-      if (profRows.length < 25) {
-        await syncSocialProfiles(env);
-        const refreshed = await env.DB.prepare(
-          "SELECT id, source_id, actor, did, name, handle, avatar, profession, role, location, profile_url FROM external_social_profiles WHERE status='active' ORDER BY rowid ASC"
-        ).all();
-        profRows = refreshed.results || [];
-      }
     } catch {
       profRows = [];
     }
 
-    // Include eligible genuine registered Procinity users (excluding automated test accounts and self)
+    // Include eligible genuine registered Procinity users (excluding automated test accounts, private accounts, blocked users, and self)
     let regUsers = [];
     try {
       const uRes = await env.DB.prepare(
-        "SELECT id, name, handle, headline, bio, location, avatar FROM users WHERE TRIM(COALESCE(name,'')) <> '' AND LOWER(COALESCE(email,'')) NOT LIKE '%@example.com' AND id <> ? ORDER BY created_at DESC LIMIT 200"
+        "SELECT id, name, handle, headline, bio, location, avatar, state FROM users WHERE TRIM(COALESCE(name,'')) <> '' AND LOWER(COALESCE(email,'')) NOT LIKE '%@example.com' AND id <> ? ORDER BY created_at DESC LIMIT 200"
       )
         .bind(cleanViewerId || "")
         .all();
-      regUsers = (uRes.results || []).map((u) => {
+      for (const u of uRes.results || []) {
+        const uid = String(u.id);
+        if (blockedIds.has(uid) || blockedIds.has("usr_" + uid) || blockedKeys.has("ep_usr_" + uid)) continue;
+        if (!isOwnerVisibleToViewer(u.state, { isSelf: false, viewerFollows: viewerFollowUserSet.has(uid) })) continue;
         const headline = cleanPlainText(u.headline || "", 90);
         const bioSummary = summarizeProfileRole(u.bio || "", "");
         const roleText = headline || bioSummary || "Procinity Member";
         const prof = inferProfessionFromText(`${headline} ${u.bio || ""}`);
-        return {
-          id: "usr_" + String(u.id),
-          source_id: "procinity_user_" + String(u.id),
+        regUsers.push({
+          id: "usr_" + uid,
+          source_id: "procinity_user_" + uid,
           actor: u.handle || "",
           did: "",
           name: cleanPlainText(u.name || "", 100),
@@ -2090,8 +2863,8 @@ export async function getPublicSocialFeed(env, {
           location: cleanPlainText(u.location || "", 80),
           profile_url: "",
           is_procinity_user: true,
-        };
-      });
+        });
+      }
     } catch {
       regUsers = [];
     }
@@ -2100,6 +2873,7 @@ export async function getPublicSocialFeed(env, {
     const seenKeys = new Set();
     for (const p of regUsers.concat(profRows)) {
       if (!p || !p.id || !p.name) continue;
+      if (blockedIds.has(String(p.id)) || blockedKeys.has("ep_" + String(p.id))) continue;
       const key = p.handle ? "h:" + String(p.handle).toLowerCase() : "id:" + String(p.id).toLowerCase();
       if (seenKeys.has(key)) continue;
       seenKeys.add(key);
@@ -2141,6 +2915,8 @@ export async function getPublicSocialFeed(env, {
       seed: activeSeed,
       sources,
       last_sync_at: lastSyncAt,
+      last_successful_sync_at: lastSuccessfulSyncAt,
+      sync_status: syncStatus,
     };
   }
 
@@ -2153,12 +2929,6 @@ export async function getPublicSocialFeed(env, {
     try {
       const existing = await env.DB.prepare(selectCommSql).all();
       commRows = existing.results || [];
-      const needsUpgrade = !commRows.length || !commRows.some((c) => c.members_count != null);
-      if (needsUpgrade) {
-        await syncSocialCommunities(env);
-        const refreshed = await env.DB.prepare(selectCommSql).all();
-        commRows = refreshed.results || [];
-      }
     } catch {
       commRows = [];
     }
@@ -2189,25 +2959,27 @@ export async function getPublicSocialFeed(env, {
       cWhere.join(" AND ") +
       " ORDER BY published_ts DESC LIMIT ?";
     const cRes = await env.DB.prepare(cSql).bind(...cBinds, MAX_ACTIVE_POSTS_KEPT).all();
-    let commPosts = (cRes.results || []).map((r) => {
-      let extra = {};
-      try { extra = JSON.parse(r.extra_json || "{}"); } catch {}
-      const origLikes = r.orig_likes != null ? Number(r.orig_likes) : (typeof extra.orig_likes === "number" ? extra.orig_likes : null);
-      const origComments = r.orig_comments != null ? Number(r.orig_comments) : (typeof extra.orig_comments === "number" ? extra.orig_comments : null);
-      const origReposts = r.orig_reposts != null ? Number(r.orig_reposts) : (typeof extra.orig_reposts === "number" ? extra.orig_reposts : null);
-      return {
-        ...r,
-        role: extra.role || "",
-        profession: extra.profession || "",
-        community_id: extra.community_id || "",
-        community_name: extra.community_name || r.source_name || "",
-        community_emoji: "",
-        community_desc: extra.community_desc || "",
-        orig_likes: origLikes,
-        orig_comments: origComments,
-        orig_reposts: origReposts,
-      };
-    });
+    let commPosts = (cRes.results || [])
+      .filter((r) => !isPostBlocked(r))
+      .map((r) => {
+        let extra = {};
+        try { extra = JSON.parse(r.extra_json || "{}"); } catch {}
+        const origLikes = r.orig_likes != null ? Number(r.orig_likes) : (typeof extra.orig_likes === "number" ? extra.orig_likes : null);
+        const origComments = r.orig_comments != null ? Number(r.orig_comments) : (typeof extra.orig_comments === "number" ? extra.orig_comments : null);
+        const origReposts = r.orig_reposts != null ? Number(r.orig_reposts) : (typeof extra.orig_reposts === "number" ? extra.orig_reposts : null);
+        return {
+          ...r,
+          role: extra.role || "",
+          profession: extra.profession || "",
+          community_id: extra.community_id || "",
+          community_name: extra.community_name || r.source_name || "",
+          community_emoji: "",
+          community_desc: extra.community_desc || "",
+          orig_likes: origLikes,
+          orig_comments: origComments,
+          orig_reposts: origReposts,
+        };
+      });
 
     if (cleanCommunity && cleanCommunity !== "all") {
       commPosts = commPosts.filter((p) => String(p.community_id || "").toLowerCase() === cleanCommunity);
@@ -2229,6 +3001,8 @@ export async function getPublicSocialFeed(env, {
       nextOffset: hasMoreComm ? cleanOffset + pageCommPosts.length : null,
       sources,
       last_sync_at: lastSyncAt,
+      last_successful_sync_at: lastSuccessfulSyncAt,
+      sync_status: syncStatus,
     };
   }
 
@@ -2254,26 +3028,28 @@ export async function getPublicSocialFeed(env, {
     where.join(" AND ") +
     " ORDER BY published_ts DESC LIMIT ?";
   const extRes = await env.DB.prepare(sql).bind(...binds, MAX_ACTIVE_POSTS_KEPT).all();
-  const rawExternal = (extRes.results || []).map((r) => {
-    let extra = {};
-    try { extra = JSON.parse(r.extra_json || "{}"); } catch {}
-    const origLikes = r.orig_likes != null ? Number(r.orig_likes) : (typeof extra.orig_likes === "number" ? extra.orig_likes : null);
-    const origComments = r.orig_comments != null ? Number(r.orig_comments) : (typeof extra.orig_comments === "number" ? extra.orig_comments : null);
-    const origReposts = r.orig_reposts != null ? Number(r.orig_reposts) : (typeof extra.orig_reposts === "number" ? extra.orig_reposts : null);
-    return {
-      ...r,
-      role: extra.role || "",
-      profession: extra.profession || "",
-      community_id: extra.community_id || "",
-      community_name: extra.community_name || "",
-      community_emoji: "",
-      community_desc: extra.community_desc || "",
-      community_members: extra.community_members || "",
-      orig_likes: origLikes,
-      orig_comments: origComments,
-      orig_reposts: origReposts,
-    };
-  });
+  const rawExternal = (extRes.results || [])
+    .filter((r) => !isPostBlocked(r))
+    .map((r) => {
+      let extra = {};
+      try { extra = JSON.parse(r.extra_json || "{}"); } catch {}
+      const origLikes = r.orig_likes != null ? Number(r.orig_likes) : (typeof extra.orig_likes === "number" ? extra.orig_likes : null);
+      const origComments = r.orig_comments != null ? Number(r.orig_comments) : (typeof extra.orig_comments === "number" ? extra.orig_comments : null);
+      const origReposts = r.orig_reposts != null ? Number(r.orig_reposts) : (typeof extra.orig_reposts === "number" ? extra.orig_reposts : null);
+      return {
+        ...r,
+        role: extra.role || "",
+        profession: extra.profession || "",
+        community_id: extra.community_id || "",
+        community_name: extra.community_name || "",
+        community_emoji: "",
+        community_desc: extra.community_desc || "",
+        community_members: extra.community_members || "",
+        orig_likes: origLikes,
+        orig_comments: origComments,
+        orig_reposts: origReposts,
+      };
+    });
 
   await attachProcinityLikes(env, rawExternal, cleanViewerId);
   const rankedExternal = rankSocialFeedPosts(rawExternal);
@@ -2282,9 +3058,18 @@ export async function getPublicSocialFeed(env, {
   const hasMore = cleanOffset + pageItems.length < totalExternal;
   const formattedItems = pageItems;
 
-  // Also include real registered Procinity business posts (stored separately in business_posts)
+  // Also include real registered Procinity business posts (respecting privacy and blocks)
   let userPosts = [];
   if (cleanOffset === 0 && (cleanSource === "all" || cleanSource === "bluesky")) {
+    let viewerFollowUsers = new Set();
+    let viewerFollowBizs = new Set();
+    if (cleanViewerId) {
+      try {
+        const fData = await getUserFollows(env, cleanViewerId);
+        viewerFollowUsers = new Set(fData.followedUserIds);
+        viewerFollowBizs = new Set(fData.followedBusinessIds);
+      } catch {}
+    }
     try {
       const bpWhere = [];
       const bpBinds = [];
@@ -2295,23 +3080,33 @@ export async function getPublicSocialFeed(env, {
       }
       const bpSql =
         "SELECT bp.id, bp.business_id, bp.user_id, bp.content, bp.image, bp.created_at, " +
-        "b.name AS business_name, b.category AS business_category, b.location AS business_location, b.logo AS business_logo " +
+        "b.name AS business_name, b.category AS business_category, b.location AS business_location, b.logo AS business_logo, " +
+        "u.state AS owner_state " +
         "FROM business_posts bp INNER JOIN businesses b ON b.id=bp.business_id " +
+        "LEFT JOIN users u ON u.id=bp.user_id " +
         (bpWhere.length ? "WHERE " + bpWhere.join(" AND ") + " " : "") +
         "ORDER BY bp.created_at DESC LIMIT 20";
       const bpRes = await env.DB.prepare(bpSql).bind(...bpBinds).all();
-      userPosts = (bpRes.results || []).map((row) => ({
-        id: row.id,
-        kind: "procinity_business_post",
-        business_id: row.business_id,
-        business_name: row.business_name,
-        business_category: row.business_category,
-        business_location: row.business_location,
-        business_logo: row.business_logo,
-        content: row.content,
-        image: row.image,
-        created_at: row.created_at,
-      }));
+      for (const row of bpRes.results || []) {
+        if (isPostBlocked(row)) continue;
+        const viewerFollowsOwner = viewerFollowUsers.has(String(row.user_id || "")) || viewerFollowBizs.has(String(row.business_id || ""));
+        if (!isOwnerVisibleToViewer(row.owner_state, { isSelf: !!cleanViewerId && row.user_id === cleanViewerId, viewerFollows: viewerFollowsOwner })) {
+          continue;
+        }
+        userPosts.push({
+          id: row.id,
+          kind: "procinity_business_post",
+          business_id: row.business_id,
+          user_id: row.user_id,
+          business_name: row.business_name,
+          business_category: row.business_category,
+          business_location: row.business_location,
+          business_logo: row.business_logo,
+          content: row.content,
+          image: row.image,
+          created_at: row.created_at,
+        });
+      }
     } catch {
       userPosts = [];
     }
@@ -2321,12 +3116,14 @@ export async function getPublicSocialFeed(env, {
     items: formattedItems,
     userPosts,
     profiles: [],
-    communities: COMMUNITY_LIST,
+    communities: [],
     total: totalExternal,
     hasMore,
     nextOffset: hasMore ? cleanOffset + pageItems.length : null,
     sources,
     last_sync_at: lastSyncAt,
+    last_successful_sync_at: lastSuccessfulSyncAt,
+    sync_status: syncStatus,
   };
 }
 
