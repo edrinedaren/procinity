@@ -13338,7 +13338,7 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
       var o=document.createElement("div");
       o.id="discPostModal";
       o.style.cssText="position:fixed;inset:0;z-index:70;background:var(--bg);overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:0 0 calc(28px + env(safe-area-inset-bottom,0px))";
-      var mediaHTML=pi.length>1?galHTML(gKey,true):(pi.length===1?'<img loading="lazy" src="'+esc(pi[0])+'"'+(String(pi[0]).indexOf("http")===0?' referrerpolicy="no-referrer"':'')+' decoding="async" alt="" style="width:100%;height:100%;object-fit:cover;display:block">':'<div style="font-size:80px;display:flex;align-items:center;justify-content:center;height:100%;width:100%">'+esc(b.e||'📍')+'</div>');
+      var mediaHTML=pi.length>1?'<div style="position:relative;width:100%;aspect-ratio:1/1;overflow:hidden;background:#000">'+galHTML(gKey,true)+'</div>':(pi.length===1?'<div style="width:100%;background:#000"><img loading="lazy" src="'+esc(pi[0])+'"'+(String(pi[0]).indexOf("http")===0?' referrerpolicy="no-referrer"':'')+' decoding="async" alt="" style="width:100%;height:auto;display:block"></div>':'');
       o.innerHTML='<div style="max-width:600px;margin:0 auto;min-height:100%">' +
         '<div style="position:sticky;top:0;z-index:10;background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;border-bottom:1px solid var(--bd)">' +
         '<div style="display:flex;align-items:center;gap:10px">' +
@@ -13347,18 +13347,10 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
         '</div>' +
         '<button id="dpmShare" aria-label="Share" style="border:0;background:none;color:var(--tx);padding:6px;line-height:0;cursor:pointer"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M14 5l7 6.5-7 6.5v-3.8c-4.5 0-7.7 1.3-10 4.3.9-4.5 3.6-8.4 10-9.7V5z"/></svg></button>' +
         '</div>' +
-        '<div class="cover" style="background:#0f0f12;position:relative;overflow:hidden;width:100%;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center">'+mediaHTML+'</div>' +
+        mediaHTML +
         '<div style="padding:16px">' +
         '<div class="mu" style="display:flex;align-items:center;gap:6px;font-size:14.5px;margin-bottom:12px"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(b.loc)+(b.d?' · '+esc(b.d):'')+'</span></div>' +
-        '<div style="font-size:15.5px;line-height:1.55;margin:0 0 20px;color:var(--tx);white-space:pre-wrap;word-break:break-word">'+esc(fmtTextPrice(pText))+'</div>' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;padding-top:14px;border-top:1px solid var(--bd);gap:12px">' +
-        '<div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">' +
-        '<div class="mu" style="font-size:12.5px;flex:none;text-transform:uppercase;letter-spacing:.4px">Posted by</div>' +
-        '<div id="dpmBizName" class="name" style="font-size:16px;color:var(--act);cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(b.n)+'</div>' +
-        '</div>' +
-        '<button id="dpmContact" class="pri" style="flex:none;padding:8px 16px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer">Contact</button>' +
-        '</div>' +
-        '<div style="margin-top:14px"><button id="dpmViewBiz" class="sec" style="width:100%;padding:10px;border-radius:10px;border:1px solid #4a4a4f;background:none;color:var(--tx);font:inherit;font-size:14.5px;font-weight:600;cursor:pointer">View Business Profile</button></div>' +
+        '<div style="font-size:15.5px;line-height:1.55;color:var(--tx);white-space:pre-wrap;word-break:break-word">'+esc(fmtTextPrice(pText))+'</div>' +
         '</div></div>';
       function closePostModal(){
         var p=document.getElementById("discPostModal");
@@ -13374,12 +13366,6 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
           else{navigator.clipboard.writeText(location.href);toast("Link copied");}
         }catch(x){toast("Link copied");}
       };
-      var bizEl=o.querySelector("#dpmBizName");
-      if(bizEl)bizEl.onclick=function(){closePostModal();openProfile(i2);};
-      var viewBizBtn=o.querySelector("#dpmViewBiz");
-      if(viewBizBtn)viewBizBtn.onclick=function(){closePostModal();openProfile(i2);};
-      var ctBtn=o.querySelector("#dpmContact");
-      if(ctBtn)ctBtn.onclick=function(){openBizContact(i2);};
       document.body.appendChild(o);
     };
   }
