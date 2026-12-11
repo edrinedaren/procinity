@@ -7900,7 +7900,7 @@ window._discApplyFreshResult=function(freshItems,fetchedAt){
     return;
   }
 
-  var newCardHTMLs=window._discBuildCardsForList(appendedBiz);
+  var newCardHTMLs=window._discBuildCardsForList(appendedBiz,{isAppend:true});
   if(!newCardHTMLs.length){
     st.pendingDeferred={items:freshItems.slice(),fetchedAt:st.fetchedAt};
     return;
@@ -8039,7 +8039,7 @@ window._discAppendOfflineCachedPage=function(){
         return true;
       });
       if(visibleAppended.length){
-        var newCardHTMLs=window._discBuildCardsForList(visibleAppended);
+        var newCardHTMLs=window._discBuildCardsForList(visibleAppended,{isAppend:true});
         if(newCardHTMLs&&newCardHTMLs.length){
           var noRes=v.querySelector("p.mu");
           if(noRes&&noRes.textContent==="No results."&&noRes.parentNode===v)v.removeChild(noRes);
@@ -8195,7 +8195,7 @@ window.fetchDiscoverMore=function(){
         return;
       }
 
-      var newCardHTMLs=window._discBuildCardsForList(visibleAppended);
+      var newCardHTMLs=window._discBuildCardsForList(visibleAppended,{isAppend:true});
       if(!newCardHTMLs||!newCardHTMLs.length)return;
 
       var noRes=v.querySelector("p.mu");
@@ -8281,6 +8281,367 @@ if(!window._discConnListenersBound){
     if(window.discFlushDeferred)window.discFlushDeferred();
   });
 }
+window._discVideoMgr=(function(){
+  var RECENT_LIMIT=28;
+  var RECENT_TTL_MS=6*3600*1000;
+  var BROKEN_TTL_MS=24*3600*1000;
+  var POOL_CACHE_KEY="procinity_disc_vid_pool_v1";
+  var GUEST_KEY="procinity_disc_vid_guest_v1";
+  var HIST_PREFIX="procinity_disc_vid_hist_v1_";
+  var HIDDEN_KEY="procinity_disc_vid_hidden_v1";
+  var BROKEN_KEY="procinity_disc_vid_broken_v1";
+
+  var SEED=[
+    {id:"wm_25955667",pageId:25955667,sourceUrl:"https://commons.wikimedia.org/wiki/File:Latte_art_leaf_-_01.ogv",caption:"Pouring steamed milk into espresso for a delicate rosetta latte art leaf.",category:"Restaurants",location:"Kampala",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/Latte_art_leaf_-_01.ogv/500px-Latte_art_leaf_-_01.ogv.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/5/5d/Latte_art_leaf_-_01.ogv/Latte_art_leaf_-_01.ogv.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/5/5d/Latte_art_leaf_-_01.ogv/Latte_art_leaf_-_01.ogv.240p.vp9.webm",mimeType:"video/webm",width:720,height:480,durationSec:14,author:"Anna Frodesiak",licenseName:"CC0",licenseUrl:"http://creativecommons.org/publicdomain/zero/1.0/deed.en"},
+    {id:"wm_39842285",pageId:39842285,sourceUrl:"https://commons.wikimedia.org/wiki/File:Morning_Espresso_Routine_-_Progress,_Results,_Observations_and_Miscellany.webm",caption:"Dialing in a fresh morning espresso extraction from freshly ground beans.",category:"Restaurants",location:"San Francisco, CA",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Morning_Espresso_Routine_-_Progress%2C_Results%2C_Observations_and_Miscellany.webm/960px-Morning_Espresso_Routine_-_Progress%2C_Results%2C_Observations_and_Miscellany.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/3/36/Morning_Espresso_Routine_-_Progress%2C_Results%2C_Observations_and_Miscellany.webm/Morning_Espresso_Routine_-_Progress%2C_Results%2C_Observations_and_Miscellany.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/3/36/Morning_Espresso_Routine_-_Progress%2C_Results%2C_Observations_and_Miscellany.webm/Morning_Espresso_Routine_-_Progress%2C_Results%2C_Observations_and_Miscellany.webm.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:56,author:"Scott Schiller from San Francisco, CA, USA",licenseName:"CC BY 2.0",licenseUrl:"https://creativecommons.org/licenses/by/2.0"},
+    {id:"wm_89397343",pageId:89397343,sourceUrl:"https://commons.wikimedia.org/wiki/File:Making_Gogges.ogv",caption:"Hand-rolling traditional gogges pasta dough by hand on a wooden board.",category:"Restaurants",location:"Greece",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/Making_Gogges.ogv/500px-Making_Gogges.ogv.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/6/6f/Making_Gogges.ogv/Making_Gogges.ogv.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/6/6f/Making_Gogges.ogv/Making_Gogges.ogv.240p.vp9.webm",mimeType:"video/webm",width:480,height:480,durationSec:43,author:"Skoulikomirmigotripa",licenseName:"CC BY-SA 4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0"},
+    {id:"wm_146799008",pageId:146799008,sourceUrl:"https://commons.wikimedia.org/wiki/File:Suya_Seller_in_Ikeja_Computer_Village_Lagos.webm",caption:"Suya street grill vendor roasting spiced skewered beef over open flames.",category:"Restaurants",location:"Ikeja, Lagos",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/Suya_Seller_in_Ikeja_Computer_Village_Lagos.webm/960px-Suya_Seller_in_Ikeja_Computer_Village_Lagos.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/9/99/Suya_Seller_in_Ikeja_Computer_Village_Lagos.webm/Suya_Seller_in_Ikeja_Computer_Village_Lagos.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/9/99/Suya_Seller_in_Ikeja_Computer_Village_Lagos.webm/Suya_Seller_in_Ikeja_Computer_Village_Lagos.webm.240p.vp9.webm",mimeType:"video/webm",width:640,height:480,durationSec:42,author:"Ready Street",licenseName:"CC BY-SA 4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0"},
+    {id:"wm_171182298",pageId:171182298,sourceUrl:"https://commons.wikimedia.org/wiki/File:Trento_Pizza_cut_with_scissors.webm",caption:"Freshly baked blistered wood-fired pizza sliced tableside with kitchen shears.",category:"Restaurants",location:"Trento, Italy",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/Trento_Pizza_cut_with_scissors.webm/960px-Trento_Pizza_cut_with_scissors.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/2/27/Trento_Pizza_cut_with_scissors.webm/Trento_Pizza_cut_with_scissors.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/2/27/Trento_Pizza_cut_with_scissors.webm/Trento_Pizza_cut_with_scissors.webm.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:22,author:"Thilo Parg",licenseName:"CC BY-SA 4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0"},
+    {id:"wm_42442228",pageId:42442228,sourceUrl:"https://commons.wikimedia.org/wiki/File:Rye_sourdough_starter_culture_rising.webm",caption:"Time-lapse of active 100% rye sourdough starter rising before bake day.",category:"Bakeries",location:"Artisan Bakery",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Rye_sourdough_starter_culture_rising.webm/960px-Rye_sourdough_starter_culture_rising.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/b/b3/Rye_sourdough_starter_culture_rising.webm/Rye_sourdough_starter_culture_rising.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/b/b3/Rye_sourdough_starter_culture_rising.webm/Rye_sourdough_starter_culture_rising.webm.240p.vp9.webm",mimeType:"video/webm",width:724,height:480,durationSec:30,author:"David M. Jensen (Storkk)",licenseName:"CC BY-SA 3.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/3.0"},
+    {id:"wm_91755256",pageId:91755256,sourceUrl:"https://commons.wikimedia.org/wiki/File:Bakery.ogv",caption:"Traditional bakery shaping and pulling warm flatbreads straight from the clay oven.",category:"Bakeries",location:"Kabul",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/Bakery.ogv/500px-Bakery.ogv.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/d/d6/Bakery.ogv/Bakery.ogv.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/d/d6/Bakery.ogv/Bakery.ogv.240p.vp9.webm",mimeType:"video/webm",width:640,height:480,durationSec:8,author:"Виктор Пинчук",licenseName:"CC BY-SA 4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0"},
+    {id:"wm_43258305",pageId:43258305,sourceUrl:"https://commons.wikimedia.org/wiki/File:Dettifoss_waterfall_in_Vatnajokull_National_Park,_Iceland.webm",caption:"Thundering cascade at Dettifoss waterfall framed by misty basalt cliffs.",category:"Resorts",location:"Vatnajökull National Park",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/Dettifoss_waterfall_in_Vatnajokull_National_Park%2C_Iceland.webm/960px-Dettifoss_waterfall_in_Vatnajokull_National_Park%2C_Iceland.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/d/da/Dettifoss_waterfall_in_Vatnajokull_National_Park%2C_Iceland.webm/Dettifoss_waterfall_in_Vatnajokull_National_Park%2C_Iceland.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/d/da/Dettifoss_waterfall_in_Vatnajokull_National_Park%2C_Iceland.webm/Dettifoss_waterfall_in_Vatnajokull_National_Park%2C_Iceland.webm.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:30,author:"Jason Eppink",licenseName:"CC BY 2.0",licenseUrl:"https://creativecommons.org/licenses/by/2.0"},
+    {id:"wm_119835884",pageId:119835884,sourceUrl:"https://commons.wikimedia.org/wiki/File:MURCHISION_FALLS_On_River_NILE.webm",caption:"The powerful Nile surging through Murchison Falls National Park in Uganda.",category:"Resorts",location:"Murchison Falls, Uganda",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/MURCHISION_FALLS_On_River_NILE.webm/960px-MURCHISION_FALLS_On_River_NILE.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/4/49/MURCHISION_FALLS_On_River_NILE.webm/MURCHISION_FALLS_On_River_NILE.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/4/49/MURCHISION_FALLS_On_River_NILE.webm/MURCHISION_FALLS_On_River_NILE.webm.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:9,author:"Chapelle musa",licenseName:"CC BY-SA 4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0"},
+    {id:"wm_147345769",pageId:147345769,sourceUrl:"https://commons.wikimedia.org/wiki/File:Tailor_3.webm",caption:"Bespoke tailor measuring and chalk-marking patterned cloth before cutting.",category:"Boutiques",location:"Accra Newtown, Ghana",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Tailor_3.webm/960px-Tailor_3.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/8/85/Tailor_3.webm/Tailor_3.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/8/85/Tailor_3.webm/Tailor_3.webm.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:23,author:"daSupremo",licenseName:"CC BY-SA 4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0"},
+    {id:"wm_147345772",pageId:147345772,sourceUrl:"https://commons.wikimedia.org/wiki/File:Tailor_6.webm",caption:"Tailor stitching custom garments on a classic workshop sewing machine.",category:"Boutiques",location:"Accra Newtown, Ghana",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Tailor_6.webm/960px-Tailor_6.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/6/62/Tailor_6.webm/Tailor_6.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/6/62/Tailor_6.webm/Tailor_6.webm.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:66,author:"daSupremo",licenseName:"CC BY-SA 4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0"},
+    {id:"wm_18834218",pageId:18834218,sourceUrl:"https://commons.wikimedia.org/wiki/File:Armenian_Ceramics_P1130688.ogv",caption:"Hand-painted ceramic bowls and glazed tableware inside an artisan pottery shop.",category:"Shops",location:"Jerusalem",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Armenian_Ceramics_P1130688.ogv/960px-Armenian_Ceramics_P1130688.ogv.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/a/ad/Armenian_Ceramics_P1130688.ogv/Armenian_Ceramics_P1130688.ogv.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/a/ad/Armenian_Ceramics_P1130688.ogv/Armenian_Ceramics_P1130688.ogv.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:10,author:"Deror Avi",licenseName:"CC BY-SA 3.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/3.0"},
+    {id:"wm_105812531",pageId:105812531,sourceUrl:"https://commons.wikimedia.org/wiki/File:Eltzegintza_prozesua.webm",caption:"Potter throwing and shaping wet clay vessels on a spinning wheel.",category:"Shops",location:"Basque Country",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/Eltzegintza_prozesua.webm/960px-Eltzegintza_prozesua.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/5/5e/Eltzegintza_prozesua.webm/Eltzegintza_prozesua.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/5/5e/Eltzegintza_prozesua.webm/Eltzegintza_prozesua.webm.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:92,author:"Xslsan6",licenseName:"CC BY-SA 4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0"},
+    {id:"wm_147839057",pageId:147839057,sourceUrl:"https://commons.wikimedia.org/wiki/File:Ceramics_Process_at_Makerere_University.webm",caption:"Ceramics students shaping and glazing pottery vessels at Makerere University.",category:"Shops",location:"Makerere University, Kampala",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Ceramics_Process_at_Makerere_University.webm/960px-Ceramics_Process_at_Makerere_University.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/6/69/Ceramics_Process_at_Makerere_University.webm/Ceramics_Process_at_Makerere_University.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/6/69/Ceramics_Process_at_Makerere_University.webm/Ceramics_Process_at_Makerere_University.webm.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:42,author:"Fiktube",licenseName:"CC BY-SA 4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0"},
+    {id:"wm_84311102",pageId:84311102,sourceUrl:"https://commons.wikimedia.org/wiki/File:Slow_Motion_Salad_-_Sony_FS700.webm",caption:"Crisp leafy salad greens tossed with fresh cherry tomatoes in slow motion.",category:"Supermarkets",location:"Fresh Produce",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Slow_Motion_Salad_-_Sony_FS700.webm/960px-Slow_Motion_Salad_-_Sony_FS700.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/b/b5/Slow_Motion_Salad_-_Sony_FS700.webm/Slow_Motion_Salad_-_Sony_FS700.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/b/b5/Slow_Motion_Salad_-_Sony_FS700.webm/Slow_Motion_Salad_-_Sony_FS700.webm.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:68,author:"Jack Whaley",licenseName:"CC BY 3.0",licenseUrl:"https://creativecommons.org/licenses/by/3.0"},
+    {id:"wm_113914934",pageId:113914934,sourceUrl:"https://commons.wikimedia.org/wiki/File:Vegetable_Market_(Amman).webm",caption:"Vibrant street vegetable market displays stocked with fresh daily harvests.",category:"Supermarkets",location:"Amman, Jordan",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Vegetable_Market_%28Amman%29.webm/500px-Vegetable_Market_%28Amman%29.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/c/cc/Vegetable_Market_%28Amman%29.webm/Vegetable_Market_%28Amman%29.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/c/cc/Vegetable_Market_%28Amman%29.webm/Vegetable_Market_%28Amman%29.webm.240p.vp9.webm",mimeType:"video/webm",width:640,height:480,durationSec:27,author:"Виктор Пинчук",licenseName:"CC BY-SA 4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0"},
+    {id:"wm_117975258",pageId:117975258,sourceUrl:"https://commons.wikimedia.org/wiki/File:%D0%9D%D0%B0%D1%80%D0%B5%D0%B7%D0%BA%D0%B0_%D1%81%D1%82%D0%B5%D0%B9%D0%BA%D0%B0_02.mpg",caption:"Butcher trimming and slicing thick prime ribeye steak cuts to order.",category:"Butchers",location:"Butchery",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/%D0%9D%D0%B0%D1%80%D0%B5%D0%B7%D0%BA%D0%B0_%D1%81%D1%82%D0%B5%D0%B9%D0%BA%D0%B0_02.mpg/960px-%D0%9D%D0%B0%D1%80%D0%B5%D0%B7%D0%BA%D0%B0_%D1%81%D1%82%D0%B5%D0%B9%D0%BA%D0%B0_02.mpg.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/7/73/%D0%9D%D0%B0%D1%80%D0%B5%D0%B7%D0%BA%D0%B0_%D1%81%D1%82%D0%B5%D0%B9%D0%BA%D0%B0_02.mpg/%D0%9D%D0%B0%D1%80%D0%B5%D0%B7%D0%BA%D0%B0_%D1%81%D1%82%D0%B5%D0%B9%D0%BA%D0%B0_02.mpg.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/7/73/%D0%9D%D0%B0%D1%80%D0%B5%D0%B7%D0%BA%D0%B0_%D1%81%D1%82%D0%B5%D0%B9%D0%BA%D0%B0_02.mpg/%D0%9D%D0%B0%D1%80%D0%B5%D0%B7%D0%BA%D0%B0_%D1%81%D1%82%D0%B5%D0%B9%D0%BA%D0%B0_02.mpg.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:37,author:"Pannet",licenseName:"CC BY-SA 4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0"},
+    {id:"wm_107040261",pageId:107040261,sourceUrl:"https://commons.wikimedia.org/wiki/File:Person_02_haircut_02.ogg",caption:"Barber shaping a clean fade haircut with precision trimmers in studio.",category:"Services",location:"Barbershop",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Person_02_haircut_02.ogg/960px-Person_02_haircut_02.ogg.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/1/17/Person_02_haircut_02.ogg/Person_02_haircut_02.ogg.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/1/17/Person_02_haircut_02.ogg/Person_02_haircut_02.ogg.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:9,author:"Vctrung",licenseName:"CC BY-SA 4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0"},
+    {id:"wm_83498408",pageId:83498408,sourceUrl:"https://commons.wikimedia.org/wiki/File:Carpentry_03.ogv",caption:"Carpenter measuring and fitting precision timber joinery in a woodshop.",category:"Services",location:"Carpentry Workshop",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Carpentry_03.ogv/960px-Carpentry_03.ogv.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/9/95/Carpentry_03.ogv/Carpentry_03.ogv.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/9/95/Carpentry_03.ogv/Carpentry_03.ogv.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:22,author:"Mostafameraji",licenseName:"CC BY-SA 4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0"},
+    {id:"wm_22527764",pageId:22527764,sourceUrl:"https://commons.wikimedia.org/wiki/File:Puerto_del_Rosario_-_Tefia_-_La_Alcogida_-_bread_baking_(oT)_01.ogv",caption:"Artisan loaves baking slowly inside a traditional wood-fired stone oven.",category:"Bakeries",location:"Tefía, Fuerteventura",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Puerto_del_Rosario_-_Tefia_-_La_Alcogida_-_bread_baking_%28oT%29_01.ogv/960px-Puerto_del_Rosario_-_Tefia_-_La_Alcogida_-_bread_baking_%28oT%29_01.ogv.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/f/f7/Puerto_del_Rosario_-_Tefia_-_La_Alcogida_-_bread_baking_%28oT%29_01.ogv/Puerto_del_Rosario_-_Tefia_-_La_Alcogida_-_bread_baking_%28oT%29_01.ogv.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/f/f7/Puerto_del_Rosario_-_Tefia_-_La_Alcogida_-_bread_baking_%28oT%29_01.ogv/Puerto_del_Rosario_-_Tefia_-_La_Alcogida_-_bread_baking_%28oT%29_01.ogv.240p.vp9.webm",mimeType:"video/webm",width:846,height:480,durationSec:11,author:"Frank Vincentz",licenseName:"CC BY-SA 3.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/3.0"},
+    {id:"wm_76293741",pageId:76293741,sourceUrl:"https://commons.wikimedia.org/wiki/File:Grilled_entrecote_20190119_2.webm",caption:"Thick-cut entrecote steaks searing over open wood-fire embers.",category:"Butchers",location:"Bouches-du-Rhône, France",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Grilled_entrecote_20190119_2.webm/960px-Grilled_entrecote_20190119_2.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/d/dc/Grilled_entrecote_20190119_2.webm/Grilled_entrecote_20190119_2.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/d/dc/Grilled_entrecote_20190119_2.webm/Grilled_entrecote_20190119_2.webm.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:61,author:"Georges Seguin (Okki)",licenseName:"CC BY-SA 4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0"},
+    {id:"wm_148206314",pageId:148206314,sourceUrl:"https://commons.wikimedia.org/wiki/File:Kente_weaving_02.webm",caption:"Master weaver crafting intricate handwoven Kente cloth strips on a loom.",category:"Boutiques",location:"Volta Region, Ghana",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Kente_weaving_02.webm/960px-Kente_weaving_02.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/8/89/Kente_weaving_02.webm/Kente_weaving_02.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/8/89/Kente_weaving_02.webm/Kente_weaving_02.webm.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:33,author:"daSupremo",licenseName:"CC BY-SA 4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0"},
+    {id:"wm_128654726",pageId:128654726,sourceUrl:"https://commons.wikimedia.org/wiki/File:Customized_shoe_making_in_Sweden.webm",caption:"Handmade bespoke leather footwear crafting in an artisan cobbler workshop.",category:"Boutiques",location:"Sweden",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/Customized_shoe_making_in_Sweden.webm/960px-Customized_shoe_making_in_Sweden.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/9/9d/Customized_shoe_making_in_Sweden.webm/Customized_shoe_making_in_Sweden.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/9/9d/Customized_shoe_making_in_Sweden.webm/Customized_shoe_making_in_Sweden.webm.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:45,author:"Suyash Dwivedi",licenseName:"CC BY-SA 4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0"},
+    {id:"wm_33419160",pageId:33419160,sourceUrl:"https://commons.wikimedia.org/wiki/File:Uyghur_blacksmiths_-_Yengisar_Flickr.webm",caption:"Traditional blacksmiths hammering and tempering hand-forged metalwork.",category:"Shops",location:"Yengisar",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Uyghur_blacksmiths_-_Yengisar_Flickr.webm/500px-Uyghur_blacksmiths_-_Yengisar_Flickr.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/2/23/Uyghur_blacksmiths_-_Yengisar_Flickr.webm/Uyghur_blacksmiths_-_Yengisar_Flickr.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/2/23/Uyghur_blacksmiths_-_Yengisar_Flickr.webm/Uyghur_blacksmiths_-_Yengisar_Flickr.webm.240p.vp9.webm",mimeType:"video/webm",width:640,height:480,durationSec:17,author:"https://www.flickr.com/photos/taylorandayumi/",licenseName:"CC BY 2.0",licenseUrl:"https://creativecommons.org/licenses/by/2.0"},
+    {id:"wm_155206970",pageId:155206970,sourceUrl:"https://commons.wikimedia.org/wiki/File:Gof_a_Gweithiwr_Metrel_Ray_Burrell_Metal_Fabricator_and_Blacksmith.webm",caption:"Metal fabrication workshop welding custom steel hardware pieces.",category:"Shops",location:"Ceredigion, Wales",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Gof_a_Gweithiwr_Metrel_Ray_Burrell_Metal_Fabricator_and_Blacksmith.webm/960px-Gof_a_Gweithiwr_Metrel_Ray_Burrell_Metal_Fabricator_and_Blacksmith.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/4/49/Gof_a_Gweithiwr_Metrel_Ray_Burrell_Metal_Fabricator_and_Blacksmith.webm/Gof_a_Gweithiwr_Metrel_Ray_Burrell_Metal_Fabricator_and_Blacksmith.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/4/49/Gof_a_Gweithiwr_Metrel_Ray_Burrell_Metal_Fabricator_and_Blacksmith.webm/Gof_a_Gweithiwr_Metrel_Ray_Burrell_Metal_Fabricator_and_Blacksmith.webm.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:18,author:"Rupertmaesglas",licenseName:"CC0",licenseUrl:"http://creativecommons.org/publicdomain/zero/1.0/deed.en"},
+    {id:"wm_4107153",pageId:4107153,sourceUrl:"https://commons.wikimedia.org/wiki/File:Dominica-roseau-farmers-market.ogv",caption:"Morning open-air farmers market stalls brimming with fresh tropical produce.",category:"Supermarkets",location:"Roseau, Dominica",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Dominica-roseau-farmers-market.ogv/500px-Dominica-roseau-farmers-market.ogv.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/8/8e/Dominica-roseau-farmers-market.ogv/Dominica-roseau-farmers-market.ogv.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/8/8e/Dominica-roseau-farmers-market.ogv/Dominica-roseau-farmers-market.ogv.240p.vp9.webm",mimeType:"video/webm",width:640,height:480,durationSec:74,author:"Ian Sewell",licenseName:"CC BY-SA 2.5",licenseUrl:"https://creativecommons.org/licenses/by-sa/2.5"},
+    {id:"wm_163387221",pageId:163387221,sourceUrl:"https://commons.wikimedia.org/wiki/File:Fresh_mango.webm",caption:"Freshly picked ripe orchard mangoes harvested straight from the tree.",category:"Supermarkets",location:"Nigeria",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/Fresh_mango.webm/960px-Fresh_mango.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/5/5f/Fresh_mango.webm/Fresh_mango.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/5/5f/Fresh_mango.webm/Fresh_mango.webm.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:12,author:"Attahokah",licenseName:"CC BY-SA 4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0"},
+    {id:"wm_144356810",pageId:144356810,sourceUrl:"https://commons.wikimedia.org/wiki/File:Nyungu_Crater_Lake_in_Rubirizi_District_in_Uganda.webm",caption:"Scenic hillside overlook above tranquil Nyungu Crater Lake in western Uganda.",category:"Resorts",location:"Rubirizi District, Uganda",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/Nyungu_Crater_Lake_in_Rubirizi_District_in_Uganda.webm/960px-Nyungu_Crater_Lake_in_Rubirizi_District_in_Uganda.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/3/3e/Nyungu_Crater_Lake_in_Rubirizi_District_in_Uganda.webm/Nyungu_Crater_Lake_in_Rubirizi_District_in_Uganda.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/3/3e/Nyungu_Crater_Lake_in_Rubirizi_District_in_Uganda.webm/Nyungu_Crater_Lake_in_Rubirizi_District_in_Uganda.webm.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:11,author:"BalukuBrian",licenseName:"CC BY-SA 4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0"},
+    {id:"wm_27242296",pageId:27242296,sourceUrl:"https://commons.wikimedia.org/wiki/File:Aguada_beach,_Goa.webm",caption:"Warm coastal tide rolling in along the sandy Aguada shoreline.",category:"Resorts",location:"Aguada, Goa",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Aguada_beach%2C_Goa.webm/960px-Aguada_beach%2C_Goa.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/3/3c/Aguada_beach%2C_Goa.webm/Aguada_beach%2C_Goa.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/3/3c/Aguada_beach%2C_Goa.webm/Aguada_beach%2C_Goa.webm.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:55,author:"Subhashish Panigrahi",licenseName:"CC BY-SA 3.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/3.0"},
+    {id:"wm_33217029",pageId:33217029,sourceUrl:"https://commons.wikimedia.org/wiki/File:Paradise_%E2%80%94_Busua_Beach_(Video).ogv",caption:"Palm-lined coastal waves rolling across Busua Beach shoreline.",category:"Resorts",location:"Busua Beach, Ghana",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Paradise_%E2%80%94_Busua_Beach_%28Video%29.ogv/960px-Paradise_%E2%80%94_Busua_Beach_%28Video%29.ogv.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/e/ee/Paradise_%E2%80%94_Busua_Beach_%28Video%29.ogv/Paradise_%E2%80%94_Busua_Beach_%28Video%29.ogv.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/e/ee/Paradise_%E2%80%94_Busua_Beach_%28Video%29.ogv/Paradise_%E2%80%94_Busua_Beach_%28Video%29.ogv.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:18,author:"Shawn Zamechek",licenseName:"CC BY 2.0",licenseUrl:"https://creativecommons.org/licenses/by/2.0"},
+    {id:"wm_60746363",pageId:60746363,sourceUrl:"https://commons.wikimedia.org/wiki/File:Japan,_Tochigi_-_lake_Chuzenji_kayak_2014.webm",caption:"Early-morning kayaking across calm alpine waters on Lake Chūzenji.",category:"Resorts",location:"Nikkō, Tochigi",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/Japan%2C_Tochigi_-_lake_Chuzenji_kayak_2014.webm/960px-Japan%2C_Tochigi_-_lake_Chuzenji_kayak_2014.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/d/d2/Japan%2C_Tochigi_-_lake_Chuzenji_kayak_2014.webm/Japan%2C_Tochigi_-_lake_Chuzenji_kayak_2014.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/d/d2/Japan%2C_Tochigi_-_lake_Chuzenji_kayak_2014.webm/Japan%2C_Tochigi_-_lake_Chuzenji_kayak_2014.webm.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:24,author:"ContributorQ",licenseName:"CC BY 4.0",licenseUrl:"https://creativecommons.org/licenses/by/4.0"},
+    {id:"wm_32621888",pageId:32621888,sourceUrl:"https://commons.wikimedia.org/wiki/File:KneadingDough.ogv",caption:"Hand-kneading and folding fresh elastic bread dough on a floured bench.",category:"Bakeries",location:"Bakery Kitchen",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/KneadingDough.ogv/500px-KneadingDough.ogv.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/f/fd/KneadingDough.ogv/KneadingDough.ogv.240p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/f/fd/KneadingDough.ogv/KneadingDough.ogv.240p.vp9.webm",mimeType:"video/webm",width:426,height:240,durationSec:48,author:"ArielEBarry",licenseName:"CC BY-SA 3.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/3.0"},
+    {id:"wm_90419894",pageId:90419894,sourceUrl:"https://commons.wikimedia.org/wiki/File:Limingantie_5_Oulu_01.webm",caption:"Express automated car wash tunnel rinsing and brushing vehicles cleanly.",category:"Services",location:"Oulu, Finland",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Limingantie_5_Oulu_01.webm/960px-Limingantie_5_Oulu_01.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/f/fb/Limingantie_5_Oulu_01.webm/Limingantie_5_Oulu_01.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/f/fb/Limingantie_5_Oulu_01.webm/Limingantie_5_Oulu_01.webm.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:61,author:"Estormiz",licenseName:"CC0",licenseUrl:"http://creativecommons.org/publicdomain/zero/1.0/deed.en"},
+    {id:"wm_149876237",pageId:149876237,sourceUrl:"https://commons.wikimedia.org/wiki/File:Grill_box_fire_240fps.webm",caption:"Glowing hot charcoal embers ready for open-flame grilling.",category:"Butchers",location:"Charcoal Grill",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Grill_box_fire_240fps.webm/960px-Grill_box_fire_240fps.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/a/ae/Grill_box_fire_240fps.webm/Grill_box_fire_240fps.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/a/ae/Grill_box_fire_240fps.webm/Grill_box_fire_240fps.webm.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:11,author:"GolhaMedia",licenseName:"CC BY-SA 4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0"},
+    {id:"wm_20178247",pageId:20178247,sourceUrl:"https://commons.wikimedia.org/wiki/File:Wok.theora.ogv",caption:"Tossing fresh noodles and vegetables over high flame in a seasoned wok.",category:"Restaurants",location:"Taipei",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/Wok.theora.ogv/960px-Wok.theora.ogv.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/e/e7/Wok.theora.ogv/Wok.theora.ogv.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/e/e7/Wok.theora.ogv/Wok.theora.ogv.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:13,author:"This video was produced by Ya-Hsuan Huang, Yi Han, Nobuhiro Awata, Irene Herrera",licenseName:"CC BY-SA 3.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/3.0"},
+    {id:"wm_82291427",pageId:82291427,sourceUrl:"https://commons.wikimedia.org/wiki/File:Vid%C3%A9o_de_wok_(Sunsep,_Beynost).webm",caption:"High-heat wok stir-fry cooking in a busy restaurant kitchen.",category:"Restaurants",location:"Beynost, France",thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/Vid%C3%A9o_de_wok_%28Sunsep%2C_Beynost%29.webm/960px-Vid%C3%A9o_de_wok_%28Sunsep%2C_Beynost%29.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",videoUrl:"https://upload.wikimedia.org/wikipedia/commons/transcoded/1/15/Vid%C3%A9o_de_wok_%28Sunsep%2C_Beynost%29.webm/Vid%C3%A9o_de_wok_%28Sunsep%2C_Beynost%29.webm.480p.vp9.webm",videoUrlLow:"https://upload.wikimedia.org/wikipedia/commons/transcoded/1/15/Vid%C3%A9o_de_wok_%28Sunsep%2C_Beynost%29.webm/Vid%C3%A9o_de_wok_%28Sunsep%2C_Beynost%29.webm.240p.vp9.webm",mimeType:"video/webm",width:854,height:480,durationSec:16,author:"Benoît Prieur",licenseName:"CC0",licenseUrl:"http://creativecommons.org/publicdomain/zero/1.0/deed.en"}
+  ];
+
+  var _pool=null;
+  var _syncStarted=false;
+  var _sessionShownIds={};
+  var _sessionNonVideo=0;
+  var _sessionVideo=0;
+  var _activePassKey="";
+  var _activePassVideos=null;
+  var _managedPass=false;
+
+  function _lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+  function _lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+  function _validUrl(u){return typeof u==="string"&&/^https:\/\/[^\s]+$/i.test(u.trim())}
+  function _sanitize(v){
+    if(!v||typeof v!=="object")return null;
+    var id=String(v.id||"").trim();
+    var tu=String(v.thumbnailUrl||v.thumbnail_url||"").trim();
+    var vu=String(v.videoUrl||v.video_url||"").trim();
+    var vl=String(v.videoUrlLow||v.video_url_low||vu).trim();
+    var su=String(v.sourceUrl||v.source_url||"").trim();
+    var st=String(v.status||"active").toLowerCase();
+    if(!id||st!=="active"||!_validUrl(tu)||!_validUrl(vu)||!_validUrl(su))return null;
+    return {
+      id:id,
+      pageId:Number(v.pageId||v.page_id||0)||null,
+      sourceUrl:su,
+      caption:String(v.caption||"").trim()||"Featured community clip",
+      category:String(v.category||"Shops").trim()||"Shops",
+      location:String(v.location||"").trim(),
+      thumbnailUrl:tu,
+      videoUrl:vu,
+      videoUrlLow:_validUrl(vl)?vl:vu,
+      mimeType:String(v.mimeType||v.mime_type||"video/webm"),
+      width:Math.max(240,Number(v.width)||640),
+      height:Math.max(180,Number(v.height)||360),
+      durationSec:Math.max(1,Number(v.durationSec||v.duration_sec||15)||15),
+      author:String(v.author||"Wikimedia Commons Contributor").trim(),
+      licenseName:String(v.licenseName||v.license_name||"CC BY-SA").trim(),
+      licenseUrl:_validUrl(v.licenseUrl||v.license_url)?String(v.licenseUrl||v.license_url).trim():"https://creativecommons.org/licenses/"
+    };
+  }
+  function _dedupe(list){
+    var sId={},sUrl={},out=[];
+    for(var i=0;i<(list||[]).length;i++){
+      var item=_sanitize(list[i]);
+      if(!item)continue;
+      var uk=item.videoUrl.toLowerCase();
+      if(sId[item.id]||sUrl[uk])continue;
+      sId[item.id]=true;sUrl[uk]=true;
+      out.push(item);
+    }
+    return out;
+  }
+  function getViewerKey(){
+    if(window.PX&&PX.u&&PX.u.id)return "u_"+String(PX.u.id);
+    var g=_lsGet(GUEST_KEY);
+    if(!g){
+      g="g_"+Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+      _lsSet(GUEST_KEY,g);
+    }
+    return g;
+  }
+  function getBrokenMap(){
+    var out={},now=Date.now();
+    try{
+      var raw=JSON.parse(_lsGet(BROKEN_KEY)||"{}");
+      if(raw&&typeof raw==="object"){
+        Object.keys(raw).forEach(function(k){
+          if(raw[k]&&(now-Number(raw[k]))<BROKEN_TTL_MS)out[k]=Number(raw[k]);
+        });
+      }
+    }catch(e){}
+    return out;
+  }
+  function getHiddenMap(){
+    var out={};
+    try{
+      var raw=JSON.parse(_lsGet(HIDDEN_KEY)||"{}");
+      if(raw&&typeof raw==="object"){
+        Object.keys(raw).forEach(function(k){if(raw[k])out[k]=true;});
+      }
+    }catch(e){}
+    return out;
+  }
+  function hideVideo(id){
+    if(!id)return;
+    var h=getHiddenMap();
+    h[String(id)]=true;
+    _lsSet(HIDDEN_KEY,JSON.stringify(h));
+  }
+  function getRecentHistory(){
+    var now=Date.now(),list=[];
+    try{
+      var raw=JSON.parse(_lsGet(HIST_PREFIX+getViewerKey())||"[]");
+      if(Array.isArray(raw)){
+        list=raw.filter(function(x){return x&&x.id&&(now-Number(x.ts||0))<RECENT_TTL_MS});
+      }
+    }catch(e){}
+    if(list.length>RECENT_LIMIT)list=list.slice(-RECENT_LIMIT);
+    return list;
+  }
+  function addRecentHistory(ids){
+    if(!ids||!ids.length)return;
+    var now=Date.now(),cur=getRecentHistory(),byId={};
+    cur.forEach(function(x){byId[x.id]=x.ts;});
+    ids.forEach(function(id,i){if(id)byId[String(id)]=now+i;});
+    var merged=Object.keys(byId).map(function(id){return {id:id,ts:byId[id]}}).sort(function(a,b){return a.ts-b.ts});
+    if(merged.length>RECENT_LIMIT)merged=merged.slice(-RECENT_LIMIT);
+    _lsSet(HIST_PREFIX+getViewerKey(),JSON.stringify(merged));
+    if(typeof fetch==="function"){
+      try{
+        fetch("/api/discover/videos/seen",{
+          method:"POST",
+          headers:{"content-type":"application/json"},
+          body:JSON.stringify({viewerKey:getViewerKey(),ids:ids})
+        }).catch(function(){});
+      }catch(e){}
+    }
+  }
+  function getPool(){
+    if(!_pool){
+      var loaded=null;
+      try{
+        var c=JSON.parse(_lsGet(POOL_CACHE_KEY)||"null");
+        if(c&&Array.isArray(c.items))loaded=_dedupe(c.items);
+      }catch(e){}
+      _pool=(loaded&&loaded.length)?loaded:_dedupe(SEED);
+    }
+    var broken=getBrokenMap(),hidden=getHiddenMap();
+    return _pool.filter(function(v){return !broken[v.id]&&!hidden[v.id];});
+  }
+  function setPool(items){
+    var clean=_dedupe(items);
+    _pool=clean;
+    _lsSet(POOL_CACHE_KEY,JSON.stringify({ts:Date.now(),items:clean}));
+    return clean;
+  }
+  function getById(id){
+    var pool=getPool();
+    for(var i=0;i<pool.length;i++){if(pool[i].id===id)return pool[i];}
+    return null;
+  }
+  function syncPool(force){
+    if(typeof fetch!=="function")return Promise.resolve(false);
+    if(_syncStarted&&!force)return Promise.resolve(true);
+    _syncStarted=true;
+    return fetch("/api/discover/videos?pool=1&limit=0&viewerKey="+encodeURIComponent(getViewerKey()),{credentials:"same-origin"})
+      .then(function(r){return r.json().catch(function(){return {}}).then(function(d){return {ok:r.ok,d:d}})})
+      .then(function(res){
+        if(res.ok&&res.d&&res.d.ok&&Array.isArray(res.d.pool)){
+          setPool(res.d.pool);
+          return true;
+        }
+        return false;
+      })
+      .catch(function(){return false;});
+  }
+  function computeQuota(totalNonVideo){
+    var n=Math.max(0,Math.floor(Number(totalNonVideo)||0));
+    if(n<7)return 0;
+    var maxAllowed=Math.floor((n*0.15)/0.85);
+    var target=Math.round((n*0.125)/0.875);
+    if(target<1&&maxAllowed>=1)target=1;
+    target=Math.min(target,maxAllowed);
+    while(target>0&&(target/(n+target))>0.15)target--;
+    return Math.max(0,target);
+  }
+  function startRenderPass(passKey){
+    var same=(passKey===_activePassKey&&Array.isArray(_activePassVideos));
+    _managedPass=true;
+    if(!same){
+      _activePassKey=passKey;
+      _activePassVideos=null;
+      _sessionShownIds={};
+      _sessionNonVideo=0;
+      _sessionVideo=0;
+    }
+    return same;
+  }
+  function resetRotation(){
+    _activePassKey="";
+    _activePassVideos=null;
+    _sessionShownIds={};
+    _sessionNonVideo=0;
+    _sessionVideo=0;
+  }
+  function selectVideosForFeed(nonVideoCount, opts){
+    opts=opts||{};
+    if(opts.noVideos)return [];
+    var isSamePass=!!(_managedPass&&_activePassVideos!==null&&opts.isAppend!==true);
+    if(isSamePass){
+      var broken=getBrokenMap(),hidden=getHiddenMap();
+      var kept=_activePassVideos.filter(function(v){return !broken[v.id]&&!hidden[v.id];});
+      return kept;
+    }
+    var pool=getPool();
+    var cat=(opts.category!==undefined?opts.category:(window.S&&S.cat))||"";
+    var qStr=(opts.q!==undefined?opts.q:(window.S&&S.q))||"";
+    if(cat==="Saved")return [];
+    var filtered=pool.filter(function(v){
+      if(cat&&v.category!==cat)return false;
+      if(qStr){
+        var hay=(v.caption+" "+v.category+" "+v.location+" "+v.author).toLowerCase();
+        if(hay.indexOf(String(qStr).toLowerCase())===-1)return false;
+      }
+      return true;
+    });
+    var cumNonVideo=_sessionNonVideo+nonVideoCount;
+    var targetCum=computeQuota(cumNonVideo);
+    var deltaQuota=Math.max(0,targetCum-_sessionVideo);
+    if(!_managedPass&&!opts.isAppend){
+      deltaQuota=computeQuota(nonVideoCount);
+    }
+    var recentMap={};
+    getRecentHistory().forEach(function(r){recentMap[r.id]=true;});
+    var fresh=filtered.filter(function(v){return !_sessionShownIds[v.id]&&!recentMap[v.id];});
+    if(deltaQuota<=0||!fresh.length){
+      _sessionNonVideo=cumNonVideo;
+      if(_managedPass&&!opts.isAppend)_activePassVideos=[];
+      return [];
+    }
+    var byCat={};
+    fresh.forEach(function(v){
+      if(!byCat[v.category])byCat[v.category]=[];
+      byCat[v.category].push(v);
+    });
+    var seedNum=Number(opts.seed||(window.S&&S.seed))||Math.floor(Math.random()*1000000)+1;
+    var catKeys=window._discShuffleArray(Object.keys(byCat),seedNum+19);
+    var buckets=catKeys.map(function(ck,idx){return window._discShuffleArray(byCat[ck],seedNum+41*(idx+1));});
+    var picked=[],more=true;
+    while(more&&picked.length<deltaQuota){
+      more=false;
+      for(var bi=0;bi<buckets.length&&picked.length<deltaQuota;bi++){
+        if(buckets[bi].length){
+          picked.push(buckets[bi].shift());
+          more=true;
+        }
+      }
+    }
+    picked.forEach(function(v){_sessionShownIds[v.id]=true;});
+    _sessionNonVideo=cumNonVideo;
+    _sessionVideo+=picked.length;
+    if(_managedPass&&!opts.isAppend)_activePassVideos=picked.slice();
+    addRecentHistory(picked.map(function(v){return v.id;}));
+    return picked;
+  }
+  function markUnavailable(videoId, reason){
+    if(!videoId)return;
+    var id=String(videoId);
+    var b=getBrokenMap();
+    b[id]=Date.now();
+    _lsSet(BROKEN_KEY,JSON.stringify(b));
+    if(Array.isArray(_pool))_pool=_pool.filter(function(v){return v.id!==id;});
+    if(Array.isArray(_activePassVideos))_activePassVideos=_activePassVideos.filter(function(v){return v.id!==id;});
+    if(typeof document!=="undefined"){
+      try{
+        var nodes=document.querySelectorAll('.card[data-disc-video-id="'+id+'"]');
+        for(var i=0;i<nodes.length;i++){
+          var vid=nodes[i].querySelector("video");
+          if(vid){try{vid.pause();vid.removeAttribute("src");vid.load();}catch(e){}}
+          if(nodes[i].parentNode)nodes[i].parentNode.removeChild(nodes[i]);
+        }
+        var pm=document.getElementById("discPostModal");
+        if(pm&&pm.getAttribute("data-disc-video-id")===id)pm.remove();
+      }catch(e){}
+    }
+    if(typeof fetch==="function"){
+      try{
+        fetch("/api/discover/videos/unavailable",{
+          method:"POST",
+          headers:{"content-type":"application/json"},
+          body:JSON.stringify({id:id,reason:String(reason||"playback_error")}),
+          keepalive:true
+        }).catch(function(){});
+      }catch(e){}
+    }
+  }
+  function isDataSaver(){
+    var c=typeof navigator!=="undefined"&&(navigator.connection||navigator.mozConnection||navigator.webkitConnection);
+    if(!c)return false;
+    if(c.saveData===true)return true;
+    var et=String(c.effectiveType||"").toLowerCase();
+    return et==="slow-2g"||et==="2g";
+  }
+  function isModerateNetwork(){
+    var c=typeof navigator!=="undefined"&&(navigator.connection||navigator.mozConnection||navigator.webkitConnection);
+    return !!(c&&String(c.effectiveType||"").toLowerCase()==="3g");
+  }
+  function fmtDur(sec){
+    var s=Math.max(0,Math.round(Number(sec)||0));
+    var m=Math.floor(s/60),r=s%60;
+    return m+":"+(r<10?"0"+r:r);
+  }
+  return {
+    RECENT_LIMIT:RECENT_LIMIT,
+    getPool:getPool,
+    setPool:setPool,
+    getById:getById,
+    syncPool:syncPool,
+    computeQuota:computeQuota,
+    startRenderPass:startRenderPass,
+    resetRotation:resetRotation,
+    selectVideosForFeed:selectVideosForFeed,
+    markUnavailable:markUnavailable,
+    hideVideo:hideVideo,
+    getRecentHistory:getRecentHistory,
+    getBrokenMap:getBrokenMap,
+    getHiddenMap:getHiddenMap,
+    isDataSaver:isDataSaver,
+    isModerateNetwork:isModerateNetwork,
+    fmtDur:fmtDur
+  };
+})();
 var AVS=["/assets/aistudio/file_00000000007082118ea42c5f33942052_d7feb587.png","/assets/aistudio/1795955973441_e43cee66.jpg","/assets/aistudio/1795957581794_96adfc56.jpg","/assets/aistudio/1795954689380_4b8ed054.jpg","/assets/aistudio/IMG_20261129_143736_53e0168c.png","/assets/aistudio/1795955620669_46ebd304.jpg","/assets/aistudio/IMG_20261129_143716_a23e6a37.png"];
 var AVS_POS={};
 var PEOPLE=[
@@ -12696,8 +13057,31 @@ function render(){
   $("cartN").textContent=S.cart.length;
   if(!window._discBuildCardsForList){
     window._discBuildCardsForList=function(list){
+      var buildOpts=arguments[1]||{};
       S.seed=Math.floor(Math.random()*1000000)+1;
       function rnd(j){var x=Math.sin((S.seed+j*97)*12.9898)*43758.5453;return x-Math.floor(x)}
+      function videoCardHTML(v){
+        var w=Number(v.width)||16,h=Number(v.height)||9;
+        var ar=Math.max(0.75,Math.min(1.78,w/h)).toFixed(3);
+        var dur=(window._discVideoMgr&&window._discVideoMgr.fmtDur)?window._discVideoMgr.fmtDur(v.durationSec):"0:15";
+        var playSvg='<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="display:block"><polygon points="8,5 19,12 8,19"/></svg>';
+        var muteSvg='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+        return '<div class="card" data-disc-type="video" data-disc-video-id="'+esc(v.id)+'" data-disc-id="ext_vid_'+esc(v.id)+'" data-disc-cat="'+esc(v.category)+'" style="border:1px solid #2b2b2e;border-radius:0;background:var(--card);margin-bottom:5.6px;cursor:pointer">'+
+          '<div class="cover" style="cursor:pointer;height:auto;aspect-ratio:'+ar+';position:relative;overflow:hidden;padding:0;background:#0a0a0c">'+
+            '<img class="disc-vid-thumb" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+esc(v.thumbnailUrl)+'" alt="'+esc(v.caption)+'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block">'+
+            '<video class="disc-vid-el" playsinline muted loop preload="none" poster="'+esc(v.thumbnailUrl)+'" data-src="'+esc(v.videoUrl)+'" data-src-low="'+esc(v.videoUrlLow||v.videoUrl)+'" data-mime="'+esc(v.mimeType||'video/webm')+'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .18s ease"></video>'+
+            '<div style="position:absolute;inset:auto 0 0 0;height:56px;background:linear-gradient(transparent,rgba(0,0,0,.62));pointer-events:none;z-index:2"></div>'+
+            '<span class="disc-vid-dur" style="position:absolute;left:10px;bottom:10px;z-index:3;padding:2px 6px;border-radius:4px;background:rgba(0,0,0,.72);color:#fff;font-size:12px;font-weight:600;line-height:1.3;letter-spacing:.2px;pointer-events:none">'+esc(dur)+'</span>'+
+            '<button type="button" data-vid-play="1" aria-label="Play video" style="position:absolute;right:48px;bottom:8px;z-index:3;width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.72);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer">'+playSvg+'</button>'+
+            '<button type="button" data-vid-mute="1" aria-label="Unmute video" style="position:absolute;right:10px;bottom:8px;z-index:3;width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.72);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer">'+muteSvg+'</button>'+
+          '</div>'+
+          '<div class="pad" style="cursor:pointer;padding:8px 12px 10px;min-height:85px;box-sizing:border-box;overflow:hidden">'+
+            '<div class="row" style="margin-top:0;justify-content:space-between;align-items:center;gap:8px"><span class="mu" style="display:flex;align-items:center;gap:3px;min-width:0;font-family:\'Inter\',system-ui,-apple-system,sans-serif"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.location||v.category)+'</span></span><button type="button" data-vid-dm="'+esc(v.id)+'" aria-label="More options" style="flex:none;width:32px;height:22px;margin-right:6px;border:0;background:none;color:var(--mu);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="display:block"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button></div>'+
+            '<p style="margin:4px 48px 0 0;font-size:14px;line-height:1.35;font-family:\'Inter\',system-ui,-apple-system,sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(v.caption)+'</p>'+
+            '<div style="margin-top:4px;display:flex;align-items:center;gap:6px;min-width:0;font-size:12.5px;font-family:\'Inter\',system-ui,-apple-system,sans-serif;color:var(--mu)"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.author)+' · '+esc(v.category)+'</span><a href="'+esc(v.sourceUrl)+'" target="_blank" rel="noopener noreferrer" data-vid-src="1" style="flex:none;color:var(--act);text-decoration:underline;text-underline-offset:2px">'+esc(v.licenseName||'Source')+' ↗</a></div>'+
+          '</div>'+
+        '</div>';
+      }
       function bizLogoHTML(b,i2){
         var appIcon='/assets/aistudio/icon-maskable-512_ea8ee004.png';
         var box='width:72px;height:72px;flex:none;border-radius:16px;border:2px solid #1e1e22;box-shadow:0 4px 12px rgba(0,0,0,.45);overflow:hidden;display:flex;align-items:center;justify-content:center;';
@@ -12925,50 +13309,67 @@ function render(){
       if(selectedBizs.length<targetBizCount&&phBizs.length>0){
         selectedBizs=selectedBizs.concat(selectDiverseBizs(phBizs,targetBizCount-selectedBizs.length));
       }
+      var interleaved=[];
       if(!selectedBizs.length){
-        return postStream.map(function(x){return x.h});
-      }
-      var P=postStream.length,K=selectedBizs.length,step=P/K;
-      var slots={},usedIdx={},minGap=P>=K*2?2:1,prevSlot=-minGap;
-      var remainingBizs=selectedBizs.slice();
-      for(var j=0;j<K;j++){
-        var base=Math.floor((j+0.5)*step);
-        var jitterRange=Math.min(2,Math.floor(step/3));
-        var jitter=jitterRange>0?Math.floor((rnd(200+j)*2-1)*jitterRange):0;
-        var pos=Math.max(P>=4?1:0,Math.min(P,base+jitter));
-        if(pos-prevSlot<minGap)pos=Math.min(P,prevSlot+minGap);
-        while(usedIdx[pos]&&pos<P)pos++;
-        while(usedIdx[pos]&&pos>0)pos--;
-        usedIdx[pos]=true;
-        prevSlot=pos;
+        interleaved=postStream.map(function(x){return x.h});
+      }else{
+        var P=postStream.length,K=selectedBizs.length,step=P/K;
+        var slots={},usedIdx={},minGap=P>=K*2?2:1,prevSlot=-minGap;
+        var remainingBizs=selectedBizs.slice();
+        for(var j=0;j<K;j++){
+          var base=Math.floor((j+0.5)*step);
+          var jitterRange=Math.min(2,Math.floor(step/3));
+          var jitter=jitterRange>0?Math.floor((rnd(200+j)*2-1)*jitterRange):0;
+          var pos=Math.max(P>=4?1:0,Math.min(P,base+jitter));
+          if(pos-prevSlot<minGap)pos=Math.min(P,prevSlot+minGap);
+          while(usedIdx[pos]&&pos<P)pos++;
+          while(usedIdx[pos]&&pos>0)pos--;
+          usedIdx[pos]=true;
+          prevSlot=pos;
 
-        var prevPostCat=pos>0&&postStream[pos-1]?(BIZ[postStream[pos-1].b]&&BIZ[postStream[pos-1].b].c):null;
-        var nextPostCat=pos<P&&postStream[pos]?(BIZ[postStream[pos].b]&&BIZ[postStream[pos].b].c):null;
-        var bestIdx=-1;
-        for(var bi=0;bi<remainingBizs.length;bi++){
-          var bCand=remainingBizs[bi];
-          if(bCand.c!==prevPostCat&&bCand.c!==nextPostCat){
-            bestIdx=bi;
-            break;
-          }
-        }
-        if(bestIdx<0){
-          for(var bi2=0;bi2<remainingBizs.length;bi2++){
-            var bCand2=remainingBizs[bi2];
-            if(bCand2.c!==prevPostCat||bCand2.c!==nextPostCat){
-              bestIdx=bi2;
+          var prevPostCat=pos>0&&postStream[pos-1]?(BIZ[postStream[pos-1].b]&&BIZ[postStream[pos-1].b].c):null;
+          var nextPostCat=pos<P&&postStream[pos]?(BIZ[postStream[pos].b]&&BIZ[postStream[pos].b].c):null;
+          var bestIdx=-1;
+          for(var bi=0;bi<remainingBizs.length;bi++){
+            var bCand=remainingBizs[bi];
+            if(bCand.c!==prevPostCat&&bCand.c!==nextPostCat){
+              bestIdx=bi;
               break;
             }
           }
+          if(bestIdx<0){
+            for(var bi2=0;bi2<remainingBizs.length;bi2++){
+              var bCand2=remainingBizs[bi2];
+              if(bCand2.c!==prevPostCat||bCand2.c!==nextPostCat){
+                bestIdx=bi2;
+                break;
+              }
+            }
+          }
+          if(bestIdx<0)bestIdx=0;
+          var bChosen=remainingBizs.splice(bestIdx,1)[0];
+          slots[pos]=bizCard(bChosen);
         }
-        if(bestIdx<0)bestIdx=0;
-        var bChosen=remainingBizs.splice(bestIdx,1)[0];
-        slots[pos]=bizCard(bChosen);
+        for(var pi=0;pi<=P;pi++){
+          if(slots[pi])interleaved.push(slots[pi]);
+          if(pi<P)interleaved.push(postStream[pi].h);
+        }
       }
-      var interleaved=[];
-      for(var pi=0;pi<=P;pi++){
-        if(slots[pi])interleaved.push(slots[pi]);
-        if(pi<P)interleaved.push(postStream[pi].h);
+      var pickedVideos=(window._discVideoMgr&&!buildOpts.noVideos)?window._discVideoMgr.selectVideosForFeed(interleaved.length,buildOpts):[];
+      if(pickedVideos&&pickedVideos.length&&interleaved.length>=7){
+        var baseCount=interleaved.length;
+        var vLen=pickedVideos.length;
+        var spacing=Math.max(5,Math.floor(baseCount/(vLen+1)));
+        var offsetAcc=0;
+        for(var vi=0;vi<vLen;vi++){
+          var rawPos=Math.max(2,Math.min(baseCount,(vi+1)*spacing+offsetAcc));
+          var insertAt=Math.min(interleaved.length,rawPos);
+          if(insertAt>0&&interleaved[insertAt-1]&&interleaved[insertAt-1].indexOf('data-disc-type="video"')!==-1){
+            insertAt=Math.min(interleaved.length,insertAt+1);
+          }
+          interleaved.splice(insertAt,0,videoCardHTML(pickedVideos[vi]));
+          offsetAcc+=1;
+        }
       }
       return interleaved;
     };
@@ -13134,6 +13535,7 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
 };
 
   if(S.tab==="discover"){
+    if(window._discVideoMgr)window._discVideoMgr.syncPool();
     chips(["Browse", "Saved"].concat(CATS),S.cat||"Browse",function(x){
       S.cat=(!x||x==="Browse")?null:x;
       if(S.cat==="Saved"){
@@ -13158,7 +13560,7 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
             !!((S.saved&&S.saved[idx])||(bk&&S.savedKeys&&S.savedKeys[bk])||(b&&b.id&&S.saved&&S.saved[b.id]));
         });
         if(savedList.length){
-          h=window._discBuildCardsForList(savedList).join("");
+          h=window._discBuildCardsForList(savedList,{noVideos:true}).join("");
         }else{
           h='<div class="card pad" style="text-align:center;padding:32px 16px;margin-top:12px"><div class="name" style="font-size:18px">No saved businesses yet</div><div class="mu" style="margin-top:6px;font-size:14px">Tap the menu (···) on any business card and choose Save to keep it here.</div></div>';
         }
@@ -13169,6 +13571,9 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
         var idx=BIZ.indexOf(b),bk=window._discBizKey(b);
         return IMGS[idx]&&!(S.hidden&&S.hidden[idx])&&!(S.hiddenKeys&&S.hiddenKeys[bk])&&!(S.blocked&&S.blocked[idx])&&!(S.blockedKeys&&S.blockedKeys[bk])&&(!S.cat||b.c===S.cat)&&match(b.n+b.c+b.t);
       }).sort(function(a,b){return S.near?distVal(a)-distVal(b):score(b)-score(a)});
+      if(window._discVideoMgr){
+        window._discVideoMgr.startRenderPass((S.cat||"")+"|"+(S.q||"")+"|"+(S.near?"1":"0"));
+      }
       h=window._discBuildCardsForList(l).join("")||'<p class="mu">No results.</p>';
       if(S.near)h='<div class="mu" style="color:var(--ac2);font-weight:600">📍 Showing closest to you first</div>'+h;
     }
@@ -13189,7 +13594,250 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
   if(S.tab==="videos"){chips(["Business","Career","Shopping"],S.vk,function(x){S.vk=x;render()});h=videosView()}
   if(S.tab==="profile"){h=profileView();$("chips").innerHTML=""}
   if(S.tab==="me"){h=meView();$("chips").innerHTML=""}
+  if(window._discPauseAllVideos)window._discPauseAllVideos();
   v.innerHTML=h;
+  if(!window._discVideoPlayback){
+    window._discVideoPlayback=(function(){
+      var st={activeCard:null,modalOpen:false,visMap:typeof Map==="function"?new Map():null,evalTimer:null};
+      var SVG_PLAY='<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="display:block"><polygon points="8,5 19,12 8,19"/></svg>';
+      var SVG_PAUSE='<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="display:block"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+      var SVG_MUTED='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+      var SVG_UNMUTED='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+      function syncCardUI(card){
+        if(!card)return;
+        var vEl=card.querySelector("video.disc-vid-el");
+        var pBtn=card.querySelector("[data-vid-play]");
+        var mBtn=card.querySelector("[data-vid-mute]");
+        var isPlaying=!!(vEl&&!vEl.paused&&card.dataset.playing==="1");
+        if(pBtn){
+          pBtn.innerHTML=isPlaying?SVG_PAUSE:SVG_PLAY;
+          pBtn.setAttribute("aria-label",isPlaying?"Pause video":"Play video");
+        }
+        if(mBtn){
+          var isUnmuted=!!(vEl&&!vEl.muted&&card.dataset.userUnmuted==="1");
+          mBtn.innerHTML=isUnmuted?SVG_UNMUTED:SVG_MUTED;
+          mBtn.setAttribute("aria-label",isUnmuted?"Mute video":"Unmute video");
+        }
+        if(vEl){
+          vEl.style.opacity=(isPlaying||vEl.readyState>=2)?"1":"0";
+        }
+      }
+      function unloadCard(card){
+        if(!card||card===st.activeCard)return;
+        var vEl=card.querySelector("video.disc-vid-el");
+        if(!vEl||!vEl.getAttribute("src"))return;
+        try{vEl.pause();}catch(e){}
+        vEl.removeAttribute("src");
+        try{vEl.load();}catch(e){}
+        vEl.style.opacity="0";
+        card.dataset.playing="0";
+        syncCardUI(card);
+      }
+      function trimLoadedVideos(keepCard){
+        if(typeof document==="undefined")return;
+        var loaded=[];
+        var all=document.querySelectorAll('.card[data-disc-type="video"]');
+        for(var i=0;i<all.length;i++){
+          var v=all[i].querySelector("video.disc-vid-el");
+          if(v&&v.getAttribute("src"))loaded.push(all[i]);
+        }
+        if(loaded.length<=4)return;
+        for(var j=0;j<loaded.length&&loaded.length>4;j++){
+          var c=loaded[j];
+          if(c===keepCard||c===st.activeCard)continue;
+          var r=st.visMap&&st.visMap.get(c);
+          if(!r||r<=0.05)unloadCard(c);
+        }
+      }
+      function ensureSrcAttached(card,forUserTap){
+        var vEl=card&&card.querySelector("video.disc-vid-el");
+        if(!vEl)return false;
+        if(vEl.getAttribute("src"))return true;
+        var mgr=window._discVideoMgr;
+        if(!forUserTap&&mgr&&mgr.isDataSaver())return false;
+        var useLow=(mgr&&(mgr.isDataSaver()||mgr.isModerateNetwork()));
+        var chosen=useLow?(vEl.getAttribute("data-src-low")||vEl.getAttribute("data-src")||""):(vEl.getAttribute("data-src")||"");
+        if(!chosen)return false;
+        trimLoadedVideos(card);
+        vEl.preload="metadata";
+        vEl.setAttribute("src",chosen);
+        return true;
+      }
+      function pauseCard(card){
+        if(!card)return;
+        var vEl=card.querySelector("video.disc-vid-el");
+        card.dataset.playing="0";
+        if(vEl){try{vEl.pause();}catch(e){}}
+        if(st.activeCard===card)st.activeCard=null;
+        syncCardUI(card);
+      }
+      function pauseAll(exceptCard){
+        if(typeof document==="undefined"){st.activeCard=null;return;}
+        var cards=document.querySelectorAll('.card[data-disc-type="video"]');
+        for(var i=0;i<cards.length;i++){
+          if(exceptCard&&cards[i]===exceptCard)continue;
+          pauseCard(cards[i]);
+        }
+        if(!exceptCard)st.activeCard=null;
+      }
+      function playCard(card,fromUser){
+        if(!card)return;
+        if(st.modalOpen&&!fromUser)return;
+        var vEl=card.querySelector("video.disc-vid-el");
+        if(!vEl)return;
+        pauseAll(card);
+        if(!ensureSrcAttached(card,!!fromUser)){
+          syncCardUI(card);
+          return;
+        }
+        vEl.muted=!(card.dataset.userUnmuted==="1");
+        st.activeCard=card;
+        card.dataset.playing="1";
+        syncCardUI(card);
+        try{
+          var pr=vEl.play();
+          if(pr&&typeof pr.then==="function"){
+            pr.then(function(){
+              if(card.dataset.playing==="1"){
+                vEl.style.opacity="1";
+                syncCardUI(card);
+              }
+            }).catch(function(){
+              card.dataset.playing="0";
+              if(st.activeCard===card)st.activeCard=null;
+              syncCardUI(card);
+            });
+          }
+        }catch(e){
+          card.dataset.playing="0";
+          if(st.activeCard===card)st.activeCard=null;
+          syncCardUI(card);
+        }
+      }
+      function evaluateVisible(){
+        if(typeof document==="undefined")return;
+        if(st.modalOpen||document.visibilityState==="hidden"||(window.S&&S.tab!=="discover")){
+          pauseAll();
+          return;
+        }
+        var cards=document.querySelectorAll('#view .card[data-disc-type="video"]');
+        var targetY=(window.innerHeight||800)*0.45;
+        var best=null,bestDist=Infinity;
+        for(var i=0;i<cards.length;i++){
+          var c=cards[i];
+          var ratio=st.visMap?Number(st.visMap.get(c)||0):0;
+          if(ratio<0.15&&c.dataset.userPaused==="1")c.dataset.userPaused="";
+          if(c===st.activeCard&&ratio<0.45)pauseCard(c);
+          if(ratio>=0.55&&c.dataset.userPaused!=="1"){
+            var rc=c.getBoundingClientRect?c.getBoundingClientRect():null;
+            var dist=rc?Math.abs((rc.top+rc.height/2)-targetY):0;
+            if(dist<bestDist){bestDist=dist;best=c;}
+          }
+        }
+        if(!best){
+          pauseAll();
+          return;
+        }
+        if(st.activeCard&&st.activeCard!==best)pauseCard(st.activeCard);
+        var mgr=window._discVideoMgr;
+        if(mgr&&mgr.isDataSaver())return;
+        if(st.activeCard!==best||best.dataset.playing!=="1")playCard(best,false);
+      }
+      function scheduleEval(){
+        if(st.evalTimer)clearTimeout(st.evalTimer);
+        st.evalTimer=setTimeout(evaluateVisible,40);
+      }
+      var nearObs=typeof IntersectionObserver==="function"?new IntersectionObserver(function(entries){
+        entries.forEach(function(en){
+          if(en.isIntersecting)ensureSrcAttached(en.target,false);
+        });
+      },{rootMargin:"320px 0px",threshold:0.01}):null;
+      var playObs=typeof IntersectionObserver==="function"?new IntersectionObserver(function(entries){
+        entries.forEach(function(en){
+          if(st.visMap)st.visMap.set(en.target,en.intersectionRatio);
+          if(!en.isIntersecting||en.intersectionRatio<0.15){
+            en.target.dataset.userPaused="";
+            if(en.target===st.activeCard)pauseCard(en.target);
+          }
+        });
+        scheduleEval();
+      },{threshold:[0,0.15,0.45,0.55,0.85]}):null;
+      if(typeof document!=="undefined"){
+        document.addEventListener("visibilitychange",function(){
+          if(document.visibilityState==="hidden")pauseAll();
+          else scheduleEval();
+        });
+      }
+      function bindCard(card){
+        if(!card||card.dataset.vidCardBound==="1")return;
+        card.dataset.vidCardBound="1";
+        var vidId=card.getAttribute("data-disc-video-id")||"";
+        var vEl=card.querySelector("video.disc-vid-el");
+        var thEl=card.querySelector("img.disc-vid-thumb");
+        if(nearObs)nearObs.observe(card);
+        if(playObs)playObs.observe(card);
+        if(thEl){
+          thEl.onerror=function(){
+            if(window._discVideoMgr)window._discVideoMgr.markUnavailable(vidId,"thumb_error");
+            scheduleEval();
+          };
+        }
+        if(vEl){
+          vEl.onloadeddata=function(){if(card.dataset.playing==="1")vEl.style.opacity="1";};
+          vEl.onplaying=function(){vEl.style.opacity="1";card.dataset.playing="1";syncCardUI(card);};
+          vEl.onpause=function(){if(!vEl.ended)card.dataset.playing="0";syncCardUI(card);};
+          vEl.onerror=function(){
+            if(!vEl.getAttribute("src"))return;
+            if(window._discVideoMgr)window._discVideoMgr.markUnavailable(vidId,"media_error");
+            scheduleEval();
+          };
+        }
+        var pBtn=card.querySelector("[data-vid-play]");
+        if(pBtn){
+          pBtn.onclick=function(e){
+            e.stopPropagation();
+            if(vEl&&!vEl.paused&&card.dataset.playing==="1"){
+              card.dataset.userPaused="1";
+              pauseCard(card);
+            }else{
+              card.dataset.userPaused="";
+              playCard(card,true);
+            }
+          };
+        }
+        var mBtn=card.querySelector("[data-vid-mute]");
+        if(mBtn){
+          mBtn.onclick=function(e){
+            e.stopPropagation();
+            var nxt=!(card.dataset.userUnmuted==="1");
+            card.dataset.userUnmuted=nxt?"1":"0";
+            if(vEl)vEl.muted=!nxt;
+            if(nxt&&(card.dataset.playing!=="1"||(vEl&&vEl.paused))){
+              card.dataset.userPaused="";
+              playCard(card,true);
+            }else{
+              syncCardUI(card);
+            }
+          };
+        }
+        var sLink=card.querySelector("[data-vid-src]");
+        if(sLink){sLink.onclick=function(e){e.stopPropagation();};}
+        syncCardUI(card);
+      }
+      return {
+        bindCard:bindCard,
+        pauseAll:pauseAll,
+        evaluateVisible:scheduleEval,
+        setModalOpen:function(flag){
+          st.modalOpen=!!flag;
+          if(st.modalOpen)pauseAll();
+          else scheduleEval();
+        },
+        syncCardUI:syncCardUI
+      };
+    })();
+    window._discPauseAllVideos=function(){if(window._discVideoPlayback)window._discVideoPlayback.pauseAll();};
+  }
   if(!window._discBindDiscoverCardHandlers){
     window._discBindDiscoverCardHandlers=function(root){
       if(!root)return;
@@ -13201,6 +13849,64 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
       Array.prototype.forEach.call(root.querySelectorAll("[data-ct]"),function(b){b.onclick=function(e){e.stopPropagation();openBizContact(+b.dataset.ct)}});
       Array.prototype.forEach.call(root.querySelectorAll("[data-sh]"),function(b){b.onclick=function(e){e.stopPropagation();var bIdx=+b.dataset.sh,n=BIZ[bIdx]&&BIZ[bIdx].n;try{if(navigator.share){navigator.share({title:n,url:location.href}).catch(function(){})}else{navigator.clipboard.writeText(location.href);toast("Link copied")}}catch(x){toast("Link copied")}}});
       Array.prototype.forEach.call(root.querySelectorAll("[data-vp]"),function(b){if(b.dataset.vpBound)return;b.dataset.vpBound="1";var bar=b.querySelector(".vbar"),btn=b.querySelector(".vbtn"),tm=null;function stop(){clearTimeout(tm);bar.style.transition="none";bar.style.width="0";btn.style.display="flex";b.dataset.on=""}b.onclick=function(){if(b.dataset.on){stop();return}b.dataset.on="1";btn.style.display="none";bar.style.transition="none";bar.style.width="0";void bar.offsetWidth;bar.style.transition="width "+b.dataset.vp+"s linear";bar.style.width="100%";tm=setTimeout(stop,b.dataset.vp*1000)}});
+      Array.prototype.forEach.call(root.querySelectorAll("[data-vid-dm]"),function(b){b.onclick=function(e){
+        e.stopPropagation();
+        var vidId=b.dataset.vidDm||"";
+        var vObj=window._discVideoMgr?window._discVideoMgr.getById(vidId):null;
+        var old=document.getElementById("discPop");
+        if(old){var same=old.dataset.vidDm===vidId;if(window._closeDiscPop)window._closeDiscPop();else old.remove();if(same)return}
+        if(!vObj)return;
+        var r=b.getBoundingClientRect(),m=document.createElement("div");
+        m.id="discPop";m.dataset.vidDm=vidId;
+        m.style.cssText="position:fixed;z-index:90;right:"+Math.max(8,window.innerWidth-r.right)+"px;min-width:186px;padding:7px;display:flex;flex-direction:column;gap:5px;background:var(--card);border:1px solid var(--bd);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.55);color:var(--tx)";
+        var btnCss="display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:none;color:var(--tx);font:inherit;font-size:15px;text-align:left;cursor:pointer;text-decoration:none;box-sizing:border-box";
+        m.innerHTML='<button type="button" data-vdm-act="share" style="'+btnCss+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M14 5l7 6.5-7 6.5v-3.8c-4.5 0-7.7 1.3-10 4.3.9-4.5 3.6-8.4 10-9.7V5z"/></svg>Share</button>'+
+          '<button type="button" data-vdm-act="hide" style="'+btnCss+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 2.5l8 3.2v5.8c0 5-3.4 9-8 10.5-4.6-1.5-8-5.5-8-10.5V5.7l8-3.2z"/><path d="M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6"/></svg>Not interested</button>'+
+          '<button type="button" data-vdm-act="broken" style="'+btnCss+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>Report unavailable</button>'+
+          '<a href="'+esc(vObj.sourceUrl)+'" target="_blank" rel="noopener noreferrer" data-vdm-act="src" style="'+btnCss+'"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>View source</a>';
+        m.style.top=(r.bottom+6)+"px";
+        document.body.appendChild(m);
+        var mr=m.getBoundingClientRect();
+        if(mr.bottom>window.innerHeight-72){m.style.top=Math.max(8,r.top-mr.height-6)+"px"}
+        function closeVPop(){
+          var p=document.getElementById("discPop");
+          if(p)p.remove();
+          document.removeEventListener("click",closeVPop);
+          window.removeEventListener("scroll",closeVPop);
+          document.removeEventListener("scroll",closeVPop,true);
+          if(window._closeDiscPop===closeVPop)window._closeDiscPop=null;
+        }
+        window._closeDiscPop=closeVPop;
+        m._navClose=closeVPop;
+        m.onclick=function(ev){
+          ev.stopPropagation();
+          var act=ev.target.closest&&ev.target.closest("[data-vdm-act]");
+          if(!act)return;
+          var k=act.dataset.vdmAct;
+          closeVPop();
+          if(k==="share"){try{if(navigator.share){navigator.share({title:vObj.caption,url:vObj.sourceUrl||location.href}).catch(function(){})}else if(navigator.clipboard){navigator.clipboard.writeText(vObj.sourceUrl||location.href);toast("Link copied")}else toast("Link copied")}catch(x){toast("Link copied")}}
+          else if(k==="hide"){
+            if(window._discVideoMgr)window._discVideoMgr.hideVideo(vidId);
+            var nodes=document.querySelectorAll('.card[data-disc-video-id="'+vidId+'"]');
+            for(var ni=0;ni<nodes.length;ni++){
+              var ve=nodes[ni].querySelector("video");
+              if(ve){try{ve.pause();ve.removeAttribute("src");ve.load();}catch(ex){}}
+              if(nodes[ni].parentNode)nodes[ni].parentNode.removeChild(nodes[ni]);
+            }
+            var pm=document.getElementById("discPostModal");
+            if(pm&&pm.getAttribute("data-disc-video-id")===vidId)pm.remove();
+            if(window._discVideoPlayback)window._discVideoPlayback.evaluateVisible();
+            toast("Video hidden");
+          }else if(k==="broken"){
+            if(window._discVideoMgr)window._discVideoMgr.markUnavailable(vidId,"user_reported");
+            if(window._discVideoPlayback)window._discVideoPlayback.evaluateVisible();
+            toast("Unavailable video removed");
+          }
+        };
+        window.addEventListener("scroll",closeVPop,{passive:true});
+        document.addEventListener("scroll",closeVPop,{capture:true,passive:true});
+        setTimeout(function(){if(window._closeDiscPop===closeVPop)document.addEventListener("click",closeVPop)},0);
+      }});
       Array.prototype.forEach.call(root.querySelectorAll("[data-dm]"),function(b){b.onclick=function(e){
         e.stopPropagation();
         var idx=+b.dataset.dm,biz=BIZ[idx],old=document.getElementById("discPop");
@@ -13262,7 +13968,19 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
 
       cardList.forEach(function(card){
         var did=card.getAttribute("data-disc-id")||"";
-        var cardType=card.getAttribute("data-disc-type")||(did.indexOf("_biz_")!==-1?"biz":"post");
+        var cardType=card.getAttribute("data-disc-type")||(did.indexOf("_biz_")!==-1?"biz":(did.indexOf("ext_vid_")!==-1?"video":"post"));
+        if(cardType==="video"){
+          if(window._discVideoPlayback)window._discVideoPlayback.bindCard(card);
+          var vidId=card.getAttribute("data-disc-video-id")||"";
+          card.onclick=function(e){
+            if(e.target.closest("[data-vid-dm], [data-vid-play], [data-vid-mute], [data-vid-src], button, a"))return;
+            var vObj=window._discVideoMgr?window._discVideoMgr.getById(vidId):null;
+            if(vObj&&window.openDiscoverVideoModal){
+              window.openDiscoverVideoModal(vObj,card.dataset.userUnmuted==="1");
+            }
+          };
+          return;
+        }
         var i2Attr=card.getAttribute("data-disc-i2");
         var i2=i2Attr!=null&&i2Attr!==""?+i2Attr:NaN;
 
@@ -13371,6 +14089,60 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
       document.body.appendChild(o);
     };
   }
+  if(!window.openDiscoverVideoModal){
+    window.openDiscoverVideoModal=function(v,startUnmuted){
+      if(!v)return;
+      if(window._discVideoPlayback)window._discVideoPlayback.setModalOpen(true);
+      var old=document.getElementById("discPostModal");
+      if(old)old.remove();
+      var o=document.createElement("div");
+      o.id="discPostModal";
+      o.setAttribute("data-disc-video-id",v.id);
+      o.style.cssText="position:fixed;inset:0;z-index:70;background:var(--bg);overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:0 0 calc(28px + env(safe-area-inset-bottom,0px))";
+      var mgr=window._discVideoMgr;
+      var srcUrl=(mgr&&mgr.isModerateNetwork())?(v.videoUrlLow||v.videoUrl):v.videoUrl;
+      var unmuted=!!startUnmuted;
+      o.innerHTML='<div style="max-width:600px;margin:0 auto;min-height:100%">'+
+        '<div style="position:sticky;top:0;z-index:10;background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;border-bottom:1px solid var(--bd)">'+
+          '<div style="display:flex;align-items:center;gap:10px">'+
+            '<button id="dpmBack" aria-label="Back" style="border:0;background:none;color:var(--tx);padding:6px;margin:-6px;line-height:0;cursor:pointer"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button>'+
+            '<div class="name" style="font-size:18px;font-weight:700">Post</div>'+
+          '</div>'+
+        '</div>'+
+        '<div style="width:100%;background:#000;position:relative">'+
+          '<video id="dpmVideoEl" src="'+esc(srcUrl)+'" poster="'+esc(v.thumbnailUrl)+'" playsinline controls '+(unmuted?'':'muted ')+'loop preload="metadata" style="width:100%;max-height:70vh;display:block;background:#000"></video>'+
+        '</div>'+
+        '<div style="padding:16px">'+
+          '<div class="row" style="margin-top:0;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px"><span class="mu" style="display:flex;align-items:center;gap:6px;font-size:14.5px;min-width:0"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.location||v.category)+'</span></span><button type="button" data-vid-dm="'+esc(v.id)+'" aria-label="More options" style="flex:none;width:32px;height:22px;border:0;background:none;color:var(--mu);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="display:block"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button></div>'+
+          '<div style="font-size:15.5px;line-height:1.55;color:var(--tx);white-space:pre-wrap;word-break:break-word">'+esc(v.caption)+'</div>'+
+          '<div style="margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--mu)"><span>By '+esc(v.author)+' · '+esc(v.category)+'</span><a href="'+esc(v.sourceUrl)+'" target="_blank" rel="noopener noreferrer" style="color:var(--act);text-decoration:underline;text-underline-offset:2px">'+esc(v.licenseName||'Source')+' · View source ↗</a></div>'+
+        '</div>'+
+      '</div>';
+      function closeVideoModal(){
+        var mVid=o.querySelector("#dpmVideoEl");
+        if(mVid){try{mVid.pause();mVid.removeAttribute("src");mVid.load();}catch(ex){}}
+        var p=document.getElementById("discPostModal");
+        if(p)p.remove();
+        if(window._discVideoPlayback)window._discVideoPlayback.setModalOpen(false);
+      }
+      o._navClose=closeVideoModal;
+      var backBtn=o.querySelector("#dpmBack");
+      if(backBtn)backBtn.onclick=closeVideoModal;
+      var mVidEl=o.querySelector("#dpmVideoEl");
+      if(mVidEl){
+        mVidEl.onerror=function(){
+          if(mgr)mgr.markUnavailable(v.id,"modal_media_error");
+          closeVideoModal();
+        };
+        try{
+          var pr=mVidEl.play();
+          if(pr&&typeof pr.catch==="function")pr.catch(function(){});
+        }catch(ex){}
+      }
+      if(window._discBindDiscoverCardHandlers)window._discBindDiscoverCardHandlers(o);
+      document.body.appendChild(o);
+    };
+  }
   window._discBindDiscoverCardHandlers(v);
   Array.prototype.forEach.call(v.querySelectorAll("[data-f]"),function(b){b.onclick=function(){
     var k=b.dataset.f,c=b.dataset.c,wg=!(window.PX&&PX.u);
@@ -13451,7 +14223,7 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
 var RAT=[4.7,4.9,4.5,4.6,4.4,4.8];
 var IC={discover:'<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></svg>',market:'<svg viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg>',people:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14c2.5 0 4.5 2 4.5 4.5"/></svg>',me:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>',meFill:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg>'};
 $("nav").innerHTML=[["discover","🏠","Discover"],["market","🏷️","Shopping"],["me","👤","Social"],["profile","🙂","Me"]].map(function(t){return '<button data-t="'+t[0]+'"><b>'+IC[{people:"me",me:"people",profile:"meFill"}[t[0]]||t[0]]+'</b>'+t[2]+'</button>'}).join("");
-Array.prototype.forEach.call($("nav").children,function(b){b.onclick=function(){if(S.tab!==b.dataset.t){S.q="";$("q").value=""}if(b.dataset.t==="profile"||S.from){S.from="";if(b.dataset.t==="profile"||b.dataset.t==="me")S.mt=""}S.tab=b.dataset.t;window.scrollTo(0,0);render()}});
+Array.prototype.forEach.call($("nav").children,function(b){b.onclick=function(){if(window._discPauseAllVideos)window._discPauseAllVideos();if(b.dataset.t==="discover"&&S.tab==="discover"&&window._discVideoMgr)window._discVideoMgr.resetRotation();if(S.tab!==b.dataset.t){S.q="";$("q").value=""}if(b.dataset.t==="profile"||S.from){S.from="";if(b.dataset.t==="profile"||b.dataset.t==="me")S.mt=""}S.tab=b.dataset.t;window.scrollTo(0,0);render()}});
 window.hasValidCoords=function(b){if(!b)return false;var lat=b.latitude,lng=b.longitude;if(lat==null||lat===""||lng==null||lng==="")return false;lat=Number(lat);lng=Number(lng);return isFinite(lat)&&isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180};
 window.buildGoogleMapsDirectionsUrl=function(b){
   if(!b)return "";

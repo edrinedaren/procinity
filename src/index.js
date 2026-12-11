@@ -41,6 +41,12 @@ import {
   findVerifiedRestaurant,
 } from "./bookingsProvider.js";
 import { getLiveDiscoverReal } from "./discoverProvider.js";
+import {
+  getDiscoverVideosPayload,
+  recordSeenVideos,
+  reportUnavailableDiscoverVideo,
+  verifyAndSyncDiscoverVideos,
+} from "./discoverVideos.js";
 import staticFirebaseConfig from "../firebase-applet-config.json" with { type: "json" };
 
 function getFirebaseConfig(env) {
@@ -1768,6 +1774,55 @@ async function handle(request, env, url, ctx = null) {
       console.error("[Discover Provider Error]", err && err.message ? err.message : err);
       return json({ ok: false, error: "Could not load Discover businesses right now." }, 502);
     }
+  }
+
+  if (path === "discover/videos" && method === "GET") {
+    const sp = url.searchParams;
+    try {
+      const viewer = await currentUser(env, request);
+      const rawClientKey = String(sp.get("viewerKey") || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+      const viewerKey = viewer ? "u_" + viewer.id : (rawClientKey ? (rawClientKey.startsWith("g_") ? rawClientKey : "g_" + rawClientKey) : "");
+      const payload = await getDiscoverVideosPayload(env, {
+        viewerKey,
+        seed: sp.get("seed") || "",
+        nonVideoCount: sp.get("nonVideoCount") || 100,
+        limit: sp.get("limit") !== null && sp.get("limit") !== "" ? sp.get("limit") : null,
+        exclude: sp.get("exclude") || "",
+        recent: sp.get("recent") || "",
+        category: sp.get("category") || "",
+        includePool: sp.get("pool") === "1",
+        record: sp.get("record") === "1",
+      });
+      try {
+        const bg = Promise.resolve().then(() => verifyAndSyncDiscoverVideos(env)).catch(() => {});
+        if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(bg);
+      } catch {}
+      return json(payload);
+    } catch (err) {
+      console.error("[Discover Videos Error]", err && err.message ? err.message : err);
+      return json({ ok: false, error: "Could not load Discover videos right now." }, 502);
+    }
+  }
+
+  if (path === "discover/videos/seen" && method === "POST") {
+    const b = await body();
+    const viewer = await currentUser(env, request);
+    const rawClientKey = String(b.viewerKey || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+    const viewerKey = viewer ? "u_" + viewer.id : (rawClientKey ? (rawClientKey.startsWith("g_") ? rawClientKey : "g_" + rawClientKey) : "");
+    const ids = Array.isArray(b.ids) ? b.ids.slice(0, 30) : [];
+    const written = viewerKey ? await recordSeenVideos(env, viewerKey, ids) : 0;
+    return json({ ok: true, recorded: written });
+  }
+
+  if (path === "discover/videos/unavailable" && method === "POST") {
+    const b = await body();
+    if (!b || !b.id) return json({ ok: false, error: "Missing video id." }, 400);
+    await limit(env, "disc_vid_unavail:" + ip, 30, 600);
+    const res = await reportUnavailableDiscoverVideo(env, {
+      id: b.id,
+      reason: b.reason || "",
+    });
+    return json(res, res.ok ? 200 : 404);
   }
 
   // --- public external Social feed (Bluesky + RSS/Atom + Procinity user posts + preserved placeholder backup) ---
