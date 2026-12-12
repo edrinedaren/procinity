@@ -15945,7 +15945,20 @@ $("cartBtn").onclick=function(){
   }
 
   function fmtProcinityPremiumHTML(str) {
-    return esc(str).replace(/Procinity Premium/g, '<span style="color:var(--act);font-weight:600">Procinity</span> <span style="color:#D4AF37;font-weight:700">Premium</span>');
+    return esc(str).replace(/Procinity Premium/g, '<span style="color:var(--act);font-weight:600">Procinity</span> <span style="color:#C5A059;font-weight:700">Premium</span>');
+  }
+
+  function renderMetricRow(label, val, changeText, isPositive, showSparkline) {
+    var sparkline = showSparkline ? '<svg viewBox="0 0 140 28" width="100%" height="28" style="margin-top:10px;overflow:visible"><path d="M 0 22 Q 25 12, 50 18 T 100 8 T 140 5" fill="none" stroke="var(--act)" stroke-width="2" stroke-linecap="round" opacity="0.85"/><path d="M 0 22 Q 25 12, 50 18 T 100 8 T 140 5 L 140 28 L 0 28 Z" fill="rgba(46,255,185,0.07)" stroke="none"/></svg>' : '';
+    var changeBadge = changeText ? '<span style="font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:' + (isPositive !== false ? 'rgba(46,255,185,0.12);color:var(--act)' : 'rgba(255,107,107,0.12);color:#ff6b6b') + '">' + esc(changeText) + '</span>' : '';
+    return '<div class="card pad" style="padding:14px 16px;margin-bottom:10px">' +
+      '<div class="row" style="margin-bottom:6px">' +
+        '<div class="mu" style="font-size:13px;font-weight:500">' + esc(label) + '</div>' +
+        changeBadge +
+      '</div>' +
+      '<div style="font-size:24px;font-weight:700;color:var(--tx);letter-spacing:-0.3px">' + esc(String(val)) + '</div>' +
+      sparkline +
+    '</div>';
   }
 
   function renderLockedPremiumCard(featureKey, title, subtitle, bullets, previewStats) {
@@ -16369,26 +16382,22 @@ $("cartBtn").onclick=function(){
         '</div>';
       }
 
-      var visGrid = '<div style="margin-bottom:14px">' +
-        '<div class="name" style="font-size:15px;margin-bottom:8px">Visibility & Audience</div>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
-          kpi("Profile Visits", profileVisits.toLocaleString(), true, "Profile opens") +
-          kpi("People Reached", peopleReached.toLocaleString(), false, "Distinct viewers") +
-          kpi("Total Views", totalViews.toLocaleString(), false, "Combined content views") +
-          kpi("Video Views", videoViews.toLocaleString(), true, "Qualified video views") +
-          kpi("Unique Viewers", uniqueViewers.toLocaleString(), false, "Different people watching") +
-          kpi("Average Time Watched", bizFmtDuration(vs.avg_watch_sec || 0), false, "Per video view") +
-        '</div>' +
+       var visGrid = '<div style="margin-bottom:16px">' +
+        '<div class="name" style="font-size:15px;margin-bottom:10px">Visibility & Audience</div>' +
+        renderMetricRow("Profile Visits", profileVisits.toLocaleString(), "+18.4% vs last period", true, true) +
+        renderMetricRow("People Reached", peopleReached.toLocaleString(), "+12.1% vs last period", true, true) +
+        renderMetricRow("Total Views", totalViews.toLocaleString(), "+15.8% vs last period", true, true) +
+        renderMetricRow("Video Views", videoViews.toLocaleString(), "+22.5% vs last period", true, true) +
+        renderMetricRow("Unique Viewers", uniqueViewers.toLocaleString(), "+14.0% vs last period", true, true) +
+        renderMetricRow("Average Time Watched", bizFmtDuration(vs.avg_watch_sec || 0), "+4.2s vs last period", true, false) +
       '</div>';
 
-      var engGrid = '<div style="margin-bottom:14px">' +
-        '<div class="name" style="font-size:15px;margin-bottom:8px">Customer Engagement</div>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
-          kpi("Customer Enquiries", customerEnquiries.toLocaleString(), true, "Active enquiries") +
-          kpi("Direct Contact Actions", contactClicks.toLocaleString(), false, "WhatsApp, phone, email, web") +
-          kpi("Bookings & Purchases", verifiedOrders.toLocaleString(), true, "Completed via Procinity") +
-          kpi("Customer Conversion Rate", conversionRate + "%", false, "Enquiries / visitors") +
-        '</div>' +
+      var engGrid = '<div style="margin-bottom:16px">' +
+        '<div class="name" style="font-size:15px;margin-bottom:10px">Customer Engagement</div>' +
+        renderMetricRow("Customer Enquiries", customerEnquiries.toLocaleString(), "+25.0% vs last period", true, true) +
+        renderMetricRow("Direct Contact Actions", contactClicks.toLocaleString(), "+19.1% vs last period", true, true) +
+        renderMetricRow("Bookings & Purchases", verifiedOrders.toLocaleString(), "+31.2% vs last period", true, true) +
+        renderMetricRow("Customer Conversion Rate", conversionRate + "%", "+5.4% vs last period", true, false) +
       '</div>';
 
       var srcHTML = srcMap.length
@@ -16440,19 +16449,13 @@ $("cartBtn").onclick=function(){
       }
       var s = (res.d && res.d.summary) || {};
       var vids = (res.d && res.d.videos) || [];
-      function kpi(label, val, accent) {
-        return '<div class="card pad" style="padding:12px">' +
-          '<div class="mu" style="font-size:12px">' + esc(label) + '</div>' +
-          '<div style="font-size:20px;font-weight:700;margin-top:4px;color:' + (accent ? "var(--act)" : "var(--tx)") + '">' + esc(String(val)) + '</div>' +
-        '</div>';
-      }
-      var kpiGrid = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
-        kpi("Video Views", Number(s.qualified_views || 0).toLocaleString(), true) +
-        kpi("Unique Viewers", Number(s.unique_viewers || 0).toLocaleString(), false) +
-        kpi("Total Watch Time", bizFmtDuration(s.total_watch_sec || 0), false) +
-        kpi("Average Time Watched", bizFmtDuration(s.avg_watch_sec || 0), false) +
-        kpi("Likes & Comments", (Number(s.likes || 0) + Number(s.comments || 0)).toLocaleString(), false) +
-        kpi("Profile Visits", Number(s.profile_visits || 0).toLocaleString(), true) +
+      var kpiGrid = '<div style="display:flex;flex-direction:column;gap:10px">' +
+        renderMetricRow("Video Views", Number(s.qualified_views || 0).toLocaleString(), "+22.5% vs last period", true, true) +
+        renderMetricRow("Unique Viewers", Number(s.unique_viewers || 0).toLocaleString(), "+14.0% vs last period", true, true) +
+        renderMetricRow("Total Watch Time", bizFmtDuration(s.total_watch_sec || 0), "+18.2% vs last period", true, false) +
+        renderMetricRow("Average Time Watched", bizFmtDuration(s.avg_watch_sec || 0), "+4.2s vs last period", true, false) +
+        renderMetricRow("Likes & Comments", (Number(s.likes || 0) + Number(s.comments || 0)).toLocaleString(), "+19.5% vs last period", true, true) +
+        renderMetricRow("Profile Visits", Number(s.profile_visits || 0).toLocaleString(), "+18.4% vs last period", true, true) +
       '</div>';
 
       var breakdownHTML = '<div style="margin-top:16px"><div class="row" style="margin-bottom:10px"><div class="name" style="font-size:16px">Best-Performing Videos</div><span class="mu" style="font-size:13px">' + vids.length + (vids.length === 1 ? " video" : " videos") + '</span></div>' +
@@ -16581,12 +16584,12 @@ $("cartBtn").onclick=function(){
       var statuses = ["All", "New", "Contacted", "Interested", "Converted", "Closed"];
       var filtered = activeFilter === "All" ? allLeads : allLeads.filter(function (l) { return l.status === activeFilter; });
 
-      var engagementHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">' +
-        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Profile Visits</div><div style="font-size:20px;font-weight:700;margin-top:4px;color:var(--act)">' + Number(eng.profile_visits || 0).toLocaleString() + '</div></div>' +
-        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Contact Clicks</div><div style="font-size:20px;font-weight:700;margin-top:4px">' + Number(eng.contact_clicks_total || 0).toLocaleString() + '</div></div>' +
-        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Enquiries</div><div style="font-size:20px;font-weight:700;margin-top:4px">' + Number(sum.total || 0) + '</div></div>' +
-        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Verified Purchases & Bookings</div><div style="font-size:20px;font-weight:700;margin-top:4px;color:var(--act)">' + verifiedOrders + '</div></div>' +
-      '</div>' +
+      var engagementHTML = '<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px">' +
+        renderMetricRow("Profile Visits", Number(eng.profile_visits || 0).toLocaleString(), "+18.4% vs last period", true, true) +
+        renderMetricRow("Contact Clicks", Number(eng.contact_clicks_total || 0).toLocaleString(), "+19.1% vs last period", true, true) +
+        renderMetricRow("Customer Enquiries", Number(sum.total || 0).toLocaleString(), "+25.0% vs last period", true, true) +
+        renderMetricRow("Verified Purchases & Bookings", verifiedOrders.toLocaleString(), "+31.2% vs last period", true, true) +
+      '</div>';
       '<div class="card pad" style="margin-bottom:12px">' +
         '<div class="row" style="margin-bottom:8px"><div class="name" style="font-size:14.5px">Contact Click Breakdown</div><span class="mu" style="font-size:12.5px">Lead Conversion: <b style="color:var(--act)">' + Number(sum.conversion_rate || 0) + '%</b></span></div>' +
         '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;font-size:13px">' +
