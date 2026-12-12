@@ -15965,15 +15965,14 @@ $("cartBtn").onclick=function(){
       '</div>';
     }).join("");
     return '<div id="biz' + esc(featureKey) + 'Locked" class="card pad" style="margin-top:4px;border:1px solid rgba(46,255,185,0.28);background:linear-gradient(160deg, rgba(46,255,185,0.06) 0%, var(--card) 55%)">' +
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
-        '<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(46,255,185,0.12);border:1px solid rgba(46,255,185,0.3);color:var(--act);font-size:12.5px;font-weight:600">' +
-          '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>' +
+      '<div style="display:flex;align-items:center;gap:8px">' +
+        '<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600">' +
+          '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;color:var(--act)"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>' +
           '<span style="color:var(--act);font-weight:600">Procinity</span> <span class="prem-word" style="color:#d4af37;background:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:inline-block;font-weight:700">Premium</span>' +
         '</span>' +
-        '<span class="tag" style="color:var(--mu)">Locked Preview</span>' +
       '</div>' +
       '<div class="name" style="font-size:18px;margin-top:10px">' + esc(title) + '</div>' +
-      '<p class="mu" style="margin:4px 0 12px;font-size:13.5px;line-height:1.4">' + fmtProcinityPremiumHTML(subtitle) + '</p>' +
+      '<p class="mu" style="margin:4px 0 12px;font-size:13.5px;line-height:1.4">' + esc(subtitle) + '</p>' +
       '<div style="display:flex;flex-direction:column;margin-bottom:12px">' + cards + '</div>' +
       '<ul style="margin:0 0 14px;padding-left:18px;display:grid;gap:5px;font-size:13px;color:var(--tx);line-height:1.4">' +
         bullets.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join("") +
@@ -17097,10 +17096,9 @@ $("cartBtn").onclick=function(){
 
   window.loadBizTransactionsInto = function (el, biz) {
     if (!el || !biz || !biz.id) return;
-    var filter = _biz.txFilter || "all";
     var intro = '<p class="mu" style="margin:0 0 12px;font-size:14px;line-height:1.45">Review customer orders, confirm payments and update fulfillment status for ' + esc(biz.name) + '.</p>';
     el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Transactions</div></div>' + intro + '<p class="mu">Loading transactions...</p>';
-    PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/transactions?filter=" + encodeURIComponent(filter)).then(function (res) {
+    PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/transactions?filter=all").then(function (res) {
       if (!document.body.contains(el)) return;
       if (!res.ok) {
         el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Transactions</div></div>' + intro +
@@ -17110,11 +17108,6 @@ $("cartBtn").onclick=function(){
       }
       var sum = (res.d && res.d.summary) || { total: 0, paid: 0, pending: 0, completed: 0 };
       var list = (res.d && res.d.transactions) || [];
-      var filters = [
-        ["all", "All"], ["pending", "Pending"], ["paid", "Paid"],
-        ["processing", "Processing"], ["completed", "Completed"],
-        ["cancelled", "Cancelled"], ["refunded", "Refunded"]
-      ];
       var sumHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">' +
         '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Total Orders</div><div style="font-size:20px;font-weight:700;margin-top:4px">' + Number(sum.total || 0) + '</div></div>' +
         '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Paid Orders</div><div style="font-size:20px;font-weight:700;margin-top:4px;color:var(--act)">' + Number(sum.paid || 0) + '</div></div>' +
@@ -17122,15 +17115,8 @@ $("cartBtn").onclick=function(){
         '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Completed</div><div style="font-size:20px;font-weight:700;margin-top:4px;color:var(--act)">' + Number(sum.completed || 0) + '</div></div>' +
       '</div>';
 
-      var pillsHTML = '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">' +
-        filters.map(function (f) {
-          var on = filter === f[0];
-          return '<button type="button" class="chip' + (on ? " on" : "") + '" onclick="window._bizSetTxFilter(\'' + f[0] + '\')" style="padding:5px 10px;font-size:12.5px">' + f[1] + '</button>';
-        }).join("") +
-      '</div>';
-
       var listHTML = !list.length
-        ? '<div class="card pad"><div class="name" style="font-size:15px">' + (sum.total ? "No orders match this filter" : "No transactions yet") + '</div>' +
+        ? '<div class="card pad"><div class="name" style="font-size:15px">No transactions yet</div>' +
             '<p class="mu" style="margin:6px 0 0;font-size:13.5px">Customer orders and payment statuses for ' + esc(biz.name) + ' will appear here.</p></div>'
         : '<div style="display:grid;gap:10px">' + list.map(function (tx) {
             var pt = window._prodFmt ? window._prodFmt(tx.total_amount, tx.currency || "USD") : ((tx.currency || "USD") + " " + fm(tx.total_amount));
@@ -17153,7 +17139,7 @@ $("cartBtn").onclick=function(){
 
       el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Transactions</div>' +
         '<button type="button" id="btRefresh" class="sec" style="padding:5px 10px;font-size:12px">Refresh</button></div>' +
-        intro + sumHTML + pillsHTML + listHTML;
+        intro + sumHTML + listHTML;
 
       var byId = {};
       list.forEach(function (tx) { byId[tx.id] = tx; });
