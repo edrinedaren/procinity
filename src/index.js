@@ -213,6 +213,8 @@ const B2_DEFAULT_BUCKET = "procinity-images-2026";
 const B2_DEFAULT_ENDPOINT = "https://s3.eu-central-003.backblazeb2.com";
 const B2_DEFAULT_REGION = "eu-central-003";
 const IMAGE_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+const VIDEO_MAX_BYTES = 50 * 1024 * 1024; // 50 MB
+const VIDEO_MAX_DURATION_SEC = 60; // 60 seconds
 
 function getB2Config(env) {
   const keyId = env.B2_APPLICATION_KEY_ID || env.B2_KEY_ID || "";
@@ -261,6 +263,16 @@ function isAllowedB2Key(k) {
   return /^(users|businesses|products)\/[a-zA-Z0-9_\-\/.]+\.(jpg|jpeg|png|webp)$/.test(k);
 }
 
+function isAllowedVideoKey(k) {
+  if (typeof k !== "string" || !k) return false;
+  if (k.includes("..") || k.includes("//") || k.startsWith("/") || k.endsWith("/")) return false;
+  return /^(users|businesses|products)\/[a-zA-Z0-9_\-\/.]+\.(mp4|webm)$/.test(k);
+}
+
+function isAllowedStorageKey(k) {
+  return isAllowedB2Key(k) || isAllowedVideoKey(k);
+}
+
 function extractB2Key(ref) {
   if (typeof ref !== "string" || !ref) return null;
   const s = ref.trim();
@@ -271,7 +283,17 @@ function extractB2Key(ref) {
   return isAllowedB2Key(s) ? s : null;
 }
 
-async function b2Fetch({ method, key, body, contentType, env }) {
+function extractVideoKey(ref) {
+  if (typeof ref !== "string" || !ref) return null;
+  const s = ref.trim();
+  if (s.startsWith("/api/videos/")) {
+    const k = s.slice("/api/videos/".length).replace(/^\/+/, "");
+    return isAllowedVideoKey(k) ? k : null;
+  }
+  return isAllowedVideoKey(s) ? s : null;
+}
+
+async function b2Fetch({ method, key, body, contentType, range, env }) {
   const conf = getB2Config(env);
   if (!conf.isConfigured) {
     throw bad("Backblaze B2 storage credentials are not configured. Set B2_APPLICATION_KEY_ID and B2_APPLICATION_KEY.", 503);
@@ -333,6 +355,9 @@ async function b2Fetch({ method, key, body, contentType, env }) {
   if (contentType) {
     requestHeaders.set("Content-Type", contentType);
   }
+  if (range) {
+    requestHeaders.set("Range", range);
+  }
 
   return fetch(url, {
     method,
@@ -343,8 +368,8 @@ async function b2Fetch({ method, key, body, contentType, env }) {
 
 const _fallbackImages = new Map();
 
-async function b2PutObject(env, key, binaryData, contentType) {
-  if (!isAllowedB2Key(key)) throw bad("Invalid storage key.", 400);
+async function b2PutObject(env, key, binaryData, contentType, routePrefix = "/api/images/") {
+  if (!isAllowedStorageKey(key)) throw bad("Invalid storage key.", 400);
   const conf = getB2Config(env);
   if (!conf.isConfigured) {
     if (env.IMAGE_STORE) {
@@ -352,7 +377,7 @@ async function b2PutObject(env, key, binaryData, contentType) {
     } else {
       _fallbackImages.set(key, { bytes: binaryData, contentType });
     }
-    return `/api/images/${key}`;
+    return `${routePrefix}${key}`;
   }
   const res = await b2Fetch({
     method: "PUT",
@@ -364,13 +389,13 @@ async function b2PutObject(env, key, binaryData, contentType) {
   if (!res.ok) {
     const errText = await res.text().catch(() => "");
     console.error(`B2 PUT failed (${res.status}):`, errText);
-    throw bad("Failed to upload image to Backblaze B2 storage. Check credentials and bucket name.", 502);
+    throw bad("Failed to upload file to Backblaze B2 storage. Check credentials and bucket name.", 502);
   }
-  return `/api/images/${key}`;
+  return `${routePrefix}${key}`;
 }
 
 async function b2DeleteObject(env, key) {
-  if (!key || !isAllowedB2Key(key)) return;
+  if (!key || !isAllowedStorageKey(key)) return;
   const conf = getB2Config(env);
   if (!conf.isConfigured) {
     if (env.IMAGE_STORE) {
@@ -757,6 +782,10 @@ function publicBusiness(b, viewer) {
   const lat = b.latitude != null && b.latitude !== "" && Number.isFinite(Number(b.latitude)) ? Number(b.latitude) : null;
   const lng = b.longitude != null && b.longitude !== "" && Number.isFinite(Number(b.longitude)) ? Number(b.longitude) : null;
   const validCoords = lat !== null && lng !== null && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+  const revCount = Number(b.review_count || 0);
+  const avgVal = b.avg_rating != null && revCount > 0 && Number.isFinite(Number(b.avg_rating))
+    ? Math.round(Number(b.avg_rating) * 10) / 10
+    : null;
   return {
     id: b.id,
     user_id: b.user_id,
@@ -772,6 +801,8 @@ function publicBusiness(b, viewer) {
     images: safeParseImages(b.images),
     owner_name: b.owner_name || "",
     owner_handle: b.owner_handle || "",
+    rating: avgVal,
+    review_count: revCount,
     is_owner: !!(viewer && viewer.id === b.user_id),
     created_at: b.created_at,
     updated_at: b.updated_at,
@@ -1026,7 +1057,112 @@ async function ensureBusinessLeadsTable(env) {
 }
 
 const LEAD_STATUSES = new Set(["New", "Contacted", "Interested", "Converted", "Closed"]);
-const LEAD_SOURCES = new Set(["discover", "profile", "video", "manual", "referral"]);
+const LEAD_SOURCES = new Set(["discover", "profile", "video", "shopping", "search", "direct", "manual", "referral"]);
+const BIZ_EVENT_TYPES = new Set(["profile_visit", "whatsapp_click", "phone_click", "email_click", "website_click", "procinity_message", "inquiry"]);
+const REVIEW_REPORT_REASONS = new Set(["spam", "fake", "abusive", "inappropriate", "off_topic", "other"]);
+const TX_PAYMENT_METHODS = new Set(["mobile_money", "card", "cash_on_delivery", "cash"]);
+const TX_ORDER_STATUSES = new Set(["pending", "processing", "completed", "cancelled", "refunded"]);
+const TX_PAYMENT_STATUSES = new Set(["pending", "paid", "failed", "cancelled", "refunded"]);
+
+const _bizEventsReadyDbs = new WeakSet();
+async function ensureBusinessAnalyticsEventsTable(env) {
+  if (!env || !env.DB || _bizEventsReadyDbs.has(env.DB)) return;
+  await env.DB.batch([
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS business_analytics_events (" +
+        "id TEXT PRIMARY KEY," +
+        "business_id TEXT NOT NULL," +
+        "event_type TEXT NOT NULL," +
+        "source TEXT NOT NULL DEFAULT 'profile'," +
+        "viewer_key TEXT NOT NULL DEFAULT ''," +
+        "video_id TEXT NOT NULL DEFAULT ''," +
+        "created_at INTEGER NOT NULL" +
+      ")"
+    ),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_biz_events_biz_created ON business_analytics_events(business_id, created_at DESC)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_biz_events_type_created ON business_analytics_events(business_id, event_type, created_at DESC)"),
+  ]);
+  _bizEventsReadyDbs.add(env.DB);
+}
+
+const _bizReviewsReadyDbs = new WeakSet();
+async function ensureBusinessReviewsTables(env) {
+  if (!env || !env.DB || _bizReviewsReadyDbs.has(env.DB)) return;
+  await env.DB.batch([
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS business_reviews (" +
+        "id TEXT PRIMARY KEY," +
+        "business_id TEXT NOT NULL," +
+        "user_id TEXT NOT NULL," +
+        "rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5)," +
+        "title TEXT NOT NULL DEFAULT ''," +
+        "comment TEXT NOT NULL," +
+        "order_id TEXT NOT NULL DEFAULT ''," +
+        "verified_purchase INTEGER NOT NULL DEFAULT 0," +
+        "owner_reply TEXT NOT NULL DEFAULT ''," +
+        "owner_reply_at INTEGER," +
+        "status TEXT NOT NULL DEFAULT 'active'," +
+        "created_at INTEGER NOT NULL," +
+        "updated_at INTEGER NOT NULL," +
+        "UNIQUE(business_id, user_id)" +
+      ")"
+    ),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_business_reviews_biz ON business_reviews(business_id, status, created_at DESC)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_business_reviews_user ON business_reviews(user_id, created_at DESC)"),
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS business_review_reports (" +
+        "id TEXT PRIMARY KEY," +
+        "review_id TEXT NOT NULL," +
+        "business_id TEXT NOT NULL," +
+        "reporter_user_id TEXT NOT NULL," +
+        "reason TEXT NOT NULL," +
+        "details TEXT NOT NULL DEFAULT ''," +
+        "status TEXT NOT NULL DEFAULT 'open'," +
+        "created_at INTEGER NOT NULL," +
+        "UNIQUE(review_id, reporter_user_id)" +
+      ")"
+    ),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_business_review_reports_biz ON business_review_reports(business_id, created_at DESC)"),
+  ]);
+  _bizReviewsReadyDbs.add(env.DB);
+}
+
+const _bizTxReadyDbs = new WeakSet();
+async function ensureBusinessTransactionsTable(env) {
+  if (!env || !env.DB || _bizTxReadyDbs.has(env.DB)) return;
+  await env.DB.batch([
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS business_transactions (" +
+        "id TEXT PRIMARY KEY," +
+        "reference TEXT NOT NULL UNIQUE," +
+        "business_id TEXT NOT NULL," +
+        "product_id TEXT NOT NULL DEFAULT ''," +
+        "buyer_user_id TEXT NOT NULL," +
+        "buyer_name TEXT NOT NULL DEFAULT ''," +
+        "delivery_mode TEXT NOT NULL DEFAULT 'Delivery'," +
+        "delivery_address TEXT NOT NULL DEFAULT ''," +
+        "item_title TEXT NOT NULL," +
+        "item_type TEXT NOT NULL DEFAULT 'product'," +
+        "quantity INTEGER NOT NULL DEFAULT 1," +
+        "unit_amount REAL NOT NULL," +
+        "total_amount REAL NOT NULL," +
+        "currency TEXT NOT NULL DEFAULT 'USD'," +
+        "payment_method TEXT NOT NULL DEFAULT 'mobile_money'," +
+        "payment_reference TEXT NOT NULL DEFAULT ''," +
+        "payment_status TEXT NOT NULL DEFAULT 'pending'," +
+        "order_status TEXT NOT NULL DEFAULT 'pending'," +
+        "notes TEXT NOT NULL DEFAULT ''," +
+        "created_at INTEGER NOT NULL," +
+        "updated_at INTEGER NOT NULL," +
+        "paid_at INTEGER" +
+      ")"
+    ),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_biz_tx_biz_created ON business_transactions(business_id, created_at DESC)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_biz_tx_buyer_created ON business_transactions(buyer_user_id, created_at DESC)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_biz_tx_status ON business_transactions(business_id, payment_status, order_status)"),
+  ]);
+  _bizTxReadyDbs.add(env.DB);
+}
 
 function cleanHttpUrl(v, label = "URL", required = false) {
   const s = String(v || "").trim();
@@ -1036,6 +1172,21 @@ function cleanHttpUrl(v, label = "URL", required = false) {
   }
   if (s.length > 1000) throw bad(`${label} is too long.`);
   if (!/^https:\/\/[^\s]+$/i.test(s)) throw bad(`${label} must start with https://`);
+  return s;
+}
+
+function cleanVideoSourceUrl(v, bizId) {
+  const s = String(v || "").trim();
+  if (!s) throw bad("Upload a short video file or enter an https:// video URL.");
+  if (s.length > 1000) throw bad("Video URL is too long.");
+  if (s.startsWith("/api/videos/")) {
+    const k = extractVideoKey(s);
+    if (!k || (bizId && !k.startsWith(`businesses/${bizId}/videos/`))) {
+      throw bad("You do not have permission to use this video reference.", 403);
+    }
+    return `/api/videos/${k}`;
+  }
+  if (!/^https:\/\/[^\s]+$/i.test(s)) throw bad("Video URL must start with https:// or be uploaded via Procinity.");
   return s;
 }
 
@@ -1549,9 +1700,85 @@ async function handle(request, env, url, ctx = null) {
     });
   }
 
+  // --- public secure video delivery (with Range support) from Backblaze B2 or local store ---
+  if (path.startsWith("videos/") && (method === "GET" || method === "HEAD")) {
+    const key = path.slice("videos/".length).replace(/^\/+/, "");
+    if (!isAllowedVideoKey(key)) throw bad("Invalid video key.", 400);
+    const defaultCt = key.endsWith(".webm") ? "video/webm" : "video/mp4";
+    const rangeHdr = request.headers.get("range") || "";
+
+    const conf = getB2Config(env);
+    if (!conf.isConfigured) {
+      const local = env.IMAGE_STORE ? env.IMAGE_STORE.get(key) : _fallbackImages.get(key);
+      if (!local) throw bad("Video not found.", 404);
+      const rawBytes = local.bytes instanceof Uint8Array ? local.bytes : new Uint8Array(local.bytes);
+      const total = rawBytes.byteLength;
+      const ct = local.contentType || defaultCt;
+      if (rangeHdr) {
+        const rm = /^bytes=(\d*)-(\d*)$/i.exec(rangeHdr.trim());
+        if (!rm || (!rm[1] && !rm[2])) {
+          return new Response(null, { status: 416, headers: { "content-range": `bytes */${total}`, "accept-ranges": "bytes" } });
+        }
+        let start = rm[1] ? Number(rm[1]) : Math.max(0, total - Number(rm[2]));
+        let end = rm[1] && rm[2] ? Math.min(total - 1, Number(rm[2])) : total - 1;
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= total || end < start) {
+          return new Response(null, { status: 416, headers: { "content-range": `bytes */${total}`, "accept-ranges": "bytes" } });
+        }
+        const slice = rawBytes.subarray(start, end + 1);
+        return new Response(method === "HEAD" ? null : slice, {
+          status: 206,
+          headers: {
+            "content-type": ct,
+            "content-length": String(slice.byteLength),
+            "content-range": `bytes ${start}-${end}/${total}`,
+            "accept-ranges": "bytes",
+            "cache-control": "public, max-age=86400",
+          },
+        });
+      }
+      return new Response(method === "HEAD" ? null : rawBytes, {
+        status: 200,
+        headers: {
+          "content-type": ct,
+          "content-length": String(total),
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=86400",
+        },
+      });
+    }
+
+    const res = await b2Fetch({ method, key, range: rangeHdr || undefined, env });
+    if (!res.ok && res.status !== 206) {
+      if (res.status === 404) throw bad("Video not found.", 404);
+      if (res.status === 416) {
+        return new Response(null, { status: 416, headers: { "accept-ranges": "bytes" } });
+      }
+      const err = await res.text().catch(() => "");
+      console.error(`B2 video GET failed (${res.status}):`, err);
+      throw bad("Could not load video.", 502);
+    }
+
+    const ct = res.headers.get("content-type") || defaultCt;
+    const headers = {
+      "content-type": ct,
+      "accept-ranges": "bytes",
+      "cache-control": "public, max-age=86400",
+    };
+    for (const hName of ["etag", "content-length", "content-range"]) {
+      const hv = res.headers.get(hName);
+      if (hv) headers[hName] = hv;
+    }
+
+    return new Response(method === "HEAD" ? null : res.body, {
+      status: res.status === 206 ? 206 : 200,
+      headers,
+    });
+  }
+
   // --- public business directory & profiles (no session needed) ---
   if (path === "businesses" && method === "GET") {
     await ensureBusinessCoordsColumns(env);
+    await ensureBusinessReviewsTables(env);
     const q = String(url.searchParams.get("q") || "").trim().toLowerCase().slice(0, 80);
     const cat = String(url.searchParams.get("category") || "").trim();
     const withCoords = url.searchParams.get("with_coords") === "1";
@@ -1570,7 +1797,10 @@ async function handle(request, env, url, ctx = null) {
       binds.push(pat, pat, pat, pat);
     }
     const sql =
-      "SELECT b.*, u.name AS owner_name, u.handle AS owner_handle FROM businesses b LEFT JOIN users u ON u.id=b.user_id" +
+      "SELECT b.*, u.name AS owner_name, u.handle AS owner_handle, " +
+      "(SELECT COUNT(*) FROM business_reviews br WHERE br.business_id=b.id AND br.status='active') AS review_count, " +
+      "(SELECT AVG(br.rating) FROM business_reviews br WHERE br.business_id=b.id AND br.status='active') AS avg_rating " +
+      "FROM businesses b LEFT JOIN users u ON u.id=b.user_id" +
       (where.length ? " WHERE " + where.join(" AND ") : "") +
       " ORDER BY b.created_at DESC LIMIT 200";
     const r = await env.DB.prepare(sql).bind(...binds).all();
@@ -1581,9 +1811,13 @@ async function handle(request, env, url, ctx = null) {
   const bizPublicMatch = path.match(/^businesses\/([^/]+)$/);
   if (bizPublicMatch && bizPublicMatch[1] !== "my" && method === "GET") {
     await ensureBusinessCoordsColumns(env);
+    await ensureBusinessReviewsTables(env);
     const id = decodeURIComponent(bizPublicMatch[1]);
     const row = await env.DB.prepare(
-      "SELECT b.*, u.name AS owner_name, u.handle AS owner_handle FROM businesses b LEFT JOIN users u ON u.id=b.user_id WHERE b.id=?"
+      "SELECT b.*, u.name AS owner_name, u.handle AS owner_handle, " +
+      "(SELECT COUNT(*) FROM business_reviews br WHERE br.business_id=b.id AND br.status='active') AS review_count, " +
+      "(SELECT AVG(br.rating) FROM business_reviews br WHERE br.business_id=b.id AND br.status='active') AS avg_rating " +
+      "FROM businesses b LEFT JOIN users u ON u.id=b.user_id WHERE b.id=?"
     ).bind(id).first();
     if (!row) throw bad("Business not found.", 404);
     const viewer = await currentUser(env, request);
@@ -2196,6 +2430,94 @@ async function handle(request, env, url, ctx = null) {
     );
   }
 
+  // --- public business engagement tracking (profile visits & contact clicks) ---
+  const bizEventMatch = path.match(/^businesses\/([^/]+)\/events$/);
+  if (bizEventMatch && method === "POST") {
+    await ensureBusinessAnalyticsEventsTable(env);
+    const bizId = decodeURIComponent(bizEventMatch[1]);
+    const biz = await env.DB.prepare("SELECT id, user_id FROM businesses WHERE id=?").bind(bizId).first();
+    if (!biz) throw bad("Business not found.", 404);
+    const viewer = await currentUser(env, request);
+    if (viewer && viewer.id === biz.user_id) {
+      return json({ ok: true, skipped: "owner" });
+    }
+    const rlKey = viewer ? viewer.id : ip;
+    await limit(env, "biz_evt:" + rlKey, 180, 600);
+    const b = await body();
+    const eventType = String((b && b.event_type) || "").trim().toLowerCase();
+    if (!BIZ_EVENT_TYPES.has(eventType)) throw bad("Unsupported event_type.");
+    const rawSrc = String((b && b.source) || "profile").trim().toLowerCase();
+    const source = LEAD_SOURCES.has(rawSrc) ? rawSrc : "profile";
+    const videoId = cleanText((b && b.video_id) || "", 120, "Video");
+    const viewerKey = viewer ? `u:${viewer.id}` : `anon:${await sha256hex(ip + "|" + (request.headers.get("user-agent") || ""))}`;
+    await env.DB.prepare(
+      "INSERT INTO business_analytics_events(id, business_id, event_type, source, viewer_key, video_id, created_at) VALUES(?,?,?,?,?,?,?)"
+    ).bind("bevt_" + crypto.randomUUID(), bizId, eventType, source, viewerKey.slice(0, 80), videoId, Date.now()).run();
+    return json({ ok: true });
+  }
+
+  // --- public business reviews (safe public reviewer profile only; zero emails/phones) ---
+  const bizReviewsPubMatch = path.match(/^businesses\/([^/]+)\/reviews$/);
+  if (bizReviewsPubMatch && method === "GET") {
+    await ensureBusinessReviewsTables(env);
+    const bizId = decodeURIComponent(bizReviewsPubMatch[1]);
+    const biz = await env.DB.prepare("SELECT id, user_id, name FROM businesses WHERE id=?").bind(bizId).first();
+    if (!biz) throw bad("Business not found.", 404);
+    const viewer = await currentUser(env, request);
+    const r = await env.DB.prepare(
+      "SELECT br.id, br.business_id, br.user_id, br.rating, br.title, br.comment, br.verified_purchase, br.owner_reply, br.owner_reply_at, br.created_at, br.updated_at, " +
+      "u.name AS reviewer_name, u.handle AS reviewer_handle, u.avatar AS reviewer_avatar " +
+      "FROM business_reviews br LEFT JOIN users u ON u.id=br.user_id " +
+      "WHERE br.business_id=? AND br.status='active' ORDER BY br.created_at DESC LIMIT 200"
+    ).bind(bizId).all();
+    const rows = r.results || [];
+    let reportedSet = new Set();
+    if (viewer && viewer.id === biz.user_id && rows.length) {
+      const repRes = await env.DB.prepare(
+        "SELECT review_id FROM business_review_reports WHERE business_id=? AND reporter_user_id=?"
+      ).bind(bizId, viewer.id).all();
+      reportedSet = new Set((repRes.results || []).map((x) => x.review_id));
+    }
+    const breakdown = { "5": 0, "4": 0, "3": 0, "2": 0, "1": 0 };
+    let sum = 0;
+    let viewerReviewed = false;
+    const reviews = rows.map((row) => {
+      const ratingNum = Math.max(1, Math.min(5, Math.round(Number(row.rating) || 0)));
+      sum += ratingNum;
+      breakdown[String(ratingNum)] = (breakdown[String(ratingNum)] || 0) + 1;
+      if (viewer && viewer.id === row.user_id) viewerReviewed = true;
+      return {
+        id: row.id,
+        business_id: row.business_id,
+        reviewer_user_id: row.user_id,
+        reviewer_name: row.reviewer_name || (row.reviewer_handle ? "@" + row.reviewer_handle : "Procinity Member"),
+        reviewer_handle: row.reviewer_handle || "",
+        reviewer_avatar: (row.reviewer_avatar && String(row.reviewer_avatar).startsWith("/api/images/")) ? row.reviewer_avatar : "",
+        rating: ratingNum,
+        title: row.title || "",
+        comment: row.comment || "",
+        verified_purchase: !!row.verified_purchase,
+        owner_reply: row.owner_reply || "",
+        owner_reply_at: row.owner_reply_at || null,
+        reported_by_owner: reportedSet.has(row.id),
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+      };
+    });
+    const totalReviews = reviews.length;
+    const avgRating = totalReviews > 0 ? Math.round((sum / totalReviews) * 10) / 10 : null;
+    return json({
+      ok: true,
+      business_id: bizId,
+      average_rating: avgRating,
+      total_reviews: totalReviews,
+      rating_breakdown: breakdown,
+      viewer_has_reviewed: viewerReviewed,
+      is_owner: !!(viewer && viewer.id === biz.user_id),
+      reviews,
+    });
+  }
+
   // ===== everything below needs a session =====
   const user = await requireUser(env, request);
 
@@ -2435,14 +2757,20 @@ async function handle(request, env, url, ctx = null) {
       throw bad('Type DELETE to confirm.');
     }
     await ensureBusinessPostsTable(env);
+    await ensureDiscoverVideoBusinessSchema(env);
+    await ensureBusinessReviewsTables(env);
     const oldAvatarKey = extractB2Key(user.avatar);
     const userBizs = await env.DB.prepare("SELECT logo, images FROM businesses WHERE user_id=?").bind(user.id).all();
     const userProds = await env.DB.prepare("SELECT images FROM products WHERE user_id=?").bind(user.id).all();
     const userPosts = await env.DB.prepare("SELECT image FROM business_posts WHERE user_id=?").bind(user.id).all();
+    const userVideos = await env.DB.prepare("SELECT video_url, thumbnail_url FROM discover_videos WHERE owner_user_id=?").bind(user.id).all();
 
     await env.DB.batch([
+      env.DB.prepare("DELETE FROM business_review_reports WHERE reporter_user_id=?").bind(user.id),
+      env.DB.prepare("DELETE FROM business_reviews WHERE user_id=?").bind(user.id),
       env.DB.prepare("DELETE FROM business_posts WHERE user_id=?").bind(user.id),
       env.DB.prepare("DELETE FROM products WHERE user_id=?").bind(user.id),
+      env.DB.prepare("DELETE FROM discover_videos WHERE owner_user_id=?").bind(user.id),
       env.DB.prepare("DELETE FROM businesses WHERE user_id=?").bind(user.id),
       env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(user.id),
       env.DB.prepare("DELETE FROM passkeys WHERE user_id=?").bind(user.id),
@@ -2468,6 +2796,12 @@ async function handle(request, env, url, ctx = null) {
     }
     for (const bpRow of (userPosts.results || [])) {
       if (bpRow.image) await b2DeleteObject(env, extractB2Key(bpRow.image));
+    }
+    for (const vRow of (userVideos.results || [])) {
+      const vk = extractVideoKey(vRow.video_url);
+      if (vk) await b2DeleteObject(env, vk);
+      const tk = extractB2Key(vRow.thumbnail_url);
+      if (tk) await b2DeleteObject(env, tk);
     }
 
     return json({ ok: true }, 200, { "set-cookie": sessionCookie(request, "", 0) });
@@ -2670,8 +3004,12 @@ async function handle(request, env, url, ctx = null) {
   // --- authenticated business registration & management ---
   if (path === "businesses/my" && method === "GET") {
     await ensureBusinessCoordsColumns(env);
+    await ensureBusinessReviewsTables(env);
     const r = await env.DB.prepare(
-      "SELECT b.*, u.name AS owner_name, u.handle AS owner_handle FROM businesses b LEFT JOIN users u ON u.id=b.user_id WHERE b.user_id=? ORDER BY b.created_at DESC"
+      "SELECT b.*, u.name AS owner_name, u.handle AS owner_handle, " +
+      "(SELECT COUNT(*) FROM business_reviews br WHERE br.business_id=b.id AND br.status='active') AS review_count, " +
+      "(SELECT AVG(br.rating) FROM business_reviews br WHERE br.business_id=b.id AND br.status='active') AS avg_rating " +
+      "FROM businesses b LEFT JOIN users u ON u.id=b.user_id WHERE b.user_id=? ORDER BY b.created_at DESC"
     ).bind(user.id).all();
     const premium = isPremiumUser(user);
     return json({
@@ -2683,6 +3021,7 @@ async function handle(request, env, url, ctx = null) {
 
   if (path === "businesses" && method === "POST") {
     await ensureBusinessCoordsColumns(env);
+    await ensureBusinessReviewsTables(env);
     const b = await body();
     await limit(env, "biz:" + user.id, 30, 3600);
     const premium = isPremiumUser(user);
@@ -2750,7 +3089,7 @@ async function handle(request, env, url, ctx = null) {
       throw err;
     }
     const fresh = await env.DB.prepare(
-      "SELECT b.*, u.name AS owner_name, u.handle AS owner_handle FROM businesses b LEFT JOIN users u ON u.id=b.user_id WHERE b.id=?"
+      "SELECT b.*, u.name AS owner_name, u.handle AS owner_handle, 0 AS review_count, NULL AS avg_rating FROM businesses b LEFT JOIN users u ON u.id=b.user_id WHERE b.id=?"
     ).bind(id).first();
     return json({ business: publicBusiness(fresh, user) }, 201);
   }
@@ -2758,6 +3097,7 @@ async function handle(request, env, url, ctx = null) {
   const bizMatch = path.match(/^businesses\/([^/]+)$/);
   if (bizMatch && bizMatch[1] !== "my" && (method === "PATCH" || method === "DELETE")) {
     await ensureBusinessCoordsColumns(env);
+    await ensureBusinessReviewsTables(env);
     const id = decodeURIComponent(bizMatch[1]);
     const existing = await env.DB.prepare("SELECT * FROM businesses WHERE id=?").bind(id).first();
     if (!existing) throw bad("Business not found.", 404);
@@ -2772,8 +3112,13 @@ async function handle(request, env, url, ctx = null) {
       await ensureDiscoverVideoBusinessSchema(env);
       await ensureDiscoverVideoAnalyticsTable(env);
       await ensureBusinessLeadsTable(env);
+      await ensureBusinessAnalyticsEventsTable(env);
       const oldPosts = await env.DB.prepare("SELECT image FROM business_posts WHERE business_id=?").bind(id).all();
+      const oldVideos = await env.DB.prepare("SELECT video_url, thumbnail_url FROM discover_videos WHERE procinity_business_id=? AND owner_user_id=?").bind(id, user.id).all();
       await env.DB.batch([
+        env.DB.prepare("DELETE FROM business_review_reports WHERE business_id=?").bind(id),
+        env.DB.prepare("DELETE FROM business_reviews WHERE business_id=?").bind(id),
+        env.DB.prepare("DELETE FROM business_analytics_events WHERE business_id=?").bind(id),
         env.DB.prepare("DELETE FROM business_posts WHERE business_id=? AND user_id=?").bind(id, user.id),
         env.DB.prepare("DELETE FROM business_leads WHERE business_id=?").bind(id),
         env.DB.prepare("DELETE FROM discover_video_analytics WHERE business_id=?").bind(id),
@@ -2795,6 +3140,12 @@ async function handle(request, env, url, ctx = null) {
           const pk = extractB2Key(bpRow.image);
           if (pk) await b2DeleteObject(env, pk);
         }
+      }
+      for (const vRow of (oldVideos.results || [])) {
+        const vk = extractVideoKey(vRow.video_url);
+        if (vk) await b2DeleteObject(env, vk);
+        const tk = extractB2Key(vRow.thumbnail_url);
+        if (tk) await b2DeleteObject(env, tk);
       }
 
       return json({ ok: true });
@@ -2900,9 +3251,55 @@ async function handle(request, env, url, ctx = null) {
     }
 
     const fresh = await env.DB.prepare(
-      "SELECT b.*, u.name AS owner_name, u.handle AS owner_handle FROM businesses b LEFT JOIN users u ON u.id=b.user_id WHERE b.id=?"
+      "SELECT b.*, u.name AS owner_name, u.handle AS owner_handle, " +
+      "(SELECT COUNT(*) FROM business_reviews br WHERE br.business_id=b.id AND br.status='active') AS review_count, " +
+      "(SELECT AVG(br.rating) FROM business_reviews br WHERE br.business_id=b.id AND br.status='active') AS avg_rating " +
+      "FROM businesses b LEFT JOIN users u ON u.id=b.user_id WHERE b.id=?"
     ).bind(id).first();
     return json({ business: publicBusiness(fresh, user) });
+  }
+
+  // --- authenticated direct short video upload (MP4/H.264 or WebM, <= 50 MB, <= 60s) ---
+  const bizVidUploadMatch = path.match(/^businesses\/([^/]+)\/videos\/upload$/);
+  if (bizVidUploadMatch && method === "POST") {
+    const bizId = decodeURIComponent(bizVidUploadMatch[1]);
+    const biz = await env.DB.prepare("SELECT id, user_id FROM businesses WHERE id=?").bind(bizId).first();
+    if (!biz) throw bad("Business not found.", 404);
+    if (biz.user_id !== user.id) throw bad("You do not have permission to upload videos for this business.", 403);
+    await limit(env, "biz_vid_up:" + user.id, 30, 3600);
+
+    const rawCt = String(request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    if (rawCt !== "video/mp4" && rawCt !== "video/webm") {
+      throw bad("Upload a browser-compatible MP4 (H.264) or WebM video file.", 400);
+    }
+    const durHdr = request.headers.get("x-video-duration");
+    if (durHdr !== null && durHdr !== "") {
+      const durNum = Number(durHdr);
+      if (!Number.isFinite(durNum) || durNum <= 0) throw bad("Invalid video duration.", 400);
+      if (durNum > VIDEO_MAX_DURATION_SEC) {
+        throw bad(`Videos must be ${VIDEO_MAX_DURATION_SEC} seconds or shorter.`, 400);
+      }
+    }
+
+    const ab = await request.arrayBuffer();
+    const bytes = new Uint8Array(ab);
+    if (!bytes.byteLength) throw bad("No video file data received.", 400);
+    if (bytes.byteLength > VIDEO_MAX_BYTES) {
+      throw bad("Videos must be 50 MB or smaller.", 413);
+    }
+
+    if (rawCt === "video/mp4") {
+      const hasFtyp = bytes.byteLength >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
+      if (!hasFtyp) throw bad("The selected file is not a valid MP4 video.", 400);
+    } else {
+      const hasEbml = bytes.byteLength >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
+      if (!hasEbml) throw bad("The selected file is not a valid WebM video.", 400);
+    }
+
+    const ext = rawCt === "video/webm" ? "webm" : "mp4";
+    const key = `businesses/${bizId}/videos/${crypto.randomUUID()}.${ext}`;
+    const url = await b2PutObject(env, key, bytes, rawCt, "/api/videos/");
+    return json({ ok: true, url, key: extractVideoKey(url), mime_type: rawCt, size_bytes: bytes.byteLength }, 201);
   }
 
   // --- authenticated business videos, video analytics (Premium), and leads & conversions (Premium) ---
@@ -2926,7 +3323,14 @@ async function handle(request, env, url, ctx = null) {
     const b = await body();
     const caption = cleanText(b.caption, 240, "Caption");
     if (!caption) throw bad("Enter a video caption.");
-    const videoUrl = cleanHttpUrl(b.video_url, "Video URL", true);
+    const videoUrl = cleanVideoSourceUrl(b.video_url, bizId);
+    const rawDur = b.duration_sec != null && b.duration_sec !== "" ? Number(b.duration_sec) : 15;
+    if (!Number.isFinite(rawDur) || rawDur <= 0) throw bad("Enter a valid video duration in seconds.");
+    if (rawDur > VIDEO_MAX_DURATION_SEC) {
+      throw bad(`Business videos must be ${VIDEO_MAX_DURATION_SEC} seconds or shorter.`, 400);
+    }
+    const durationSec = Math.max(1, Math.round(rawDur));
+
     let thumbUrl = "";
     if (b.thumbnail_url) {
       const rawThumb = String(b.thumbnail_url).trim();
@@ -2941,7 +3345,6 @@ async function handle(request, env, url, ctx = null) {
     }
     const category = cleanText(b.category || biz.category || "Shops", 40, "Category") || "Shops";
     const location = cleanText(b.location || biz.location || "", 100, "Location");
-    const durationSec = Math.max(1, Math.min(600, Math.round(Number(b.duration_sec) || 15)));
     const mimeType = /\.webm(\?|$)/i.test(videoUrl) ? "video/webm" : "video/mp4";
     const id = "biz_vid_" + crypto.randomUUID();
     const now = Date.now();
@@ -3005,6 +3408,10 @@ async function handle(request, env, url, ctx = null) {
         env.DB.prepare("DELETE FROM discover_video_analytics WHERE video_id=? AND business_id=?").bind(videoId, bizId),
         env.DB.prepare("DELETE FROM discover_videos WHERE id=? AND procinity_business_id=?").bind(videoId, bizId),
       ]);
+      const vk = extractVideoKey(existing.video_url);
+      if (vk && vk.startsWith(`businesses/${bizId}/`)) await b2DeleteObject(env, vk);
+      const tk = extractB2Key(existing.thumbnail_url);
+      if (tk && tk.startsWith(`businesses/${bizId}/`)) await b2DeleteObject(env, tk);
       return json({ ok: true });
     }
 
@@ -3015,7 +3422,7 @@ async function handle(request, env, url, ctx = null) {
       if (!f.caption) throw bad("Caption cannot be empty.");
     }
     if ("video_url" in b) {
-      f.video_url = cleanHttpUrl(b.video_url, "Video URL", true);
+      f.video_url = cleanVideoSourceUrl(b.video_url, bizId);
       f.video_url_low = f.video_url;
       f.source_url = f.video_url;
       f.mime_type = /\.webm(\?|$)/i.test(f.video_url) ? "video/webm" : "video/mp4";
@@ -3032,7 +3439,14 @@ async function handle(request, env, url, ctx = null) {
     }
     if ("category" in b) f.category = cleanText(b.category, 40, "Category") || "Shops";
     if ("location" in b) f.location = cleanText(b.location, 100, "Location");
-    if ("duration_sec" in b) f.duration_sec = Math.max(1, Math.min(600, Math.round(Number(b.duration_sec) || 15)));
+    if ("duration_sec" in b) {
+      const rawDur = Number(b.duration_sec);
+      if (!Number.isFinite(rawDur) || rawDur <= 0) throw bad("Enter a valid video duration in seconds.");
+      if (rawDur > VIDEO_MAX_DURATION_SEC) {
+        throw bad(`Business videos must be ${VIDEO_MAX_DURATION_SEC} seconds or shorter.`, 400);
+      }
+      f.duration_sec = Math.max(1, Math.round(rawDur));
+    }
     if ("status" in b) {
       const st = String(b.status || "").trim().toLowerCase();
       if (st !== "active" && st !== "paused") throw bad("Invalid video status.");
@@ -3060,23 +3474,27 @@ async function handle(request, env, url, ctx = null) {
     if (!biz) throw bad("Business not found.", 404);
     if (biz.user_id !== user.id) throw bad("You do not have permission to view analytics for this business.", 403);
     if (!isPremiumUser(user)) {
-      return json({ ok: false, premium_required: true, error: "Video Analytics is a Procinity Premium feature." }, 403);
+      return json({ ok: false, premium_required: true, error: "Analytics is a Procinity Premium feature." }, 403);
     }
+
+    const rawDays = String(url.searchParams.get("days") || "all").trim().toLowerCase();
+    const timeframe = rawDays === "7" ? "7" : rawDays === "30" ? "30" : "all";
+    const cutoff = timeframe === "7" ? (Date.now() - 7 * 86400 * 1000) : (timeframe === "30" ? (Date.now() - 30 * 86400 * 1000) : 0);
 
     const videosRes = await env.DB.prepare(
       "SELECT id, caption, thumbnail_url, status, created_at FROM discover_videos WHERE procinity_business_id=? ORDER BY created_at DESC"
     ).bind(bizId).all();
     const vids = videosRes.results || [];
 
-    const aggRow = await env.DB.prepare(
+    const aggSql =
       "SELECT COALESCE(SUM(qualified_view),0) AS qualified_views, COUNT(DISTINCT viewer_key) AS unique_viewers, COALESCE(SUM(watch_duration_sec),0) AS total_watch_sec, COALESCE(SUM(liked),0) AS likes, COALESCE(SUM(commented),0) AS comments, COALESCE(SUM(profile_visit),0) AS profile_visits " +
-      "FROM discover_video_analytics WHERE business_id=?"
-    ).bind(bizId).first();
+      "FROM discover_video_analytics WHERE business_id=?" + (cutoff ? " AND updated_at>=?" : "");
+    const aggRow = await (cutoff ? env.DB.prepare(aggSql).bind(bizId, cutoff) : env.DB.prepare(aggSql).bind(bizId)).first();
 
-    const perVideoRes = await env.DB.prepare(
+    const perSql =
       "SELECT video_id, COALESCE(SUM(qualified_view),0) AS qualified_views, COUNT(DISTINCT viewer_key) AS unique_viewers, COALESCE(SUM(watch_duration_sec),0) AS total_watch_sec, COALESCE(SUM(liked),0) AS likes, COALESCE(SUM(commented),0) AS comments, COALESCE(SUM(profile_visit),0) AS profile_visits " +
-      "FROM discover_video_analytics WHERE business_id=? GROUP BY video_id"
-    ).bind(bizId).all();
+      "FROM discover_video_analytics WHERE business_id=?" + (cutoff ? " AND updated_at>=?" : "") + " GROUP BY video_id";
+    const perVideoRes = await (cutoff ? env.DB.prepare(perSql).bind(bizId, cutoff) : env.DB.prepare(perSql).bind(bizId)).all();
 
     const perMap = new Map();
     for (const r of (perVideoRes.results || [])) {
@@ -3086,6 +3504,7 @@ async function handle(request, env, url, ctx = null) {
     const qViews = Number(aggRow?.qualified_views || 0);
     const totalWatch = Number(aggRow?.total_watch_sec || 0);
     const summary = {
+      timeframe,
       total_videos: vids.length,
       active_videos: vids.filter((v) => v.status === "active").length,
       qualified_views: qViews,
@@ -3115,27 +3534,33 @@ async function handle(request, env, url, ctx = null) {
         profile_visits: Number(m.profile_visits || 0),
         created_at: v.created_at,
       };
-    });
+    }).sort((a, b) => (b.qualified_views - a.qualified_views) || (b.total_watch_sec - a.total_watch_sec) || (b.likes - a.likes) || (b.created_at - a.created_at));
 
-    return json({ ok: true, summary, videos: videoBreakdown });
+    return json({ ok: true, timeframe, summary, videos: videoBreakdown });
   }
 
   const bizLeadsMatch = path.match(/^businesses\/([^/]+)\/leads$/);
   if (bizLeadsMatch && (method === "GET" || method === "POST")) {
     await ensureBusinessLeadsTable(env);
+    await ensureBusinessAnalyticsEventsTable(env);
+    await ensureBusinessTransactionsTable(env);
     const bizId = decodeURIComponent(bizLeadsMatch[1]);
     const biz = await env.DB.prepare("SELECT * FROM businesses WHERE id=?").bind(bizId).first();
     if (!biz) throw bad("Business not found.", 404);
     if (biz.user_id !== user.id) throw bad("You do not have permission to manage leads for this business.", 403);
     if (!isPremiumUser(user)) {
-      return json({ ok: false, premium_required: true, error: "Leads & Conversions is a Procinity Premium feature." }, 403);
+      return json({ ok: false, premium_required: true, error: "Analytics is a Procinity Premium feature." }, 403);
     }
 
     if (method === "GET") {
-      const r = await env.DB.prepare(
+      const rawDays = String(url.searchParams.get("days") || "all").trim().toLowerCase();
+      const timeframe = rawDays === "7" ? "7" : rawDays === "30" ? "30" : "all";
+      const cutoff = timeframe === "7" ? (Date.now() - 7 * 86400 * 1000) : (timeframe === "30" ? (Date.now() - 30 * 86400 * 1000) : 0);
+
+      const leadsSql =
         "SELECT id, business_id, customer_name, customer_email, customer_phone, source, inquiry_text, status, notes, created_at, updated_at " +
-        "FROM business_leads WHERE business_id=? ORDER BY created_at DESC"
-      ).bind(bizId).all();
+        "FROM business_leads WHERE business_id=?" + (cutoff ? " AND created_at>=?" : "") + " ORDER BY created_at DESC";
+      const r = await (cutoff ? env.DB.prepare(leadsSql).bind(bizId, cutoff) : env.DB.prepare(leadsSql).bind(bizId)).all();
       const leads = r.results || [];
       const total = leads.length;
       const newCount = leads.filter((l) => l.status === "New").length;
@@ -3144,8 +3569,50 @@ async function handle(request, env, url, ctx = null) {
       const convertedCount = leads.filter((l) => l.status === "Converted").length;
       const closedCount = leads.filter((l) => l.status === "Closed").length;
       const conversionRate = total > 0 ? Math.round((convertedCount / total) * 1000) / 10 : 0;
+
+      const evSql = "SELECT event_type, source, COUNT(*) AS cnt FROM business_analytics_events WHERE business_id=?" + (cutoff ? " AND created_at>=?" : "") + " GROUP BY event_type, source";
+      const evRes = await (cutoff ? env.DB.prepare(evSql).bind(bizId, cutoff) : env.DB.prepare(evSql).bind(bizId)).all();
+      const eventCounts = {
+        profile_visit: 0,
+        whatsapp_click: 0,
+        phone_click: 0,
+        email_click: 0,
+        website_click: 0,
+        procinity_message: 0,
+        inquiry: 0,
+      };
+      const trafficSources = {};
+      for (const er of (evRes.results || [])) {
+        const c = Number(er.cnt || 0);
+        if (er.event_type in eventCounts) eventCounts[er.event_type] += c;
+        const src = String(er.source || "profile").toLowerCase();
+        trafficSources[src] = (trafficSources[src] || 0) + c;
+      }
+      for (const l of leads) {
+        const src = String(l.source || "manual").toLowerCase();
+        trafficSources[src] = (trafficSources[src] || 0) + 1;
+      }
+
+      const txSql = "SELECT item_type, COUNT(*) AS cnt FROM business_transactions WHERE business_id=? AND (payment_status='paid' OR order_status='completed')" + (cutoff ? " AND created_at>=?" : "") + " GROUP BY item_type";
+      const txRes = await (cutoff ? env.DB.prepare(txSql).bind(bizId, cutoff) : env.DB.prepare(txSql).bind(bizId)).all();
+      let verifiedPurchases = 0;
+      let verifiedBookings = 0;
+      for (const tr of (txRes.results || [])) {
+        const c = Number(tr.cnt || 0);
+        if (tr.item_type === "booking" || tr.item_type === "service") verifiedBookings += c;
+        else verifiedPurchases += c;
+      }
+
+      const totalContactClicks =
+        eventCounts.whatsapp_click +
+        eventCounts.phone_click +
+        eventCounts.email_click +
+        eventCounts.website_click +
+        eventCounts.procinity_message;
+
       return json({
         ok: true,
+        timeframe,
         leads,
         summary: {
           total,
@@ -3155,6 +3622,22 @@ async function handle(request, env, url, ctx = null) {
           converted_count: convertedCount,
           closed_count: closedCount,
           conversion_rate: conversionRate,
+        },
+        engagement: {
+          profile_visits: eventCounts.profile_visit,
+          whatsapp_clicks: eventCounts.whatsapp_click,
+          phone_clicks: eventCounts.phone_click,
+          email_clicks: eventCounts.email_click,
+          website_clicks: eventCounts.website_click,
+          procinity_messages: eventCounts.procinity_message,
+          inquiries_count: eventCounts.inquiry + leads.length,
+          total_contact_clicks: totalContactClicks,
+          verified_purchases_count: verifiedPurchases,
+          verified_bookings_count: verifiedBookings,
+          conversion_rate: conversionRate,
+          traffic_sources: Object.entries(trafficSources)
+            .map(([source, count]) => ({ source, count }))
+            .sort((a, b) => b.count - a.count),
         },
       });
     }
@@ -3192,7 +3675,7 @@ async function handle(request, env, url, ctx = null) {
     if (!biz) throw bad("Business not found.", 404);
     if (biz.user_id !== user.id) throw bad("You do not have permission to manage leads for this business.", 403);
     if (!isPremiumUser(user)) {
-      return json({ ok: false, premium_required: true, error: "Leads & Conversions is a Procinity Premium feature." }, 403);
+      return json({ ok: false, premium_required: true, error: "Analytics is a Procinity Premium feature." }, 403);
     }
 
     const existing = await env.DB.prepare(
@@ -3230,6 +3713,450 @@ async function handle(request, env, url, ctx = null) {
 
     const updated = await env.DB.prepare("SELECT * FROM business_leads WHERE id=?").bind(leadId).first();
     return json({ ok: true, lead: updated });
+  }
+
+  // --- authenticated customer reviews, owner replies & moderation reports (FREE) ---
+  const bizReviewsAuthMatch = path.match(/^businesses\/([^/]+)\/reviews$/);
+  if (bizReviewsAuthMatch && method === "POST") {
+    await ensureBusinessReviewsTables(env);
+    await ensureBusinessTransactionsTable(env);
+    const bizId = decodeURIComponent(bizReviewsAuthMatch[1]);
+    const biz = await env.DB.prepare("SELECT id, user_id, name FROM businesses WHERE id=?").bind(bizId).first();
+    if (!biz) throw bad("Business not found.", 404);
+    if (biz.user_id === user.id) {
+      throw bad("Business owners cannot review their own business.", 403);
+    }
+    await limit(env, "biz_rev:" + user.id, 20, 3600);
+
+    const existing = await env.DB.prepare(
+      "SELECT id FROM business_reviews WHERE business_id=? AND user_id=?"
+    ).bind(bizId, user.id).first();
+    if (existing) {
+      throw bad("You have already reviewed this business.", 409);
+    }
+
+    const b = await body();
+    const ratingNum = Number(b && b.rating);
+    if (!Number.isInteger(ratingNum) || ratingNum < 1 || ratingNum > 5) {
+      throw bad("Select a star rating from 1 to 5.");
+    }
+    const title = cleanText((b && b.title) || "", 120, "Review title");
+    const comment = cleanText(b && b.comment, 1000, "Review comment");
+    if (!comment || comment.length < 3) {
+      throw bad("Write a short review comment (at least 3 characters).");
+    }
+
+    // Verified Purchase badge is ONLY set server-side from genuine completed/paid Procinity transactions
+    const verifiedTx = await env.DB.prepare(
+      "SELECT id FROM business_transactions WHERE business_id=? AND buyer_user_id=? AND (payment_status='paid' OR order_status='completed') ORDER BY created_at DESC LIMIT 1"
+    ).bind(bizId, user.id).first();
+    const verifiedPurchase = verifiedTx ? 1 : 0;
+    const orderId = verifiedTx ? verifiedTx.id : "";
+
+    const revId = "rev_" + crypto.randomUUID();
+    const now = Date.now();
+    await env.DB.prepare(
+      "INSERT INTO business_reviews(id, business_id, user_id, rating, title, comment, order_id, verified_purchase, owner_reply, owner_reply_at, status, created_at, updated_at) " +
+      "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    ).bind(revId, bizId, user.id, ratingNum, title, comment, orderId, verifiedPurchase, "", null, "active", now, now).run();
+
+    return json({
+      ok: true,
+      review: {
+        id: revId,
+        business_id: bizId,
+        reviewer_user_id: user.id,
+        reviewer_name: user.name || (user.handle ? "@" + user.handle : "Procinity Member"),
+        reviewer_handle: user.handle || "",
+        reviewer_avatar: (user.avatar && String(user.avatar).startsWith("/api/images/")) ? user.avatar : "",
+        rating: ratingNum,
+        title,
+        comment,
+        verified_purchase: !!verifiedPurchase,
+        owner_reply: "",
+        owner_reply_at: null,
+        reported_by_owner: false,
+        created_at: now,
+        updated_at: now,
+      },
+    }, 201);
+  }
+
+  const bizReviewReplyMatch = path.match(/^businesses\/([^/]+)\/reviews\/([^/]+)\/reply$/);
+  if (bizReviewReplyMatch && method === "POST") {
+    await ensureBusinessReviewsTables(env);
+    const bizId = decodeURIComponent(bizReviewReplyMatch[1]);
+    const reviewId = decodeURIComponent(bizReviewReplyMatch[2]);
+    const biz = await env.DB.prepare("SELECT id, user_id FROM businesses WHERE id=?").bind(bizId).first();
+    if (!biz) throw bad("Business not found.", 404);
+    if (biz.user_id !== user.id) throw bad("Only the business owner can reply to reviews.", 403);
+
+    const rev = await env.DB.prepare(
+      "SELECT * FROM business_reviews WHERE id=? AND business_id=? AND status='active'"
+    ).bind(reviewId, bizId).first();
+    if (!rev) throw bad("Review not found.", 404);
+
+    const b = await body();
+    const replyText = cleanText(b && b.reply, 800, "Reply");
+    if (!replyText) throw bad("Enter your reply to this review.");
+    const now = Date.now();
+    await env.DB.prepare(
+      "UPDATE business_reviews SET owner_reply=?, owner_reply_at=?, updated_at=? WHERE id=? AND business_id=?"
+    ).bind(replyText, now, now, reviewId, bizId).run();
+
+    return json({
+      ok: true,
+      review: {
+        id: rev.id,
+        owner_reply: replyText,
+        owner_reply_at: now,
+        updated_at: now,
+      },
+    });
+  }
+
+  const bizReviewReportMatch = path.match(/^businesses\/([^/]+)\/reviews\/([^/]+)\/report$/);
+  if (bizReviewReportMatch && method === "POST") {
+    await ensureBusinessReviewsTables(env);
+    const bizId = decodeURIComponent(bizReviewReportMatch[1]);
+    const reviewId = decodeURIComponent(bizReviewReportMatch[2]);
+    const biz = await env.DB.prepare("SELECT id, user_id FROM businesses WHERE id=?").bind(bizId).first();
+    if (!biz) throw bad("Business not found.", 404);
+    if (biz.user_id !== user.id) throw bad("Only the business owner can report reviews for moderation.", 403);
+
+    const rev = await env.DB.prepare(
+      "SELECT id FROM business_reviews WHERE id=? AND business_id=?"
+    ).bind(reviewId, bizId).first();
+    if (!rev) throw bad("Review not found.", 404);
+
+    const existingReport = await env.DB.prepare(
+      "SELECT id FROM business_review_reports WHERE review_id=? AND reporter_user_id=?"
+    ).bind(reviewId, user.id).first();
+    if (existingReport) throw bad("You have already reported this review for moderation.", 409);
+
+    const b = await body();
+    const reasonRaw = String((b && b.reason) || "").trim().toLowerCase();
+    const reason = REVIEW_REPORT_REASONS.has(reasonRaw) ? reasonRaw : "inappropriate";
+    const details = cleanText((b && b.details) || "", 500, "Report details");
+    const now = Date.now();
+    await env.DB.prepare(
+      "INSERT INTO business_review_reports(id, review_id, business_id, reporter_user_id, reason, details, status, created_at) VALUES(?,?,?,?,?,?,?,?)"
+    ).bind("rrep_" + crypto.randomUUID(), reviewId, bizId, user.id, reason, details, "open", now).run();
+
+    return json({ ok: true, reported: true, reason, created_at: now }, 201);
+  }
+
+  // --- authenticated Procinity customer checkout orders & business owner transactions (FREE) ---
+  if (path === "orders" && method === "POST") {
+    await ensureBusinessTransactionsTable(env);
+    await limit(env, "orders:" + user.id, 30, 3600);
+    const b = await body();
+    const items = Array.isArray(b && b.items) ? b.items : [];
+    if (!items.length) throw bad("Add at least one item to place an order.");
+    if (items.length > 25) throw bad("You can place up to 25 items per order.");
+
+    const pmRaw = String((b && b.payment_method) || "mobile_money").trim().toLowerCase().replace(/\s+/g, "_");
+    const paymentMethod = TX_PAYMENT_METHODS.has(pmRaw) ? pmRaw : (pmRaw.includes("card") ? "card" : (pmRaw.includes("cash") ? "cash_on_delivery" : "mobile_money"));
+    if (!TX_PAYMENT_METHODS.has(paymentMethod)) throw bad("Choose a valid payment method.");
+    const deliveryMode = String((b && b.delivery_mode) || "Delivery").trim() === "Pickup" ? "Pickup" : "Delivery";
+    const deliveryAddress = cleanText((b && b.delivery_address) || "", 240, "Delivery address");
+    const paymentRef = cleanText((b && b.payment_reference) || "", 100, "Payment reference");
+    const notes = cleanText((b && b.notes) || "", 400, "Order notes");
+
+    const now = Date.now();
+    const inserts = [];
+    const createdRows = [];
+    const buyerName = user.name || (user.handle ? "@" + user.handle : "Procinity Customer");
+
+    for (const item of items) {
+      const prodId = cleanText(item && item.product_id, 100, "Product");
+      if (!prodId) throw bad("Each item must reference a registered Procinity product.");
+      const qtyRaw = Number((item && item.quantity) || 1);
+      if (!Number.isInteger(qtyRaw) || qtyRaw < 1 || qtyRaw > 100) {
+        throw bad("Item quantity must be between 1 and 100.");
+      }
+      const prod = await env.DB.prepare(
+        "SELECT p.*, b.user_id AS biz_owner_id, b.name AS business_name " +
+        "FROM products p INNER JOIN businesses b ON b.id=p.business_id WHERE p.id=?"
+      ).bind(prodId).first();
+      if (!prod || !prod.published) throw bad("One or more products are no longer available.", 404);
+      if (prod.biz_owner_id === user.id || prod.user_id === user.id) {
+        throw bad("You cannot place a customer order on your own business.", 403);
+      }
+
+      const unitAmount = Number(prod.price) || 0;
+      const totalAmount = Math.round(unitAmount * qtyRaw * 100) / 100;
+      const currency = prod.currency || "USD";
+      const txId = "tx_" + crypto.randomUUID();
+      const reference = "TXN-" + txId.slice(3, 11).toUpperCase();
+
+      // Payment starts strictly pending; never auto-marked Paid without server/owner confirmation
+      inserts.push(
+        env.DB.prepare(
+          "INSERT INTO business_transactions(id, reference, business_id, product_id, buyer_user_id, buyer_name, delivery_mode, delivery_address, item_title, item_type, quantity, unit_amount, total_amount, currency, payment_method, payment_reference, payment_status, order_status, notes, created_at, updated_at, paid_at) " +
+          "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+        ).bind(
+          txId, reference, prod.business_id, prod.id, user.id, buyerName,
+          deliveryMode, deliveryAddress, prod.name || "Product", "product", qtyRaw,
+          unitAmount, totalAmount, currency, paymentMethod, paymentRef,
+          "pending", "pending", notes, now, now, null
+        )
+      );
+      createdRows.push({
+        id: txId,
+        reference,
+        business_id: prod.business_id,
+        business_name: prod.business_name || "",
+        product_id: prod.id,
+        item_title: prod.name || "Product",
+        item_type: "product",
+        quantity: qtyRaw,
+        unit_amount: unitAmount,
+        total_amount: totalAmount,
+        currency,
+        delivery_mode: deliveryMode,
+        delivery_address: deliveryAddress,
+        payment_method: paymentMethod,
+        payment_reference: paymentRef,
+        payment_status: "pending",
+        order_status: "pending",
+        notes,
+        created_at: now,
+        updated_at: now,
+        paid_at: null,
+      });
+    }
+
+    await env.DB.batch(inserts);
+    return json({ ok: true, orders: createdRows }, 201);
+  }
+
+  if (path === "orders/my" && method === "GET") {
+    await ensureBusinessTransactionsTable(env);
+    const r = await env.DB.prepare(
+      "SELECT bt.*, b.name AS business_name, b.phone AS business_phone " +
+      "FROM business_transactions bt LEFT JOIN businesses b ON b.id=bt.business_id " +
+      "WHERE bt.buyer_user_id=? ORDER BY bt.created_at DESC LIMIT 200"
+    ).bind(user.id).all();
+    const orders = (r.results || []).map((row) => ({
+      id: row.id,
+      reference: row.reference,
+      business_id: row.business_id,
+      business_name: row.business_name || "",
+      business_phone: row.business_phone || "",
+      product_id: row.product_id,
+      item_title: row.item_title,
+      item_type: row.item_type,
+      quantity: Number(row.quantity || 1),
+      unit_amount: Number(row.unit_amount || 0),
+      total_amount: Number(row.total_amount || 0),
+      currency: row.currency || "USD",
+      delivery_mode: row.delivery_mode || "Delivery",
+      delivery_address: row.delivery_address || "",
+      payment_method: row.payment_method,
+      payment_reference: row.payment_reference || "",
+      payment_status: row.payment_status,
+      order_status: row.order_status,
+      notes: row.notes || "",
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+      paid_at: row.paid_at || null,
+    }));
+    return json({ ok: true, orders });
+  }
+
+  const bizTxListMatch = path.match(/^businesses\/([^/]+)\/transactions$/);
+  if (bizTxListMatch && method === "GET") {
+    await ensureBusinessTransactionsTable(env);
+    const bizId = decodeURIComponent(bizTxListMatch[1]);
+    const biz = await env.DB.prepare("SELECT id, user_id, name FROM businesses WHERE id=?").bind(bizId).first();
+    if (!biz) throw bad("Business not found.", 404);
+    if (biz.user_id !== user.id) throw bad("You do not have permission to view transactions for this business.", 403);
+
+    const filterRaw = String(url.searchParams.get("filter") || "all").trim().toLowerCase();
+    const r = await env.DB.prepare(
+      "SELECT bt.*, u.name AS buyer_profile_name, u.handle AS buyer_handle " +
+      "FROM business_transactions bt LEFT JOIN users u ON u.id=bt.buyer_user_id " +
+      "WHERE bt.business_id=? ORDER BY bt.created_at DESC LIMIT 300"
+    ).bind(bizId).all();
+    const allRows = (r.results || []).map((row) => ({
+      id: row.id,
+      reference: row.reference,
+      business_id: row.business_id,
+      product_id: row.product_id,
+      customer_name: row.buyer_profile_name || row.buyer_name || (row.buyer_handle ? "@" + row.buyer_handle : "Procinity Customer"),
+      customer_handle: row.buyer_handle || "",
+      delivery_mode: row.delivery_mode || "Delivery",
+      delivery_address: row.delivery_address || "",
+      item_title: row.item_title,
+      item_type: row.item_type,
+      quantity: Number(row.quantity || 1),
+      unit_amount: Number(row.unit_amount || 0),
+      total_amount: Number(row.total_amount || 0),
+      currency: row.currency || "USD",
+      payment_method: row.payment_method,
+      payment_reference: row.payment_reference || "",
+      payment_status: row.payment_status,
+      order_status: row.order_status,
+      notes: row.notes || "",
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+      paid_at: row.paid_at || null,
+    }));
+
+    const counts = {
+      all: allRows.length,
+      pending: allRows.filter((t) => t.order_status === "pending" || t.payment_status === "pending").length,
+      paid: allRows.filter((t) => t.payment_status === "paid").length,
+      processing: allRows.filter((t) => t.order_status === "processing").length,
+      completed: allRows.filter((t) => t.order_status === "completed").length,
+      cancelled: allRows.filter((t) => t.order_status === "cancelled" || t.payment_status === "cancelled").length,
+      refunded: allRows.filter((t) => t.order_status === "refunded" || t.payment_status === "refunded").length,
+    };
+
+    const transactions = filterRaw === "all"
+      ? allRows
+      : allRows.filter((t) => {
+          if (filterRaw === "paid") return t.payment_status === "paid";
+          if (filterRaw === "pending") return t.order_status === "pending" || t.payment_status === "pending";
+          if (filterRaw === "processing") return t.order_status === "processing";
+          if (filterRaw === "completed") return t.order_status === "completed";
+          if (filterRaw === "cancelled") return t.order_status === "cancelled" || t.payment_status === "cancelled";
+          if (filterRaw === "refunded") return t.order_status === "refunded" || t.payment_status === "refunded";
+          return true;
+        });
+
+    return json({ ok: true, filter: filterRaw, counts, transactions });
+  }
+
+  const bizTxItemMatch = path.match(/^businesses\/([^/]+)\/transactions\/([^/]+)$/);
+  if (bizTxItemMatch && (method === "GET" || method === "PATCH")) {
+    await ensureBusinessTransactionsTable(env);
+    const bizId = decodeURIComponent(bizTxItemMatch[1]);
+    const txId = decodeURIComponent(bizTxItemMatch[2]);
+    const biz = await env.DB.prepare("SELECT id, user_id FROM businesses WHERE id=?").bind(bizId).first();
+    if (!biz) throw bad("Business not found.", 404);
+    if (biz.user_id !== user.id) throw bad("You do not have permission to manage transactions for this business.", 403);
+
+    const existing = await env.DB.prepare(
+      "SELECT bt.*, u.name AS buyer_profile_name, u.handle AS buyer_handle " +
+      "FROM business_transactions bt LEFT JOIN users u ON u.id=bt.buyer_user_id " +
+      "WHERE bt.id=? AND bt.business_id=?"
+    ).bind(txId, bizId).first();
+    if (!existing) throw bad("Transaction not found.", 404);
+
+    if (method === "GET") {
+      return json({
+        ok: true,
+        transaction: {
+          id: existing.id,
+          reference: existing.reference,
+          business_id: existing.business_id,
+          product_id: existing.product_id,
+          customer_name: existing.buyer_profile_name || existing.buyer_name || (existing.buyer_handle ? "@" + existing.buyer_handle : "Procinity Customer"),
+          customer_handle: existing.buyer_handle || "",
+          delivery_mode: existing.delivery_mode || "Delivery",
+          delivery_address: existing.delivery_address || "",
+          item_title: existing.item_title,
+          item_type: existing.item_type,
+          quantity: Number(existing.quantity || 1),
+          unit_amount: Number(existing.unit_amount || 0),
+          total_amount: Number(existing.total_amount || 0),
+          currency: existing.currency || "USD",
+          payment_method: existing.payment_method,
+          payment_reference: existing.payment_reference || "",
+          payment_status: existing.payment_status,
+          order_status: existing.order_status,
+          notes: existing.notes || "",
+          created_at: existing.created_at,
+          updated_at: existing.updated_at,
+          paid_at: existing.paid_at || null,
+        },
+      });
+    }
+
+    const b = await body();
+    const f = {};
+    const nextPayRef = "payment_reference" in b
+      ? cleanText(b.payment_reference, 100, "Payment reference")
+      : (existing.payment_reference || "");
+    if ("payment_reference" in b) f.payment_reference = nextPayRef;
+    if ("notes" in b) f.notes = cleanText(b.notes, 400, "Notes");
+
+    let nextPayStatus = existing.payment_status;
+    if ("payment_status" in b) {
+      const ps = String(b.payment_status || "").trim().toLowerCase();
+      if (!TX_PAYMENT_STATUSES.has(ps)) throw bad("Choose a valid payment status.");
+      if (ps === "paid" && existing.payment_status !== "paid") {
+        if (b.confirm_payment !== true) {
+          throw bad("Confirm payment receipt before marking this transaction as Paid.", 400);
+        }
+        const isCashMethod = existing.payment_method === "cash" || existing.payment_method === "cash_on_delivery";
+        if (!isCashMethod && nextPayRef.trim().length < 4) {
+          throw bad("Enter a valid payment transaction reference before marking as Paid.", 400);
+        }
+        f.paid_at = existing.paid_at || Date.now();
+      } else if (ps === "refunded" && existing.payment_status !== "paid") {
+        throw bad("Only a Paid transaction can be marked Refunded.", 400);
+      }
+      f.payment_status = ps;
+      nextPayStatus = ps;
+    }
+
+    if ("order_status" in b) {
+      const os = String(b.order_status || "").trim().toLowerCase();
+      if (!TX_ORDER_STATUSES.has(os)) throw bad("Choose a valid order status.");
+      if (os === "completed" && nextPayStatus !== "paid") {
+        throw bad("Confirm payment before marking an order as Completed.", 400);
+      }
+      if (os === "refunded" && nextPayStatus !== "paid" && nextPayStatus !== "refunded") {
+        throw bad("Only a Paid order can be refunded.", 400);
+      }
+      if (os === "refunded" && nextPayStatus === "paid") {
+        f.payment_status = "refunded";
+      }
+      f.order_status = os;
+    }
+
+    const keys = Object.keys(f);
+    if (keys.length) {
+      await env.DB.prepare(
+        `UPDATE business_transactions SET ${keys.map((k) => k + "=?").join(",")}, updated_at=? WHERE id=? AND business_id=?`
+      ).bind(...keys.map((k) => f[k]), Date.now(), txId, bizId).run();
+    }
+
+    const updated = await env.DB.prepare(
+      "SELECT bt.*, u.name AS buyer_profile_name, u.handle AS buyer_handle " +
+      "FROM business_transactions bt LEFT JOIN users u ON u.id=bt.buyer_user_id " +
+      "WHERE bt.id=? AND bt.business_id=?"
+    ).bind(txId, bizId).first();
+    return json({
+      ok: true,
+      transaction: {
+        id: updated.id,
+        reference: updated.reference,
+        business_id: updated.business_id,
+        product_id: updated.product_id,
+        customer_name: updated.buyer_profile_name || updated.buyer_name || (updated.buyer_handle ? "@" + updated.buyer_handle : "Procinity Customer"),
+        customer_handle: updated.buyer_handle || "",
+        delivery_mode: updated.delivery_mode || "Delivery",
+        delivery_address: updated.delivery_address || "",
+        item_title: updated.item_title,
+        item_type: updated.item_type,
+        quantity: Number(updated.quantity || 1),
+        unit_amount: Number(updated.unit_amount || 0),
+        total_amount: Number(updated.total_amount || 0),
+        currency: updated.currency || "USD",
+        payment_method: updated.payment_method,
+        payment_reference: updated.payment_reference || "",
+        payment_status: updated.payment_status,
+        order_status: updated.order_status,
+        notes: updated.notes || "",
+        created_at: updated.created_at,
+        updated_at: updated.updated_at,
+        paid_at: updated.paid_at || null,
+      },
+    });
   }
 
   // --- authenticated product listings & management ---

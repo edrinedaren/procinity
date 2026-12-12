@@ -172,6 +172,10 @@ const fileImageStore = {
           contentType = 'image/png';
         } else if (key.endsWith('.webp')) {
           contentType = 'image/webp';
+        } else if (key.endsWith('.mp4')) {
+          contentType = 'video/mp4';
+        } else if (key.endsWith('.webm')) {
+          contentType = 'video/webm';
         }
         return { bytes, contentType };
       }
@@ -258,8 +262,8 @@ const env = {
 const app = express();
 app.set('trust proxy', true);
 
-// Parse raw body for /api routes to feed into Web Request
-app.use('/api', express.raw({ type: '*/*', limit: '25mb' }));
+// Parse raw body for /api routes to feed into Web Request (supports up to 50 MB video uploads)
+app.use('/api', express.raw({ type: '*/*', limit: '55mb' }));
 
 // Forward /api requests to Cloudflare Worker backend
 app.use('/api', async (req, res, next) => {

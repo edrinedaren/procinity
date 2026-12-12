@@ -8945,9 +8945,29 @@ function pxParseContactMethods(target){
 }
 window.pxParseContactMethods=pxParseContactMethods;
 
+window._bizTrackEvent=function(bizId,eventType,source,videoId){
+  if(!bizId||!eventType||typeof fetch!=="function")return;
+  fetch("/api/businesses/"+encodeURIComponent(String(bizId))+"/events",{
+    method:"POST",
+    credentials:"same-origin",
+    keepalive:true,
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify({event_type:eventType,source:source||"profile",video_id:videoId||""})
+  }).catch(function(){});
+};
+
+function _pxRegBizId(target){
+  if(!target)return "";
+  if(target.business_id)return String(target.business_id);
+  if(target.user_id&&target.id)return String(target.id);
+  if(target.real&&target.id)return String(target.id);
+  return "";
+}
+
 function pxShowContactChooser(target, methods){
   var name=String(target.name||target.n||"Professional").trim();
   var subtitle=String(target.role||target.category||target.location||target.loc||"Choose contact method").trim();
+  var trackBizId=_pxRegBizId(target);
 
   var rowsHTML=methods.map(function(m){
     var isPri=m.type==="procinity";
@@ -8988,12 +9008,24 @@ function pxShowContactChooser(target, methods){
     '<div class="name" style="font-size:15px;margin:14px 0 8px">Contact via...</div>' +
     '<div style="display:grid;gap:6px">' + rowsHTML + '</div>'
   );
+
+  if(trackBizId){
+    var mEl=$("modal");
+    var mapEv={procinity:"procinity_message",whatsapp:"whatsapp_click",sms:"phone_click",call:"phone_click",email:"email_click",website:"website_click"};
+    if(mEl)Array.prototype.forEach.call(mEl.querySelectorAll("[data-contact-method]"),function(el){
+      el.addEventListener("click",function(){
+        var ev=mapEv[el.getAttribute("data-contact-method")];
+        if(ev)window._bizTrackEvent(trackBizId,ev,"profile");
+      });
+    });
+  }
 }
 window.pxShowContactChooser=pxShowContactChooser;
 
 function pxHandleMessageAction(target, sourceEl){
   if(!target)return;
   var name=String(target.name||target.n||"this professional").trim();
+  var trackBizId=_pxRegBizId(target);
   var methods=pxParseContactMethods(target);
 
   var messagingMethods=methods.filter(function(m){
@@ -9021,6 +9053,7 @@ function pxHandleMessageAction(target, sourceEl){
 
   var single=messagingMethods[0]||methods[0];
   if(single.type==="procinity"){
+    if(trackBizId)window._bizTrackEvent(trackBizId,"procinity_message","profile");
     if(!window.PX||!PX.u){
       authRun("Sign in to message "+name+".",function(){
         openConversation(single.uid,target);
@@ -9032,12 +9065,14 @@ function pxHandleMessageAction(target, sourceEl){
   }
 
   if(single.type==="whatsapp"){
+    if(trackBizId)window._bizTrackEvent(trackBizId,"whatsapp_click","profile");
     try{window.open(single.url,"_blank","noopener,noreferrer")}catch(e){location.href=single.url}
     toast("Opening WhatsApp to "+single.display+"...");
     return;
   }
 
   if(single.type==="sms"){
+    if(trackBizId)window._bizTrackEvent(trackBizId,"phone_click","profile");
     location.href=single.url;
     toast("Opening SMS to "+single.display+"...");
     return;
@@ -9356,15 +9391,34 @@ Array.prototype.forEach.call(o.querySelectorAll("[data-p]"),function(x){x.onclic
 o.querySelector("#cpGo").onclick=function(){
 if(mode==="Delivery"&&!addr.trim())err="Please enter a delivery address.";else if(pay==="Mobile money"&&ph.replace(/\D/g,"").length<9)err="Enter a valid mobile money number.";else err="";
 if(err){o.querySelector("#cpE").textContent=err;return}
-var c=calc(),id=String(Math.floor(1e4+Math.random()*9e4)),t0=Date.now(),placed=false;S.orders=S.orders||[];
-lines.slice().reverse().forEach(function(l){var x=l.it,itemCur=x.cur||"USD";var ratio=c.sub?c.t/c.sub:1;var lineConv=convertAmount(x.p*l.q,itemCur,c.cur);var lineAmt=lineConv.ok?rndC(lineConv.amount*ratio,c.cur):rndC(x.p*l.q*ratio,itemCur);var saveCur=lineConv.ok?c.cur:itemCur;S.orders.unshift({n:x.n,by:x.by||"Procinity",q:l.q,t:lineAmt,cur:saveCur,pay:pay,e:x.e||"",im:x.im,img:x.img||"",t0:t0,mode:mode})});
-placed=true;S.cart=[];render();
-var od={t0:t0,mode:mode};
-function track(){var s=ordSteps(od),ix=ordIdx(od);return '<div style="display:flex;margin:22px 0 4px">'+s.map(function(l,j){return '<div style="flex:1;text-align:center;font-size:11px;color:'+(j<=ix?'var(--tx)':'#6b6b72')+'"><div style="width:14px;height:14px;margin:0 auto 6px;border-radius:50%;background:'+(j<=ix?'var(--ac)':'#2b2b2e')+'"></div>'+l+'</div>'}).join("")+'</div>'}
-o.innerHTML='<div style="max-width:720px;margin:0 auto;padding:50px 20px;text-align:center"><div style="width:72px;height:72px;margin:0 auto 18px;border-radius:50%;background:var(--ac);color:#111;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div class="name" style="font-size:22px">Order placed</div><p class="mu" style="margin:8px 0 2px">Order #'+id+' · Total '+esc(fmtRawCurrency(c.t,c.cur))+'</p><p class="mu" style="margin:0">Pay with '+esc(pay)+' · '+(mode==="Delivery"?'Delivering to '+esc(addr):'Pick up when ready')+'</p><div id="cpT">'+track()+'</div><div style="display:flex;gap:8px;margin-top:26px"><button class="sec" id="cpOrd" style="flex:1;padding:13px">View orders</button><button class="pri" id="cpDone" style="flex:1;padding:13px">Continue shopping</button></div></div>';
-var iv=setInterval(function(){if(!document.body.contains(o)){clearInterval(iv);return}var t=o.querySelector("#cpT");if(t)t.innerHTML=track()},4000);
-o.querySelector("#cpDone").onclick=function(){o.remove()};
-o.querySelector("#cpOrd").onclick=function(){o.remove();openShopPage("Orders")}}}
+var regItems=lines.filter(function(l){return l.it&&l.it.id&&l.it.business_id}).map(function(l){return{product_id:l.it.id,quantity:l.q}});
+var goBtn=this;
+function finalizeCartOrder(serverOrders){
+  var c=calc(),id=(serverOrders&&serverOrders[0]&&serverOrders[0].reference)||String(Math.floor(1e4+Math.random()*9e4)),t0=Date.now();
+  S.orders=S.orders||[];
+  lines.slice().reverse().forEach(function(l){var x=l.it,itemCur=x.cur||"USD";var ratio=c.sub?c.t/c.sub:1;var lineConv=convertAmount(x.p*l.q,itemCur,c.cur);var lineAmt=lineConv.ok?rndC(lineConv.amount*ratio,c.cur):rndC(x.p*l.q*ratio,itemCur);var saveCur=lineConv.ok?c.cur:itemCur;var srv=serverOrders&&serverOrders.find(function(so){return so.product_id===x.id});S.orders.unshift({id:srv?srv.id:"",reference:srv?srv.reference:"",n:x.n,by:x.by||"Procinity",q:l.q,t:lineAmt,cur:saveCur,pay:pay,payment_status:srv?srv.payment_status:"pending",order_status:srv?srv.order_status:"pending",e:x.e||"",im:x.im,img:x.img||"",t0:t0,mode:mode})});
+  S.cart=[];render();
+  var od={t0:t0,mode:mode};
+  function track(){var s=ordSteps(od),ix=ordIdx(od);return '<div style="display:flex;margin:22px 0 4px">'+s.map(function(l,j){return '<div style="flex:1;text-align:center;font-size:11px;color:'+(j<=ix?'var(--tx)':'#6b6b72')+'"><div style="width:14px;height:14px;margin:0 auto 6px;border-radius:50%;background:'+(j<=ix?'var(--ac)':'#2b2b2e')+'"></div>'+l+'</div>'}).join("")+'</div>'}
+  o.innerHTML='<div style="max-width:720px;margin:0 auto;padding:50px 20px;text-align:center"><div style="width:72px;height:72px;margin:0 auto 18px;border-radius:50%;background:var(--ac);color:#111;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div class="name" style="font-size:22px">Order placed</div><p class="mu" style="margin:8px 0 2px">Order '+esc(id)+' · Total '+esc(fmtRawCurrency(c.t,c.cur))+'</p><p class="mu" style="margin:0">Pay with '+esc(pay)+' · '+(mode==="Delivery"?'Delivering to '+esc(addr):'Pick up when ready')+'</p>'+(serverOrders?'<p class="mu" style="margin:6px 0 0;color:var(--act);font-size:13px">Payment status: Pending verification</p>':'')+'<div id="cpT">'+track()+'</div><div style="display:flex;gap:8px;margin-top:26px"><button class="sec" id="cpOrd" style="flex:1;padding:13px">View orders</button><button class="pri" id="cpDone" style="flex:1;padding:13px">Continue shopping</button></div></div>';
+  var iv=setInterval(function(){if(!document.body.contains(o)){clearInterval(iv);return}var t=o.querySelector("#cpT");if(t)t.innerHTML=track()},4000);
+  o.querySelector("#cpDone").onclick=function(){o.remove()};
+  o.querySelector("#cpOrd").onclick=function(){o.remove();openShopPage("Orders")};
+}
+if(regItems.length&&window.PX&&PX.api){
+  goBtn.disabled=true;goBtn.textContent="Placing...";
+  PX.api("POST","orders",{items:regItems,delivery_mode:mode,delivery_address:addr.trim(),payment_method:pay,payment_reference:ph.trim(),notes:""}).then(function(res){
+    if(!res.ok){
+      goBtn.disabled=false;goBtn.textContent="Place order";
+      o.querySelector("#cpE").textContent=(res.d&&res.d.error)||"Could not place order.";
+      return;
+    }
+    finalizeCartOrder((res.d&&res.d.orders)||[]);
+  });
+}else{
+  finalizeCartOrder(null);
+}
+}}
 o._pxRefresh=draw;
 document.body.appendChild(o);draw()}
 function fm(n){var p=String(n).split(".");p[0]=p[0].replace(/\B(?=(\d{3})+(?!\d))/g,",");return p.join(".")}
@@ -9488,7 +9542,7 @@ function tot(){
   var rawSh=usdConv.ok?(usdConv.amount*q>=100?0:(srcCur==="USD"?5:0)):(srcCur==="USD"&&rawSub<100?5:0);
   return{cur:srcCur,unit:rndC(it.p,srcCur),sub:rawSub,sh:rawSh,t:rndC(rawSub+rawSh,srcCur)};
 }
-function done(){var t=tot();(S.orders=S.orders||[]).unshift({n:it.n,by:it.by,q:q,t:t.t,cur:t.cur,pay:pay,e:it.e||"",im:it.im,img:it.img||"",t0:Date.now(),mode:"Delivery"});o.innerHTML='<div style="max-width:720px;margin:0 auto;padding:60px 20px;text-align:center"><div style="width:72px;height:72px;margin:0 auto 18px;border-radius:50%;background:var(--ac);color:#111;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div class="name" style="font-size:22px">Order placed</div><p class="mu" style="margin:8px 0 4px">'+q+' \u00d7 '+esc(it.n)+' from '+esc(it.by)+'</p><p class="mu" style="margin:0 0 4px">Pay with '+esc(pay)+' \u00b7 Total '+esc(fmtRawCurrency(t.t,t.cur))+'</p><p class="mu" style="margin:0 0 24px">Delivering to '+esc(addr)+'</p><button class="pri" id="coDone" style="width:100%;max-width:320px;border-radius:999px;padding:14px;font-size:16px;font-weight:600">Continue shopping</button></div>';
+function done(serverOrder){var t=tot();var refLine=serverOrder&&serverOrder.reference?('<p class="mu" style="margin:0 0 4px;color:var(--act)">Reference '+esc(serverOrder.reference)+' · Payment pending verification</p>'):'';(S.orders=S.orders||[]).unshift({id:serverOrder?serverOrder.id:"",reference:serverOrder?serverOrder.reference:"",n:it.n,by:it.by,q:q,t:t.t,cur:t.cur,pay:pay,payment_status:serverOrder?serverOrder.payment_status:"pending",order_status:serverOrder?serverOrder.order_status:"pending",e:it.e||"",im:it.im,img:it.img||"",t0:Date.now(),mode:"Delivery"});o.innerHTML='<div style="max-width:720px;margin:0 auto;padding:60px 20px;text-align:center"><div style="width:72px;height:72px;margin:0 auto 18px;border-radius:50%;background:var(--ac);color:#111;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div class="name" style="font-size:22px">Order placed</div><p class="mu" style="margin:8px 0 4px">'+q+' \u00d7 '+esc(it.n)+' from '+esc(it.by)+'</p><p class="mu" style="margin:0 0 4px">Pay with '+esc(pay)+' \u00b7 Total '+esc(fmtRawCurrency(t.t,t.cur))+'</p>'+refLine+'<p class="mu" style="margin:0 0 24px">Delivering to '+esc(addr)+'</p><button class="pri" id="coDone" style="width:100%;max-width:320px;border-radius:999px;padding:14px;font-size:16px;font-weight:600">Continue shopping</button></div>';
   $("coDone").onclick=function(){var ip=document.getElementById("itemPage");if(ip)ip.remove();o.remove()}}
 function draw(){var t=tot();
 o.innerHTML='<div style="max-width:720px;margin:0 auto;padding:12px 14px 130px">'
@@ -9504,7 +9558,24 @@ $("qm").onclick=function(){if(q>1){q--;err="";draw()}};
 $("qp").onclick=function(){if(q<20){q++;err="";draw()}};
 $("coAddr").oninput=function(){addr=this.value;err="";$("coErr").textContent=""};
 Array.prototype.forEach.call(o.querySelectorAll("[data-p]"),function(r){r.onclick=function(){pay=r.dataset.p;draw()}});
-$("coPlace").onclick=function(){if(!addr.trim()){err="Please enter a delivery address.";$("coErr").textContent=err;$("coAddr").focus();return}done()}}
+$("coPlace").onclick=function(){
+  if(!addr.trim()){err="Please enter a delivery address.";$("coErr").textContent=err;$("coAddr").focus();return}
+  if(it&&it.id&&it.business_id&&window.PX&&PX.api){
+    var btn=this;btn.disabled=true;btn.textContent="Placing...";
+    PX.api("POST","orders",{items:[{product_id:it.id,quantity:q}],delivery_mode:"Delivery",delivery_address:addr.trim(),payment_method:pay,payment_reference:"",notes:""}).then(function(res){
+      if(!res.ok){
+        btn.disabled=false;btn.textContent="Place order";
+        err=(res.d&&res.d.error)||"Could not place order.";
+        $("coErr").textContent=err;
+        return;
+      }
+      var srv=(res.d&&res.d.orders&&res.d.orders[0])||null;
+      done(srv);
+    });
+    return;
+  }
+  done(null);
+}}
 o._pxRefresh=draw;
 document.body.appendChild(o);draw()}
 var VIDS=[{t:"How we make fresh pasta",by:"Mama Rosa’s Kitchen",e:"🍝",v:"12K",d:"0:45",k:"Business"},{t:"Bookkeeping basics in 60 seconds",by:"Jake Miller",e:"📊",v:"48K",d:"1:00",k:"Career"},{t:"Dry-aging beef explained",by:"Prime Cut Butchers",e:"🥩",v:"9K",d:"2:10",k:"Business"},{t:"A day in the life of a secretary",by:"Tom Anderson",e:"📋",v:"21K",d:"3:20",k:"Career"},{t:"Unboxing: used espresso machine",by:"Mama Rosa’s Kitchen",e:"☕",v:"4K",d:"1:30",k:"Shopping"},{t:"Sourdough from scratch",by:"Golden Crust Bakery",e:"🥐",v:"31K",d:"2:45",k:"Business"}];
@@ -13140,7 +13211,7 @@ function render(){
           '<div class="pad" style="cursor:pointer;padding:8px 12px 10px;min-height:85px;box-sizing:border-box;overflow:hidden">'+
             '<div class="row" style="margin-top:0;justify-content:space-between;align-items:center;gap:8px"><span class="mu" style="display:flex;align-items:center;gap:3px;min-width:0;font-family:\'Inter\',system-ui,-apple-system,sans-serif"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.location||v.category)+'</span></span><button type="button" data-vid-dm="'+esc(v.id)+'" aria-label="More options" style="flex:none;width:32px;height:22px;margin-right:6px;border:0;background:none;color:var(--mu);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="display:block"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button></div>'+
             '<p style="margin:4px 48px 0 0;font-size:14px;line-height:1.35;font-family:\'Inter\',system-ui,-apple-system,sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(v.caption)+'</p>'+
-            '<div style="margin-top:4px;display:flex;align-items:center;gap:6px;min-width:0;font-size:12.5px;font-family:\'Inter\',system-ui,-apple-system,sans-serif;color:var(--mu)"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.author)+' · '+esc(v.category)+'</span><a href="'+esc(v.sourceUrl)+'" target="_blank" rel="noopener noreferrer" data-vid-src="1" style="flex:none;color:var(--act);text-decoration:underline;text-underline-offset:2px">'+esc(v.licenseName||'Source')+' ↗</a></div>'+
+            '<div style="margin-top:4px;display:flex;align-items:center;gap:6px;min-width:0;font-size:12.5px;font-family:\'Inter\',system-ui,-apple-system,sans-serif;color:var(--mu)"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.author)+' · '+esc(v.category)+'</span>'+(v.procinityBusinessId?'<button type="button" data-vid-biz="'+esc(v.procinityBusinessId)+'" onclick="event.stopPropagation();if(window.openRegisteredBusiness)window.openRegisteredBusiness(\''+esc(v.procinityBusinessId)+'\',{source:\'video\',videoId:\''+esc(v.id)+'\'})" style="flex:none;border:0;background:none;padding:0;font:inherit;color:var(--act);text-decoration:underline;text-underline-offset:2px;cursor:pointer">Visit business ↗</button>':'<a href="'+esc(v.sourceUrl)+'" target="_blank" rel="noopener noreferrer" data-vid-src="1" style="flex:none;color:var(--act);text-decoration:underline;text-underline-offset:2px">'+esc(v.licenseName||'Source')+' ↗</a>')+'</div>'+
           '</div>'+
         '</div>';
       }
@@ -14178,7 +14249,7 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
         '<div style="padding:16px">'+
           '<div class="row" style="margin-top:0;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px"><span class="mu" style="display:flex;align-items:center;gap:6px;font-size:14.5px;min-width:0"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.location||v.category)+'</span></span><button type="button" data-vid-dm="'+esc(v.id)+'" aria-label="More options" style="flex:none;width:32px;height:22px;border:0;background:none;color:var(--mu);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="display:block"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button></div>'+
           '<div style="font-size:15.5px;line-height:1.55;color:var(--tx);white-space:pre-wrap;word-break:break-word">'+esc(v.caption)+'</div>'+
-          '<div style="margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--mu)"><span>By '+esc(v.author)+' · '+esc(v.category)+'</span><a href="'+esc(v.sourceUrl)+'" target="_blank" rel="noopener noreferrer" style="color:var(--act);text-decoration:underline;text-underline-offset:2px">'+esc(v.licenseName||'Source')+' · View source ↗</a></div>'+
+          '<div style="margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--mu)"><span>By '+esc(v.author)+' · '+esc(v.category)+'</span>'+(v.procinityBusinessId?'<button type="button" id="dpmVisitBiz" style="border:1px solid rgba(46,255,185,.35);background:rgba(46,255,185,.12);color:var(--act);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer">Visit business ↗</button>':'<a href="'+esc(v.sourceUrl)+'" target="_blank" rel="noopener noreferrer" style="color:var(--act);text-decoration:underline;text-underline-offset:2px">'+esc(v.licenseName||'Source')+' · View source ↗</a>')+'</div>'+
         '</div>'+
       '</div>';
       function closeVideoModal(){
@@ -14191,6 +14262,13 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
       o._navClose=closeVideoModal;
       var backBtn=o.querySelector("#dpmBack");
       if(backBtn)backBtn.onclick=closeVideoModal;
+      var visitBizBtn=o.querySelector("#dpmVisitBiz");
+      if(visitBizBtn&&v.procinityBusinessId){
+        visitBizBtn.onclick=function(){
+          closeVideoModal();
+          if(window.openRegisteredBusiness)window.openRegisteredBusiness(v.procinityBusinessId,{source:"video",videoId:v.id});
+        };
+      }
       var mVidEl=o.querySelector("#dpmVideoEl");
       if(mVidEl){
         mVidEl.onerror=function(){
@@ -14892,12 +14970,38 @@ window.openShopPage=function(name){
   if((name==="Orders"||name==="Wishlist")&&window.PX&&!PX.u){authRun("Sign in to view your "+name.toLowerCase()+".",function(){openShopPage(name)});return}
   var o=document.createElement("div");o.id="shopPage";
   o.style.cssText="position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
+  var serverOrders=null,ordersLoading=(name==="Orders"&&!!(window.PX&&PX.u&&window.pxApi));
+  function payBadge(st){
+    var s=String(st||"pending").toLowerCase();
+    var c=s==="paid"?"#2effb9":(s==="refunded"?"#f59e0b":(s==="failed"||s==="cancelled"?"#f87171":"#9ca3af"));
+    var lbl=s==="paid"?"Paid":(s==="refunded"?"Refunded":(s==="failed"?"Payment failed":"Pending payment"));
+    return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;border:1px solid '+c+'44;background:'+c+'18;color:'+c+'">'+esc(lbl)+'</span>';
+  }
+  function ordBadge(st){
+    var s=String(st||"pending").toLowerCase();
+    var c=s==="completed"?"#2effb9":(s==="processing"?"#60a5fa":(s==="cancelled"?"#f87171":"#d1d5db"));
+    var lbl=s.charAt(0).toUpperCase()+s.slice(1);
+    return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;border:1px solid '+c+'44;background:'+c+'14;color:'+c+'">'+esc(lbl)+'</span>';
+  }
   function drawShopBody(){
     var body="";
     if(name==="Coupons"){body=[["10% off","Your first order","WELCOME10"],["Free shipping","Orders over "+fmtPrice(50),"SHIP50"],[fmtPrice(5)+" off","Orders over "+fmtPrice(40),"SAVE5"],["15% off","Resale items","RESALE15"],["20% off","Electronics this week","TECH20"]].map(function(c){return '<div class="card pad row" style="margin-bottom:10px;padding:14px 16px"><div><div style="font-size:20px;font-weight:700;color:var(--act)">'+c[0]+'</div><div>'+c[1]+'</div><div class="mu" style="margin-top:2px;letter-spacing:.5px">Code: '+c[2]+'</div></div><button class="pri" data-cp="'+c[2]+'" style="border-radius:999px;padding:8px 16px">Copy</button></div>'}).join("")}
     else if(name==="Special deals"){body=[["Weekend sale","Up to 30% off apparel"],["Buy 2, get 1 free","Selected accessories"],["Free delivery","On all resale items"],["Clearance","Tech items from "+fmtPrice(20)]].map(function(c){return '<div class="card pad" style="margin-bottom:10px;padding:14px 16px"><div style="font-size:18px;font-weight:700;color:var(--act)">'+c[0]+'</div><div>'+c[1]+'</div></div>'}).join("")}
     else if(name==="Wishlist"){body=(S.wish||[]).map(function(x,idx){var th=x.img?'<img src="'+esc(x.img)+'" alt="" style="width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none">':x.im!=null?'<img src="'+PICS[x.im]+'" alt="" style="width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none">':x.id?'<div style="width:64px;height:64px;border-radius:10px;flex:none;background:#141416;border:1px solid var(--bd)"></div>':'<div style="width:64px;height:64px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;font-size:30px;background:var(--bd)">'+(x.e||"")+'</div>';var pt=window._prodFmt?window._prodFmt(x.p,x.cur||"USD"):('$'+fm(x.p));var attr=x.id?'data-wr="'+esc(x.id)+'"':'data-wi="'+ITEMS.indexOf(x)+'"';return '<div class="card pad" '+attr+' style="display:flex;gap:12px;align-items:center;margin-bottom:10px;cursor:pointer">'+th+'<div style="flex:1;min-width:0"><div class="name" style="font-size:16px">'+esc(x.n)+'</div><div class="mu">'+esc(x.by)+' \u00b7 '+esc(x.s)+'</div></div><b class="price">'+esc(pt)+'</b></div>'}).join("")||'<p class="mu">Items you may want to buy in the future are kept here. Tap the heart on a picture to save it to wishlist.</p>'}
-    else{var od=S.orders||[];body=od.map(function(x){var th=x.img?'<img src="'+esc(x.img)+'" alt="" style="width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none">':x.im!=null?'<img src="'+PICS[x.im]+'" alt="" style="width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none">':x.id?'<div style="width:64px;height:64px;border-radius:10px;flex:none;background:#141416;border:1px solid var(--bd)"></div>':'<div style="width:64px;height:64px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;font-size:30px;background:var(--bd)">'+(x.e||"")+'</div>';var pt=window._prodFmt?window._prodFmt(x.t,x.cur||"USD"):('$'+fm(x.t));return '<div class="card pad" style="display:flex;gap:12px;align-items:center;margin-bottom:10px">'+th+'<div style="flex:1;min-width:0"><div class="name" style="font-size:16px">'+esc(x.n)+'</div><div class="mu">'+esc(x.by)+' \u00b7 Qty '+x.q+'</div><div class="mu">'+esc(x.pay)+'</div>'+(x.t0?'<div style="color:var(--ac2);font-size:13px;margin-top:2px">● '+ordStatus(x)+'</div>':'')+'</div><b class="price">'+esc(pt)+'</b></div>'}).join("")||'<p class="mu">You haven’t ordered anything</p>'}
+    else{
+      var seenIds={};
+      var srvHtml=(serverOrders||[]).map(function(tx){
+        if(tx.id)seenIds[tx.id]=true;
+        if(tx.reference)seenIds[tx.reference]=true;
+        var pt=window._prodFmt?window._prodFmt(tx.total_amount,tx.currency||"USD"):((tx.currency||"USD")+" "+fm(tx.total_amount));
+        var th=tx.product_image?'<img src="'+esc(tx.product_image)+'" alt="" style="width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none">':'<div style="width:64px;height:64px;border-radius:10px;flex:none;background:#141416;border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--mu)">Order</div>';
+        return '<div class="card pad" style="display:flex;gap:12px;align-items:flex-start;margin-bottom:10px">'+th+'<div style="flex:1;min-width:0"><div class="name" style="font-size:16px">'+esc(tx.item_title||"Order")+'</div><div class="mu" style="margin-top:2px">'+esc(tx.business_name||"Business")+' · Qty '+(Number(tx.quantity)||1)+'</div><div class="mu" style="font-size:12.5px;margin-top:2px">Ref: '+esc(tx.reference||tx.id)+' · '+esc(tx.payment_method||"Payment")+'</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'+payBadge(tx.payment_status)+ordBadge(tx.order_status)+'</div></div><b class="price" style="flex:none">'+esc(pt)+'</b></div>';
+      }).join("");
+      var od=(S.orders||[]).filter(function(x){return !(x.id&&seenIds[x.id])&&!(x.reference&&seenIds[x.reference])});
+      var locHtml=od.map(function(x){var th=x.img?'<img src="'+esc(x.img)+'" alt="" style="width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none">':x.im!=null?'<img src="'+PICS[x.im]+'" alt="" style="width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none">':x.id?'<div style="width:64px;height:64px;border-radius:10px;flex:none;background:#141416;border:1px solid var(--bd)"></div>':'<div style="width:64px;height:64px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;font-size:30px;background:var(--bd)">'+(x.e||"")+'</div>';var pt=window._prodFmt?window._prodFmt(x.t,x.cur||"USD"):('$'+fm(x.t));return '<div class="card pad" style="display:flex;gap:12px;align-items:center;margin-bottom:10px">'+th+'<div style="flex:1;min-width:0"><div class="name" style="font-size:16px">'+esc(x.n)+'</div><div class="mu">'+esc(x.by)+' \u00b7 Qty '+x.q+'</div><div class="mu">'+esc(x.pay)+(x.reference?' · '+esc(x.reference):'')+'</div>'+(x.payment_status||x.order_status?'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'+payBadge(x.payment_status)+ordBadge(x.order_status)+'</div>':(x.t0?'<div style="color:var(--ac2);font-size:13px;margin-top:2px">● '+ordStatus(x)+'</div>':''))+'</div><b class="price">'+esc(pt)+'</b></div>'}).join("");
+      body=(ordersLoading?'<div class="card pad mu" style="margin-bottom:10px">Loading your orders\u2026</div>':"")+srvHtml+locHtml;
+      if(!body)body='<p class="mu">You haven’t ordered anything</p>';
+    }
     o.innerHTML='<div style="max-width:720px;margin:0 auto;padding:12px 14px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:16px"><button id="spgBack" aria-label="Back" style="border:0;background:none;color:var(--tx);padding:4px;line-height:0"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill="currentColor" stroke="none"/></svg></button><div class="name" style="font-size:20px">'+name+'</div></div>'+body+'</div>';
     $("spgBack").onclick=function(){o.remove()};
     Array.prototype.forEach.call(o.querySelectorAll("[data-cp]"),function(b){b.onclick=function(){try{navigator.clipboard.writeText(b.dataset.cp)}catch(e){}b.textContent="Copied"}});
@@ -14907,6 +15011,16 @@ window.openShopPage=function(name){
   o._pxRefresh=drawShopBody;
   document.body.appendChild(o);
   drawShopBody();
+  if(ordersLoading){
+    pxApi("orders/my").then(function(r){
+      ordersLoading=false;
+      if(r&&r.ok&&r.d&&Array.isArray(r.d.orders))serverOrders=r.d.orders;
+      if(document.body.contains(o))drawShopBody();
+    }).catch(function(){
+      ordersLoading=false;
+      if(document.body.contains(o))drawShopBody();
+    });
+  }
 };
 window.openShopMenu=function(){
   var r=$("shopMenuBtn").getBoundingClientRect();
@@ -15475,7 +15589,7 @@ $("cartBtn").onclick=function(){
   var _biz = (window._biz = {
     dir: null, dirKey: "", dirLoading: false, dirErr: "",
     my: null, myUid: null, myLoading: false, myErr: "", limit: 1, isPremium: false, selId: null,
-    sec: "manage", leadsFilter: "All", navScrollLeft: 0,
+    sec: "profile", anaTab: "video", anaDays: "30", txFilter: "all", leadsFilter: "All", navScrollLeft: 0,
     cat: "All", q: ""
   });
   var _searchTimer = null;
@@ -15519,7 +15633,7 @@ $("cartBtn").onclick=function(){
     }
     if (_navAutoScroll) {
       _navAutoScroll = false;
-      var activeBtn = nav.querySelector('[data-biz-sec="' + (_biz.sec || "manage") + '"]');
+      var activeBtn = nav.querySelector('[data-biz-sec="' + (_biz.sec || "profile") + '"]');
       if (activeBtn) {
         var nr = nav.getBoundingClientRect();
         var br = activeBtn.getBoundingClientRect();
@@ -15681,10 +15795,27 @@ $("cartBtn").onclick=function(){
     if (_navMoved || Date.now() < _navDragUntil) return;
     var nav = $("bizManageNav");
     if (nav) _biz.navScrollLeft = nav.scrollLeft;
-    var allowed = { manage: 1, videos: 1, analytics: 1, leads: 1 };
-    _biz.sec = allowed[sec] ? sec : "manage";
+    if (sec === "manage") sec = "profile";
+    var allowed = { profile: 1, analytics: 1, videos: 1, reviews: 1, transactions: 1 };
+    _biz.sec = allowed[sec] ? sec : "profile";
     _navAutoScroll = true;
     render();
+  };
+  window._bizSetAnaTab = function (tab) {
+    _biz.anaTab = tab === "leads" ? "leads" : "video";
+    render();
+  };
+  window._bizSetAnaDays = function (days) {
+    _biz.anaDays = (days === "7" || days === "30" || days === "all") ? days : "30";
+    render();
+  };
+  window._bizSetTxFilter = function (f) {
+    _biz.txFilter = f || "all";
+    var el = $("myBizTransactions");
+    var list = _biz.my || [];
+    var active = null;
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === _biz.selId) { active = list[i]; break; }
+    if (el && active && window.loadBizTransactionsInto) window.loadBizTransactionsInto(el, active);
   };
   window._bizSetLeadsFilter = function (st) {
     _biz.leadsFilter = st || "All";
@@ -15790,6 +15921,8 @@ $("cartBtn").onclick=function(){
     var old = $("bizVideoFormPage"); if (old) old.remove();
     var isEdit = !!existing;
     var thumbUrl = existing ? String(existing.thumbnail_url || "") : "";
+    var selectedFile = null;
+    var uploadedFileUrl = "";
     var o = document.createElement("div");
     o.id = "bizVideoFormPage";
     o.style.cssText = "position:fixed;inset:0;z-index:48;background:var(--bg);overflow:auto;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
@@ -15800,19 +15933,24 @@ $("cartBtn").onclick=function(){
     o.innerHTML = '<div style="max-width:520px;margin:0 auto;padding:12px 14px 40px">' +
       '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">' +
         '<button id="bvfBack" aria-label="Back" style="border:0;background:none;color:var(--tx);padding:4px;line-height:0;cursor:pointer">' + BK + "</button>" +
-        '<div class="name" style="font-size:20px">' + (isEdit ? "Edit video" : "Add business video") + "</div>" +
+        '<div class="name" style="font-size:20px">' + (isEdit ? "Edit video" : "Upload business video") + "</div>" +
       "</div>" +
       '<form id="bvfForm" novalidate style="display:grid;gap:14px">' +
+        '<div class="card pad" style="border-style:dashed;border-color:rgba(46,255,185,.35)">' +
+          '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:14.5px">Upload video file (recommended)</div><span class="mu" style="font-size:12px">MP4 / WebM · max 50 MB · max 60s</span></div>' +
+          '<input id="bvfFile" type="file" accept="video/mp4,video/webm,.mp4,.webm" style="width:100%;font-size:13px">' +
+          '<div id="bvfFileMeta" class="mu" style="font-size:12.5px;margin-top:6px">' + (isEdit ? "Leave empty to keep your current video." : "Choose an MP4 or WebM clip from your device, or enter a video URL below.") + '</div>' +
+        '</div>' +
         '<div><div class="row" style="margin-bottom:4px"><span class="mu">Caption *</span><span id="bvfCt" class="mu" style="font-size:12px">0/240</span></div>' +
           '<textarea id="bvfCaption" rows="3" maxlength="240" placeholder="Describe what customers will see in this clip...">' + esc(existing ? existing.caption : "") + "</textarea></div>" +
-        '<div><div class="mu" style="margin-bottom:4px">Video URL (https:// MP4 or WebM) *</div><input id="bvfUrl" type="url" placeholder="https://..." value="' + esc(existing ? existing.video_url : "") + '"></div>' +
+        '<div><div class="mu" style="margin-bottom:4px">Or paste Video URL (https:// MP4 or WebM)</div><input id="bvfUrl" type="url" placeholder="https://... (auto-filled on file upload)" value="' + esc(existing ? existing.video_url : "") + '"></div>' +
         '<div>' +
           '<div class="row" style="margin-bottom:4px"><span class="mu">Thumbnail URL or upload (optional)</span><button type="button" id="bvfThumbPick" class="sec" style="padding:4px 10px;font-size:12px">Upload photo</button></div>' +
-          '<input id="bvfThumb" placeholder="https://... or uploaded image" value="' + esc(thumbUrl) + '">' +
+          '<input id="bvfThumb" placeholder="https://... or auto-captured frame" value="' + esc(thumbUrl) + '">' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
           '<div><div class="mu" style="margin-bottom:4px">Category</div><select id="bvfCat">' + catOpts + "</select></div>" +
-          '<div><div class="mu" style="margin-bottom:4px">Duration (sec)</div><input id="bvfDur" type="number" min="1" max="600" value="' + esc(String((existing && existing.duration_sec) || 15)) + '"></div>' +
+          '<div><div class="mu" style="margin-bottom:4px">Duration (sec, max 60)</div><input id="bvfDur" type="number" min="1" max="60" value="' + esc(String(Math.min(60, (existing && existing.duration_sec) || 15))) + '"></div>' +
         '</div>' +
         '<div><div class="mu" style="margin-bottom:4px">Location</div><input id="bvfLoc" maxlength="100" placeholder="City or neighborhood" value="' + esc((existing && existing.location) || (bizObj && bizObj.location) || "") + '"></div>' +
         '<div id="bvfErr" style="color:#ff6b6b;font-size:14px"></div>' +
@@ -15827,38 +15965,157 @@ $("cartBtn").onclick=function(){
     o.querySelector("#bvfThumbPick").onclick = function () {
       PX.pickPhoto(function (d) { o.querySelector("#bvfThumb").value = d; }, { size: 640, fit: true, quality: 0.82 });
     };
+    o.querySelector("#bvfFile").onchange = function (ev) {
+      var err = o.querySelector("#bvfErr");
+      var meta = o.querySelector("#bvfFileMeta");
+      err.textContent = "";
+      selectedFile = null;
+      uploadedFileUrl = "";
+      var f = ev.target.files && ev.target.files[0];
+      if (!f) {
+        meta.textContent = "Choose an MP4 or WebM clip from your device, or enter a video URL below.";
+        return;
+      }
+      var nm = String(f.name || "").toLowerCase();
+      var tp = String(f.type || "").toLowerCase();
+      var isMp4 = tp === "video/mp4" || /\.mp4$/i.test(nm);
+      var isWebm = tp === "video/webm" || /\.webm$/i.test(nm);
+      if (!isMp4 && !isWebm) {
+        err.textContent = "Only MP4 and WebM videos are supported.";
+        ev.target.value = "";
+        return;
+      }
+      if (f.size > 50 * 1024 * 1024) {
+        err.textContent = "Video file exceeds the 50 MB limit.";
+        ev.target.value = "";
+        return;
+      }
+      meta.textContent = "Checking video length...";
+      var objUrl = "";
+      try { objUrl = URL.createObjectURL(f); } catch (ex) {}
+      if (!objUrl) {
+        selectedFile = f;
+        meta.textContent = f.name + " (" + (f.size / (1024 * 1024)).toFixed(1) + " MB)";
+        return;
+      }
+      var pv = document.createElement("video");
+      pv.preload = "metadata";
+      pv.muted = true;
+      pv.playsInline = true;
+      pv.onloadedmetadata = function () {
+        var dur = Math.round(Number(pv.duration) || 0);
+        if (dur > 60) {
+          try { URL.revokeObjectURL(objUrl); } catch (ex) {}
+          ev.target.value = "";
+          selectedFile = null;
+          err.textContent = "Videos must be 60 seconds or shorter (selected video is " + dur + "s).";
+          meta.textContent = "Choose a shorter video (max 60 seconds).";
+          return;
+        }
+        selectedFile = f;
+        if (dur >= 1) o.querySelector("#bvfDur").value = String(dur);
+        meta.textContent = "Ready: " + f.name + " · " + (f.size / (1024 * 1024)).toFixed(1) + " MB · " + (dur || 15) + "s";
+        if (!o.querySelector("#bvfThumb").value.trim() && pv.videoWidth > 0 && pv.videoHeight > 0) {
+          try {
+            pv.currentTime = Math.min(0.5, Math.max(0, (pv.duration || 1) / 3));
+            pv.onseeked = function () {
+              try {
+                var cw = Math.min(640, pv.videoWidth || 480);
+                var ch = Math.max(120, Math.round(cw * ((pv.videoHeight || 360) / (pv.videoWidth || 480))));
+                var cv = document.createElement("canvas");
+                cv.width = cw; cv.height = ch;
+                cv.getContext("2d").drawImage(pv, 0, 0, cw, ch);
+                var dataUrl = cv.toDataURL("image/jpeg", 0.78);
+                if (dataUrl && dataUrl.indexOf("data:image/jpeg;base64,") === 0 && !o.querySelector("#bvfThumb").value.trim()) {
+                  o.querySelector("#bvfThumb").value = dataUrl;
+                }
+              } catch (ex2) {}
+              try { URL.revokeObjectURL(objUrl); } catch (ex3) {}
+            };
+            return;
+          } catch (ex1) {}
+        }
+        try { URL.revokeObjectURL(objUrl); } catch (ex4) {}
+      };
+      pv.onerror = function () {
+        try { URL.revokeObjectURL(objUrl); } catch (ex) {}
+        selectedFile = f;
+        meta.textContent = "Ready: " + f.name + " (" + (f.size / (1024 * 1024)).toFixed(1) + " MB)";
+      };
+      pv.src = objUrl;
+    };
     o.querySelector("#bvfForm").onsubmit = function (ev) {
       ev.preventDefault();
       var err = o.querySelector("#bvfErr");
       var btn = o.querySelector("#bvfSubmit");
       err.textContent = "";
-      var payload = {
-        caption: o.querySelector("#bvfCaption").value.trim(),
-        video_url: o.querySelector("#bvfUrl").value.trim(),
-        thumbnail_url: o.querySelector("#bvfThumb").value.trim(),
-        category: o.querySelector("#bvfCat").value,
-        location: o.querySelector("#bvfLoc").value.trim(),
-        duration_sec: Number(o.querySelector("#bvfDur").value) || 15
-      };
-      if (!payload.caption) { err.textContent = "Enter a video caption."; o.querySelector("#bvfCaption").focus(); return; }
-      if (!/^https:\/\/[^\s]+$/i.test(payload.video_url)) { err.textContent = "Enter a valid https:// video URL."; o.querySelector("#bvfUrl").focus(); return; }
+      var caption = o.querySelector("#bvfCaption").value.trim();
+      var rawUrl = o.querySelector("#bvfUrl").value.trim();
+      var dur = Number(o.querySelector("#bvfDur").value) || 15;
+      if (!caption) { err.textContent = "Enter a video caption."; o.querySelector("#bvfCaption").focus(); return; }
+      if (dur < 1 || dur > 60) { err.textContent = "Video duration must be between 1 and 60 seconds."; o.querySelector("#bvfDur").focus(); return; }
+      if (!selectedFile && !uploadedFileUrl && !/^https:\/\/[^\s]+$/i.test(rawUrl) && rawUrl.indexOf("/api/videos/") !== 0) {
+        err.textContent = "Upload an MP4/WebM video file or enter a valid https:// video URL.";
+        o.querySelector("#bvfFile").focus();
+        return;
+      }
+
+      function saveMetadata(videoUrl) {
+        var payload = {
+          caption: caption,
+          video_url: videoUrl,
+          thumbnail_url: o.querySelector("#bvfThumb").value.trim(),
+          category: o.querySelector("#bvfCat").value,
+          location: o.querySelector("#bvfLoc").value.trim(),
+          duration_sec: dur
+        };
+        btn.textContent = isEdit ? "Saving..." : "Publishing...";
+        var endpoint = isEdit
+          ? ("businesses/" + encodeURIComponent(bizId) + "/videos/" + encodeURIComponent(existing.id))
+          : ("businesses/" + encodeURIComponent(bizId) + "/videos");
+        PX.api(isEdit ? "PATCH" : "POST", endpoint, payload).then(function (r) {
+          if (!r.ok) {
+            btn.disabled = false;
+            btn.textContent = isEdit ? "Save video" : "Publish video";
+            err.textContent = (r.d && r.d.error) || "Could not save video.";
+            return;
+          }
+          o.remove();
+          toast(isEdit ? "Video updated" : "Video published");
+          if (window._discVideoMgr && window._discVideoMgr.syncPool) window._discVideoMgr.syncPool(true);
+          if (onSaved) onSaved(r.d && r.d.video);
+        });
+      }
+
       btn.disabled = true;
-      btn.textContent = isEdit ? "Saving..." : "Publishing...";
-      var endpoint = isEdit
-        ? ("businesses/" + encodeURIComponent(bizId) + "/videos/" + encodeURIComponent(existing.id))
-        : ("businesses/" + encodeURIComponent(bizId) + "/videos");
-      PX.api(isEdit ? "PATCH" : "POST", endpoint, payload).then(function (r) {
-        if (!r.ok) {
+      if (selectedFile && !uploadedFileUrl) {
+        btn.textContent = "Uploading video...";
+        var mime = (String(selectedFile.type || "").toLowerCase() === "video/webm" || /\.webm$/i.test(selectedFile.name || "")) ? "video/webm" : "video/mp4";
+        fetch("/api/businesses/" + encodeURIComponent(bizId) + "/videos/upload", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": mime, "x-video-duration": String(dur) },
+          body: selectedFile
+        }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; });
+        }).then(function (up) {
+          if (!up.ok || !up.d || !up.d.url) {
+            btn.disabled = false;
+            btn.textContent = isEdit ? "Save video" : "Publish video";
+            err.textContent = (up.d && up.d.error) || "Video upload failed.";
+            return;
+          }
+          uploadedFileUrl = up.d.url;
+          o.querySelector("#bvfUrl").value = uploadedFileUrl;
+          saveMetadata(uploadedFileUrl);
+        }, function () {
           btn.disabled = false;
           btn.textContent = isEdit ? "Save video" : "Publish video";
-          err.textContent = (r.d && r.d.error) || "Could not save video.";
-          return;
-        }
-        o.remove();
-        toast(isEdit ? "Video updated" : "Video published");
-        if (window._discVideoMgr && window._discVideoMgr.syncPool) window._discVideoMgr.syncPool(true);
-        if (onSaved) onSaved(r.d && r.d.video);
-      });
+          err.textContent = "Could not upload video. Check your connection.";
+        });
+        return;
+      }
+      saveMetadata(uploadedFileUrl || rawUrl);
     };
   };
 
@@ -15988,17 +16245,28 @@ $("cartBtn").onclick=function(){
     });
   };
 
+  function renderAnaTimeframePills() {
+    var d = _biz.anaDays || "30";
+    return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">' +
+      [["7", "7 days"], ["30", "30 days"], ["all", "All time"]].map(function (it) {
+        var on = d === it[0];
+        return '<button type="button" class="chip' + (on ? " on" : "") + '" onclick="window._bizSetAnaDays(\'' + it[0] + '\')" style="padding:5px 11px;font-size:12.5px">' + it[1] + '</button>';
+      }).join("") +
+    '</div>';
+  }
+
   window.loadBizVideoAnalyticsInto = function (el, biz) {
     if (!el || !biz || !biz.id) return;
-    var anaDesc = '<p class="mu" style="margin:0 0 12px;font-size:14px;line-height:1.45">See how many people watch your business videos, how long they watch and which videos get the most attention</p>';
-    el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Video Analytics</div><span class="tag" style="border:1px solid rgba(46,255,185,.3)"><span style="color:var(--act)">Procinity</span> <span style="color:#D4AF37;font-weight:700">Premium</span></span></div><p class="mu">Loading analytics...</p>';
-    PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/video-analytics").then(function (res) {
+    var days = _biz.anaDays || "30";
+    var anaDesc = '<p class="mu" style="margin:0 0 12px;font-size:14px;line-height:1.45">See how many people watch your business videos, how long they watch and which videos get the most attention.</p>';
+    el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Video Performance</div><span class="tag" style="border:1px solid rgba(46,255,185,.3)"><span style="color:var(--act)">Procinity</span> <span style="color:#D4AF37;font-weight:700">Premium</span></span></div><p class="mu">Loading analytics...</p>';
+    PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/video-analytics?days=" + encodeURIComponent(days)).then(function (res) {
       if (!document.body.contains(el)) return;
       if (!res.ok) {
         if (res.d && res.d.premium_required) {
           el.innerHTML = renderLockedPremiumCard(
             "Analytics",
-            "Video Analytics",
+            "Video Performance",
             "Upgrade to Procinity Premium to see how many people watch your videos, which videos perform best and how much interest they bring to your business.",
             ["See how many people watch each video", "See average watch time and total watch time", "See likes, comments and business profile visits"],
             [{ label: "Qualified Views", val: "1,280" }, { label: "Unique Viewers", val: "940" }, { label: "Avg Watch Time", val: "18.4s" }, { label: "Profile Visits", val: "162" }]
@@ -16026,7 +16294,7 @@ $("cartBtn").onclick=function(){
         kpi("Profile Visits", Number(s.profile_visits || 0).toLocaleString(), true) +
       '</div>';
 
-      var breakdownHTML = '<div style="margin-top:16px"><div class="row" style="margin-bottom:10px"><div class="name" style="font-size:16px">Video Breakdown</div><span class="mu" style="font-size:13px">' + vids.length + (vids.length === 1 ? " video" : " videos") + '</span></div>' +
+      var breakdownHTML = '<div style="margin-top:16px"><div class="row" style="margin-bottom:10px"><div class="name" style="font-size:16px">Best-Performing Videos</div><span class="mu" style="font-size:13px">' + vids.length + (vids.length === 1 ? " video" : " videos") + '</span></div>' +
         (!vids.length
           ? '<div class="card pad"><p class="mu" style="margin:0">No videos yet. Add videos in the Videos tab to see how people watch them.</p></div>'
           : '<div style="display:grid;gap:10px">' + vids.map(function (v) {
@@ -16050,9 +16318,9 @@ $("cartBtn").onclick=function(){
             }).join("") + '</div>') +
       '</div>';
 
-      el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Video Analytics</div>' +
+      el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Video Performance</div>' +
         '<button type="button" id="bvaRefresh" class="sec" style="padding:5px 10px;font-size:12px">Refresh</button></div>' +
-        anaDesc + kpiGrid + breakdownHTML;
+        anaDesc + renderAnaTimeframePills() + kpiGrid + breakdownHTML;
       el.querySelector("#bvaRefresh").onclick = function () { loadBizVideoAnalyticsInto(el, biz); };
     });
   };
@@ -16122,9 +16390,10 @@ $("cartBtn").onclick=function(){
 
   window.loadBizLeadsInto = function (el, biz) {
     if (!el || !biz || !biz.id) return;
+    var days = _biz.anaDays || "30";
     var leadsDesc = '<p class="mu" style="margin:0 0 12px;font-size:14px;line-height:1.45">See who is interested in your business, keep track of customer enquiries and follow up with potential customers. Find out how people discover and contact your business.</p>';
     el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Leads & Conversions</div><span class="tag" style="border:1px solid rgba(46,255,185,.3)"><span style="color:var(--act)">Procinity</span> <span style="color:#D4AF37;font-weight:700">Premium</span></span></div><p class="mu">Loading enquiries...</p>';
-    PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/leads").then(function (res) {
+    PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/leads?days=" + encodeURIComponent(days)).then(function (res) {
       if (!document.body.contains(el)) return;
       if (!res.ok) {
         if (res.d && res.d.premium_required) {
@@ -16143,16 +16412,39 @@ $("cartBtn").onclick=function(){
       }
       var allLeads = (res.d && res.d.leads) || [];
       var sum = (res.d && res.d.summary) || { total: 0, converted_count: 0, conversion_rate: 0, new_count: 0 };
+      var eng = (res.d && res.d.engagement) || {};
+      var verifiedOrders = Number(eng.verified_purchases_count || 0) + Number(eng.verified_bookings_count || 0);
+      var srcMap = eng.traffic_sources || {};
+      var srcEntries = Object.keys(srcMap).map(function (k) { return { k: k, v: srcMap[k] }; }).sort(function (a, b) { return b.v - a.v; });
       var activeFilter = _biz.leadsFilter || "All";
       var statuses = ["All", "New", "Contacted", "Interested", "Converted", "Closed"];
       var filtered = activeFilter === "All" ? allLeads : allLeads.filter(function (l) { return l.status === activeFilter; });
 
-      var summaryHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">' +
-        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Total Leads</div><div style="font-size:20px;font-weight:700;margin-top:4px">' + Number(sum.total || 0) + '</div></div>' +
-        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Conversion Rate</div><div style="font-size:20px;font-weight:700;margin-top:4px;color:var(--act)">' + Number(sum.conversion_rate || 0) + '%</div></div>' +
-        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">New Enquiries</div><div style="font-size:20px;font-weight:700;margin-top:4px">' + Number(sum.new_count || 0) + '</div></div>' +
-        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Converted</div><div style="font-size:20px;font-weight:700;margin-top:4px;color:var(--act)">' + Number(sum.converted_count || 0) + '</div></div>' +
-      '</div>';
+      var engagementHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">' +
+        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Profile Visits</div><div style="font-size:20px;font-weight:700;margin-top:4px;color:var(--act)">' + Number(eng.profile_visits || 0).toLocaleString() + '</div></div>' +
+        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Contact Clicks</div><div style="font-size:20px;font-weight:700;margin-top:4px">' + Number(eng.contact_clicks_total || 0).toLocaleString() + '</div></div>' +
+        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Enquiries</div><div style="font-size:20px;font-weight:700;margin-top:4px">' + Number(sum.total || 0) + '</div></div>' +
+        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Verified Purchases & Bookings</div><div style="font-size:20px;font-weight:700;margin-top:4px;color:var(--act)">' + verifiedOrders + '</div></div>' +
+      '</div>' +
+      '<div class="card pad" style="margin-bottom:12px">' +
+        '<div class="row" style="margin-bottom:8px"><div class="name" style="font-size:14.5px">Contact Click Breakdown</div><span class="mu" style="font-size:12.5px">Lead Conversion: <b style="color:var(--act)">' + Number(sum.conversion_rate || 0) + '%</b></span></div>' +
+        '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;font-size:13px">' +
+          '<div class="row"><span class="mu">WhatsApp</span><b>' + Number(eng.whatsapp_clicks || 0) + '</b></div>' +
+          '<div class="row"><span class="mu">Phone</span><b>' + Number(eng.phone_clicks || 0) + '</b></div>' +
+          '<div class="row"><span class="mu">Email</span><b>' + Number(eng.email_clicks || 0) + '</b></div>' +
+          '<div class="row"><span class="mu">Website</span><b>' + Number(eng.website_clicks || 0) + '</b></div>' +
+          '<div class="row"><span class="mu">Procinity Messages</span><b>' + Number(eng.procinity_messages || 0) + '</b></div>' +
+          '<div class="row"><span class="mu">Converted Leads</span><b style="color:var(--act)">' + Number(sum.converted_count || 0) + '</b></div>' +
+        '</div>' +
+      '</div>' +
+      (srcEntries.length
+        ? '<div class="card pad" style="margin-bottom:14px"><div class="name" style="font-size:14.5px;margin-bottom:8px">Traffic Sources</div><div style="display:grid;gap:6px;font-size:13px">' +
+            srcEntries.map(function (it) {
+              var lbl = it.k === "video" ? "Discover Videos" : it.k === "discover" ? "Discover Feed" : it.k === "map" ? "Near Me Map" : it.k === "search" ? "Search" : "Direct Profile";
+              return '<div class="row"><span class="mu">' + esc(lbl) + '</span><b>' + it.v + '</b></div>';
+            }).join("") +
+          '</div></div>'
+        : "");
 
       var filterHTML = '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">' +
         statuses.map(function (st) {
@@ -16162,7 +16454,7 @@ $("cartBtn").onclick=function(){
       '</div>';
 
       var headerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Leads & Conversions</div>' +
-        '<button type="button" id="blAddBtn" class="pri" style="padding:6px 12px;font-size:13px">Add lead</button></div>' + leadsDesc;
+        '<button type="button" id="blAddBtn" class="pri" style="padding:6px 12px;font-size:13px">Add lead</button></div>' + leadsDesc + renderAnaTimeframePills();
 
       var listHTML = !filtered.length
         ? '<div class="card pad"><div class="name" style="font-size:15px">' + (allLeads.length ? "No enquiries in " + esc(activeFilter) : "No enquiries yet") + '</div>' +
@@ -16195,7 +16487,7 @@ $("cartBtn").onclick=function(){
             '</div>';
           }).join("") + '</div>';
 
-      el.innerHTML = headerHTML + summaryHTML + filterHTML + listHTML;
+      el.innerHTML = headerHTML + engagementHTML + filterHTML + listHTML;
       var byId = {};
       allLeads.forEach(function (l) { byId[l.id] = l; });
       el.querySelector("#blAddBtn").onclick = function () { openBizLeadForm(biz, null, function () { loadBizLeadsInto(el, biz); }); };
@@ -16225,6 +16517,491 @@ $("cartBtn").onclick=function(){
             toast("Lead deleted");
             loadBizLeadsInto(el, biz);
           });
+        };
+      });
+    });
+  };
+
+  function bizStarsHTML(rating, sz) {
+    sz = sz || 14;
+    var r = Math.max(0, Math.min(5, Number(rating) || 0));
+    var out = '<span style="display:inline-flex;align-items:center;gap:2px;vertical-align:middle">';
+    for (var i = 1; i <= 5; i++) {
+      var fill = i <= Math.round(r) ? "#f59e0b" : "#3f3f46";
+      out += '<svg viewBox="0 0 24 24" width="' + sz + '" height="' + sz + '" fill="' + fill + '" style="display:block"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+    }
+    return out + "</span>";
+  }
+
+  function openReportReviewModal(bizId, review, onReported) {
+    var ov = document.createElement("div");
+    ov.style.cssText = "position:fixed;inset:0;z-index:65;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:20px";
+    ov.innerHTML = '<div role="dialog" aria-modal="true" style="width:100%;max-width:380px;background:var(--bg);border:1px solid var(--bd);border-radius:16px;padding:18px">' +
+      '<div class="name" style="font-size:18px">Report review</div>' +
+      '<p class="mu" style="margin:6px 0 12px;font-size:13.5px">Customer reviews cannot be edited or deleted directly. Flag reviews that violate Procinity guidelines for moderation.</p>' +
+      '<div class="mu" style="margin-bottom:4px;font-size:13px">Reason *</div>' +
+      '<select id="brpReason" style="margin-bottom:10px">' +
+        '<option value="Spam or promotional">Spam or promotional</option>' +
+        '<option value="Abusive or offensive">Abusive or offensive</option>' +
+        '<option value="False or misleading">False or misleading</option>' +
+        '<option value="Conflict of interest">Conflict of interest</option>' +
+        '<option value="Other">Other</option>' +
+      '</select>' +
+      '<div class="mu" style="margin-bottom:4px;font-size:13px">Details (optional)</div>' +
+      '<textarea id="brpDetails" rows="3" maxlength="500" placeholder="Add context for moderators..."></textarea>' +
+      '<div id="brpErr" style="color:#ff6b6b;font-size:13px;margin-top:8px"></div>' +
+      '<div style="display:flex;gap:10px;margin-top:14px">' +
+        '<button type="button" class="sec" id="brpCancel" style="flex:1">Cancel</button>' +
+        '<button type="button" class="pri" id="brpSubmit" style="flex:1">Submit report</button>' +
+      '</div>' +
+    '</div>';
+    document.body.appendChild(ov);
+    ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+    ov.querySelector("#brpCancel").onclick = function () { ov.remove(); };
+    ov.querySelector("#brpSubmit").onclick = function () {
+      var btn = this;
+      var err = ov.querySelector("#brpErr");
+      err.textContent = "";
+      btn.disabled = true; btn.textContent = "Submitting...";
+      PX.api("POST", "businesses/" + encodeURIComponent(bizId) + "/reviews/" + encodeURIComponent(review.id) + "/report", {
+        reason: ov.querySelector("#brpReason").value,
+        details: ov.querySelector("#brpDetails").value.trim()
+      }).then(function (r) {
+        if (!r.ok) {
+          btn.disabled = false; btn.textContent = "Submit report";
+          err.textContent = (r.d && r.d.error) || "Could not submit report.";
+          return;
+        }
+        ov.remove();
+        toast("Review reported for moderation");
+        if (onReported) onReported();
+      });
+    };
+  }
+
+  window.loadBizReviewsInto = function (el, biz) {
+    if (!el || !biz || !biz.id) return;
+    var intro = '<p class="mu" style="margin:0 0 12px;font-size:14px;line-height:1.45">See what customers say about ' + esc(biz.name) + '. Reply publicly to reviews or report policy violations.</p>';
+    el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Customer Reviews</div></div>' + intro + '<p class="mu">Loading reviews...</p>';
+    fetch("/api/businesses/" + encodeURIComponent(biz.id) + "/reviews", { credentials: "same-origin" })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        if (!document.body.contains(el)) return;
+        if (!res.ok) {
+          el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Customer Reviews</div></div>' + intro +
+            '<div class="card pad"><p style="margin:0 0 10px;color:#ff6b6b">' + esc((res.d && res.d.error) || "Could not load reviews.") + '</p><button class="sec" id="brRetry">Try again</button></div>';
+          el.querySelector("#brRetry").onclick = function () { loadBizReviewsInto(el, biz); };
+          return;
+        }
+        var avg = Number(res.d.average_rating || 0);
+        var total = Number(res.d.total_reviews || 0);
+        var brk = res.d.rating_breakdown || {};
+        var list = res.d.reviews || [];
+
+        var barsHTML = [5, 4, 3, 2, 1].map(function (st) {
+          var cnt = Number(brk[st] || brk[String(st)] || 0);
+          var pct = total > 0 ? Math.round((cnt / total) * 100) : 0;
+          return '<div style="display:flex;align-items:center;gap:8px;font-size:12.5px">' +
+            '<span class="mu" style="width:26px">' + st + '★</span>' +
+            '<div style="flex:1;height:7px;border-radius:99px;background:#26262a;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:#f59e0b;border-radius:99px"></div></div>' +
+            '<span class="mu" style="width:24px;text-align:right">' + cnt + '</span>' +
+          '</div>';
+        }).join("");
+
+        var summaryCard = '<div class="card pad" style="margin-bottom:14px">' +
+          '<div style="display:flex;align-items:center;gap:16px">' +
+            '<div style="text-align:center;min-width:86px">' +
+              '<div style="font-size:30px;font-weight:700;line-height:1">' + (total > 0 ? avg.toFixed(1) : "—") + '</div>' +
+              '<div style="margin-top:6px">' + bizStarsHTML(avg, 14) + '</div>' +
+              '<div class="mu" style="font-size:12px;margin-top:4px">' + total + (total === 1 ? " review" : " reviews") + '</div>' +
+            '</div>' +
+            '<div style="flex:1;display:grid;gap:4px">' + barsHTML + '</div>' +
+          '</div>' +
+        '</div>';
+
+        var listHTML = !list.length
+          ? '<div class="card pad"><div class="name" style="font-size:15px">No customer reviews yet</div><p class="mu" style="margin:6px 0 0;font-size:13.5px">Customer ratings and feedback from your business profile will appear here.</p></div>'
+          : '<div style="display:grid;gap:10px">' + list.map(function (rv) {
+              var when = rv.created_at ? new Date(Number(rv.created_at)).toLocaleDateString() : "";
+              return '<div class="card pad" data-rev-id="' + esc(rv.id) + '">' +
+                '<div class="row" style="align-items:flex-start">' +
+                  '<div style="flex:1;min-width:0">' +
+                    '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px">' +
+                      '<span class="name" style="font-size:15px">' + esc(rv.reviewer_name || "Customer") + '</span>' +
+                      (rv.verified_purchase ? '<span class="tag" style="color:var(--act);border:1px solid rgba(46,255,185,.35);font-size:11px">Verified Purchase</span>' : '') +
+                    '</div>' +
+                    '<div style="display:flex;align-items:center;gap:8px;margin-top:4px">' + bizStarsHTML(rv.rating, 13) + (when ? '<span class="mu" style="font-size:12px">' + esc(when) + '</span>' : '') + '</div>' +
+                  '</div>' +
+                '</div>' +
+                (rv.comment ? '<p style="margin:8px 0 0;font-size:14px;line-height:1.45;white-space:pre-wrap">' + esc(rv.comment) + '</p>' : '') +
+                (rv.owner_reply
+                  ? '<div style="margin-top:10px;padding:10px;border-radius:10px;background:rgba(46,255,185,.06);border:1px solid rgba(46,255,185,.2)">' +
+                      '<div style="font-size:12px;font-weight:600;color:var(--act)">Owner reply</div>' +
+                      '<div style="margin-top:4px;font-size:13.5px;line-height:1.45;white-space:pre-wrap">' + esc(rv.owner_reply) + '</div>' +
+                    '</div>'
+                  : '') +
+                '<div style="display:flex;gap:8px;margin-top:10px">' +
+                  '<button type="button" class="sec" data-rev-reply="' + esc(rv.id) + '" style="flex:1;padding:6px 10px;font-size:13px">' + (rv.owner_reply ? "Edit reply" : "Reply") + '</button>' +
+                  '<button type="button" class="sec" data-rev-report="' + esc(rv.id) + '" style="flex:none;padding:6px 10px;font-size:13px;color:var(--mu)">Report</button>' +
+                '</div>' +
+                '<div data-rev-box="' + esc(rv.id) + '" style="display:none;margin-top:10px">' +
+                  '<textarea rows="2" maxlength="800" placeholder="Write a public reply to this customer..." style="margin-bottom:8px">' + esc(rv.owner_reply || "") + '</textarea>' +
+                  '<div style="display:flex;gap:8px">' +
+                    '<button type="button" class="sec" data-rev-cancel="' + esc(rv.id) + '" style="flex:1;padding:6px 10px;font-size:13px">Cancel</button>' +
+                    '<button type="button" class="pri" data-rev-save="' + esc(rv.id) + '" style="flex:1;padding:6px 10px;font-size:13px">Post reply</button>' +
+                  '</div>' +
+                '</div>' +
+              '</div>';
+            }).join("") + '</div>';
+
+        el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Customer Reviews</div>' +
+          '<button type="button" id="brRefresh" class="sec" style="padding:5px 10px;font-size:12px">Refresh</button></div>' +
+          intro + summaryCard + listHTML;
+
+        var byId = {};
+        list.forEach(function (rv) { byId[rv.id] = rv; });
+        el.querySelector("#brRefresh").onclick = function () { loadBizReviewsInto(el, biz); };
+        Array.prototype.forEach.call(el.querySelectorAll("[data-rev-reply]"), function (b) {
+          b.onclick = function () {
+            var id = b.getAttribute("data-rev-reply");
+            var box = el.querySelector('[data-rev-box="' + id + '"]');
+            if (box) box.style.display = box.style.display === "none" ? "block" : "none";
+          };
+        });
+        Array.prototype.forEach.call(el.querySelectorAll("[data-rev-cancel]"), function (b) {
+          b.onclick = function () {
+            var id = b.getAttribute("data-rev-cancel");
+            var box = el.querySelector('[data-rev-box="' + id + '"]');
+            if (box) box.style.display = "none";
+          };
+        });
+        Array.prototype.forEach.call(el.querySelectorAll("[data-rev-save]"), function (b) {
+          b.onclick = function () {
+            var id = b.getAttribute("data-rev-save");
+            var box = el.querySelector('[data-rev-box="' + id + '"]');
+            var txt = box ? box.querySelector("textarea").value.trim() : "";
+            if (!txt) { toast("Enter a reply first"); return; }
+            b.disabled = true; b.textContent = "Posting...";
+            PX.api("POST", "businesses/" + encodeURIComponent(biz.id) + "/reviews/" + encodeURIComponent(id) + "/reply", { reply: txt }).then(function (r) {
+              if (!r.ok) { b.disabled = false; b.textContent = "Post reply"; toast((r.d && r.d.error) || "Could not post reply."); return; }
+              toast("Reply saved");
+              loadBizReviewsInto(el, biz);
+            });
+          };
+        });
+        Array.prototype.forEach.call(el.querySelectorAll("[data-rev-report]"), function (b) {
+          b.onclick = function () {
+            var rv = byId[b.getAttribute("data-rev-report")];
+            if (rv) openReportReviewModal(biz.id, rv);
+          };
+        });
+      });
+  };
+
+  window.loadPublicBizReviewsInto = function (el, biz, onReviewed) {
+    if (!el || !biz || !biz.id) return;
+    el.innerHTML = '<div class="name" style="font-size:17px;margin-bottom:8px">Customer Reviews</div><p class="mu">Loading reviews...</p>';
+    fetch("/api/businesses/" + encodeURIComponent(biz.id) + "/reviews", { credentials: "same-origin" })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        if (!document.body.contains(el)) return;
+        if (!res.ok) {
+          el.innerHTML = '<div class="name" style="font-size:17px;margin-bottom:8px">Customer Reviews</div><p class="mu">Could not load reviews right now.</p>';
+          return;
+        }
+        var avg = Number(res.d.average_rating || 0);
+        var total = Number(res.d.total_reviews || 0);
+        var list = res.d.reviews || [];
+        var isOwner = !!res.d.is_owner;
+        var hasReviewed = !!res.d.viewer_has_reviewed;
+        var isSignedIn = !!(window.PX && PX.u);
+
+        var formHTML = "";
+        if (!isOwner) {
+          if (!isSignedIn) {
+            formHTML = '<div class="card pad" style="margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px">' +
+              '<span class="mu" style="font-size:13.5px">Have you bought from or visited ' + esc(biz.name) + '?</span>' +
+              '<button type="button" id="bpRevSignIn" class="pri" style="flex:none;padding:7px 12px;font-size:13px">Leave a review</button>' +
+            '</div>';
+          } else if (hasReviewed) {
+            formHTML = '<div class="card pad mu" style="margin-bottom:12px;font-size:13.5px">Thank you! You have already submitted a review for this business.</div>';
+          } else {
+            formHTML = '<div class="card pad" style="margin-bottom:12px">' +
+              '<div class="name" style="font-size:15px;margin-bottom:8px">Write a review</div>' +
+              '<div id="bpRevStars" style="display:flex;gap:6px;margin-bottom:10px">' +
+                [1, 2, 3, 4, 5].map(function (st) {
+                  return '<button type="button" data-pbr-star="' + st + '" aria-label="' + st + ' stars" style="border:1px solid var(--bd);background:var(--card);color:#f59e0b;border-radius:8px;padding:6px 10px;font-size:15px;cursor:pointer">★</button>';
+                }).join("") +
+              '</div>' +
+              '<textarea id="bpRevText" rows="3" maxlength="800" placeholder="Share your experience with products, service or delivery..." style="margin-bottom:8px"></textarea>' +
+              '<div id="bpRevErr" style="color:#ff6b6b;font-size:13px;margin-bottom:8px"></div>' +
+              '<button type="button" id="bpRevSubmit" class="pri" style="width:100%;padding:10px">Submit review</button>' +
+            '</div>';
+          }
+        }
+
+        var listHTML = !list.length
+          ? '<p class="mu" style="margin:4px 0 0;font-size:14px">No reviews yet. Be the first customer to share feedback.</p>'
+          : '<div style="display:grid;gap:10px">' + list.map(function (rv) {
+              var when = rv.created_at ? new Date(Number(rv.created_at)).toLocaleDateString() : "";
+              return '<div class="card pad">' +
+                '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">' +
+                  '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
+                    '<span class="name" style="font-size:14.5px">' + esc(rv.reviewer_name || "Customer") + '</span>' +
+                    (rv.verified_purchase ? '<span class="tag" style="color:var(--act);border:1px solid rgba(46,255,185,.35);font-size:11px">Verified Purchase</span>' : '') +
+                  '</div>' +
+                  '<div style="display:flex;align-items:center;gap:6px">' + bizStarsHTML(rv.rating, 13) + (when ? '<span class="mu" style="font-size:12px">' + esc(when) + '</span>' : '') + '</div>' +
+                '</div>' +
+                (rv.comment ? '<p style="margin:8px 0 0;font-size:14px;line-height:1.45;white-space:pre-wrap">' + esc(rv.comment) + '</p>' : '') +
+                (rv.owner_reply
+                  ? '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(46,255,185,.06);border:1px solid rgba(46,255,185,.2)">' +
+                      '<div style="font-size:11.5px;font-weight:600;color:var(--act)">Reply from ' + esc(biz.name) + '</div>' +
+                      '<div style="margin-top:3px;font-size:13px;line-height:1.45;white-space:pre-wrap">' + esc(rv.owner_reply) + '</div>' +
+                    '</div>'
+                  : '') +
+              '</div>';
+            }).join("") + '</div>';
+
+        el.innerHTML = '<div class="row" style="margin-bottom:10px">' +
+          '<div class="name" style="font-size:17px">Customer Reviews</div>' +
+          '<div style="display:flex;align-items:center;gap:6px">' +
+            bizStarsHTML(avg, 14) +
+            '<span style="font-size:13.5px;font-weight:600">' + (total > 0 ? avg.toFixed(1) : "0.0") + '</span>' +
+            '<span class="mu" style="font-size:13px">(' + total + ')</span>' +
+          '</div>' +
+        '</div>' + formHTML + listHTML;
+
+        var signInBtn = el.querySelector("#bpRevSignIn");
+        if (signInBtn) {
+          signInBtn.onclick = function () {
+            authRun("Sign in to review " + biz.name + ".", function () { loadPublicBizReviewsInto(el, biz, onReviewed); });
+          };
+        }
+        var chosenRating = 5;
+        function paintStars() {
+          Array.prototype.forEach.call(el.querySelectorAll("[data-pbr-star]"), function (sb) {
+            var v = Number(sb.getAttribute("data-pbr-star"));
+            sb.style.color = v <= chosenRating ? "#f59e0b" : "#52525b";
+            sb.style.borderColor = v <= chosenRating ? "rgba(245,158,11,.45)" : "var(--bd)";
+          });
+        }
+        if (el.querySelector("#bpRevStars")) {
+          paintStars();
+          Array.prototype.forEach.call(el.querySelectorAll("[data-pbr-star]"), function (sb) {
+            sb.onclick = function () { chosenRating = Number(sb.getAttribute("data-pbr-star")) || 5; paintStars(); };
+          });
+          el.querySelector("#bpRevSubmit").onclick = function () {
+            var btn = this;
+            var err = el.querySelector("#bpRevErr");
+            err.textContent = "";
+            var txt = el.querySelector("#bpRevText").value.trim();
+            if (!txt || txt.length < 3) { err.textContent = "Write a short comment about your experience."; return; }
+            btn.disabled = true; btn.textContent = "Submitting...";
+            PX.api("POST", "businesses/" + encodeURIComponent(biz.id) + "/reviews", { rating: chosenRating, comment: txt }).then(function (r) {
+              if (!r.ok) {
+                btn.disabled = false; btn.textContent = "Submit review";
+                err.textContent = (r.d && r.d.error) || "Could not submit review.";
+                return;
+              }
+              toast("Review published");
+              loadPublicBizReviewsInto(el, biz, onReviewed);
+              if (onReviewed) onReviewed();
+            });
+          };
+        }
+      });
+  };
+
+  function txPayBadgeHTML(st) {
+    var s = String(st || "pending").toLowerCase();
+    var c = s === "paid" ? "#2effb9" : (s === "refunded" ? "#f59e0b" : (s === "failed" || s === "cancelled" ? "#f87171" : "#9ca3af"));
+    var lbl = s === "paid" ? "Paid" : (s === "refunded" ? "Refunded" : (s === "failed" ? "Failed" : "Pending payment"));
+    return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;border:1px solid ' + c + '44;background:' + c + '18;color:' + c + '">' + esc(lbl) + '</span>';
+  }
+
+  function txOrdBadgeHTML(st) {
+    var s = String(st || "pending").toLowerCase();
+    var c = s === "completed" ? "#2effb9" : (s === "processing" ? "#60a5fa" : (s === "cancelled" ? "#f87171" : "#d1d5db"));
+    var lbl = s.charAt(0).toUpperCase() + s.slice(1);
+    return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;border:1px solid ' + c + '44;background:' + c + '14;color:' + c + '">' + esc(lbl) + '</span>';
+  }
+
+  function openBizTxModal(biz, tx, onUpdated) {
+    var old = $("bizTxModalPage"); if (old) old.remove();
+    var o = document.createElement("div");
+    o.id = "bizTxModalPage";
+    o.style.cssText = "position:fixed;inset:0;z-index:55;background:var(--bg);overflow:auto;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
+    var items = Array.isArray(tx.items) && tx.items.length ? tx.items : [{ name: tx.item_title || "Order", qty: tx.quantity || 1, unit_price: tx.unit_price || tx.total_amount }];
+    var isPaid = String(tx.payment_status || "").toLowerCase() === "paid";
+    var isCash = /cash/i.test(String(tx.payment_method || ""));
+    var curOrd = String(tx.order_status || "pending").toLowerCase();
+    var curPay = String(tx.payment_status || "pending").toLowerCase();
+    var pt = window._prodFmt ? window._prodFmt(tx.total_amount, tx.currency || "USD") : ((tx.currency || "USD") + " " + fm(tx.total_amount));
+    o.innerHTML = '<div style="max-width:520px;margin:0 auto;padding:12px 14px 40px">' +
+      '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">' +
+        '<button id="btxBack" aria-label="Back" style="border:0;background:none;color:var(--tx);padding:4px;line-height:0;cursor:pointer">' + BK + '</button>' +
+        '<div class="name" style="font-size:20px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Order ' + esc(tx.reference || tx.id) + '</div>' +
+      '</div>' +
+      '<div class="card pad" style="margin-bottom:12px">' +
+        '<div class="row" style="margin-bottom:8px"><span class="mu">Total</span><b class="price" style="font-size:18px">' + esc(pt) + '</b></div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' + txPayBadgeHTML(tx.payment_status) + txOrdBadgeHTML(tx.order_status) + '</div>' +
+        '<div class="mu" style="font-size:13px">Payment method: <b style="color:var(--tx)">' + esc(tx.payment_method || "Pending") + '</b></div>' +
+        (tx.payment_reference ? '<div class="mu" style="font-size:13px;margin-top:4px">Payment ref: <b style="color:var(--tx)">' + esc(tx.payment_reference) + '</b></div>' : '') +
+        (tx.created_at ? '<div class="mu" style="font-size:12.5px;margin-top:4px">Placed ' + esc(new Date(Number(tx.created_at)).toLocaleString()) + '</div>' : '') +
+      '</div>' +
+      '<div class="card pad" style="margin-bottom:12px">' +
+        '<div class="name" style="font-size:15px;margin-bottom:8px">Customer & Delivery</div>' +
+        '<div style="font-size:14px;font-weight:600">' + esc(tx.customer_name || "Customer") + '</div>' +
+        (tx.customer_phone ? '<div class="mu" style="font-size:13px;margin-top:4px">Phone: <a href="tel:' + esc(tx.customer_phone) + '" style="color:var(--act);text-decoration:none">' + esc(tx.customer_phone) + '</a></div>' : '') +
+        (tx.customer_email ? '<div class="mu" style="font-size:13px;margin-top:3px">Email: <a href="mailto:' + esc(tx.customer_email) + '" style="color:var(--act);text-decoration:none">' + esc(tx.customer_email) + '</a></div>' : '') +
+        (tx.delivery_address ? '<div class="mu" style="font-size:13px;margin-top:4px">Delivery: ' + esc(tx.delivery_address) + '</div>' : '') +
+      '</div>' +
+      '<div class="card pad" style="margin-bottom:14px">' +
+        '<div class="name" style="font-size:15px;margin-bottom:8px">Items</div>' +
+        items.map(function (it) {
+          return '<div class="row" style="font-size:13.5px;padding:4px 0"><span>' + esc(it.name || "Item") + ' × ' + (Number(it.qty) || 1) + '</span><b>' + esc((tx.currency || "USD") + " " + fm((Number(it.unit_price) || 0) * (Number(it.qty) || 1))) + '</b></div>';
+        }).join("") +
+      '</div>' +
+      '<form id="btxForm" novalidate class="card pad" style="display:grid;gap:12px">' +
+        '<div class="name" style="font-size:15px">Payment & Fulfillment</div>' +
+        (!isPaid
+          ? '<label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;padding:10px;border-radius:10px;border:1px solid rgba(46,255,185,.28);background:rgba(46,255,185,.05)">' +
+              '<input id="btxConfirmPay" type="checkbox" style="width:18px;height:18px;margin-top:2px;flex:none">' +
+              '<div><div style="font-size:14px;font-weight:600;color:var(--act)">Confirm payment received</div><div class="mu" style="font-size:12px;margin-top:2px">Required before marking an order Completed.</div></div>' +
+            '</label>'
+          : '<div class="mu" style="font-size:13px;color:var(--act)">✓ Payment confirmed</div>') +
+        '<div><div class="mu" style="margin-bottom:4px;font-size:13px">Payment reference' + (!isPaid && !isCash ? " *" : " (optional)") + '</div>' +
+          '<input id="btxPayRef" maxlength="120" placeholder="Receipt / MoMo / transaction ID" value="' + esc(tx.payment_reference || "") + '"></div>' +
+        '<div><div class="mu" style="margin-bottom:4px;font-size:13px">Order status</div>' +
+          '<select id="btxOrdStatus">' +
+            ["pending", "processing", "completed", "cancelled"].map(function (st) {
+              return '<option value="' + st + '"' + (curOrd === st ? " selected" : "") + '>' + st.charAt(0).toUpperCase() + st.slice(1) + '</option>';
+            }).join("") +
+          '</select></div>' +
+        (isPaid
+          ? '<div><div class="mu" style="margin-bottom:4px;font-size:13px">Payment status</div>' +
+              '<select id="btxPayStatus">' +
+                ["paid", "refunded"].map(function (st) {
+                  return '<option value="' + st + '"' + (curPay === st ? " selected" : "") + '>' + st.charAt(0).toUpperCase() + st.slice(1) + '</option>';
+                }).join("") +
+              '</select></div>'
+          : '') +
+        '<div><div class="mu" style="margin-bottom:4px;font-size:13px">Internal notes</div>' +
+          '<textarea id="btxNotes" rows="2" maxlength="500" placeholder="Delivery dispatch or payment notes...">' + esc(tx.notes || "") + '</textarea></div>' +
+        '<div id="btxErr" style="color:#ff6b6b;font-size:13.5px"></div>' +
+        '<button type="submit" id="btxSave" class="pri" style="width:100%;padding:12px;font-size:15px">Save transaction</button>' +
+      '</form>' +
+    '</div>';
+    document.body.appendChild(o);
+    o.querySelector("#btxBack").onclick = function () { o.remove(); };
+    o.querySelector("#btxForm").onsubmit = function (ev) {
+      ev.preventDefault();
+      var err = o.querySelector("#btxErr");
+      var btn = o.querySelector("#btxSave");
+      err.textContent = "";
+      var confirmChk = o.querySelector("#btxConfirmPay");
+      var confirmPay = confirmChk ? !!confirmChk.checked : false;
+      var ordStatus = o.querySelector("#btxOrdStatus").value;
+      var payRef = o.querySelector("#btxPayRef").value.trim();
+      var payStatusEl = o.querySelector("#btxPayStatus");
+      var nextPayStatus = payStatusEl ? payStatusEl.value : (confirmPay ? "paid" : curPay);
+      if (ordStatus === "completed" && !isPaid && !confirmPay) {
+        err.textContent = "Confirm payment received before marking an order Completed.";
+        return;
+      }
+      if (confirmPay && !isCash && !payRef) {
+        err.textContent = "Enter the payment reference / transaction ID for non-cash payments.";
+        o.querySelector("#btxPayRef").focus();
+        return;
+      }
+      var payload = {
+        order_status: ordStatus,
+        payment_status: nextPayStatus,
+        confirm_payment: confirmPay,
+        payment_reference: payRef,
+        notes: o.querySelector("#btxNotes").value.trim()
+      };
+      btn.disabled = true; btn.textContent = "Saving...";
+      PX.api("PATCH", "businesses/" + encodeURIComponent(biz.id) + "/transactions/" + encodeURIComponent(tx.id), payload).then(function (r) {
+        if (!r.ok) {
+          btn.disabled = false; btn.textContent = "Save transaction";
+          err.textContent = (r.d && r.d.error) || "Could not update transaction.";
+          return;
+        }
+        o.remove();
+        toast("Transaction updated");
+        if (onUpdated) onUpdated(r.d && r.d.transaction);
+      });
+    };
+  }
+
+  window.loadBizTransactionsInto = function (el, biz) {
+    if (!el || !biz || !biz.id) return;
+    var filter = _biz.txFilter || "all";
+    var intro = '<p class="mu" style="margin:0 0 12px;font-size:14px;line-height:1.45">Review customer orders, confirm payments and update fulfillment status for ' + esc(biz.name) + '.</p>';
+    el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Transactions</div></div>' + intro + '<p class="mu">Loading transactions...</p>';
+    PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/transactions?filter=" + encodeURIComponent(filter)).then(function (res) {
+      if (!document.body.contains(el)) return;
+      if (!res.ok) {
+        el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Transactions</div></div>' + intro +
+          '<div class="card pad"><p style="margin:0 0 10px;color:#ff6b6b">' + esc((res.d && res.d.error) || "Could not load transactions.") + '</p><button class="sec" id="btRetry">Try again</button></div>';
+        el.querySelector("#btRetry").onclick = function () { loadBizTransactionsInto(el, biz); };
+        return;
+      }
+      var sum = (res.d && res.d.summary) || { total: 0, paid: 0, pending: 0, completed: 0 };
+      var list = (res.d && res.d.transactions) || [];
+      var filters = [
+        ["all", "All"], ["pending", "Pending"], ["paid", "Paid"],
+        ["processing", "Processing"], ["completed", "Completed"],
+        ["cancelled", "Cancelled"], ["refunded", "Refunded"]
+      ];
+      var sumHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">' +
+        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Total Orders</div><div style="font-size:20px;font-weight:700;margin-top:4px">' + Number(sum.total || 0) + '</div></div>' +
+        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Paid Orders</div><div style="font-size:20px;font-weight:700;margin-top:4px;color:var(--act)">' + Number(sum.paid || 0) + '</div></div>' +
+        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Pending Payment</div><div style="font-size:20px;font-weight:700;margin-top:4px">' + Number(sum.pending || 0) + '</div></div>' +
+        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Completed</div><div style="font-size:20px;font-weight:700;margin-top:4px;color:var(--act)">' + Number(sum.completed || 0) + '</div></div>' +
+      '</div>';
+
+      var pillsHTML = '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">' +
+        filters.map(function (f) {
+          var on = filter === f[0];
+          return '<button type="button" class="chip' + (on ? " on" : "") + '" onclick="window._bizSetTxFilter(\'' + f[0] + '\')" style="padding:5px 10px;font-size:12.5px">' + f[1] + '</button>';
+        }).join("") +
+      '</div>';
+
+      var listHTML = !list.length
+        ? '<div class="card pad"><div class="name" style="font-size:15px">' + (sum.total ? "No orders match this filter" : "No transactions yet") + '</div>' +
+            '<p class="mu" style="margin:6px 0 0;font-size:13.5px">Customer orders and payment statuses for ' + esc(biz.name) + ' will appear here.</p></div>'
+        : '<div style="display:grid;gap:10px">' + list.map(function (tx) {
+            var pt = window._prodFmt ? window._prodFmt(tx.total_amount, tx.currency || "USD") : ((tx.currency || "USD") + " " + fm(tx.total_amount));
+            var when = tx.created_at ? new Date(Number(tx.created_at)).toLocaleDateString() : "";
+            return '<div class="card pad" data-btx-open="' + esc(tx.id) + '" style="cursor:pointer">' +
+              '<div class="row" style="align-items:flex-start">' +
+                '<div style="flex:1;min-width:0">' +
+                  '<div class="name" style="font-size:15px">' + esc(tx.item_title || "Order") + '</div>' +
+                  '<div class="mu" style="font-size:12.5px;margin-top:2px">' + esc(tx.customer_name || "Customer") + ' · Qty ' + (Number(tx.quantity) || 1) + (when ? ' · ' + esc(when) : '') + '</div>' +
+                  '<div class="mu" style="font-size:12px;margin-top:2px">' + esc(tx.reference || tx.id) + ' · ' + esc(tx.payment_method || "Pending") + '</div>' +
+                '</div>' +
+                '<b class="price" style="flex:none">' + esc(pt) + '</b>' +
+              '</div>' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap">' +
+                '<div style="display:flex;gap:6px;flex-wrap:wrap">' + txPayBadgeHTML(tx.payment_status) + txOrdBadgeHTML(tx.order_status) + '</div>' +
+                '<span style="font-size:12.5px;color:var(--act);font-weight:600">Manage ›</span>' +
+              '</div>' +
+            '</div>';
+          }).join("") + '</div>';
+
+      el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Transactions</div>' +
+        '<button type="button" id="btRefresh" class="sec" style="padding:5px 10px;font-size:12px">Refresh</button></div>' +
+        intro + sumHTML + pillsHTML + listHTML;
+
+      var byId = {};
+      list.forEach(function (tx) { byId[tx.id] = tx; });
+      el.querySelector("#btRefresh").onclick = function () { loadBizTransactionsInto(el, biz); };
+      Array.prototype.forEach.call(el.querySelectorAll("[data-btx-open]"), function (card) {
+        card.onclick = function () {
+          var tx = byId[card.getAttribute("data-btx-open")];
+          if (tx) openBizTxModal(biz, tx, function () { loadBizTransactionsInto(el, biz); });
         };
       });
     });
@@ -16267,13 +17044,14 @@ $("cartBtn").onclick=function(){
       }).join("") + "</div>";
     }
 
-    var sec = _biz.sec || "manage";
+    var sec = _biz.sec === "manage" ? "profile" : (_biz.sec || "profile");
     var lockIcon = !isPremium ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>' : "";
     var navSections = [
-      { id: "manage", label: "Manage", lock: false },
+      { id: "profile", label: "Profile", lock: false },
+      { id: "analytics", label: "Analytics", lock: !isPremium },
       { id: "videos", label: "Videos", lock: false },
-      { id: "analytics", label: "Video Analytics", lock: !isPremium },
-      { id: "leads", label: "Leads & Conversions", lock: !isPremium }
+      { id: "reviews", label: "Reviews", lock: false },
+      { id: "transactions", label: "Transactions", lock: false }
     ];
     var dashNavHTML = '<div id="bizManageNav" role="tablist" aria-label="Business management sections" style="display:flex;flex-wrap:nowrap;align-items:center;gap:8px;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none;margin:' + (list.length > 1 ? "0 0 14px" : "-4px 0 14px") + '">' +
       navSections.map(function (ns) {
@@ -16289,6 +17067,11 @@ $("cartBtn").onclick=function(){
       setTimeout(syncBizManageNav, 0);
     }
 
+    var bizMiniHeader = '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">' +
+      bizLogoHTML(active, 40) +
+      '<div style="min-width:0;flex:1"><div class="name" style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(active.name) + '</div><div class="mu" style="font-size:12.5px">' + esc(active.category) + '</div></div>' +
+    '</div>';
+
     if (sec === "videos") {
       clearTimeout(_bizProdTimer);
       var bizSnapV = active;
@@ -16298,30 +17081,45 @@ $("cartBtn").onclick=function(){
           window.loadBizVideosInto(el, bizSnapV);
         }
       }, 0);
-      return switcherHTML + dashNavHTML +
-        '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">' +
-          bizLogoHTML(active, 40) +
-          '<div style="min-width:0;flex:1"><div class="name" style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(active.name) + '</div><div class="mu" style="font-size:12.5px">' + esc(active.category) + '</div></div>' +
-        '</div>' +
+      return switcherHTML + dashNavHTML + bizMiniHeader +
         '<div id="myBizVideos" data-biz-id="' + esc(active.id) + '"><p class="mu">Loading videos...</p></div>';
     }
 
     if (sec === "analytics") {
       clearTimeout(_bizProdTimer);
-      var bizSnapA = active;
+      var anaTab = _biz.anaTab === "leads" ? "leads" : "video";
+      var anaSubNav = '<div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">' +
+        '<button type="button" class="chip' + (anaTab === "video" ? " on" : "") + '" onclick="window._bizSetAnaTab(\'video\')" style="padding:6px 12px;font-size:13px">Video Performance</button>' +
+        '<button type="button" class="chip' + (anaTab === "leads" ? " on" : "") + '" onclick="window._bizSetAnaTab(\'leads\')" style="padding:6px 12px;font-size:13px">Leads & Conversions</button>' +
+      '</div>';
       if (!isPremium) {
-        return switcherHTML + dashNavHTML +
-          '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">' +
-            bizLogoHTML(active, 40) +
-            '<div style="min-width:0;flex:1"><div class="name" style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(active.name) + '</div><div class="mu" style="font-size:12.5px">' + esc(active.category) + '</div></div>' +
-          '</div>' +
-          renderLockedPremiumCard(
-            "Analytics",
-            "Video Analytics",
-            "Upgrade to Procinity Premium to see how many people watch your videos, which videos perform best and how much interest they bring to your business.",
-            ["See how many people watch each video", "See average watch time and total watch time", "See likes, comments and business profile visits"],
-            [{ label: "Qualified Views", val: "1,280" }, { label: "Unique Viewers", val: "940" }, { label: "Avg Watch Time", val: "18.4s" }, { label: "Profile Visits", val: "162" }]
-          );
+        var lockedCard = anaTab === "leads"
+          ? renderLockedPremiumCard(
+              "Leads",
+              "Leads & Conversions",
+              "Track customer enquiries, manage potential customers and see which Procinity features bring people to your business.",
+              ["Save customer enquiries from New to Converted", "See profile visits, WhatsApp/phone/email/website clicks and verified orders", "See which Procinity features bring visitors to your business"],
+              [{ label: "Profile Visits", val: "420" }, { label: "Contact Clicks", val: "86" }, { label: "Enquiries", val: "48" }, { label: "Conversion Rate", val: "39.6%" }]
+            )
+          : renderLockedPremiumCard(
+              "Analytics",
+              "Video Performance",
+              "Upgrade to Procinity Premium to see how many people watch your videos, which videos perform best and how much interest they bring to your business.",
+              ["See how many people watch each video", "See average watch time and total watch time", "See likes, comments and business profile visits"],
+              [{ label: "Qualified Views", val: "1,280" }, { label: "Unique Viewers", val: "940" }, { label: "Avg Watch Time", val: "18.4s" }, { label: "Profile Visits", val: "162" }]
+            );
+        return switcherHTML + dashNavHTML + bizMiniHeader + anaSubNav + lockedCard;
+      }
+      var bizSnapA = active;
+      if (anaTab === "leads") {
+        _bizProdTimer = setTimeout(function () {
+          var el = $("myBizLeads");
+          if (el && el.getAttribute("data-biz-id") === bizSnapA.id && window.loadBizLeadsInto) {
+            window.loadBizLeadsInto(el, bizSnapA);
+          }
+        }, 0);
+        return switcherHTML + dashNavHTML + bizMiniHeader + anaSubNav +
+          '<div id="myBizLeads" data-biz-id="' + esc(active.id) + '"><p class="mu">Loading leads & attribution...</p></div>';
       }
       _bizProdTimer = setTimeout(function () {
         var el = $("myBizVideoAnalytics");
@@ -16329,43 +17127,34 @@ $("cartBtn").onclick=function(){
           window.loadBizVideoAnalyticsInto(el, bizSnapA);
         }
       }, 0);
-      return switcherHTML + dashNavHTML +
-        '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">' +
-          bizLogoHTML(active, 40) +
-          '<div style="min-width:0;flex:1"><div class="name" style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(active.name) + '</div><div class="mu" style="font-size:12.5px">' + esc(active.category) + '</div></div>' +
-        '</div>' +
+      return switcherHTML + dashNavHTML + bizMiniHeader + anaSubNav +
         '<div id="myBizVideoAnalytics" data-biz-id="' + esc(active.id) + '"><p class="mu">Loading video analytics...</p></div>';
     }
 
-    if (sec === "leads") {
+    if (sec === "reviews") {
       clearTimeout(_bizProdTimer);
-      var bizSnapL = active;
-      if (!isPremium) {
-        return switcherHTML + dashNavHTML +
-          '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">' +
-            bizLogoHTML(active, 40) +
-            '<div style="min-width:0;flex:1"><div class="name" style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(active.name) + '</div><div class="mu" style="font-size:12.5px">' + esc(active.category) + '</div></div>' +
-          '</div>' +
-          renderLockedPremiumCard(
-            "Leads",
-            "Leads & Conversions",
-            "Track customer enquiries, manage potential customers and see which Procinity features bring people to your business.",
-            ["Save customer enquiries from New to Converted", "See how many enquiries turn into customers", "Keep contact details and follow-up notes in one place"],
-            [{ label: "Total Leads", val: "48" }, { label: "Converted", val: "19" }, { label: "Conversion Rate", val: "39.6%" }, { label: "Open Enquiries", val: "14" }]
-          );
-      }
+      var bizSnapR = active;
       _bizProdTimer = setTimeout(function () {
-        var el = $("myBizLeads");
-        if (el && el.getAttribute("data-biz-id") === bizSnapL.id && window.loadBizLeadsInto) {
-          window.loadBizLeadsInto(el, bizSnapL);
+        var el = $("myBizReviews");
+        if (el && el.getAttribute("data-biz-id") === bizSnapR.id && window.loadBizReviewsInto) {
+          window.loadBizReviewsInto(el, bizSnapR);
         }
       }, 0);
-      return switcherHTML + dashNavHTML +
-        '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">' +
-          bizLogoHTML(active, 40) +
-          '<div style="min-width:0;flex:1"><div class="name" style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(active.name) + '</div><div class="mu" style="font-size:12.5px">' + esc(active.category) + '</div></div>' +
-        '</div>' +
-        '<div id="myBizLeads" data-biz-id="' + esc(active.id) + '"><p class="mu">Loading leads...</p></div>';
+      return switcherHTML + dashNavHTML + bizMiniHeader +
+        '<div id="myBizReviews" data-biz-id="' + esc(active.id) + '"><p class="mu">Loading customer reviews...</p></div>';
+    }
+
+    if (sec === "transactions") {
+      clearTimeout(_bizProdTimer);
+      var bizSnapT = active;
+      _bizProdTimer = setTimeout(function () {
+        var el = $("myBizTransactions");
+        if (el && el.getAttribute("data-biz-id") === bizSnapT.id && window.loadBizTransactionsInto) {
+          window.loadBizTransactionsInto(el, bizSnapT);
+        }
+      }, 0);
+      return switcherHTML + dashNavHTML + bizMiniHeader +
+        '<div id="myBizTransactions" data-biz-id="' + esc(active.id) + '"><p class="mu">Loading transactions...</p></div>';
     }
 
     var imgs = (active.images || []).map(safeImgSrc).filter(Boolean);
@@ -16671,13 +17460,14 @@ $("cartBtn").onclick=function(){
     };
   };
 
-  window.openRegisteredBusiness = function (idOrObj) {
+  window.openRegisteredBusiness = function (idOrObj, opts) {
     var old = $("bizPublicPage"); if (old) old.remove();
     var o = document.createElement("div");
     o.id = "bizPublicPage";
     o.style.cssText = "position:fixed;inset:0;z-index:42;background:var(--bg);overflow:auto;padding:0 0 env(safe-area-inset-bottom,0px)";
     document.body.appendChild(o);
     var currentBiz = null;
+    var trackedVisit = false;
 
     function closePage() {
       o.remove();
@@ -16689,6 +17479,10 @@ $("cartBtn").onclick=function(){
 
     function draw(b) {
       currentBiz = b;
+      if (!trackedVisit && !b.is_owner && window._bizTrackEvent) {
+        trackedVisit = true;
+        window._bizTrackEvent(b.id, "profile_visit", (opts && opts.source) || "profile", opts && opts.videoId);
+      }
       var imgs = (b.images || []).map(safeImgSrc).filter(Boolean);
       var galleryHTML = "";
       if (imgs.length > 1) {
@@ -16703,6 +17497,8 @@ $("cartBtn").onclick=function(){
       var dirUrl = window.buildGoogleMapsDirectionsUrl ? window.buildGoogleMapsDirectionsUrl(b) : "";
       var bizFollowKey = "biz_" + String(b.id);
       var isFollowingBiz = !!(S.follow && S.follow[bizFollowKey]);
+      var revCount = Number(b.review_count || 0);
+      var revAvg = Number(b.rating || 0);
       o.innerHTML = '<div style="max-width:720px;margin:0 auto;padding-bottom:32px">' +
         '<div style="display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--bd)">' +
           '<button id="bpPubBack" aria-label="Back" style="border:0;background:none;color:var(--tx);padding:4px;line-height:0;cursor:pointer">' + BK + "</button>" +
@@ -16721,6 +17517,7 @@ $("cartBtn").onclick=function(){
               '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px">' +
                 '<span style="font-size:12px;font-weight:600;color:var(--act);border:1px solid var(--ac);padding:2px 9px;border-radius:99px">' + esc(b.category) + "</span>" +
                 '<span class="mu" style="display:inline-flex;align-items:center;gap:4px">' + pinSvg(15) + esc(b.location) + "</span>" +
+                (revCount > 0 ? '<span style="display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600">' + bizStarsHTML(revAvg, 13) + '<span>' + revAvg.toFixed(1) + '</span><span class="mu" style="font-weight:400">(' + revCount + ')</span></span>' : '') +
               "</div>" +
             "</div>" +
           "</div>" +
@@ -16731,12 +17528,13 @@ $("cartBtn").onclick=function(){
           "</div>" +
           '<div class="card pad" style="margin-top:12px;display:grid;gap:10px">' +
             '<div class="name" style="font-size:15px">Contact information</div>' +
-            (b.phone ? '<a href="tel:' + esc(b.phone) + '" style="display:flex;align-items:center;justify-content:space-between;color:var(--act);text-decoration:none;font-size:15px"><span>Phone</span><b>' + esc(b.phone) + "</b></a>" : "") +
-            (b.email ? '<a href="mailto:' + esc(b.email) + '" style="display:flex;align-items:center;justify-content:space-between;color:var(--act);text-decoration:none;font-size:15px"><span>Email</span><b>' + esc(b.email) + "</b></a>" : "") +
+            (b.phone ? '<a id="bpPubPhone" href="tel:' + esc(b.phone) + '" style="display:flex;align-items:center;justify-content:space-between;color:var(--act);text-decoration:none;font-size:15px"><span>Phone</span><b>' + esc(b.phone) + "</b></a>" : "") +
+            (b.email ? '<a id="bpPubEmail" href="mailto:' + esc(b.email) + '" style="display:flex;align-items:center;justify-content:space-between;color:var(--act);text-decoration:none;font-size:15px"><span>Email</span><b>' + esc(b.email) + "</b></a>" : "") +
             '<button type="button" class="pri" style="margin-top:4px;padding:9px 14px;font-size:14px;width:100%;justify-content:center" id="bpPubContactAct">Contact Business</button>' +
           "</div>" +
           (b.owner_name || b.owner_handle ? '<div class="mu" style="margin-top:14px;font-size:13px">Managed by ' + esc(b.owner_name || ("@" + b.owner_handle)) + (b.owner_name && b.owner_handle ? " (@" + esc(b.owner_handle) + ")" : "") + "</div>" : "") +
           '<div id="bpPubProds" style="margin-top:18px"></div>' +
+          '<div id="bpPubReviews" style="margin-top:18px"></div>' +
         "</div></div>";
       o.querySelector("#bpPubBack").onclick = closePage;
       var ed = o.querySelector("#bpPubEdit");
@@ -16760,6 +17558,10 @@ $("cartBtn").onclick=function(){
           if (document.body.contains(o)) draw(b);
         });
       };
+      var phLink = o.querySelector("#bpPubPhone");
+      if (phLink && window._bizTrackEvent) phLink.onclick = function () { window._bizTrackEvent(b.id, "phone_click", "profile"); };
+      var emLink = o.querySelector("#bpPubEmail");
+      if (emLink && window._bizTrackEvent) emLink.onclick = function () { window._bizTrackEvent(b.id, "email_click", "profile"); };
       var msgBtn = o.querySelector("#bpPubMsg");
       if (msgBtn) {
         msgBtn.onclick = function () {
@@ -16773,6 +17575,7 @@ $("cartBtn").onclick=function(){
         };
       }
       if (window.loadBizProductsInto) window.loadBizProductsInto(o.querySelector("#bpPubProds"), b, function () { draw(b); });
+      if (window.loadPublicBizReviewsInto) window.loadPublicBizReviewsInto(o.querySelector("#bpPubReviews"), b, function () { if (o._pxRefresh) o._pxRefresh(); });
       var qrBtn = o.querySelector("#bpPubQr");
       if (qrBtn) qrBtn.onclick = function () {
         if (window.showQrCode) showQrCode({ title: b.name, subtitle: (b.category || "Business") + (b.location ? " · " + b.location : ""), url: shareUrl });
@@ -17155,6 +17958,7 @@ $("cartBtn").onclick=function(){
 
       var cartIt = {
         id: p.id,
+        business_id: p.business_id,
         n: p.name,
         p: Number(p.price),
         cur: p.currency,

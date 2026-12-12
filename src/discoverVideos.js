@@ -2015,6 +2015,13 @@ export function isValidHttpsUrl(u) {
   return /^https:\/\/[^\s]+$/i.test(s);
 }
 
+function isValidLocalVideoUrl(u) {
+  if (typeof u !== "string") return false;
+  const s = u.trim();
+  if (s.includes("..") || s.includes("//")) return false;
+  return /^\/api\/videos\/(users|businesses|products)\/[a-zA-Z0-9_\-\/.]+\.(mp4|webm)$/.test(s);
+}
+
 function isValidThumbOrImageUrl(u) {
   if (typeof u !== "string") return false;
   const s = u.trim();
@@ -2032,14 +2039,16 @@ export function sanitizeVideoRecord(raw) {
   const rawThumb = String(raw.thumbnailUrl || raw.thumbnail_url || "").trim();
   const status = String(raw.status || "active").trim().toLowerCase();
   if (!id || status !== "active") return null;
-  if (!isValidHttpsUrl(videoUrl)) return null;
   if (isBizVideo) {
+    if (!isValidHttpsUrl(videoUrl) && !isValidLocalVideoUrl(videoUrl)) return null;
     if (rawThumb && !isValidThumbOrImageUrl(rawThumb)) return null;
   } else {
+    if (!isValidHttpsUrl(videoUrl)) return null;
     if (!isValidHttpsUrl(rawThumb) || !isValidHttpsUrl(rawSourceUrl)) return null;
   }
   const thumbnailUrl = rawThumb;
   const sourceUrl = rawSourceUrl || videoUrl;
+  const safeVideoLow = (isValidHttpsUrl(videoUrlLow) || (isBizVideo && isValidLocalVideoUrl(videoUrlLow))) ? videoUrlLow : videoUrl;
   return {
     id,
     sourceProvider,
@@ -2051,16 +2060,16 @@ export function sanitizeVideoRecord(raw) {
     location: String(raw.location || "").trim(),
     thumbnailUrl,
     videoUrl,
-    videoUrlLow: isValidHttpsUrl(videoUrlLow) ? videoUrlLow : videoUrl,
+    videoUrlLow: safeVideoLow,
     mimeType: String(raw.mimeType || raw.mime_type || (isBizVideo ? "video/mp4" : "video/webm")),
     width: Math.max(240, Number(raw.width) || 640),
     height: Math.max(180, Number(raw.height) || 360),
-    durationSec: Math.max(1, Number(raw.durationSec ?? raw.duration_sec ?? 15) || 15),
+    durationSec: Math.min(600, Math.max(1, Number(raw.durationSec ?? raw.duration_sec ?? 15) || 15)),
     author: String(raw.author || raw.businessName || raw.business_name || "Wikimedia Commons Contributor").trim(),
     licenseName: String(raw.licenseName || raw.license_name || (isBizVideo ? "Business Video" : "CC BY-SA")).trim(),
     licenseUrl: isValidHttpsUrl(raw.licenseUrl || raw.license_url)
       ? String(raw.licenseUrl || raw.license_url).trim()
-      : (isBizVideo ? sourceUrl : "https://creativecommons.org/licenses/"),
+      : (isBizVideo ? (isValidHttpsUrl(sourceUrl) ? sourceUrl : "") : "https://creativecommons.org/licenses/"),
     businessName: String(raw.businessName || raw.business_name || "").trim(),
     businessCategory: String(raw.businessCategory || raw.business_category || "").trim(),
     businessUrl: String(raw.businessUrl || raw.business_url || "").trim(),
@@ -2356,13 +2365,17 @@ export async function reportUnavailableDiscoverVideo(env, { id = "", reason = ""
       .first();
     if (!row) return { ok: false, updated: false, notFound: true };
 
-    const [thumbOk, videoOk] = await Promise.all([
-      probeMediaUrl(row.thumbnail_url, false),
-      probeMediaUrl(row.video_url, true),
-    ]);
+    // Do not auto-deactivate local/B2 uploaded business videos from external probe failures
+    const isLocalVideo = isValidLocalVideoUrl(row.video_url);
+    const [thumbOk, videoOk] = isLocalVideo
+      ? [true, true]
+      : await Promise.all([
+          probeMediaUrl(row.thumbnail_url, false),
+          probeMediaUrl(row.video_url, true),
+        ]);
     const now = Date.now();
     const nextFails = Number(row.failure_count || 0) + 1;
-    const shouldDeactivate = !thumbOk || !videoOk || nextFails >= 2 || /media_error|404|410|broken/i.test(String(reason));
+    const shouldDeactivate = !thumbOk || !videoOk || (!isLocalVideo && (nextFails >= 2 || /media_error|404|410|broken/i.test(String(reason))));
 
     if (shouldDeactivate) {
       await env.DB.prepare(
