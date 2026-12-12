@@ -15589,7 +15589,7 @@ $("cartBtn").onclick=function(){
   var _biz = (window._biz = {
     dir: null, dirKey: "", dirLoading: false, dirErr: "",
     my: null, myUid: null, myLoading: false, myErr: "", limit: 1, isPremium: false, selId: null,
-    sec: "profile", anaTab: "video", anaDays: "30", txFilter: "all", leadsFilter: "All", navScrollLeft: 0,
+    sec: "profile", anaTab: "overview", anaDays: "30", txFilter: "all", leadsFilter: "All", navScrollLeft: 0,
     cat: "All", q: ""
   });
   var _searchTimer = null;
@@ -15802,7 +15802,7 @@ $("cartBtn").onclick=function(){
     render();
   };
   window._bizSetAnaTab = function (tab) {
-    _biz.anaTab = tab === "leads" ? "leads" : "video";
+    _biz.anaTab = (tab === "video" || tab === "leads" || tab === "overview") ? tab : "overview";
     render();
   };
   window._bizSetAnaDays = function (days) {
@@ -16255,6 +16255,104 @@ $("cartBtn").onclick=function(){
     '</div>';
   }
 
+  window.loadBizOverviewInto = function (el, biz) {
+    if (!el || !biz || !biz.id) return;
+    var days = _biz.anaDays || "30";
+    var introDesc = '<p class="mu" style="margin:0 0 12px;font-size:14px;line-height:1.45">See your business\'s overall performance, visibility, customer enquiries and traffic sources across Procinity in one unified dashboard.</p>';
+    el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Analytics Overview</div><span class="tag" style="border:1px solid rgba(46,255,185,.3)"><span style="color:var(--act)">Procinity</span> <span style="color:#D4AF37;font-weight:700">Premium</span></span></div><p class="mu">Loading overview...</p>';
+    
+    Promise.all([
+      PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/video-analytics?days=" + encodeURIComponent(days)),
+      PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/leads?days=" + encodeURIComponent(days))
+    ]).then(function (resArr) {
+      if (!document.body.contains(el)) return;
+      var vaRes = resArr[0], ldRes = resArr[1];
+      if ((vaRes.d && vaRes.d.premium_required) || (ldRes.d && ldRes.d.premium_required)) {
+        el.innerHTML = renderLockedPremiumCard(
+          "Overview",
+          "Analytics Overview",
+          "Upgrade to Procinity Premium to see a complete unified overview of profile visits, video views, customer enquiries, contact actions and traffic sources.",
+          ["See profile visits, video views and customer enquiries in one place", "Track WhatsApp, phone, email and website contact actions", "See verified bookings, purchases and traffic sources"],
+          [{ label: "Profile Visits", val: "420" }, { label: "Video Views", val: "1,280" }, { label: "Customer Enquiries", val: "48" }, { label: "Customer Conversion Rate", val: "39.6%" }]
+        );
+        return;
+      }
+      if (!vaRes.ok || !ldRes.ok) {
+        el.innerHTML = '<div class="card pad"><p style="margin:0 0 10px;color:#ff6b6b">Could not load analytics overview.</p><button class="sec" id="bovRetry">Try again</button></div>';
+        el.querySelector("#bovRetry").onclick = function () { loadBizOverviewInto(el, biz); };
+        return;
+      }
+
+      var vs = (vaRes.d && vaRes.d.summary) || {};
+      var ls = (ldRes.d && ldRes.d.summary) || {};
+      var eng = (ldRes.d && ldRes.d.engagement) || {};
+
+      var profileVisits = Number(eng.profile_visits || vs.profile_visits || 0);
+      var videoViews = Number(vs.qualified_views || 0);
+      var uniqueViewers = Number(vs.unique_viewers || 0);
+      var totalViews = profileVisits + videoViews;
+      var peopleReached = Math.max(uniqueViewers, profileVisits, Number(ls.total || 0));
+      var customerEnquiries = Number(ls.total || 0);
+      var contactClicks = Number(eng.total_contact_clicks || 0);
+      var verifiedOrders = Number(eng.verified_purchases_count || 0) + Number(eng.verified_bookings_count || 0);
+      var conversionRate = Number(ls.conversion_rate || 0);
+      var srcMap = eng.traffic_sources || [];
+
+      function kpi(label, val, accent, sub) {
+        return '<div class="card pad" style="padding:12px">' +
+          '<div class="mu" style="font-size:12px">' + esc(label) + '</div>' +
+          '<div style="font-size:20px;font-weight:700;margin-top:4px;color:' + (accent ? "var(--act)" : "var(--tx)") + '">' + esc(String(val)) + '</div>' +
+          (sub ? '<div class="mu" style="font-size:11.5px;margin-top:2px">' + esc(sub) + '</div>' : "") +
+        '</div>';
+      }
+
+      var visGrid = '<div style="margin-bottom:14px">' +
+        '<div class="name" style="font-size:15px;margin-bottom:8px">Visibility & Audience</div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
+          kpi("Profile Visits", profileVisits.toLocaleString(), true, "Profile opens") +
+          kpi("People Reached", peopleReached.toLocaleString(), false, "Distinct viewers") +
+          kpi("Total Views", totalViews.toLocaleString(), false, "Combined content views") +
+          kpi("Video Views", videoViews.toLocaleString(), true, "Qualified video views") +
+          kpi("Unique Viewers", uniqueViewers.toLocaleString(), false, "Different people watching") +
+          kpi("Average Time Watched", bizFmtDuration(vs.avg_watch_sec || 0), false, "Per video view") +
+        '</div>' +
+      '</div>';
+
+      var engGrid = '<div style="margin-bottom:14px">' +
+        '<div class="name" style="font-size:15px;margin-bottom:8px">Customer Engagement</div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
+          kpi("Customer Enquiries", customerEnquiries.toLocaleString(), true, "Active enquiries") +
+          kpi("Direct Contact Actions", contactClicks.toLocaleString(), false, "WhatsApp, phone, email, web") +
+          kpi("Bookings & Purchases", verifiedOrders.toLocaleString(), true, "Completed via Procinity") +
+          kpi("Customer Conversion Rate", conversionRate + "%", false, "Enquiries / visitors") +
+        '</div>' +
+      '</div>';
+
+      var srcHTML = srcMap.length
+        ? '<div class="card pad" style="margin-bottom:14px">' +
+            '<div class="name" style="font-size:15px;margin-bottom:8px">Traffic Sources</div>' +
+            '<div style="display:grid;gap:6px;font-size:13px">' +
+              srcMap.map(function (it) {
+                var lbl = it.source === "video" ? "Discover Videos" : it.source === "discover" ? "Discover Feed" : it.source === "map" ? "Near Me Map" : it.source === "search" ? "Search" : it.source === "profile" ? "Business Profile" : it.source;
+                return '<div class="row"><span class="mu">' + esc(lbl) + '</span><b>' + it.count + '</b></div>';
+              }).join("") +
+            '</div>' +
+          '</div>'
+        : "";
+
+      el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Analytics Overview</div>' +
+        '<button type="button" id="bovRefresh" class="sec" style="padding:5px 10px;font-size:12px">Refresh</button></div>' +
+        introDesc + renderAnaTimeframePills() + visGrid + engGrid + srcHTML;
+
+      el.querySelector("#bovRefresh").onclick = function () { loadBizOverviewInto(el, biz); };
+    }).catch(function (err) {
+      if (!document.body.contains(el)) return;
+      el.innerHTML = '<div class="card pad"><p style="margin:0 0 10px;color:#ff6b6b">Could not load analytics overview.</p><button class="sec" id="bovRetry">Try again</button></div>';
+      var rBtn = el.querySelector("#bovRetry");
+      if (rBtn) rBtn.onclick = function () { loadBizOverviewInto(el, biz); };
+    });
+  };
+
   window.loadBizVideoAnalyticsInto = function (el, biz) {
     if (!el || !biz || !biz.id) return;
     var days = _biz.anaDays || "30";
@@ -16286,10 +16384,10 @@ $("cartBtn").onclick=function(){
         '</div>';
       }
       var kpiGrid = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
-        kpi("Qualified Views", Number(s.qualified_views || 0).toLocaleString(), true) +
+        kpi("Video Views", Number(s.qualified_views || 0).toLocaleString(), true) +
         kpi("Unique Viewers", Number(s.unique_viewers || 0).toLocaleString(), false) +
         kpi("Total Watch Time", bizFmtDuration(s.total_watch_sec || 0), false) +
-        kpi("Avg Watch Time", bizFmtDuration(s.avg_watch_sec || 0), false) +
+        kpi("Average Time Watched", bizFmtDuration(s.avg_watch_sec || 0), false) +
         kpi("Likes & Comments", (Number(s.likes || 0) + Number(s.comments || 0)).toLocaleString(), false) +
         kpi("Profile Visits", Number(s.profile_visits || 0).toLocaleString(), true) +
       '</div>';
@@ -17087,30 +17185,39 @@ $("cartBtn").onclick=function(){
 
     if (sec === "analytics") {
       clearTimeout(_bizProdTimer);
-      var anaTab = _biz.anaTab === "leads" ? "leads" : "video";
+      var anaTab = (_biz.anaTab === "video" || _biz.anaTab === "leads" || _biz.anaTab === "overview") ? _biz.anaTab : "overview";
       var anaSubNav = '<div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">' +
+        '<button type="button" class="chip' + (anaTab === "overview" ? " on" : "") + '" onclick="window._bizSetAnaTab(\'overview\')" style="padding:6px 12px;font-size:13px">Overview</button>' +
         '<button type="button" class="chip' + (anaTab === "video" ? " on" : "") + '" onclick="window._bizSetAnaTab(\'video\')" style="padding:6px 12px;font-size:13px">Video Performance</button>' +
         '<button type="button" class="chip' + (anaTab === "leads" ? " on" : "") + '" onclick="window._bizSetAnaTab(\'leads\')" style="padding:6px 12px;font-size:13px">Leads & Conversions</button>' +
       '</div>';
       if (!isPremium) {
-        var lockedCard = anaTab === "leads"
-          ? renderLockedPremiumCard(
-              "Leads",
-              "Leads & Conversions",
-              "Track customer enquiries, manage potential customers and see which Procinity features bring people to your business.",
-              ["Save customer enquiries from New to Converted", "See profile visits, WhatsApp/phone/email/website clicks and verified orders", "See which Procinity features bring visitors to your business"],
-              [{ label: "Profile Visits", val: "420" }, { label: "Contact Clicks", val: "86" }, { label: "Enquiries", val: "48" }, { label: "Conversion Rate", val: "39.6%" }]
-            )
-          : renderLockedPremiumCard(
-              "Analytics",
-              "Video Performance",
-              "Upgrade to Procinity Premium to see how many people watch your videos, which videos perform best and how much interest they bring to your business.",
-              ["See how many people watch each video", "See average watch time and total watch time", "See likes, comments and business profile visits"],
-              [{ label: "Qualified Views", val: "1,280" }, { label: "Unique Viewers", val: "940" }, { label: "Avg Watch Time", val: "18.4s" }, { label: "Profile Visits", val: "162" }]
-            );
+        var lockedTitle = anaTab === "overview" ? "Analytics Overview" : (anaTab === "leads" ? "Leads & Conversions" : "Video Performance");
+        var lockedSub = anaTab === "overview"
+          ? "Upgrade to Procinity Premium to see a complete unified overview of profile visits, video views, customer enquiries, contact actions and traffic sources."
+          : (anaTab === "leads"
+            ? "Track customer enquiries, manage potential customers and see which Procinity features bring people to your business."
+            : "Upgrade to Procinity Premium to see how many people watch your videos, which videos perform best and how much interest they bring to your business.");
+        var lockedCard = renderLockedPremiumCard(
+          anaTab === "overview" ? "Overview" : (anaTab === "leads" ? "Leads" : "Analytics"),
+          lockedTitle,
+          lockedSub,
+          ["See profile visits, video views and customer enquiries in one place", "Track WhatsApp, phone, email and website contact actions", "See verified bookings, purchases and traffic sources"],
+          [{ label: "Profile Visits", val: "420" }, { label: "Video Views", val: "1,280" }, { label: "Customer Enquiries", val: "48" }, { label: "Customer Conversion Rate", val: "39.6%" }]
+        );
         return switcherHTML + dashNavHTML + bizMiniHeader + anaSubNav + lockedCard;
       }
       var bizSnapA = active;
+      if (anaTab === "overview") {
+        _bizProdTimer = setTimeout(function () {
+          var el = $("myBizOverview");
+          if (el && el.getAttribute("data-biz-id") === bizSnapA.id && window.loadBizOverviewInto) {
+            window.loadBizOverviewInto(el, bizSnapA);
+          }
+        }, 0);
+        return switcherHTML + dashNavHTML + bizMiniHeader + anaSubNav +
+          '<div id="myBizOverview" data-biz-id="' + esc(active.id) + '"><p class="mu">Loading analytics overview...</p></div>';
+      }
       if (anaTab === "leads") {
         _bizProdTimer = setTimeout(function () {
           var el = $("myBizLeads");
@@ -17119,7 +17226,7 @@ $("cartBtn").onclick=function(){
           }
         }, 0);
         return switcherHTML + dashNavHTML + bizMiniHeader + anaSubNav +
-          '<div id="myBizLeads" data-biz-id="' + esc(active.id) + '"><p class="mu">Loading leads & attribution...</p></div>';
+          '<div id="myBizLeads" data-biz-id="' + esc(active.id) + '"><p class="mu">Loading customer enquiries...</p></div>';
       }
       _bizProdTimer = setTimeout(function () {
         var el = $("myBizVideoAnalytics");
