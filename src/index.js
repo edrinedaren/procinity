@@ -3468,6 +3468,550 @@ async function handle(request, env, url, ctx = null) {
     return json({ ok: true, video: fresh });
   }
 
+  const bizOverviewMatch = path.match(/^businesses\/([^/]+)\/analytics-overview$/);
+  if (bizOverviewMatch && method === "GET") {
+    await ensureDiscoverVideoBusinessSchema(env);
+    await ensureDiscoverVideoAnalyticsTable(env);
+    await ensureBusinessLeadsTable(env);
+    await ensureBusinessAnalyticsEventsTable(env);
+    await ensureBusinessReviewsTables(env);
+    await ensureBusinessTransactionsTable(env);
+    await ensureBusinessPostsTable(env);
+    await ensureSavedAndBlockedTables(env);
+    await ensureConversationsTables(env);
+    const bizId = decodeURIComponent(bizOverviewMatch[1]);
+    const biz = await env.DB.prepare("SELECT * FROM businesses WHERE id=?").bind(bizId).first();
+    if (!biz) throw bad("Business not found.", 404);
+    if (biz.user_id !== user.id) throw bad("You do not have permission to view analytics for this business.", 403);
+    if (!isPremiumUser(user)) {
+      return json({ ok: false, premium_required: true, error: "Analytics is a Procinity Premium feature." }, 403);
+    }
+    await limit(env, "biz_ana_ov:" + user.id, 120, 600);
+
+    const rawDays = String(url.searchParams.get("days") || "all").trim().toLowerCase();
+    const timeframe = rawDays === "7" ? "7" : rawDays === "30" ? "30" : "all";
+    const now = Date.now();
+    const windowMs = timeframe === "7" ? (7 * 86400 * 1000) : (timeframe === "30" ? (30 * 86400 * 1000) : 0);
+    const cutoff = windowMs ? (now - windowMs) : 0;
+    const prevCutoff = windowMs ? (cutoff - windowMs) : 0;
+
+    const mkDelta = (curr, prev, hasPrior) => {
+      if (!windowMs || !hasPrior) return null;
+      const c = Number(curr || 0);
+      const p = Number(prev || 0);
+      const delta = Math.round((c - p) * 10) / 10;
+      const pct = p > 0 ? Math.round(((c - p) / p) * 1000) / 10 : null;
+      return { previous: p, delta, pct };
+    };
+
+    // 1. Visibility & Audience: business_analytics_events (profile_visit)
+    const evAggSql =
+      "SELECT event_type, source, COUNT(*) AS cnt, COUNT(DISTINCT viewer_key) AS uniq " +
+      "FROM business_analytics_events WHERE business_id=?" + (cutoff ? " AND created_at>=?" : "") + " GROUP BY event_type, source";
+    const evRes = await (cutoff ? env.DB.prepare(evAggSql).bind(bizId, cutoff) : env.DB.prepare(evAggSql).bind(bizId)).all();
+    const uniqVisSql =
+      "SELECT " +
+      "COUNT(DISTINCT CASE WHEN event_type='profile_visit' THEN viewer_key END) AS uniq_visitors, " +
+      "COUNT(DISTINCT CASE WHEN event_type IN ('whatsapp_click','phone_click','email_click','website_click','procinity_message') THEN viewer_key END) AS uniq_contactors " +
+      "FROM business_analytics_events WHERE business_id=?" + (cutoff ? " AND created_at>=?" : "");
+    const uniqVisRow = await (cutoff ? env.DB.prepare(uniqVisSql).bind(bizId, cutoff) : env.DB.prepare(uniqVisSql).bind(bizId)).first();
+
+    const evCounts = {
+      profile_visit: 0,
+      whatsapp_click: 0,
+      phone_click: 0,
+      email_click: 0,
+      website_click: 0,
+      procinity_message: 0,
+      inquiry: 0,
+    };
+    const srcBreakdown = new Map();
+    const ensureSrc = (raw) => {
+      const s = String(raw || "profile").trim().toLowerCase() || "profile";
+      if (!srcBreakdown.has(s)) {
+        srcBreakdown.set(s, { source: s, profile_visits: 0, contact_clicks: 0, inquiry_events: 0, leads_count: 0, total_actions: 0 });
+      }
+      return srcBreakdown.get(s);
+    };
+    for (const r of (evRes.results || [])) {
+      const c = Number(r.cnt || 0);
+      const et = String(r.event_type || "");
+      if (et in evCounts) evCounts[et] += c;
+      const sb = ensureSrc(r.source);
+      if (et === "profile_visit") sb.profile_visits += c;
+      else if (et === "inquiry") sb.inquiry_events += c;
+      else if (et in evCounts) sb.contact_clicks += c;
+      sb.total_actions += c;
+    }
+
+    let prevEvRow = null;
+    let hasPriorEv = false;
+    if (windowMs) {
+      const prevEvRes = await env.DB.prepare(
+        "SELECT " +
+        "SUM(CASE WHEN event_type='profile_visit' THEN 1 ELSE 0 END) AS pv, " +
+        "COUNT(DISTINCT CASE WHEN event_type='profile_visit' THEN viewer_key END) AS uv, " +
+        "SUM(CASE WHEN event_type IN ('whatsapp_click','phone_click','email_click','website_click','procinity_message') THEN 1 ELSE 0 END) AS cc, " +
+        "COUNT(DISTINCT CASE WHEN event_type IN ('whatsapp_click','phone_click','email_click','website_click','procinity_message') THEN viewer_key END) AS uc, " +
+        "COUNT(*) AS total_rows " +
+        "FROM business_analytics_events WHERE business_id=? AND created_at>=? AND created_at<?"
+      ).bind(bizId, prevCutoff, cutoff).first();
+      prevEvRow = prevEvRes || null;
+      hasPriorEv = Number(prevEvRow?.total_rows || 0) > 0;
+    }
+
+    // Followers (user_follows)
+    const bizFollowKey = "biz_" + bizId;
+    let followersTotal = 0;
+    let followersNew = 0;
+    let followersPrev = 0;
+    let hasPriorFollows = false;
+    try {
+      const folTotalRow = await env.DB.prepare(
+        "SELECT COUNT(DISTINCT user_id) AS c FROM user_follows WHERE (target_type='business' AND target_id=?) OR target_key=?"
+      ).bind(bizId, bizFollowKey).first();
+      followersTotal = Number(folTotalRow?.c || 0);
+      if (windowMs) {
+        const folNewRow = await env.DB.prepare(
+          "SELECT COUNT(DISTINCT user_id) AS c FROM user_follows WHERE ((target_type='business' AND target_id=?) OR target_key=?) AND created_at>=?"
+        ).bind(bizId, bizFollowKey, cutoff).first();
+        followersNew = Number(folNewRow?.c || 0);
+        const folPrevRow = await env.DB.prepare(
+          "SELECT COUNT(DISTINCT user_id) AS c FROM user_follows WHERE ((target_type='business' AND target_id=?) OR target_key=?) AND created_at>=? AND created_at<?"
+        ).bind(bizId, bizFollowKey, prevCutoff, cutoff).first();
+        followersPrev = Number(folPrevRow?.c || 0);
+        hasPriorFollows = followersPrev > 0;
+      } else {
+        followersNew = followersTotal;
+      }
+    } catch {}
+
+    // Saves / bookmarks (saved_items)
+    let savesTotal = 0;
+    let savesNew = 0;
+    let savesPrev = 0;
+    let hasPriorSaves = false;
+    try {
+      const savTotalRow = await env.DB.prepare(
+        "SELECT COUNT(DISTINCT user_id) AS c FROM saved_items WHERE item_type='business' AND (item_id=? OR item_key IN (?, ?))"
+      ).bind(bizId, bizFollowKey, bizId).first();
+      savesTotal = Number(savTotalRow?.c || 0);
+      if (windowMs) {
+        const savNewRow = await env.DB.prepare(
+          "SELECT COUNT(DISTINCT user_id) AS c FROM saved_items WHERE item_type='business' AND (item_id=? OR item_key IN (?, ?)) AND created_at>=?"
+        ).bind(bizId, bizFollowKey, bizId, cutoff).first();
+        savesNew = Number(savNewRow?.c || 0);
+        const savPrevRow = await env.DB.prepare(
+          "SELECT COUNT(DISTINCT user_id) AS c FROM saved_items WHERE item_type='business' AND (item_id=? OR item_key IN (?, ?)) AND created_at>=? AND created_at<?"
+        ).bind(bizId, bizFollowKey, bizId, prevCutoff, cutoff).first();
+        savesPrev = Number(savPrevRow?.c || 0);
+        hasPriorSaves = savesPrev > 0;
+      } else {
+        savesNew = savesTotal;
+      }
+    } catch {}
+
+    // 2. Content & Video Performance (discover_videos, discover_video_analytics, business_posts)
+    const vidsRes = await env.DB.prepare(
+      "SELECT id, caption, thumbnail_url, status, duration_sec, created_at FROM discover_videos WHERE procinity_business_id=? ORDER BY created_at DESC"
+    ).bind(bizId).all();
+    const vids = vidsRes.results || [];
+    const vaAggSql =
+      "SELECT COALESCE(SUM(qualified_view),0) AS qualified_views, COUNT(DISTINCT viewer_key) AS unique_viewers, COALESCE(SUM(watch_duration_sec),0) AS total_watch_sec, COALESCE(SUM(liked),0) AS likes, COALESCE(SUM(commented),0) AS comments, COALESCE(SUM(profile_visit),0) AS profile_visits " +
+      "FROM discover_video_analytics WHERE business_id=?" + (cutoff ? " AND updated_at>=?" : "");
+    const vaAggRow = await (cutoff ? env.DB.prepare(vaAggSql).bind(bizId, cutoff) : env.DB.prepare(vaAggSql).bind(bizId)).first();
+    const vaPerSql =
+      "SELECT video_id, COALESCE(SUM(qualified_view),0) AS qualified_views, COUNT(DISTINCT viewer_key) AS unique_viewers, COALESCE(SUM(watch_duration_sec),0) AS total_watch_sec, COALESCE(SUM(liked),0) AS likes, COALESCE(SUM(commented),0) AS comments, COALESCE(SUM(profile_visit),0) AS profile_visits " +
+      "FROM discover_video_analytics WHERE business_id=?" + (cutoff ? " AND updated_at>=?" : "") + " GROUP BY video_id";
+    const vaPerRes = await (cutoff ? env.DB.prepare(vaPerSql).bind(bizId, cutoff) : env.DB.prepare(vaPerSql).bind(bizId)).all();
+    const vaPerMap = new Map((vaPerRes.results || []).map((r) => [r.video_id, r]));
+
+    let prevVaRow = null;
+    let hasPriorVa = false;
+    if (windowMs) {
+      prevVaRow = await env.DB.prepare(
+        "SELECT COALESCE(SUM(qualified_view),0) AS qv, COUNT(DISTINCT viewer_key) AS uv, COALESCE(SUM(watch_duration_sec),0) AS ws, COALESCE(SUM(liked),0) AS lk, COALESCE(SUM(commented),0) AS cm, COALESCE(SUM(profile_visit),0) AS pv, COUNT(*) AS total_rows " +
+        "FROM discover_video_analytics WHERE business_id=? AND updated_at>=? AND updated_at<?"
+      ).bind(bizId, prevCutoff, cutoff).first();
+      hasPriorVa = Number(prevVaRow?.total_rows || 0) > 0;
+    }
+
+    const postsRow = await env.DB.prepare(
+      "SELECT COUNT(*) AS total_posts, SUM(CASE WHEN created_at>=? THEN 1 ELSE 0 END) AS new_posts FROM business_posts WHERE business_id=?"
+    ).bind(cutoff || 0, bizId).first();
+    let prevPosts = 0;
+    let hasPriorPosts = false;
+    if (windowMs) {
+      const prevPostRow = await env.DB.prepare(
+        "SELECT COUNT(*) AS c FROM business_posts WHERE business_id=? AND created_at>=? AND created_at<?"
+      ).bind(bizId, prevCutoff, cutoff).first();
+      prevPosts = Number(prevPostRow?.c || 0);
+      hasPriorPosts = prevPosts > 0;
+    }
+
+    const qViews = Number(vaAggRow?.qualified_views || 0);
+    const totalWatch = Math.round(Number(vaAggRow?.total_watch_sec || 0) * 10) / 10;
+    const avgWatch = qViews > 0 ? Math.round((totalWatch / qViews) * 10) / 10 : 0;
+    const videoLikes = Number(vaAggRow?.likes || 0);
+    const videoComments = Number(vaAggRow?.comments || 0);
+    const videoBreakdown = vids.map((v) => {
+      const m = vaPerMap.get(v.id) || {};
+      const vq = Number(m.qualified_views || 0);
+      const vw = Math.round(Number(m.total_watch_sec || 0) * 10) / 10;
+      return {
+        id: v.id,
+        caption: v.caption || "",
+        thumbnail_url: v.thumbnail_url || "",
+        status: v.status || "active",
+        duration_sec: Number(v.duration_sec || 0),
+        qualified_views: vq,
+        unique_viewers: Number(m.unique_viewers || 0),
+        total_watch_sec: vw,
+        avg_watch_sec: vq > 0 ? Math.round((vw / vq) * 10) / 10 : 0,
+        likes: Number(m.likes || 0),
+        comments: Number(m.comments || 0),
+        profile_visits: Number(m.profile_visits || 0),
+        created_at: v.created_at,
+      };
+    }).sort((a, b) => (b.qualified_views - a.qualified_views) || (b.total_watch_sec - a.total_watch_sec) || (b.likes - a.likes) || (b.created_at - a.created_at));
+
+    // 3. Products & Shopping Catalog
+    const prodRow = await env.DB.prepare(
+      "SELECT COUNT(*) AS total, SUM(CASE WHEN published=1 THEN 1 ELSE 0 END) AS pub, SUM(CASE WHEN published=0 THEN 1 ELSE 0 END) AS draft, SUM(CASE WHEN created_at>=? THEN 1 ELSE 0 END) AS new_cnt FROM products WHERE business_id=?"
+    ).bind(cutoff || 0, bizId).first();
+    let prevNewProds = 0;
+    let hasPriorProds = false;
+    if (windowMs) {
+      const ppr = await env.DB.prepare(
+        "SELECT COUNT(*) AS c FROM products WHERE business_id=? AND created_at>=? AND created_at<?"
+      ).bind(bizId, prevCutoff, cutoff).first();
+      prevNewProds = Number(ppr?.c || 0);
+      hasPriorProds = prevNewProds > 0;
+    }
+
+    // 4. Leads CRM (business_leads) & Business Direct Conversations (conversations + direct_messages)
+    const leadsSql =
+      "SELECT id, source, status, notes, created_at, updated_at FROM business_leads WHERE business_id=?" +
+      (cutoff ? " AND created_at>=?" : "");
+    const leadsRes = await (cutoff ? env.DB.prepare(leadsSql).bind(bizId, cutoff) : env.DB.prepare(leadsSql).bind(bizId)).all();
+    const leads = leadsRes.results || [];
+    let leadsNew = 0, leadsContacted = 0, leadsInterested = 0, leadsConverted = 0, leadsClosed = 0, leadsWithNotes = 0;
+    for (const l of leads) {
+      if (l.status === "New") leadsNew++;
+      else if (l.status === "Contacted") leadsContacted++;
+      else if (l.status === "Interested") leadsInterested++;
+      else if (l.status === "Converted") leadsConverted++;
+      else if (l.status === "Closed") leadsClosed++;
+      if (String(l.notes || "").trim()) leadsWithNotes++;
+      const sb = ensureSrc(l.source || "manual");
+      sb.leads_count += 1;
+      sb.total_actions += 1;
+    }
+    let prevLeadsRow = null;
+    let hasPriorLeads = false;
+    if (windowMs) {
+      prevLeadsRow = await env.DB.prepare(
+        "SELECT COUNT(*) AS total, SUM(CASE WHEN status='Converted' THEN 1 ELSE 0 END) AS conv FROM business_leads WHERE business_id=? AND created_at>=? AND created_at<?"
+      ).bind(bizId, prevCutoff, cutoff).first();
+      hasPriorLeads = Number(prevLeadsRow?.total || 0) > 0;
+    }
+
+    const convoSummary = await env.DB.prepare(
+      "SELECT COUNT(*) AS total_convos, SUM(CASE WHEN last_message_at>=? THEN 1 ELSE 0 END) AS active_convos FROM conversations WHERE business_id=?"
+    ).bind(cutoff || 0, bizId).first();
+    const dmSummary = await env.DB.prepare(
+      "SELECT " +
+      "SUM(CASE WHEN dm.recipient_id=? AND dm.created_at>=? THEN 1 ELSE 0 END) AS cust_msgs, " +
+      "SUM(CASE WHEN dm.sender_id=? AND dm.created_at>=? THEN 1 ELSE 0 END) AS owner_replies, " +
+      "SUM(CASE WHEN dm.recipient_id=? AND dm.read_at IS NULL THEN 1 ELSE 0 END) AS unread_msgs " +
+      "FROM direct_messages dm INNER JOIN conversations c ON c.id=dm.conversation_id WHERE c.business_id=?"
+    ).bind(biz.user_id, cutoff || 0, biz.user_id, cutoff || 0, biz.user_id, bizId).first();
+    let prevCustMsgs = 0;
+    let hasPriorDms = false;
+    if (windowMs) {
+      const prevDmRow = await env.DB.prepare(
+        "SELECT COUNT(*) AS c FROM direct_messages dm INNER JOIN conversations c ON c.id=dm.conversation_id WHERE c.business_id=? AND dm.recipient_id=? AND dm.created_at>=? AND dm.created_at<?"
+      ).bind(bizId, biz.user_id, prevCutoff, cutoff).first();
+      prevCustMsgs = Number(prevDmRow?.c || 0);
+      hasPriorDms = prevCustMsgs > 0;
+    }
+
+    // 5. Bookings & Procinity Transactions (business_transactions)
+    const txSql =
+      "SELECT id, buyer_user_id, delivery_mode, item_type, quantity, total_amount, currency, payment_method, payment_status, order_status, created_at " +
+      "FROM business_transactions WHERE business_id=?" + (cutoff ? " AND created_at>=?" : "");
+    const txRes = await (cutoff ? env.DB.prepare(txSql).bind(bizId, cutoff) : env.DB.prepare(txSql).bind(bizId)).all();
+    const txs = txRes.results || [];
+    let ordersPaid = 0, ordersPending = 0, ordersProcessing = 0, ordersCompleted = 0, ordersCancelled = 0, ordersRefunded = 0, ordersFailed = 0;
+    let bookingsTotal = 0, verifiedBookings = 0, productOrdersTotal = 0, productOrdersVerified = 0, productUnitsSold = 0, confirmedUnitsTotal = 0;
+    const allBuyers = new Set();
+    const payingBuyers = new Set();
+    const confirmedRevByCur = new Map();
+    const pendingValByCur = new Map();
+    const refundedValByCur = new Map();
+    const prodRevByCur = new Map();
+    const payMethods = new Map();
+    const delModes = new Map();
+
+    const addCur = (map, cur, amt, qty = 0) => {
+      const c = String(cur || "USD").toUpperCase();
+      if (!map.has(c)) map.set(c, { currency: c, amount: 0, count: 0, units: 0 });
+      const entry = map.get(c);
+      entry.amount = Math.round((entry.amount + (Number(amt) || 0)) * 100) / 100;
+      entry.count += 1;
+      entry.units += Number(qty) || 0;
+    };
+
+    for (const t of txs) {
+      const ps = String(t.payment_status || "pending").toLowerCase();
+      const os = String(t.order_status || "pending").toLowerCase();
+      const itType = String(t.item_type || "product").toLowerCase();
+      const isBooking = itType === "booking" || itType === "service";
+      const isVerified = ps === "paid" || os === "completed";
+      const qty = Math.max(1, Number(t.quantity) || 1);
+      const amt = Number(t.total_amount) || 0;
+      const cur = String(t.currency || "USD").toUpperCase();
+
+      if (t.buyer_user_id) allBuyers.add(t.buyer_user_id);
+      if (isVerified && t.buyer_user_id) payingBuyers.add(t.buyer_user_id);
+
+      if (ps === "paid") ordersPaid++;
+      if (ps === "pending" && os !== "cancelled" && os !== "refunded") ordersPending++;
+      if (os === "processing") ordersProcessing++;
+      if (os === "completed") ordersCompleted++;
+      if (os === "cancelled" || ps === "cancelled") ordersCancelled++;
+      if (os === "refunded" || ps === "refunded") ordersRefunded++;
+      if (ps === "failed") ordersFailed++;
+
+      if (isBooking) {
+        bookingsTotal++;
+        if (isVerified) verifiedBookings++;
+      } else {
+        productOrdersTotal++;
+        if (isVerified) {
+          productOrdersVerified++;
+          productUnitsSold += qty;
+        }
+        if (ps === "paid" && os !== "refunded") {
+          addCur(prodRevByCur, cur, amt, qty);
+        }
+      }
+
+      if (isVerified) confirmedUnitsTotal += qty;
+      if (ps === "paid" && os !== "refunded") addCur(confirmedRevByCur, cur, amt, qty);
+      if (ps === "pending" && os !== "cancelled" && os !== "refunded") addCur(pendingValByCur, cur, amt, qty);
+      if (ps === "refunded" || os === "refunded") addCur(refundedValByCur, cur, amt, qty);
+
+      const pm = String(t.payment_method || "other").toLowerCase();
+      payMethods.set(pm, (payMethods.get(pm) || 0) + 1);
+      const dm = String(t.delivery_mode || "Delivery");
+      delModes.set(dm, (delModes.get(dm) || 0) + 1);
+    }
+
+    let prevTxRow = null;
+    let hasPriorTx = false;
+    if (windowMs) {
+      prevTxRow = await env.DB.prepare(
+        "SELECT COUNT(*) AS total, " +
+        "SUM(CASE WHEN payment_status='paid' THEN 1 ELSE 0 END) AS paid, " +
+        "SUM(CASE WHEN order_status='completed' THEN 1 ELSE 0 END) AS comp, " +
+        "SUM(CASE WHEN item_type IN ('booking','service') AND (payment_status='paid' OR order_status='completed') THEN 1 ELSE 0 END) AS vbook, " +
+        "SUM(CASE WHEN item_type NOT IN ('booking','service') THEN 1 ELSE 0 END) AS ptotal, " +
+        "SUM(CASE WHEN item_type NOT IN ('booking','service') AND (payment_status='paid' OR order_status='completed') THEN 1 ELSE 0 END) AS vpord " +
+        "FROM business_transactions WHERE business_id=? AND created_at>=? AND created_at<?"
+      ).bind(bizId, prevCutoff, cutoff).first();
+      hasPriorTx = Number(prevTxRow?.total || 0) > 0;
+    }
+
+    // 6. Customer Reviews & Moderation Reports
+    const allRevRow = await env.DB.prepare(
+      "SELECT COUNT(*) AS total, AVG(rating) AS avg_rating FROM business_reviews WHERE business_id=? AND status='active'"
+    ).bind(bizId).first();
+    const revSql =
+      "SELECT rating, verified_purchase, owner_reply FROM business_reviews WHERE business_id=? AND status='active'" +
+      (cutoff ? " AND created_at>=?" : "");
+    const revRes = await (cutoff ? env.DB.prepare(revSql).bind(bizId, cutoff) : env.DB.prepare(revSql).bind(bizId)).all();
+    const revRows = revRes.results || [];
+    const revBreakdown = { "5": 0, "4": 0, "3": 0, "2": 0, "1": 0 };
+    let revSum = 0, revVerified = 0, revReplied = 0;
+    for (const rr of revRows) {
+      const rNum = Math.max(1, Math.min(5, Math.round(Number(rr.rating) || 0)));
+      revSum += rNum;
+      revBreakdown[String(rNum)] += 1;
+      if (rr.verified_purchase) revVerified++;
+      if (String(rr.owner_reply || "").trim()) revReplied++;
+    }
+    const repSql = "SELECT COUNT(*) AS c FROM business_review_reports WHERE business_id=?" + (cutoff ? " AND created_at>=?" : "");
+    const repRow = await (cutoff ? env.DB.prepare(repSql).bind(bizId, cutoff) : env.DB.prepare(repSql).bind(bizId)).first();
+    let prevRevCount = 0;
+    let hasPriorRev = false;
+    if (windowMs) {
+      const prr = await env.DB.prepare(
+        "SELECT COUNT(*) AS c FROM business_reviews WHERE business_id=? AND status='active' AND created_at>=? AND created_at<?"
+      ).bind(bizId, prevCutoff, cutoff).first();
+      prevRevCount = Number(prr?.c || 0);
+      hasPriorRev = prevRevCount > 0;
+    }
+
+    const profileVisits = evCounts.profile_visit;
+    const uniqueProfileVisitors = Number(uniqVisRow?.uniq_visitors || 0);
+    const totalContactClicks =
+      evCounts.whatsapp_click +
+      evCounts.phone_click +
+      evCounts.email_click +
+      evCounts.website_click +
+      evCounts.procinity_message;
+    const uniqueContactors = Number(uniqVisRow?.uniq_contactors || 0);
+    const leadsTotal = leads.length;
+
+    return json({
+      ok: true,
+      timeframe,
+      window: {
+        start_at: cutoff || null,
+        end_at: now,
+        prev_start_at: prevCutoff || null,
+        prev_end_at: cutoff || null,
+      },
+      visibility: {
+        profile_visits: profileVisits,
+        unique_profile_visitors: uniqueProfileVisitors,
+        followers_total: followersTotal,
+        followers_new: followersNew,
+        saves_total: savesTotal,
+        saves_new: savesNew,
+        comparisons: windowMs ? {
+          profile_visits: mkDelta(profileVisits, prevEvRow?.pv, hasPriorEv),
+          unique_profile_visitors: mkDelta(uniqueProfileVisitors, prevEvRow?.uv, hasPriorEv),
+          followers_new: mkDelta(followersNew, followersPrev, hasPriorFollows),
+          saves_new: mkDelta(savesNew, savesPrev, hasPriorSaves),
+        } : null,
+      },
+      content_videos: {
+        videos_total: vids.length,
+        videos_active: vids.filter((v) => v.status === "active").length,
+        videos_paused: vids.filter((v) => v.status !== "active").length,
+        qualified_video_views: qViews,
+        unique_video_viewers: Number(vaAggRow?.unique_viewers || 0),
+        total_watch_sec: totalWatch,
+        avg_watch_sec: avgWatch,
+        video_likes: videoLikes,
+        video_comments: videoComments,
+        video_engagement_actions: videoLikes + videoComments,
+        video_profile_visits: Number(vaAggRow?.profile_visits || 0),
+        posts_total: Number(postsRow?.total_posts || 0),
+        posts_new: Number(postsRow?.new_posts || 0),
+        videos: videoBreakdown,
+        comparisons: windowMs ? {
+          qualified_video_views: mkDelta(qViews, prevVaRow?.qv, hasPriorVa),
+          unique_video_viewers: mkDelta(Number(vaAggRow?.unique_viewers || 0), prevVaRow?.uv, hasPriorVa),
+          total_watch_sec: mkDelta(totalWatch, prevVaRow?.ws, hasPriorVa),
+          video_likes: mkDelta(videoLikes, prevVaRow?.lk, hasPriorVa),
+          video_comments: mkDelta(videoComments, prevVaRow?.cm, hasPriorVa),
+          video_profile_visits: mkDelta(Number(vaAggRow?.profile_visits || 0), prevVaRow?.pv, hasPriorVa),
+          posts_new: mkDelta(Number(postsRow?.new_posts || 0), prevPosts, hasPriorPosts),
+        } : null,
+      },
+      products_shopping: {
+        products_total: Number(prodRow?.total || 0),
+        products_published: Number(prodRow?.pub || 0),
+        products_draft: Number(prodRow?.draft || 0),
+        products_new: Number(prodRow?.new_cnt || 0),
+        product_orders_total: productOrdersTotal,
+        product_orders_paid_or_completed: productOrdersVerified,
+        product_units_sold_confirmed: productUnitsSold,
+        product_revenue_by_currency: [...prodRevByCur.values()].sort((a, b) => b.amount - a.amount),
+        comparisons: windowMs ? {
+          products_new: mkDelta(Number(prodRow?.new_cnt || 0), prevNewProds, hasPriorProds),
+          product_orders_total: mkDelta(productOrdersTotal, prevTxRow?.ptotal, hasPriorTx),
+          product_orders_paid_or_completed: mkDelta(productOrdersVerified, prevTxRow?.vpord, hasPriorTx),
+        } : null,
+      },
+      contact_leads: {
+        total_contact_clicks: totalContactClicks,
+        unique_contactors: uniqueContactors,
+        whatsapp_clicks: evCounts.whatsapp_click,
+        phone_clicks: evCounts.phone_click,
+        email_clicks: evCounts.email_click,
+        website_clicks: evCounts.website_click,
+        procinity_message_clicks: evCounts.procinity_message,
+        inquiry_events_count: evCounts.inquiry,
+        visitor_to_contact_rate: uniqueProfileVisitors > 0 ? Math.min(100, Math.round((uniqueContactors / uniqueProfileVisitors) * 1000) / 10) : null,
+        contact_clicks_per_100_visits: profileVisits > 0 ? Math.round((totalContactClicks / profileVisits) * 1000) / 10 : null,
+        conversations_total: Number(convoSummary?.total_convos || 0),
+        conversations_active_in_period: Number(convoSummary?.active_convos || 0),
+        customer_messages_received: Number(dmSummary?.cust_msgs || 0),
+        owner_replies_sent: Number(dmSummary?.owner_replies || 0),
+        unread_customer_messages: Number(dmSummary?.unread_msgs || 0),
+        leads_total: leadsTotal,
+        leads_new: leadsNew,
+        leads_contacted: leadsContacted,
+        leads_interested: leadsInterested,
+        leads_converted: leadsConverted,
+        leads_closed: leadsClosed,
+        leads_with_notes: leadsWithNotes,
+        lead_conversion_rate: leadsTotal > 0 ? Math.round((leadsConverted / leadsTotal) * 1000) / 10 : null,
+        comparisons: windowMs ? {
+          total_contact_clicks: mkDelta(totalContactClicks, prevEvRow?.cc, hasPriorEv),
+          unique_contactors: mkDelta(uniqueContactors, prevEvRow?.uc, hasPriorEv),
+          customer_messages_received: mkDelta(Number(dmSummary?.cust_msgs || 0), prevCustMsgs, hasPriorDms),
+          leads_total: mkDelta(leadsTotal, prevLeadsRow?.total, hasPriorLeads),
+          leads_converted: mkDelta(leadsConverted, prevLeadsRow?.conv, hasPriorLeads),
+        } : null,
+      },
+      transactions_bookings: {
+        bookings_total: bookingsTotal,
+        verified_bookings: verifiedBookings,
+        product_purchases_verified: productOrdersVerified,
+        orders_total: txs.length,
+        orders_paid: ordersPaid,
+        orders_pending_payment: ordersPending,
+        orders_processing: ordersProcessing,
+        orders_completed: ordersCompleted,
+        orders_cancelled: ordersCancelled,
+        orders_refunded: ordersRefunded,
+        orders_failed: ordersFailed,
+        unique_buyers_all: allBuyers.size,
+        unique_paying_customers: payingBuyers.size,
+        confirmed_units_total: confirmedUnitsTotal,
+        confirmed_revenue_by_currency: [...confirmedRevByCur.values()].sort((a, b) => b.amount - a.amount),
+        pending_value_by_currency: [...pendingValByCur.values()].sort((a, b) => b.amount - a.amount),
+        refunded_value_by_currency: [...refundedValByCur.values()].sort((a, b) => b.amount - a.amount),
+        payment_methods: [...payMethods.entries()].map(([method, count]) => ({ method, count })).sort((a, b) => b.count - a.count),
+        delivery_modes: [...delModes.entries()].map(([mode, count]) => ({ mode, count })).sort((a, b) => b.count - a.count),
+        comparisons: windowMs ? {
+          orders_total: mkDelta(txs.length, prevTxRow?.total, hasPriorTx),
+          orders_paid: mkDelta(ordersPaid, prevTxRow?.paid, hasPriorTx),
+          orders_completed: mkDelta(ordersCompleted, prevTxRow?.comp, hasPriorTx),
+          verified_bookings: mkDelta(verifiedBookings, prevTxRow?.vbook, hasPriorTx),
+          product_purchases_verified: mkDelta(productOrdersVerified, prevTxRow?.vpord, hasPriorTx),
+        } : null,
+      },
+      reviews_reputation: {
+        reviews_in_period: revRows.length,
+        average_rating_period: revRows.length > 0 ? Math.round((revSum / revRows.length) * 10) / 10 : null,
+        reviews_all_time: Number(allRevRow?.total || 0),
+        average_rating_all_time: Number(allRevRow?.total || 0) > 0 ? Math.round(Number(allRevRow.avg_rating || 0) * 10) / 10 : null,
+        rating_breakdown: revBreakdown,
+        verified_purchase_reviews: revVerified,
+        replied_reviews: revReplied,
+        unreplied_reviews: Math.max(0, revRows.length - revReplied),
+        owner_reply_rate: revRows.length > 0 ? Math.round((revReplied / revRows.length) * 1000) / 10 : null,
+        review_reports_submitted: Number(repRow?.c || 0),
+        comparisons: windowMs ? {
+          reviews_in_period: mkDelta(revRows.length, prevRevCount, hasPriorRev),
+        } : null,
+      },
+      traffic_sources: [...srcBreakdown.values()].sort((a, b) => b.total_actions - a.total_actions || b.profile_visits - a.profile_visits),
+      not_tracked: [
+        { category: "Business Visibility", metrics: ["Profile impressions", "Discover feed appearances", "Search result appearances", "Business card views without opening profile", "Feed reach"] },
+        { category: "Content & Media", metrics: ["Photo / gallery views", "Business post views, likes, comments & shares", "Video shares & bookmarks", "Video completion rate"] },
+        { category: "Shopping & Products", metrics: ["Product impressions", "Product detail views", "Product clicks & product-level enquiries", "Add-to-cart actions", "Unfinished checkout starts"] },
+        { category: "Actions & External", metrics: ["Get Directions clicks", "Profile share & QR code clicks", "External off-platform purchases or bookings"] },
+      ],
+    });
+  }
+
   const bizAnalyticsMatch = path.match(/^businesses\/([^/]+)\/video-analytics$/);
   if (bizAnalyticsMatch && method === "GET") {
     await ensureDiscoverVideoBusinessSchema(env);
