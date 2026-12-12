@@ -356,7 +356,7 @@ test("GET /api/businesses/:id/analytics-overview aggregates every tracked source
   assert.equal(resAll.data.visibility.comparisons, null);
 });
 
-test("public/index.html Overview reintroduces exactly 6 metrics in 2-column grid in exact order", () => {
+test("public/index.html Overview renders metrics in 2-column grid in exact order with Search Appearances and Direct Searches and no Overview header row", () => {
   const html = fs.readFileSync(path.join(ROOT, "public/index.html"), "utf-8");
 
   // Verify the 2-column grid layout exists in bovGrid
@@ -372,8 +372,20 @@ test("public/index.html Overview reintroduces exactly 6 metrics in 2-column grid
   const labelMatches = [...overviewMetricsMatch[1].matchAll(/label:\s*"([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(
     labelMatches,
-    ["Visitors", "Views", "Followers", "Contact Clicks", "Avg. Watch Time", "Conversion Rate"],
-    "Overview must display only these 6 metrics in this exact order"
+    ["Visitors", "Views", "Followers", "Contact Clicks", "Avg. Watch Time", "Conversion Rate", "Search Appearances", "Direct Searches"],
+    "Overview must display these 8 metrics in this exact order"
+  );
+
+  // Verify the row containing "Overview" title was removed from loadBizOverviewInto
+  const loadBizOverviewFn = html.match(/window\.loadBizOverviewInto\s*=\s*function[\s\S]*?^  \};/m);
+  assert.ok(loadBizOverviewFn, "Expected loadBizOverviewInto function");
+  assert.ok(
+    !loadBizOverviewFn[0].includes('<div class="name" style="font-size:17px">Overview</div>'),
+    "Expected the entire row containing overview to be removed"
+  );
+  assert.ok(
+    !loadBizOverviewFn[0].includes('>Overview</div>'),
+    "Expected Overview title row to be removed from loadBizOverviewInto"
   );
 
   // Verify no other sections or accordion groups are rendered on Overview

@@ -16796,7 +16796,7 @@ $("cartBtn").onclick=function(){
   window.loadBizOverviewInto = function (el, biz) {
     if (!el || !biz || !biz.id) return;
     var days = _biz.anaDays || "30";
-    el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Overview</div><span class="tag" style="border:1px solid rgba(46,255,185,.3)"><span style="color:var(--act);font-weight:600">Procinity</span> <span class="prem-word" style="color:#d4af37;background:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:inline-block;font-weight:700">Premium</span></span></div><p class="mu">Loading overview...</p>';
+    el.innerHTML = '<p class="mu" style="margin:4px 0 12px">Loading overview...</p>';
 
     PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/analytics-overview?days=" + encodeURIComponent(days)).then(function (ovRes) {
       if (!document.body.contains(el)) return;
@@ -16808,7 +16808,7 @@ $("cartBtn").onclick=function(){
           [
             "Track visitors, video views, followers and contact clicks",
             "Monitor average watch time across Discover videos",
-            "Measure customer conversion rate and engagement"
+            "Measure search appearances, direct searches and customer conversion rate"
           ],
           [
             { label: "Visitors", val: "980" },
@@ -16816,7 +16816,9 @@ $("cartBtn").onclick=function(){
             { label: "Followers", val: "420" },
             { label: "Contact Clicks", val: "210" },
             { label: "Avg. Watch Time", val: "19.2s" },
-            { label: "Conversion Rate", val: "42.5%" }
+            { label: "Conversion Rate", val: "42.5%" },
+            { label: "Search Appearances", val: "1,240" },
+            { label: "Direct Searches", val: "310" }
           ]
         );
         return;
@@ -16844,6 +16846,16 @@ $("cartBtn").onclick=function(){
       var convRateVal = (cl.lead_conversion_rate !== null && cl.lead_conversion_rate !== undefined)
         ? (cl.lead_conversion_rate + "%")
         : ((cl.visitor_to_contact_rate !== null && cl.visitor_to_contact_rate !== undefined) ? (cl.visitor_to_contact_rate + "%") : "0%");
+      var searchAppVal = fmtNum(
+        vis.search_appearances != null
+          ? vis.search_appearances
+          : ((d.traffic_sources || []).find(function(it){ return it.source === "search"; }) || {}).total_actions || 0
+      );
+      var directSearchVal = fmtNum(
+        vis.direct_searches != null
+          ? vis.direct_searches
+          : ((d.traffic_sources || []).find(function(it){ return it.source === "direct"; }) || {}).total_actions || 0
+      );
 
       var metrics = [
         { label: "Visitors", val: visitorsVal },
@@ -16851,7 +16863,9 @@ $("cartBtn").onclick=function(){
         { label: "Followers", val: followersVal },
         { label: "Contact Clicks", val: contactClicksVal },
         { label: "Avg. Watch Time", val: avgWatchVal },
-        { label: "Conversion Rate", val: convRateVal }
+        { label: "Conversion Rate", val: convRateVal },
+        { label: "Search Appearances", val: searchAppVal },
+        { label: "Direct Searches", val: directSearchVal }
       ];
 
       var cardsHTML = metrics.map(function (m) {
@@ -16862,16 +16876,10 @@ $("cartBtn").onclick=function(){
       }).join("");
 
       el.innerHTML =
-        '<div class="row" style="margin-bottom:6px">' +
-          '<div class="name" style="font-size:17px">Overview</div>' +
-          '<button type="button" id="bovRefresh" class="sec" style="padding:5px 10px;font-size:12px">Refresh</button>' +
-        '</div>' +
         renderAnaTimeframePills() +
         '<div id="bovGrid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;box-sizing:border-box;margin-bottom:12px">' +
           cardsHTML +
         '</div>';
-
-      el.querySelector("#bovRefresh").onclick = function () { loadBizOverviewInto(el, biz); };
     }).catch(function () {
       if (!document.body.contains(el)) return;
       el.innerHTML = '<div class="card pad"><p style="margin:0 0 10px;color:#ff6b6b">Could not load analytics overview.</p><button class="sec" id="bovRetry">Try again</button></div>';
@@ -17718,7 +17726,9 @@ $("cartBtn").onclick=function(){
               { label: "Followers", val: "420" },
               { label: "Contact Clicks", val: "210" },
               { label: "Avg. Watch Time", val: "19.2s" },
-              { label: "Conversion Rate", val: "42.5%" }
+              { label: "Conversion Rate", val: "42.5%" },
+              { label: "Search Appearances", val: "1,240" },
+              { label: "Direct Searches", val: "310" }
             ]
           : (anaTab === "leads"
             ? [{ label: "Profile Visits", val: "1,420" }, { label: "Contact Clicks", val: "210" }, { label: "Enquiries", val: "84" }, { label: "Customer Conversion Rate", val: "42.5%" }]

@@ -1058,7 +1058,7 @@ async function ensureBusinessLeadsTable(env) {
 
 const LEAD_STATUSES = new Set(["New", "Contacted", "Interested", "Converted", "Closed"]);
 const LEAD_SOURCES = new Set(["discover", "profile", "video", "shopping", "search", "direct", "manual", "referral"]);
-const BIZ_EVENT_TYPES = new Set(["profile_visit", "whatsapp_click", "phone_click", "email_click", "website_click", "procinity_message", "inquiry"]);
+const BIZ_EVENT_TYPES = new Set(["profile_visit", "whatsapp_click", "phone_click", "email_click", "website_click", "procinity_message", "inquiry", "search_appearance", "direct_search"]);
 const REVIEW_REPORT_REASONS = new Set(["spam", "fake", "abusive", "inappropriate", "off_topic", "other"]);
 const TX_PAYMENT_METHODS = new Set(["mobile_money", "card", "cash_on_delivery", "cash"]);
 const TX_ORDER_STATUSES = new Set(["pending", "processing", "completed", "cancelled", "refunded"]);
@@ -3524,6 +3524,8 @@ async function handle(request, env, url, ctx = null) {
       website_click: 0,
       procinity_message: 0,
       inquiry: 0,
+      search_appearance: 0,
+      direct_search: 0,
     };
     const srcBreakdown = new Map();
     const ensureSrc = (raw) => {
@@ -3880,6 +3882,8 @@ async function handle(request, env, url, ctx = null) {
         followers_new: followersNew,
         saves_total: savesTotal,
         saves_new: savesNew,
+        search_appearances: (evCounts.search_appearance || 0) + (srcBreakdown.get("search")?.total_actions || 0),
+        direct_searches: (evCounts.direct_search || 0) + (srcBreakdown.get("direct")?.total_actions || 0),
         comparisons: windowMs ? {
           profile_visits: mkDelta(profileVisits, prevEvRow?.pv, hasPriorEv),
           unique_profile_visitors: mkDelta(uniqueProfileVisitors, prevEvRow?.uv, hasPriorEv),
