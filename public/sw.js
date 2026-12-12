@@ -1,5 +1,5 @@
 const V="procinity-v21";
-const IS_DEV=/^ais-dev-/i.test(self.location.hostname)||self.location.hostname==="localhost"||self.location.hostname==="127.0.0.1";
+const IS_DEV=/^ais-(dev|pre)-/i.test(self.location.hostname)||self.location.hostname==="localhost"||self.location.hostname==="127.0.0.1";
 self.addEventListener("install",e=>{self.skipWaiting();if(IS_DEV)return;e.waitUntil(caches.open(V).then(c=>Promise.all(["vendor/jsqr.js","vendor/qrcode.js","vendor/leaflet/leaflet.js","vendor/leaflet/leaflet.css","manifest.webmanifest","icons/icon-512.png"].map(u=>fetch(u,{cache:"no-store"}).then(r=>r.ok?c.put(u,r):null)))).catch(()=>{}))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>IS_DEV||x!==V).map(x=>caches.delete(x)))).then(()=>IS_DEV?self.registration.unregister():null).then(()=>self.clients.claim()))});
 self.addEventListener("fetch",e=>{if(IS_DEV||e.request.method!=="GET")return;const u=new URL(e.request.url);if(u.origin!==location.origin||u.pathname.startsWith("/api/"))return;

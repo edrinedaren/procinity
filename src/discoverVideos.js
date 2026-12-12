@@ -2015,19 +2015,34 @@ export function isValidHttpsUrl(u) {
   return /^https:\/\/[^\s]+$/i.test(s);
 }
 
+function isValidThumbOrImageUrl(u) {
+  if (typeof u !== "string") return false;
+  const s = u.trim();
+  return isValidHttpsUrl(s) || s.startsWith("/api/images/") || s.startsWith("/images/") || s.startsWith("/assets/");
+}
+
 export function sanitizeVideoRecord(raw) {
   if (!raw || typeof raw !== "object") return null;
   const id = String(raw.id || "").trim();
-  const thumbnailUrl = String(raw.thumbnailUrl || raw.thumbnail_url || "").trim();
+  const sourceProvider = String(raw.sourceProvider || raw.source_provider || "wikimedia_commons").trim();
+  const isBizVideo = sourceProvider === "procinity_business";
   const videoUrl = String(raw.videoUrl || raw.video_url || "").trim();
   const videoUrlLow = String(raw.videoUrlLow || raw.video_url_low || videoUrl).trim();
-  const sourceUrl = String(raw.sourceUrl || raw.source_url || "").trim();
+  const rawSourceUrl = String(raw.sourceUrl || raw.source_url || (isBizVideo ? videoUrl : "")).trim();
+  const rawThumb = String(raw.thumbnailUrl || raw.thumbnail_url || "").trim();
   const status = String(raw.status || "active").trim().toLowerCase();
   if (!id || status !== "active") return null;
-  if (!isValidHttpsUrl(thumbnailUrl) || !isValidHttpsUrl(videoUrl) || !isValidHttpsUrl(sourceUrl)) return null;
+  if (!isValidHttpsUrl(videoUrl)) return null;
+  if (isBizVideo) {
+    if (rawThumb && !isValidThumbOrImageUrl(rawThumb)) return null;
+  } else {
+    if (!isValidHttpsUrl(rawThumb) || !isValidHttpsUrl(rawSourceUrl)) return null;
+  }
+  const thumbnailUrl = rawThumb;
+  const sourceUrl = rawSourceUrl || videoUrl;
   return {
     id,
-    sourceProvider: String(raw.sourceProvider || raw.source_provider || "wikimedia_commons"),
+    sourceProvider,
     pageId: Number(raw.pageId ?? raw.page_id ?? 0) || null,
     sourceTitle: String(raw.sourceTitle || raw.source_title || ""),
     sourceUrl,
@@ -2037,15 +2052,22 @@ export function sanitizeVideoRecord(raw) {
     thumbnailUrl,
     videoUrl,
     videoUrlLow: isValidHttpsUrl(videoUrlLow) ? videoUrlLow : videoUrl,
-    mimeType: String(raw.mimeType || raw.mime_type || "video/webm"),
+    mimeType: String(raw.mimeType || raw.mime_type || (isBizVideo ? "video/mp4" : "video/webm")),
     width: Math.max(240, Number(raw.width) || 640),
     height: Math.max(180, Number(raw.height) || 360),
     durationSec: Math.max(1, Number(raw.durationSec ?? raw.duration_sec ?? 15) || 15),
-    author: String(raw.author || "Wikimedia Commons Contributor").trim(),
-    licenseName: String(raw.licenseName || raw.license_name || "CC BY-SA").trim(),
+    author: String(raw.author || raw.businessName || raw.business_name || "Wikimedia Commons Contributor").trim(),
+    licenseName: String(raw.licenseName || raw.license_name || (isBizVideo ? "Business Video" : "CC BY-SA")).trim(),
     licenseUrl: isValidHttpsUrl(raw.licenseUrl || raw.license_url)
       ? String(raw.licenseUrl || raw.license_url).trim()
-      : "https://creativecommons.org/licenses/",
+      : (isBizVideo ? sourceUrl : "https://creativecommons.org/licenses/"),
+    businessName: String(raw.businessName || raw.business_name || "").trim(),
+    businessCategory: String(raw.businessCategory || raw.business_category || "").trim(),
+    businessUrl: String(raw.businessUrl || raw.business_url || "").trim(),
+    procinityBusinessId: String(raw.procinityBusinessId || raw.procinity_business_id || "").trim(),
+    verificationStatus: String(raw.verificationStatus || raw.verification_status || "unverified").trim(),
+    verificationSource: String(raw.verificationSource || raw.verification_source || "").trim(),
+    ownerUserId: raw.ownerUserId ?? raw.owner_user_id ?? null,
     status: "active",
   };
 }
@@ -2230,7 +2252,9 @@ export async function getActiveDiscoverVideoPool(env) {
     const res = await env.DB.prepare(
       `SELECT id, source_provider, page_id, source_title, source_url, caption, category, location,
               thumbnail_url, video_url, video_url_low, mime_type, width, height, duration_sec,
-              author, license_name, license_url, status
+              author, license_name, license_url, status,
+              business_name, business_category, business_url, procinity_business_id,
+              verification_status, verification_source, owner_user_id
        FROM discover_videos
        WHERE status = 'active'
        ORDER BY created_at DESC, id ASC`

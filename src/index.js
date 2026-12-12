@@ -914,6 +914,140 @@ async function ensureBusinessPostsTable(env) {
   _bpReadyDbs.add(env.DB);
 }
 
+const _dvReadyDbs = new WeakSet();
+async function ensureDiscoverVideoBusinessSchema(env) {
+  if (!env || !env.DB || _dvReadyDbs.has(env.DB)) return;
+  try {
+    await env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS discover_videos (" +
+        "id TEXT PRIMARY KEY," +
+        "source_provider TEXT NOT NULL DEFAULT 'wikimedia_commons'," +
+        "page_id INTEGER," +
+        "source_title TEXT NOT NULL DEFAULT ''," +
+        "source_url TEXT NOT NULL DEFAULT ''," +
+        "caption TEXT NOT NULL," +
+        "category TEXT NOT NULL DEFAULT 'Shops'," +
+        "location TEXT NOT NULL DEFAULT ''," +
+        "thumbnail_url TEXT NOT NULL DEFAULT ''," +
+        "video_url TEXT NOT NULL," +
+        "video_url_low TEXT NOT NULL DEFAULT ''," +
+        "mime_type TEXT NOT NULL DEFAULT 'video/webm'," +
+        "width INTEGER NOT NULL DEFAULT 640," +
+        "height INTEGER NOT NULL DEFAULT 360," +
+        "duration_sec INTEGER NOT NULL DEFAULT 15," +
+        "author TEXT NOT NULL DEFAULT ''," +
+        "license_name TEXT NOT NULL DEFAULT ''," +
+        "license_url TEXT NOT NULL DEFAULT ''," +
+        "status TEXT NOT NULL DEFAULT 'active'," +
+        "business_name TEXT NOT NULL DEFAULT ''," +
+        "business_category TEXT NOT NULL DEFAULT ''," +
+        "business_url TEXT NOT NULL DEFAULT ''," +
+        "procinity_business_id TEXT NOT NULL DEFAULT ''," +
+        "verification_status TEXT NOT NULL DEFAULT 'unverified'," +
+        "verification_source TEXT NOT NULL DEFAULT ''," +
+        "owner_user_id TEXT," +
+        "failure_count INTEGER NOT NULL DEFAULT 0," +
+        "last_verified_at INTEGER NOT NULL DEFAULT 0," +
+        "created_at INTEGER NOT NULL," +
+        "updated_at INTEGER NOT NULL" +
+      ")"
+    ).run();
+    const info = await env.DB.prepare("PRAGMA table_info(discover_videos)").all();
+    const cols = new Set((info.results || []).map((c) => c.name));
+    const missingCols = [
+      ["business_name", "TEXT DEFAULT ''"],
+      ["business_category", "TEXT DEFAULT ''"],
+      ["business_url", "TEXT DEFAULT ''"],
+      ["procinity_business_id", "TEXT DEFAULT ''"],
+      ["verification_status", "TEXT DEFAULT 'unverified'"],
+      ["verification_source", "TEXT DEFAULT ''"],
+      ["owner_user_id", "TEXT"],
+    ];
+    for (const [col, def] of missingCols) {
+      if (!cols.has(col)) {
+        await env.DB.prepare(`ALTER TABLE discover_videos ADD COLUMN ${col} ${def}`).run();
+      }
+    }
+    await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_discover_videos_procinity_biz ON discover_videos(procinity_business_id)").run();
+  } catch (e) {
+    console.warn("[Discover Videos Schema Warning]", e && e.message ? e.message : e);
+  }
+  _dvReadyDbs.add(env.DB);
+}
+
+const _dvaReadyDbs = new WeakSet();
+async function ensureDiscoverVideoAnalyticsTable(env) {
+  if (!env || !env.DB || _dvaReadyDbs.has(env.DB)) return;
+  await env.DB.batch([
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS discover_video_analytics (" +
+        "video_id TEXT NOT NULL," +
+        "business_id TEXT NOT NULL," +
+        "viewer_key TEXT NOT NULL," +
+        "qualified_view INTEGER NOT NULL DEFAULT 0," +
+        "watch_duration_sec REAL NOT NULL DEFAULT 0," +
+        "liked INTEGER NOT NULL DEFAULT 0," +
+        "commented INTEGER NOT NULL DEFAULT 0," +
+        "profile_visit INTEGER NOT NULL DEFAULT 0," +
+        "created_at INTEGER NOT NULL," +
+        "updated_at INTEGER NOT NULL," +
+        "PRIMARY KEY (video_id, viewer_key)" +
+      ")"
+    ),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_disc_vid_analytics_biz ON discover_video_analytics(business_id, updated_at DESC)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_disc_vid_analytics_vid ON discover_video_analytics(video_id, updated_at DESC)"),
+  ]);
+  _dvaReadyDbs.add(env.DB);
+}
+
+const _leadsReadyDbs = new WeakSet();
+async function ensureBusinessLeadsTable(env) {
+  if (!env || !env.DB || _leadsReadyDbs.has(env.DB)) return;
+  await env.DB.batch([
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS business_leads (" +
+        "id TEXT PRIMARY KEY," +
+        "business_id TEXT NOT NULL," +
+        "customer_name TEXT NOT NULL DEFAULT 'Valued Customer'," +
+        "customer_email TEXT NOT NULL DEFAULT ''," +
+        "customer_phone TEXT NOT NULL DEFAULT ''," +
+        "source TEXT NOT NULL DEFAULT 'discover'," +
+        "inquiry_text TEXT NOT NULL DEFAULT ''," +
+        "status TEXT NOT NULL DEFAULT 'New'," +
+        "notes TEXT NOT NULL DEFAULT ''," +
+        "created_at INTEGER NOT NULL," +
+        "updated_at INTEGER NOT NULL" +
+      ")"
+    ),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_business_leads_biz ON business_leads(business_id, created_at DESC)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_business_leads_status ON business_leads(business_id, status)"),
+  ]);
+  _leadsReadyDbs.add(env.DB);
+}
+
+const LEAD_STATUSES = new Set(["New", "Contacted", "Interested", "Converted", "Closed"]);
+const LEAD_SOURCES = new Set(["discover", "profile", "video", "manual", "referral"]);
+
+function cleanHttpUrl(v, label = "URL", required = false) {
+  const s = String(v || "").trim();
+  if (!s) {
+    if (required) throw bad(`${label} is required.`);
+    return "";
+  }
+  if (s.length > 1000) throw bad(`${label} is too long.`);
+  if (!/^https:\/\/[^\s]+$/i.test(s)) throw bad(`${label} must start with https://`);
+  return s;
+}
+
+function cleanVideoThumbUrl(v) {
+  const s = String(v || "").trim();
+  if (!s) return "";
+  if (s.length > 1000) throw bad("Thumbnail URL is too long.");
+  if (s.startsWith("/api/images/") || s.startsWith("/images/") || s.startsWith("/assets/")) return s;
+  if (/^https:\/\/[^\s]+$/i.test(s)) return s;
+  throw bad("Thumbnail must be an https:// URL or uploaded image.");
+}
+
 const _savedBlockedReadyDbs = new WeakSet();
 async function ensureSavedAndBlockedTables(env) {
   if (!env || !env.DB || _savedBlockedReadyDbs.has(env.DB)) return;
@@ -1825,6 +1959,42 @@ async function handle(request, env, url, ctx = null) {
     return json(res, res.ok ? 200 : 404);
   }
 
+  if (path === "discover/videos/analytics" && method === "POST") {
+    await ensureDiscoverVideoBusinessSchema(env);
+    await ensureDiscoverVideoAnalyticsTable(env);
+    await limit(env, "disc_vid_ana:" + ip, 120, 600);
+    const b = await body();
+    const videoId = cleanText(b && b.video_id, 120, "Video");
+    if (!videoId) throw bad("Missing video_id.");
+    const vidRow = await env.DB.prepare(
+      "SELECT id, procinity_business_id FROM discover_videos WHERE id=?"
+    ).bind(videoId).first();
+    const businessId = cleanText((b && b.business_id) || (vidRow && vidRow.procinity_business_id) || "", 120, "Business");
+    if (!businessId) return json({ ok: true, skipped: true });
+    const viewer = await currentUser(env, request);
+    const rawClientKey = String((b && b.viewerKey) || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+    const viewerKey = viewer ? "u_" + viewer.id : (rawClientKey ? (rawClientKey.startsWith("g_") ? rawClientKey : "g_" + rawClientKey) : "anon_" + ip);
+    const qView = b && b.qualified_view ? 1 : 0;
+    const watchSec = Math.max(0, Math.min(3600, Number(b && b.watch_duration_sec) || 0));
+    const liked = b && b.liked ? 1 : 0;
+    const commented = b && b.commented ? 1 : 0;
+    const profileVisit = b && b.profile_visit ? 1 : 0;
+    const now = Date.now();
+    await env.DB.prepare(
+      "INSERT INTO discover_video_analytics(video_id, business_id, viewer_key, qualified_view, watch_duration_sec, liked, commented, profile_visit, created_at, updated_at) " +
+      "VALUES(?,?,?,?,?,?,?,?,?,?) " +
+      "ON CONFLICT(video_id, viewer_key) DO UPDATE SET " +
+      "business_id=excluded.business_id," +
+      "qualified_view=MAX(discover_video_analytics.qualified_view, excluded.qualified_view)," +
+      "watch_duration_sec=MAX(discover_video_analytics.watch_duration_sec, excluded.watch_duration_sec)," +
+      "liked=MAX(discover_video_analytics.liked, excluded.liked)," +
+      "commented=MAX(discover_video_analytics.commented, excluded.commented)," +
+      "profile_visit=MAX(discover_video_analytics.profile_visit, excluded.profile_visit)," +
+      "updated_at=excluded.updated_at"
+    ).bind(videoId, businessId, viewerKey, qView, watchSec, liked, commented, profileVisit, now, now).run();
+    return json({ ok: true });
+  }
+
   // --- public external Social feed (Bluesky + RSS/Atom + Procinity user posts + preserved placeholder backup) ---
   if (path === "social/feed" && method === "GET") {
     const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
@@ -2598,9 +2768,15 @@ async function handle(request, env, url, ctx = null) {
         throw bad("This business still has product listings. Delete its products first before deleting the business.", 409);
       }
       await ensureBusinessPostsTable(env);
+      await ensureDiscoverVideoBusinessSchema(env);
+      await ensureDiscoverVideoAnalyticsTable(env);
+      await ensureBusinessLeadsTable(env);
       const oldPosts = await env.DB.prepare("SELECT image FROM business_posts WHERE business_id=?").bind(id).all();
       await env.DB.batch([
         env.DB.prepare("DELETE FROM business_posts WHERE business_id=? AND user_id=?").bind(id, user.id),
+        env.DB.prepare("DELETE FROM business_leads WHERE business_id=?").bind(id),
+        env.DB.prepare("DELETE FROM discover_video_analytics WHERE business_id=?").bind(id),
+        env.DB.prepare("DELETE FROM discover_videos WHERE procinity_business_id=? AND owner_user_id=?").bind(id, user.id),
         env.DB.prepare("DELETE FROM businesses WHERE id=? AND user_id=?").bind(id, user.id),
       ]);
 
@@ -2726,6 +2902,333 @@ async function handle(request, env, url, ctx = null) {
       "SELECT b.*, u.name AS owner_name, u.handle AS owner_handle FROM businesses b LEFT JOIN users u ON u.id=b.user_id WHERE b.id=?"
     ).bind(id).first();
     return json({ business: publicBusiness(fresh, user) });
+  }
+
+  // --- authenticated business videos, video analytics (Premium), and leads & conversions (Premium) ---
+  const bizVideosMatch = path.match(/^businesses\/([^/]+)\/videos$/);
+  if (bizVideosMatch && (method === "GET" || method === "POST")) {
+    await ensureDiscoverVideoBusinessSchema(env);
+    const bizId = decodeURIComponent(bizVideosMatch[1]);
+    const biz = await env.DB.prepare("SELECT * FROM businesses WHERE id=?").bind(bizId).first();
+    if (!biz) throw bad("Business not found.", 404);
+    if (biz.user_id !== user.id) throw bad("You do not have permission to manage videos for this business.", 403);
+
+    if (method === "GET") {
+      const r = await env.DB.prepare(
+        "SELECT id, source_provider, source_url, caption, category, location, thumbnail_url, video_url, video_url_low, mime_type, duration_sec, author, status, business_name, business_category, procinity_business_id, verification_status, created_at, updated_at " +
+        "FROM discover_videos WHERE procinity_business_id=? ORDER BY created_at DESC"
+      ).bind(bizId).all();
+      return json({ ok: true, videos: r.results || [] });
+    }
+
+    await limit(env, "biz_vid:" + user.id, 40, 3600);
+    const b = await body();
+    const caption = cleanText(b.caption, 240, "Caption");
+    if (!caption) throw bad("Enter a video caption.");
+    const videoUrl = cleanHttpUrl(b.video_url, "Video URL", true);
+    let thumbUrl = "";
+    if (b.thumbnail_url) {
+      const rawThumb = String(b.thumbnail_url).trim();
+      if (rawThumb.startsWith("data:image/")) {
+        thumbUrl = await processImageUpload(env, rawThumb, `businesses/${bizId}/videos/thumb`, "Video thumbnail");
+      } else {
+        thumbUrl = cleanVideoThumbUrl(rawThumb);
+      }
+    } else {
+      const bizImgs = safeParseImages(biz.images);
+      thumbUrl = bizImgs[0] || biz.logo || "";
+    }
+    const category = cleanText(b.category || biz.category || "Shops", 40, "Category") || "Shops";
+    const location = cleanText(b.location || biz.location || "", 100, "Location");
+    const durationSec = Math.max(1, Math.min(600, Math.round(Number(b.duration_sec) || 15)));
+    const mimeType = /\.webm(\?|$)/i.test(videoUrl) ? "video/webm" : "video/mp4";
+    const id = "biz_vid_" + crypto.randomUUID();
+    const now = Date.now();
+    await env.DB.prepare(
+      "INSERT INTO discover_videos(id, source_provider, source_title, source_url, caption, category, location, thumbnail_url, video_url, video_url_low, mime_type, width, height, duration_sec, author, license_name, license_url, status, business_name, business_category, business_url, procinity_business_id, verification_status, verification_source, owner_user_id, last_verified_at, created_at, updated_at) " +
+      "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    ).bind(
+      id,
+      "procinity_business",
+      caption.slice(0, 80),
+      videoUrl,
+      caption,
+      category,
+      location,
+      thumbUrl,
+      videoUrl,
+      videoUrl,
+      mimeType,
+      720,
+      1280,
+      durationSec,
+      biz.name || "Procinity Business",
+      "Business Video",
+      videoUrl,
+      "active",
+      biz.name || "",
+      biz.category || "",
+      `/?biz=${encodeURIComponent(bizId)}`,
+      bizId,
+      "verified",
+      "owner_uploaded",
+      user.id,
+      now,
+      now,
+      now
+    ).run();
+
+    const created = await env.DB.prepare(
+      "SELECT id, source_provider, source_url, caption, category, location, thumbnail_url, video_url, video_url_low, mime_type, duration_sec, author, status, business_name, business_category, procinity_business_id, verification_status, created_at, updated_at FROM discover_videos WHERE id=?"
+    ).bind(id).first();
+    return json({ ok: true, video: created }, 201);
+  }
+
+  const bizVideoItemMatch = path.match(/^businesses\/([^/]+)\/videos\/([^/]+)$/);
+  if (bizVideoItemMatch && (method === "PATCH" || method === "DELETE")) {
+    await ensureDiscoverVideoBusinessSchema(env);
+    const bizId = decodeURIComponent(bizVideoItemMatch[1]);
+    const videoId = decodeURIComponent(bizVideoItemMatch[2]);
+    const biz = await env.DB.prepare("SELECT * FROM businesses WHERE id=?").bind(bizId).first();
+    if (!biz) throw bad("Business not found.", 404);
+    if (biz.user_id !== user.id) throw bad("You do not have permission to manage videos for this business.", 403);
+
+    const existing = await env.DB.prepare(
+      "SELECT * FROM discover_videos WHERE id=? AND procinity_business_id=?"
+    ).bind(videoId, bizId).first();
+    if (!existing) throw bad("Video not found.", 404);
+
+    if (method === "DELETE") {
+      await ensureDiscoverVideoAnalyticsTable(env);
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM discover_video_analytics WHERE video_id=? AND business_id=?").bind(videoId, bizId),
+        env.DB.prepare("DELETE FROM discover_videos WHERE id=? AND procinity_business_id=?").bind(videoId, bizId),
+      ]);
+      return json({ ok: true });
+    }
+
+    const b = await body();
+    const f = {};
+    if ("caption" in b) {
+      f.caption = cleanText(b.caption, 240, "Caption");
+      if (!f.caption) throw bad("Caption cannot be empty.");
+    }
+    if ("video_url" in b) {
+      f.video_url = cleanHttpUrl(b.video_url, "Video URL", true);
+      f.video_url_low = f.video_url;
+      f.source_url = f.video_url;
+      f.mime_type = /\.webm(\?|$)/i.test(f.video_url) ? "video/webm" : "video/mp4";
+    }
+    if ("thumbnail_url" in b) {
+      const rawThumb = String(b.thumbnail_url || "").trim();
+      if (!rawThumb) {
+        f.thumbnail_url = "";
+      } else if (rawThumb.startsWith("data:image/")) {
+        f.thumbnail_url = await processImageUpload(env, rawThumb, `businesses/${bizId}/videos/thumb`, "Video thumbnail");
+      } else {
+        f.thumbnail_url = cleanVideoThumbUrl(rawThumb);
+      }
+    }
+    if ("category" in b) f.category = cleanText(b.category, 40, "Category") || "Shops";
+    if ("location" in b) f.location = cleanText(b.location, 100, "Location");
+    if ("duration_sec" in b) f.duration_sec = Math.max(1, Math.min(600, Math.round(Number(b.duration_sec) || 15)));
+    if ("status" in b) {
+      const st = String(b.status || "").trim().toLowerCase();
+      if (st !== "active" && st !== "paused") throw bad("Invalid video status.");
+      f.status = st;
+    }
+
+    const keys = Object.keys(f);
+    if (keys.length) {
+      await env.DB.prepare(
+        `UPDATE discover_videos SET ${keys.map((k) => k + "=?").join(",")}, updated_at=? WHERE id=? AND procinity_business_id=?`
+      ).bind(...keys.map((k) => f[k]), Date.now(), videoId, bizId).run();
+    }
+    const fresh = await env.DB.prepare(
+      "SELECT id, source_provider, source_url, caption, category, location, thumbnail_url, video_url, video_url_low, mime_type, duration_sec, author, status, business_name, business_category, procinity_business_id, verification_status, created_at, updated_at FROM discover_videos WHERE id=?"
+    ).bind(videoId).first();
+    return json({ ok: true, video: fresh });
+  }
+
+  const bizAnalyticsMatch = path.match(/^businesses\/([^/]+)\/video-analytics$/);
+  if (bizAnalyticsMatch && method === "GET") {
+    await ensureDiscoverVideoBusinessSchema(env);
+    await ensureDiscoverVideoAnalyticsTable(env);
+    const bizId = decodeURIComponent(bizAnalyticsMatch[1]);
+    const biz = await env.DB.prepare("SELECT * FROM businesses WHERE id=?").bind(bizId).first();
+    if (!biz) throw bad("Business not found.", 404);
+    if (biz.user_id !== user.id) throw bad("You do not have permission to view analytics for this business.", 403);
+    if (!isPremiumUser(user)) {
+      return json({ ok: false, premium_required: true, error: "Video Analytics is a Procinity Premium feature." }, 403);
+    }
+
+    const videosRes = await env.DB.prepare(
+      "SELECT id, caption, thumbnail_url, status, created_at FROM discover_videos WHERE procinity_business_id=? ORDER BY created_at DESC"
+    ).bind(bizId).all();
+    const vids = videosRes.results || [];
+
+    const aggRow = await env.DB.prepare(
+      "SELECT COALESCE(SUM(qualified_view),0) AS qualified_views, COUNT(DISTINCT viewer_key) AS unique_viewers, COALESCE(SUM(watch_duration_sec),0) AS total_watch_sec, COALESCE(SUM(liked),0) AS likes, COALESCE(SUM(commented),0) AS comments, COALESCE(SUM(profile_visit),0) AS profile_visits " +
+      "FROM discover_video_analytics WHERE business_id=?"
+    ).bind(bizId).first();
+
+    const perVideoRes = await env.DB.prepare(
+      "SELECT video_id, COALESCE(SUM(qualified_view),0) AS qualified_views, COUNT(DISTINCT viewer_key) AS unique_viewers, COALESCE(SUM(watch_duration_sec),0) AS total_watch_sec, COALESCE(SUM(liked),0) AS likes, COALESCE(SUM(commented),0) AS comments, COALESCE(SUM(profile_visit),0) AS profile_visits " +
+      "FROM discover_video_analytics WHERE business_id=? GROUP BY video_id"
+    ).bind(bizId).all();
+
+    const perMap = new Map();
+    for (const r of (perVideoRes.results || [])) {
+      perMap.set(r.video_id, r);
+    }
+
+    const qViews = Number(aggRow?.qualified_views || 0);
+    const totalWatch = Number(aggRow?.total_watch_sec || 0);
+    const summary = {
+      total_videos: vids.length,
+      active_videos: vids.filter((v) => v.status === "active").length,
+      qualified_views: qViews,
+      unique_viewers: Number(aggRow?.unique_viewers || 0),
+      total_watch_sec: Math.round(totalWatch * 10) / 10,
+      avg_watch_sec: qViews > 0 ? Math.round((totalWatch / qViews) * 10) / 10 : 0,
+      likes: Number(aggRow?.likes || 0),
+      comments: Number(aggRow?.comments || 0),
+      profile_visits: Number(aggRow?.profile_visits || 0),
+    };
+
+    const videoBreakdown = vids.map((v) => {
+      const m = perMap.get(v.id) || {};
+      const vq = Number(m.qualified_views || 0);
+      const vw = Number(m.total_watch_sec || 0);
+      return {
+        id: v.id,
+        caption: v.caption || "",
+        thumbnail_url: v.thumbnail_url || "",
+        status: v.status || "active",
+        qualified_views: vq,
+        unique_viewers: Number(m.unique_viewers || 0),
+        total_watch_sec: Math.round(vw * 10) / 10,
+        avg_watch_sec: vq > 0 ? Math.round((vw / vq) * 10) / 10 : 0,
+        likes: Number(m.likes || 0),
+        comments: Number(m.comments || 0),
+        profile_visits: Number(m.profile_visits || 0),
+        created_at: v.created_at,
+      };
+    });
+
+    return json({ ok: true, summary, videos: videoBreakdown });
+  }
+
+  const bizLeadsMatch = path.match(/^businesses\/([^/]+)\/leads$/);
+  if (bizLeadsMatch && (method === "GET" || method === "POST")) {
+    await ensureBusinessLeadsTable(env);
+    const bizId = decodeURIComponent(bizLeadsMatch[1]);
+    const biz = await env.DB.prepare("SELECT * FROM businesses WHERE id=?").bind(bizId).first();
+    if (!biz) throw bad("Business not found.", 404);
+    if (biz.user_id !== user.id) throw bad("You do not have permission to manage leads for this business.", 403);
+    if (!isPremiumUser(user)) {
+      return json({ ok: false, premium_required: true, error: "Leads & Conversions is a Procinity Premium feature." }, 403);
+    }
+
+    if (method === "GET") {
+      const r = await env.DB.prepare(
+        "SELECT id, business_id, customer_name, customer_email, customer_phone, source, inquiry_text, status, notes, created_at, updated_at " +
+        "FROM business_leads WHERE business_id=? ORDER BY created_at DESC"
+      ).bind(bizId).all();
+      const leads = r.results || [];
+      const total = leads.length;
+      const newCount = leads.filter((l) => l.status === "New").length;
+      const contactedCount = leads.filter((l) => l.status === "Contacted").length;
+      const interestedCount = leads.filter((l) => l.status === "Interested").length;
+      const convertedCount = leads.filter((l) => l.status === "Converted").length;
+      const closedCount = leads.filter((l) => l.status === "Closed").length;
+      const conversionRate = total > 0 ? Math.round((convertedCount / total) * 1000) / 10 : 0;
+      return json({
+        ok: true,
+        leads,
+        summary: {
+          total,
+          new_count: newCount,
+          contacted_count: contactedCount,
+          interested_count: interestedCount,
+          converted_count: convertedCount,
+          closed_count: closedCount,
+          conversion_rate: conversionRate,
+        },
+      });
+    }
+
+    await limit(env, "biz_lead:" + user.id, 60, 3600);
+    const b = await body();
+    const customerName = cleanText(b.customer_name, 80, "Customer name");
+    if (!customerName) throw bad("Enter the customer's name.");
+    const customerEmail = cleanOptionalEmail(b.customer_email);
+    const customerPhone = cleanPhone(b.customer_phone);
+    const sourceRaw = String(b.source || "manual").trim().toLowerCase();
+    const source = LEAD_SOURCES.has(sourceRaw) ? sourceRaw : "manual";
+    const inquiryText = cleanText(b.inquiry_text, 600, "Inquiry");
+    const statusRaw = String(b.status || "New").trim();
+    const status = LEAD_STATUSES.has(statusRaw) ? statusRaw : "New";
+    const notes = cleanText(b.notes, 600, "Notes");
+
+    const id = "lead_" + crypto.randomUUID();
+    const now = Date.now();
+    await env.DB.prepare(
+      "INSERT INTO business_leads(id, business_id, customer_name, customer_email, customer_phone, source, inquiry_text, status, notes, created_at, updated_at) " +
+      "VALUES(?,?,?,?,?,?,?,?,?,?,?)"
+    ).bind(id, bizId, customerName, customerEmail, customerPhone, source, inquiryText, status, notes, now, now).run();
+
+    const created = await env.DB.prepare("SELECT * FROM business_leads WHERE id=?").bind(id).first();
+    return json({ ok: true, lead: created }, 201);
+  }
+
+  const bizLeadItemMatch = path.match(/^businesses\/([^/]+)\/leads\/([^/]+)$/);
+  if (bizLeadItemMatch && (method === "PATCH" || method === "DELETE")) {
+    await ensureBusinessLeadsTable(env);
+    const bizId = decodeURIComponent(bizLeadItemMatch[1]);
+    const leadId = decodeURIComponent(bizLeadItemMatch[2]);
+    const biz = await env.DB.prepare("SELECT * FROM businesses WHERE id=?").bind(bizId).first();
+    if (!biz) throw bad("Business not found.", 404);
+    if (biz.user_id !== user.id) throw bad("You do not have permission to manage leads for this business.", 403);
+    if (!isPremiumUser(user)) {
+      return json({ ok: false, premium_required: true, error: "Leads & Conversions is a Procinity Premium feature." }, 403);
+    }
+
+    const existing = await env.DB.prepare(
+      "SELECT * FROM business_leads WHERE id=? AND business_id=?"
+    ).bind(leadId, bizId).first();
+    if (!existing) throw bad("Lead not found.", 404);
+
+    if (method === "DELETE") {
+      await env.DB.prepare("DELETE FROM business_leads WHERE id=? AND business_id=?").bind(leadId, bizId).run();
+      return json({ ok: true });
+    }
+
+    const b = await body();
+    const f = {};
+    if ("customer_name" in b) {
+      f.customer_name = cleanText(b.customer_name, 80, "Customer name");
+      if (!f.customer_name) throw bad("Customer name cannot be empty.");
+    }
+    if ("customer_email" in b) f.customer_email = cleanOptionalEmail(b.customer_email);
+    if ("customer_phone" in b) f.customer_phone = cleanPhone(b.customer_phone);
+    if ("inquiry_text" in b) f.inquiry_text = cleanText(b.inquiry_text, 600, "Inquiry");
+    if ("notes" in b) f.notes = cleanText(b.notes, 600, "Notes");
+    if ("status" in b) {
+      const st = String(b.status || "").trim();
+      if (!LEAD_STATUSES.has(st)) throw bad("Choose a valid lead status.");
+      f.status = st;
+    }
+
+    const keys = Object.keys(f);
+    if (keys.length) {
+      await env.DB.prepare(
+        `UPDATE business_leads SET ${keys.map((k) => k + "=?").join(",")}, updated_at=? WHERE id=? AND business_id=?`
+      ).bind(...keys.map((k) => f[k]), Date.now(), leadId, bizId).run();
+    }
+
+    const updated = await env.DB.prepare("SELECT * FROM business_leads WHERE id=?").bind(leadId).first();
+    return json({ ok: true, lead: updated });
   }
 
   // --- authenticated product listings & management ---

@@ -15471,6 +15471,7 @@ $("cartBtn").onclick=function(){
   var _biz = (window._biz = {
     dir: null, dirKey: "", dirLoading: false, dirErr: "",
     my: null, myUid: null, myLoading: false, myErr: "", limit: 1, isPremium: false, selId: null,
+    sec: "manage", leadsFilter: "All",
     cat: "All", q: ""
   });
   var _searchTimer = null;
@@ -15558,7 +15559,10 @@ $("cartBtn").onclick=function(){
       if (!res.ok) { _biz.myErr = (res.d && res.d.error) || "Could not load your business."; }
       else {
         _biz.my = (res.d && res.d.businesses) || [];
-        if (res.d && typeof res.d.is_premium === "boolean") _biz.isPremium = res.d.is_premium;
+        if (res.d && typeof res.d.is_premium === "boolean") {
+          _biz.isPremium = res.d.is_premium;
+          if (window.PX && PX.u) PX.u.is_premium = res.d.is_premium;
+        }
         if (res.d && res.d.limit) _biz.limit = res.d.limit;
       }
       if (S.tab === "me" && (S.mt === "BizProfile" || S.mt === "Businesses")) render();
@@ -15605,6 +15609,19 @@ $("cartBtn").onclick=function(){
   window._bizSelect = function (id) {
     _biz.selId = id;
     render();
+  };
+  window._bizSetSection = function (sec) {
+    var allowed = { manage: 1, videos: 1, analytics: 1, leads: 1 };
+    _biz.sec = allowed[sec] ? sec : "manage";
+    render();
+  };
+  window._bizSetLeadsFilter = function (st) {
+    _biz.leadsFilter = st || "All";
+    var el = $("myBizLeads");
+    var list = _biz.my || [];
+    var active = null;
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === _biz.selId) { active = list[i]; break; }
+    if (el && active && window.loadBizLeadsInto) window.loadBizLeadsInto(el, active);
   };
   window._bizShare = function (id) {
     var list = _biz.my || [];
@@ -15656,13 +15673,492 @@ $("cartBtn").onclick=function(){
     return window.bizManageView();
   };
 
+  function bizFmtDuration(sec) {
+    var s = Math.max(0, Math.round(Number(sec) || 0));
+    var m = Math.floor(s / 60), r = s % 60;
+    return m > 0 ? (m + "m " + r + "s") : (r + "s");
+  }
+
+  function renderLockedPremiumCard(featureKey, title, subtitle, bullets, previewStats) {
+    var cards = previewStats.map(function (st) {
+      return '<div style="padding:10px 12px;border-radius:12px;border:1px solid var(--bd);background:rgba(255,255,255,.02)">' +
+        '<div class="mu" style="font-size:12px">' + esc(st.label) + '</div>' +
+        '<div style="font-size:18px;font-weight:700;margin-top:4px;color:var(--mu);filter:blur(3px);user-select:none">' + esc(st.val) + '</div>' +
+      '</div>';
+    }).join("");
+    return '<div id="biz' + esc(featureKey) + 'Locked" class="card pad" style="margin-top:4px;border:1px solid rgba(46,255,185,0.28);background:linear-gradient(160deg, rgba(46,255,185,0.06) 0%, var(--card) 55%)">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
+        '<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(46,255,185,0.12);border:1px solid rgba(46,255,185,0.3);color:var(--act);font-size:12px;font-weight:600">' +
+          '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>' +
+          'Procinity Premium' +
+        '</span>' +
+        '<span class="tag" style="color:var(--mu)">Locked Preview</span>' +
+      '</div>' +
+      '<div class="name" style="font-size:19px;margin-top:12px">' + esc(title) + '</div>' +
+      '<p class="mu" style="margin:6px 0 14px;font-size:14px;line-height:1.45">' + esc(subtitle) + '</p>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">' + cards + '</div>' +
+      '<ul style="margin:0 0 16px;padding-left:18px;display:grid;gap:6px;font-size:13.5px;color:var(--tx);line-height:1.45">' +
+        bullets.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join("") +
+      '</ul>' +
+      '<button type="button" class="pri" onclick="goMe(\'Premium\')" style="width:100%;padding:11px 14px;font-size:15px">Upgrade to Premium</button>' +
+    '</div>';
+  }
+
+  window.openBizVideoForm = function (bizOrId, existing, onSaved) {
+    var bizObj = typeof bizOrId === "object" && bizOrId ? bizOrId : null;
+    var bizId = bizObj ? bizObj.id : String(bizOrId || "");
+    if (!bizId) return;
+    if (!window.PX || !PX.u) {
+      authRun("Sign in to manage business videos.", function () { openBizVideoForm(bizOrId, existing, onSaved); });
+      return;
+    }
+    var old = $("bizVideoFormPage"); if (old) old.remove();
+    var isEdit = !!existing;
+    var thumbUrl = existing ? String(existing.thumbnail_url || "") : "";
+    var o = document.createElement("div");
+    o.id = "bizVideoFormPage";
+    o.style.cssText = "position:fixed;inset:0;z-index:48;background:var(--bg);overflow:auto;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
+    var catOpts = BIZ_CATS.map(function (c) {
+      var curCat = (existing && existing.category) || (bizObj && bizObj.category) || "Shops";
+      return '<option value="' + esc(c) + '"' + (curCat === c ? " selected" : "") + ">" + esc(c) + "</option>";
+    }).join("");
+    o.innerHTML = '<div style="max-width:520px;margin:0 auto;padding:12px 14px 40px">' +
+      '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">' +
+        '<button id="bvfBack" aria-label="Back" style="border:0;background:none;color:var(--tx);padding:4px;line-height:0;cursor:pointer">' + BK + "</button>" +
+        '<div class="name" style="font-size:20px">' + (isEdit ? "Edit video" : "Add business video") + "</div>" +
+      "</div>" +
+      '<form id="bvfForm" novalidate style="display:grid;gap:14px">' +
+        '<div><div class="row" style="margin-bottom:4px"><span class="mu">Caption *</span><span id="bvfCt" class="mu" style="font-size:12px">0/240</span></div>' +
+          '<textarea id="bvfCaption" rows="3" maxlength="240" placeholder="Describe what customers will see in this clip...">' + esc(existing ? existing.caption : "") + "</textarea></div>" +
+        '<div><div class="mu" style="margin-bottom:4px">Video URL (https:// MP4 or WebM) *</div><input id="bvfUrl" type="url" placeholder="https://..." value="' + esc(existing ? existing.video_url : "") + '"></div>' +
+        '<div>' +
+          '<div class="row" style="margin-bottom:4px"><span class="mu">Thumbnail URL or upload (optional)</span><button type="button" id="bvfThumbPick" class="sec" style="padding:4px 10px;font-size:12px">Upload photo</button></div>' +
+          '<input id="bvfThumb" placeholder="https://... or uploaded image" value="' + esc(thumbUrl) + '">' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
+          '<div><div class="mu" style="margin-bottom:4px">Category</div><select id="bvfCat">' + catOpts + "</select></div>" +
+          '<div><div class="mu" style="margin-bottom:4px">Duration (sec)</div><input id="bvfDur" type="number" min="1" max="600" value="' + esc(String((existing && existing.duration_sec) || 15)) + '"></div>' +
+        '</div>' +
+        '<div><div class="mu" style="margin-bottom:4px">Location</div><input id="bvfLoc" maxlength="100" placeholder="City or neighborhood" value="' + esc((existing && existing.location) || (bizObj && bizObj.location) || "") + '"></div>' +
+        '<div id="bvfErr" style="color:#ff6b6b;font-size:14px"></div>' +
+        '<button id="bvfSubmit" type="submit" class="pri" style="width:100%;padding:13px;font-size:16px">' + (isEdit ? "Save video" : "Publish video") + "</button>" +
+      "</form>" +
+    "</div>";
+    document.body.appendChild(o);
+    function updCt() { o.querySelector("#bvfCt").textContent = o.querySelector("#bvfCaption").value.length + "/240"; }
+    updCt();
+    o.querySelector("#bvfCaption").oninput = updCt;
+    o.querySelector("#bvfBack").onclick = function () { o.remove(); };
+    o.querySelector("#bvfThumbPick").onclick = function () {
+      PX.pickPhoto(function (d) { o.querySelector("#bvfThumb").value = d; }, { size: 640, fit: true, quality: 0.82 });
+    };
+    o.querySelector("#bvfForm").onsubmit = function (ev) {
+      ev.preventDefault();
+      var err = o.querySelector("#bvfErr");
+      var btn = o.querySelector("#bvfSubmit");
+      err.textContent = "";
+      var payload = {
+        caption: o.querySelector("#bvfCaption").value.trim(),
+        video_url: o.querySelector("#bvfUrl").value.trim(),
+        thumbnail_url: o.querySelector("#bvfThumb").value.trim(),
+        category: o.querySelector("#bvfCat").value,
+        location: o.querySelector("#bvfLoc").value.trim(),
+        duration_sec: Number(o.querySelector("#bvfDur").value) || 15
+      };
+      if (!payload.caption) { err.textContent = "Enter a video caption."; o.querySelector("#bvfCaption").focus(); return; }
+      if (!/^https:\/\/[^\s]+$/i.test(payload.video_url)) { err.textContent = "Enter a valid https:// video URL."; o.querySelector("#bvfUrl").focus(); return; }
+      btn.disabled = true;
+      btn.textContent = isEdit ? "Saving..." : "Publishing...";
+      var endpoint = isEdit
+        ? ("businesses/" + encodeURIComponent(bizId) + "/videos/" + encodeURIComponent(existing.id))
+        : ("businesses/" + encodeURIComponent(bizId) + "/videos");
+      PX.api(isEdit ? "PATCH" : "POST", endpoint, payload).then(function (r) {
+        if (!r.ok) {
+          btn.disabled = false;
+          btn.textContent = isEdit ? "Save video" : "Publish video";
+          err.textContent = (r.d && r.d.error) || "Could not save video.";
+          return;
+        }
+        o.remove();
+        toast(isEdit ? "Video updated" : "Video published");
+        if (window._discVideoMgr && window._discVideoMgr.syncPool) window._discVideoMgr.syncPool(true);
+        if (onSaved) onSaved(r.d && r.d.video);
+      });
+    };
+  };
+
+  function confirmDeleteBizVideo(bizId, video, onDeleted) {
+    var ov = document.createElement("div");
+    ov.style.cssText = "position:fixed;inset:0;z-index:65;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:24px";
+    ov.innerHTML = '<div role="dialog" aria-modal="true" style="width:100%;max-width:340px;background:var(--bg);border:1px solid var(--bd);border-radius:18px;padding:20px">' +
+      '<div class="name" style="font-size:18px;line-height:1.3">Delete video?</div>' +
+      '<p class="mu" style="margin:8px 0 0;font-size:14px">This removes the video and its Discover link permanently.</p>' +
+      '<div id="bvdErr" style="color:#ff6b6b;font-size:13px;margin-top:10px"></div>' +
+      '<div style="display:flex;gap:10px;margin-top:18px"><button class="sec" data-x="c" style="flex:1;border-radius:999px;padding:9px;font-size:15px">Cancel</button><button id="bvdGo" style="flex:1;border:0;border-radius:999px;padding:9px;font-size:15px;font-weight:600;background:#e5484d;color:#fff;cursor:pointer">Delete</button></div></div>';
+    document.body.appendChild(ov);
+    ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+    ov.querySelector('[data-x="c"]').onclick = function () { ov.remove(); };
+    ov.querySelector("#bvdGo").onclick = function () {
+      var btn = this; btn.disabled = true; btn.textContent = "Deleting...";
+      PX.api("DELETE", "businesses/" + encodeURIComponent(bizId) + "/videos/" + encodeURIComponent(video.id)).then(function (r) {
+        if (!r.ok) { btn.disabled = false; btn.textContent = "Delete"; ov.querySelector("#bvdErr").textContent = (r.d && r.d.error) || "Could not delete video."; return; }
+        ov.remove();
+        toast("Video deleted");
+        if (onDeleted) onDeleted();
+      });
+    };
+  }
+
+  window.loadBizVideosInto = function (el, biz) {
+    if (!el || !biz || !biz.id) return;
+    el.innerHTML = '<div class="row" style="margin-bottom:10px"><div class="name" style="font-size:17px">Videos</div>' +
+      '<button id="bvAddTop" class="pri" style="padding:6px 12px;font-size:13px">Add video</button>' +
+      '</div><p class="mu">Loading videos...</p>';
+    var addTop = el.querySelector("#bvAddTop");
+    if (addTop) addTop.onclick = function () { openBizVideoForm(biz, null, function () { loadBizVideosInto(el, biz); }); };
+
+    PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/videos").then(function (res) {
+      if (!document.body.contains(el)) return;
+      if (!res.ok) {
+        el.innerHTML = '<div class="row" style="margin-bottom:10px"><div class="name" style="font-size:17px">Videos</div>' +
+          '<button id="bvAddErr" class="pri" style="padding:6px 12px;font-size:13px">Add video</button></div>' +
+          '<div class="card pad"><p style="margin:0 0 10px;color:#ff6b6b">' + esc((res.d && res.d.error) || "Could not load videos.") + '</p>' +
+          '<button class="sec" id="bvRetry">Try again</button></div>';
+        el.querySelector("#bvAddErr").onclick = function () { openBizVideoForm(biz, null, function () { loadBizVideosInto(el, biz); }); };
+        el.querySelector("#bvRetry").onclick = function () { loadBizVideosInto(el, biz); };
+        return;
+      }
+      var list = (res.d && res.d.videos) || [];
+      var hdr = '<div class="row" style="margin-bottom:10px"><div class="name" style="font-size:17px">Videos <span class="mu" style="font-weight:500;font-size:14px">(' + list.length + ')</span></div>' +
+        '<button id="bvAddBtn" class="pri" style="padding:6px 12px;font-size:13px">Add video</button></div>';
+      if (!list.length) {
+        el.innerHTML = hdr + '<div class="card pad"><div class="name" style="font-size:16px">No business videos yet</div>' +
+          '<p class="mu" style="margin:6px 0 14px;font-size:14px;line-height:1.45">Publish short showcase clips for ' + esc(biz.name) + ' to appear in Discover and track viewer engagement.</p>' +
+          '<button id="bvAddEmpty" class="pri" style="width:100%">Add your first video</button></div>';
+        el.querySelector("#bvAddBtn").onclick = function () { openBizVideoForm(biz, null, function () { loadBizVideosInto(el, biz); }); };
+        el.querySelector("#bvAddEmpty").onclick = function () { openBizVideoForm(biz, null, function () { loadBizVideosInto(el, biz); }); };
+        return;
+      }
+      el.innerHTML = hdr + '<div style="display:grid;gap:10px">' + list.map(function (v) {
+        var thumb = safeImgSrc(v.thumbnail_url);
+        var isPaused = v.status === "paused";
+        return '<div class="card pad">' +
+          '<div style="display:flex;gap:12px;align-items:center">' +
+            (thumb
+              ? '<img src="' + esc(thumb) + '" alt="" style="width:68px;height:68px;border-radius:10px;object-fit:cover;flex:none;border:1px solid var(--bd)">'
+              : '<div style="width:68px;height:68px;border-radius:10px;flex:none;background:#141416;border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;color:var(--act)">▶</div>') +
+            '<div style="flex:1;min-width:0">' +
+              '<div class="row" style="gap:6px"><div class="name" style="font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(v.caption) + '</div>' +
+                '<span class="tag" style="flex:none;color:' + (isPaused ? "#eab308" : "var(--act)") + ';border:1px solid ' + (isPaused ? "rgba(234,179,8,.35)" : "rgba(46,255,185,.35)") + '">' + (isPaused ? "Paused" : "Active") + '</span>' +
+              '</div>' +
+              '<div class="mu" style="font-size:12.5px;margin-top:4px">' + esc(v.category || biz.category) + (v.location ? " · " + esc(v.location) : "") + " · " + esc(bizFmtDuration(v.duration_sec)) + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
+            '<button class="sec" data-bv-watch="' + esc(v.id) + '" style="flex:1;padding:6px 10px;font-size:13px">Preview</button>' +
+            '<button class="sec" data-bv-edit="' + esc(v.id) + '" style="flex:1;padding:6px 10px;font-size:13px">Edit</button>' +
+            '<button class="sec" data-bv-tog="' + esc(v.id) + '" style="flex:1;padding:6px 10px;font-size:13px">' + (isPaused ? "Activate" : "Pause") + '</button>' +
+            '<button class="sec" data-bv-del="' + esc(v.id) + '" style="flex:none;padding:6px 10px;font-size:13px;color:#ff6b6b">Delete</button>' +
+          '</div>' +
+        '</div>';
+      }).join("") + '</div>';
+
+      var byId = {};
+      list.forEach(function (v) { byId[v.id] = v; });
+      el.querySelector("#bvAddBtn").onclick = function () { openBizVideoForm(biz, null, function () { loadBizVideosInto(el, biz); }); };
+      Array.prototype.forEach.call(el.querySelectorAll("[data-bv-watch]"), function (b) {
+        b.onclick = function () {
+          var v = byId[b.getAttribute("data-bv-watch")];
+          if (!v || !window.openDiscoverVideoModal) return;
+          openDiscoverVideoModal({
+            id: v.id,
+            caption: v.caption,
+            category: v.category || biz.category,
+            location: v.location || biz.location,
+            thumbnailUrl: v.thumbnail_url || "",
+            videoUrl: v.video_url,
+            videoUrlLow: v.video_url_low || v.video_url,
+            author: biz.name,
+            licenseName: "Business Video",
+            sourceUrl: v.source_url || v.video_url,
+            procinityBusinessId: biz.id
+          }, true);
+        };
+      });
+      Array.prototype.forEach.call(el.querySelectorAll("[data-bv-edit]"), function (b) {
+        b.onclick = function () {
+          var v = byId[b.getAttribute("data-bv-edit")];
+          if (v) openBizVideoForm(biz, v, function () { loadBizVideosInto(el, biz); });
+        };
+      });
+      Array.prototype.forEach.call(el.querySelectorAll("[data-bv-tog]"), function (b) {
+        b.onclick = function () {
+          var v = byId[b.getAttribute("data-bv-tog")];
+          if (!v) return;
+          var nextStatus = v.status === "paused" ? "active" : "paused";
+          PX.api("PATCH", "businesses/" + encodeURIComponent(biz.id) + "/videos/" + encodeURIComponent(v.id), { status: nextStatus }).then(function (r) {
+            if (!r.ok) { toast((r.d && r.d.error) || "Could not update video."); return; }
+            toast(nextStatus === "active" ? "Video activated" : "Video paused");
+            loadBizVideosInto(el, biz);
+          });
+        };
+      });
+      Array.prototype.forEach.call(el.querySelectorAll("[data-bv-del]"), function (b) {
+        b.onclick = function () {
+          var v = byId[b.getAttribute("data-bv-del")];
+          if (v) confirmDeleteBizVideo(biz.id, v, function () { loadBizVideosInto(el, biz); });
+        };
+      });
+    });
+  };
+
+  window.loadBizVideoAnalyticsInto = function (el, biz) {
+    if (!el || !biz || !biz.id) return;
+    el.innerHTML = '<div class="row" style="margin-bottom:10px"><div class="name" style="font-size:17px">Video Analytics</div><span class="tag" style="color:var(--act);border:1px solid rgba(46,255,185,.3)">Premium</span></div><p class="mu">Loading analytics...</p>';
+    PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/video-analytics").then(function (res) {
+      if (!document.body.contains(el)) return;
+      if (!res.ok) {
+        if (res.d && res.d.premium_required) {
+          el.innerHTML = renderLockedPremiumCard(
+            "Analytics",
+            "Video Analytics",
+            "Track how customers discover and watch your business videos across Procinity.",
+            ["Qualified views and unique viewers per video", "Total and average watch duration", "Likes, comments, and business profile visits"],
+            [{ label: "Qualified Views", val: "1,280" }, { label: "Unique Viewers", val: "940" }, { label: "Avg Watch Time", val: "18.4s" }, { label: "Profile Visits", val: "162" }]
+          );
+          return;
+        }
+        el.innerHTML = '<div class="card pad"><p style="margin:0 0 10px;color:#ff6b6b">' + esc((res.d && res.d.error) || "Could not load video analytics.") + '</p><button class="sec" id="bvaRetry">Try again</button></div>';
+        el.querySelector("#bvaRetry").onclick = function () { loadBizVideoAnalyticsInto(el, biz); };
+        return;
+      }
+      var s = (res.d && res.d.summary) || {};
+      var vids = (res.d && res.d.videos) || [];
+      function kpi(label, val, accent) {
+        return '<div class="card pad" style="padding:12px">' +
+          '<div class="mu" style="font-size:12px">' + esc(label) + '</div>' +
+          '<div style="font-size:20px;font-weight:700;margin-top:4px;color:' + (accent ? "var(--act)" : "var(--tx)") + '">' + esc(String(val)) + '</div>' +
+        '</div>';
+      }
+      var kpiGrid = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
+        kpi("Qualified Views", Number(s.qualified_views || 0).toLocaleString(), true) +
+        kpi("Unique Viewers", Number(s.unique_viewers || 0).toLocaleString(), false) +
+        kpi("Total Watch Time", bizFmtDuration(s.total_watch_sec || 0), false) +
+        kpi("Avg Watch Time", bizFmtDuration(s.avg_watch_sec || 0), false) +
+        kpi("Likes & Comments", (Number(s.likes || 0) + Number(s.comments || 0)).toLocaleString(), false) +
+        kpi("Profile Visits", Number(s.profile_visits || 0).toLocaleString(), true) +
+      '</div>';
+
+      var breakdownHTML = '<div style="margin-top:16px"><div class="row" style="margin-bottom:10px"><div class="name" style="font-size:16px">Video Breakdown</div><span class="mu" style="font-size:13px">' + vids.length + (vids.length === 1 ? " video" : " videos") + '</span></div>' +
+        (!vids.length
+          ? '<div class="card pad"><p class="mu" style="margin:0">No business videos yet. Add videos in the Videos tab to start tracking performance.</p></div>'
+          : '<div style="display:grid;gap:10px">' + vids.map(function (v) {
+              var thumb = safeImgSrc(v.thumbnail_url);
+              return '<div class="card pad" style="padding:10px 12px">' +
+                '<div style="display:flex;align-items:center;gap:10px">' +
+                  (thumb
+                    ? '<img src="' + esc(thumb) + '" alt="" style="width:48px;height:48px;border-radius:8px;object-fit:cover;flex:none;border:1px solid var(--bd)">'
+                    : '<div style="width:48px;height:48px;border-radius:8px;flex:none;background:#141416;border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;color:var(--act)">▶</div>') +
+                  '<div style="flex:1;min-width:0">' +
+                    '<div class="name" style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(v.caption) + '</div>' +
+                    '<div class="mu" style="font-size:12px;margin-top:3px">' + v.qualified_views + ' views · ' + v.unique_viewers + ' viewers · ' + bizFmtDuration(v.avg_watch_sec) + ' avg</div>' +
+                  '</div>' +
+                '</div>' +
+                '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid var(--bd);font-size:12px" class="mu">' +
+                  '<span>Likes: <b style="color:var(--tx)">' + v.likes + '</b></span>' +
+                  '<span>Comments: <b style="color:var(--tx)">' + v.comments + '</b></span>' +
+                  '<span>Profile visits: <b style="color:var(--act)">' + v.profile_visits + '</b></span>' +
+                '</div>' +
+              '</div>';
+            }).join("") + '</div>') +
+      '</div>';
+
+      el.innerHTML = '<div class="row" style="margin-bottom:12px"><div class="name" style="font-size:17px">Video Analytics</div>' +
+        '<button type="button" id="bvaRefresh" class="sec" style="padding:5px 10px;font-size:12px">Refresh</button></div>' +
+        kpiGrid + breakdownHTML;
+      el.querySelector("#bvaRefresh").onclick = function () { loadBizVideoAnalyticsInto(el, biz); };
+    });
+  };
+
+  window.openBizLeadForm = function (bizOrId, existing, onSaved) {
+    var bizId = typeof bizOrId === "object" && bizOrId ? bizOrId.id : String(bizOrId || "");
+    if (!bizId) return;
+    var old = $("bizLeadFormPage"); if (old) old.remove();
+    var isEdit = !!existing;
+    var statuses = ["New", "Contacted", "Interested", "Converted", "Closed"];
+    var o = document.createElement("div");
+    o.id = "bizLeadFormPage";
+    o.style.cssText = "position:fixed;inset:0;z-index:48;background:var(--bg);overflow:auto;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
+    o.innerHTML = '<div style="max-width:520px;margin:0 auto;padding:12px 14px 40px">' +
+      '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">' +
+        '<button id="blfBack" aria-label="Back" style="border:0;background:none;color:var(--tx);padding:4px;line-height:0;cursor:pointer">' + BK + "</button>" +
+        '<div class="name" style="font-size:20px">' + (isEdit ? "Edit lead" : "Add lead") + "</div>" +
+      "</div>" +
+      '<form id="blfForm" novalidate style="display:grid;gap:14px">' +
+        '<div><div class="mu" style="margin-bottom:4px">Customer name *</div><input id="blfName" maxlength="80" placeholder="Full name" value="' + esc(existing ? existing.customer_name : "") + '"></div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
+          '<div><div class="mu" style="margin-bottom:4px">Phone</div><input id="blfPhone" type="tel" maxlength="30" placeholder="+256 700 000000" value="' + esc(existing ? existing.customer_phone : "") + '"></div>' +
+          '<div><div class="mu" style="margin-bottom:4px">Email</div><input id="blfEmail" type="email" maxlength="254" placeholder="customer@email.com" value="' + esc(existing ? existing.customer_email : "") + '"></div>' +
+        "</div>" +
+        '<div><div class="mu" style="margin-bottom:4px">Status</div><select id="blfStatus">' +
+          statuses.map(function (st) { return '<option value="' + st + '"' + ((existing && existing.status === st) ? " selected" : "") + '>' + st + '</option>'; }).join("") +
+        '</select></div>' +
+        '<div><div class="mu" style="margin-bottom:4px">Inquiry details</div><textarea id="blfInq" rows="3" maxlength="600" placeholder="What is the customer asking about?">' + esc(existing ? existing.inquiry_text : "") + "</textarea></div>" +
+        '<div><div class="mu" style="margin-bottom:4px">Internal notes</div><textarea id="blfNotes" rows="2" maxlength="600" placeholder="Follow-up notes...">' + esc(existing ? existing.notes : "") + "</textarea></div>" +
+        '<div id="blfErr" style="color:#ff6b6b;font-size:14px"></div>' +
+        '<button id="blfSubmit" type="submit" class="pri" style="width:100%;padding:13px;font-size:16px">' + (isEdit ? "Save lead" : "Save lead") + "</button>" +
+      "</form>" +
+    "</div>";
+    document.body.appendChild(o);
+    o.querySelector("#blfBack").onclick = function () { o.remove(); };
+    o.querySelector("#blfForm").onsubmit = function (ev) {
+      ev.preventDefault();
+      var err = o.querySelector("#blfErr");
+      var btn = o.querySelector("#blfSubmit");
+      err.textContent = "";
+      var payload = {
+        customer_name: o.querySelector("#blfName").value.trim(),
+        customer_phone: o.querySelector("#blfPhone").value.trim(),
+        customer_email: o.querySelector("#blfEmail").value.trim(),
+        status: o.querySelector("#blfStatus").value,
+        inquiry_text: o.querySelector("#blfInq").value.trim(),
+        notes: o.querySelector("#blfNotes").value.trim(),
+        source: existing ? existing.source : "manual"
+      };
+      if (!payload.customer_name) { err.textContent = "Enter the customer's name."; o.querySelector("#blfName").focus(); return; }
+      btn.disabled = true; btn.textContent = "Saving...";
+      var endpoint = isEdit
+        ? ("businesses/" + encodeURIComponent(bizId) + "/leads/" + encodeURIComponent(existing.id))
+        : ("businesses/" + encodeURIComponent(bizId) + "/leads");
+      PX.api(isEdit ? "PATCH" : "POST", endpoint, payload).then(function (r) {
+        if (!r.ok) {
+          btn.disabled = false; btn.textContent = "Save lead";
+          err.textContent = (r.d && r.d.error) || "Could not save lead.";
+          return;
+        }
+        o.remove();
+        toast(isEdit ? "Lead updated" : "Lead added");
+        if (onSaved) onSaved(r.d && r.d.lead);
+      });
+    };
+  };
+
+  window.loadBizLeadsInto = function (el, biz) {
+    if (!el || !biz || !biz.id) return;
+    el.innerHTML = '<div class="row" style="margin-bottom:10px"><div class="name" style="font-size:17px">Leads & Conversions</div><span class="tag" style="color:var(--act);border:1px solid rgba(46,255,185,.3)">Premium</span></div><p class="mu">Loading leads...</p>';
+    PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/leads").then(function (res) {
+      if (!document.body.contains(el)) return;
+      if (!res.ok) {
+        if (res.d && res.d.premium_required) {
+          el.innerHTML = renderLockedPremiumCard(
+            "Leads",
+            "Leads & Conversions",
+            "Capture customer inquiries, manage follow-up statuses, and track your business conversion rate.",
+            ["Organize inquiries from New to Converted", "Track conversion rate across your pipeline", "Store contact details and follow-up notes"],
+            [{ label: "Total Leads", val: "48" }, { label: "Converted", val: "19" }, { label: "Conversion Rate", val: "39.6%" }, { label: "Open Inquiries", val: "14" }]
+          );
+          return;
+        }
+        el.innerHTML = '<div class="card pad"><p style="margin:0 0 10px;color:#ff6b6b">' + esc((res.d && res.d.error) || "Could not load leads.") + '</p><button class="sec" id="blRetry">Try again</button></div>';
+        el.querySelector("#blRetry").onclick = function () { loadBizLeadsInto(el, biz); };
+        return;
+      }
+      var allLeads = (res.d && res.d.leads) || [];
+      var sum = (res.d && res.d.summary) || { total: 0, converted_count: 0, conversion_rate: 0, new_count: 0 };
+      var activeFilter = _biz.leadsFilter || "All";
+      var statuses = ["All", "New", "Contacted", "Interested", "Converted", "Closed"];
+      var filtered = activeFilter === "All" ? allLeads : allLeads.filter(function (l) { return l.status === activeFilter; });
+
+      var summaryHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">' +
+        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Total Leads</div><div style="font-size:20px;font-weight:700;margin-top:4px">' + Number(sum.total || 0) + '</div></div>' +
+        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Conversion Rate</div><div style="font-size:20px;font-weight:700;margin-top:4px;color:var(--act)">' + Number(sum.conversion_rate || 0) + '%</div></div>' +
+        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">New Inquiries</div><div style="font-size:20px;font-weight:700;margin-top:4px">' + Number(sum.new_count || 0) + '</div></div>' +
+        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Converted</div><div style="font-size:20px;font-weight:700;margin-top:4px;color:var(--act)">' + Number(sum.converted_count || 0) + '</div></div>' +
+      '</div>';
+
+      var filterHTML = '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">' +
+        statuses.map(function (st) {
+          var on = activeFilter === st;
+          return '<button type="button" class="chip' + (on ? " on" : "") + '" onclick="window._bizSetLeadsFilter(\'' + st + '\')" style="padding:5px 10px;font-size:12.5px">' + st + '</button>';
+        }).join("") +
+      '</div>';
+
+      var headerHTML = '<div class="row" style="margin-bottom:12px"><div class="name" style="font-size:17px">Leads & Conversions</div>' +
+        '<button type="button" id="blAddBtn" class="pri" style="padding:6px 12px;font-size:13px">Add lead</button></div>';
+
+      var listHTML = !filtered.length
+        ? '<div class="card pad"><div class="name" style="font-size:15px">' + (allLeads.length ? "No leads in " + esc(activeFilter) : "No leads recorded yet") + '</div>' +
+            '<p class="mu" style="margin:6px 0 12px;font-size:13.5px">Track inquiries and follow-ups for ' + esc(biz.name) + ' from here.</p>' +
+            '<button type="button" id="blAddEmpty" class="pri" style="width:100%">Add your first lead</button></div>'
+        : '<div style="display:grid;gap:10px">' + filtered.map(function (l) {
+            var stOpts = ["New", "Contacted", "Interested", "Converted", "Closed"].map(function (st) {
+              return '<option value="' + st + '"' + (l.status === st ? " selected" : "") + '>' + st + '</option>';
+            }).join("");
+            return '<div class="card pad">' +
+              '<div class="row" style="align-items:flex-start">' +
+                '<div style="flex:1;min-width:0">' +
+                  '<div class="name" style="font-size:15px">' + esc(l.customer_name) + '</div>' +
+                  '<div class="mu" style="font-size:12px;margin-top:2px">' + esc(l.source || "manual") + (l.created_at ? " · " + new Date(Number(l.created_at)).toLocaleDateString() : "") + '</div>' +
+                '</div>' +
+                '<select data-bl-status="' + esc(l.id) + '" aria-label="Lead status" style="width:auto;min-width:118px;padding:5px 8px;font-size:12.5px;border-radius:8px">' + stOpts + '</select>' +
+              '</div>' +
+              ((l.customer_phone || l.customer_email)
+                ? '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:13px">' +
+                    (l.customer_phone ? '<a href="tel:' + esc(l.customer_phone) + '" style="color:var(--act);text-decoration:none">' + esc(l.customer_phone) + '</a>' : "") +
+                    (l.customer_email ? '<a href="mailto:' + esc(l.customer_email) + '" style="color:var(--act);text-decoration:none">' + esc(l.customer_email) + '</a>' : "") +
+                  '</div>'
+                : "") +
+              (l.inquiry_text ? '<p style="margin:8px 0 0;font-size:13.5px;line-height:1.45">' + esc(l.inquiry_text) + '</p>' : "") +
+              (l.notes ? '<div class="mu" style="margin-top:6px;font-size:12.5px">Note: ' + esc(l.notes) + '</div>' : "") +
+              '<div style="display:flex;gap:8px;margin-top:10px">' +
+                '<button type="button" class="sec" data-bl-edit="' + esc(l.id) + '" style="flex:1;padding:6px 10px;font-size:13px">Edit / Note</button>' +
+                '<button type="button" class="sec" data-bl-del="' + esc(l.id) + '" style="flex:none;padding:6px 10px;font-size:13px;color:#ff6b6b">Delete</button>' +
+              '</div>' +
+            '</div>';
+          }).join("") + '</div>';
+
+      el.innerHTML = headerHTML + summaryHTML + filterHTML + listHTML;
+      var byId = {};
+      allLeads.forEach(function (l) { byId[l.id] = l; });
+      el.querySelector("#blAddBtn").onclick = function () { openBizLeadForm(biz, null, function () { loadBizLeadsInto(el, biz); }); };
+      var emptyBtn = el.querySelector("#blAddEmpty");
+      if (emptyBtn) emptyBtn.onclick = function () { openBizLeadForm(biz, null, function () { loadBizLeadsInto(el, biz); }); };
+      Array.prototype.forEach.call(el.querySelectorAll("[data-bl-status]"), function (sel) {
+        sel.onchange = function () {
+          var id = sel.getAttribute("data-bl-status");
+          PX.api("PATCH", "businesses/" + encodeURIComponent(biz.id) + "/leads/" + encodeURIComponent(id), { status: sel.value }).then(function (r) {
+            if (!r.ok) { toast((r.d && r.d.error) || "Could not update lead."); return; }
+            toast("Status updated");
+            loadBizLeadsInto(el, biz);
+          });
+        };
+      });
+      Array.prototype.forEach.call(el.querySelectorAll("[data-bl-edit]"), function (b) {
+        b.onclick = function () {
+          var l = byId[b.getAttribute("data-bl-edit")];
+          if (l) openBizLeadForm(biz, l, function () { loadBizLeadsInto(el, biz); });
+        };
+      });
+      Array.prototype.forEach.call(el.querySelectorAll("[data-bl-del]"), function (b) {
+        b.onclick = function () {
+          var id = b.getAttribute("data-bl-del");
+          PX.api("DELETE", "businesses/" + encodeURIComponent(biz.id) + "/leads/" + encodeURIComponent(id)).then(function (r) {
+            if (!r.ok) { toast((r.d && r.d.error) || "Could not delete lead."); return; }
+            toast("Lead deleted");
+            loadBizLeadsInto(el, biz);
+          });
+        };
+      });
+    });
+  };
+
   window.bizManageView = function () {
     if (!window.PX || !PX.u) {
       return '<div class="card pad" style="margin-top:-10px"><div class="name" style="font-size:18px">Sign in to manage your business</div><p class="mu" style="margin:8px 0 16px">Register and manage your business profile and products from your account.</p><button class="pri" onclick="authRun(\'Sign in to register and manage your business.\',function(){render()})" style="width:100%">Sign in</button></div>';
     }
     loadMyBusinesses(false);
     var list = _biz.my || [];
-    var isPremium = !!(_biz.isPremium || (PX.u && PX.u.is_premium));
+    var isPremium = !!((PX.u && PX.u.is_premium) || _biz.isPremium);
     var limit = _biz.limit || (isPremium ? 10 : 1);
     var atLimit = list.length >= limit;
 
@@ -15687,14 +16183,109 @@ $("cartBtn").onclick=function(){
 
     var switcherHTML = "";
     if (list.length > 1) {
-      switcherHTML = '<div class="chips" style="margin-top:-14px;padding:0 0 12px">' + list.map(function (b) {
+      switcherHTML = '<div class="chips" style="margin-top:-14px;padding:0 0 10px">' + list.map(function (b) {
         var on = b.id === active.id;
         return '<button class="chip' + (on ? " on" : "") + '" onclick="window._bizSelect(\'' + esc(b.id) + '\')">' + esc(b.name) + "</button>";
       }).join("") + "</div>";
     }
 
+    var sec = _biz.sec || "manage";
+    var lockIcon = !isPremium ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>' : "";
+    var navSections = [
+      { id: "manage", label: "Manage", lock: false },
+      { id: "videos", label: "Videos", lock: false },
+      { id: "analytics", label: "Video Analytics", lock: !isPremium },
+      { id: "leads", label: "Leads & Conversions", lock: !isPremium }
+    ];
+    var dashNavHTML = '<div id="bizManageNav" role="tablist" aria-label="Business management sections" style="display:flex;flex-wrap:wrap;gap:8px;margin:' + (list.length > 1 ? "0 0 14px" : "-4px 0 14px") + '">' +
+      navSections.map(function (ns) {
+        var on = sec === ns.id;
+        return '<button type="button" role="tab" aria-selected="' + (on ? "true" : "false") + '" data-biz-sec="' + ns.id + '" class="chip' + (on ? " on" : "") + '" onclick="window._bizSetSection(\'' + ns.id + '\')" style="display:inline-flex;align-items:center;gap:5px;padding:7px 12px;font-size:13px">' +
+          (ns.lock ? lockIcon : "") + '<span>' + esc(ns.label) + '</span></button>';
+      }).join("") +
+    '</div>';
+
+    if (sec === "videos") {
+      clearTimeout(_bizProdTimer);
+      var bizSnapV = active;
+      _bizProdTimer = setTimeout(function () {
+        var el = $("myBizVideos");
+        if (el && el.getAttribute("data-biz-id") === bizSnapV.id && window.loadBizVideosInto) {
+          window.loadBizVideosInto(el, bizSnapV);
+        }
+      }, 0);
+      return switcherHTML + dashNavHTML +
+        '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">' +
+          bizLogoHTML(active, 40) +
+          '<div style="min-width:0;flex:1"><div class="name" style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(active.name) + '</div><div class="mu" style="font-size:12.5px">' + esc(active.category) + '</div></div>' +
+        '</div>' +
+        '<div id="myBizVideos" data-biz-id="' + esc(active.id) + '"><p class="mu">Loading videos...</p></div>';
+    }
+
+    if (sec === "analytics") {
+      clearTimeout(_bizProdTimer);
+      var bizSnapA = active;
+      if (!isPremium) {
+        return switcherHTML + dashNavHTML +
+          '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">' +
+            bizLogoHTML(active, 40) +
+            '<div style="min-width:0;flex:1"><div class="name" style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(active.name) + '</div><div class="mu" style="font-size:12.5px">' + esc(active.category) + '</div></div>' +
+          '</div>' +
+          renderLockedPremiumCard(
+            "Analytics",
+            "Video Analytics",
+            "Track how customers discover and watch your business videos across Procinity.",
+            ["Qualified views and unique viewers per video", "Total and average watch duration", "Likes, comments, and business profile visits"],
+            [{ label: "Qualified Views", val: "1,280" }, { label: "Unique Viewers", val: "940" }, { label: "Avg Watch Time", val: "18.4s" }, { label: "Profile Visits", val: "162" }]
+          );
+      }
+      _bizProdTimer = setTimeout(function () {
+        var el = $("myBizVideoAnalytics");
+        if (el && el.getAttribute("data-biz-id") === bizSnapA.id && window.loadBizVideoAnalyticsInto) {
+          window.loadBizVideoAnalyticsInto(el, bizSnapA);
+        }
+      }, 0);
+      return switcherHTML + dashNavHTML +
+        '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">' +
+          bizLogoHTML(active, 40) +
+          '<div style="min-width:0;flex:1"><div class="name" style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(active.name) + '</div><div class="mu" style="font-size:12.5px">' + esc(active.category) + '</div></div>' +
+        '</div>' +
+        '<div id="myBizVideoAnalytics" data-biz-id="' + esc(active.id) + '"><p class="mu">Loading video analytics...</p></div>';
+    }
+
+    if (sec === "leads") {
+      clearTimeout(_bizProdTimer);
+      var bizSnapL = active;
+      if (!isPremium) {
+        return switcherHTML + dashNavHTML +
+          '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">' +
+            bizLogoHTML(active, 40) +
+            '<div style="min-width:0;flex:1"><div class="name" style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(active.name) + '</div><div class="mu" style="font-size:12.5px">' + esc(active.category) + '</div></div>' +
+          '</div>' +
+          renderLockedPremiumCard(
+            "Leads",
+            "Leads & Conversions",
+            "Capture customer inquiries, manage follow-up statuses, and track your business conversion rate.",
+            ["Organize inquiries from New to Converted", "Track conversion rate across your pipeline", "Store contact details and follow-up notes"],
+            [{ label: "Total Leads", val: "48" }, { label: "Converted", val: "19" }, { label: "Conversion Rate", val: "39.6%" }, { label: "Open Inquiries", val: "14" }]
+          );
+      }
+      _bizProdTimer = setTimeout(function () {
+        var el = $("myBizLeads");
+        if (el && el.getAttribute("data-biz-id") === bizSnapL.id && window.loadBizLeadsInto) {
+          window.loadBizLeadsInto(el, bizSnapL);
+        }
+      }, 0);
+      return switcherHTML + dashNavHTML +
+        '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">' +
+          bizLogoHTML(active, 40) +
+          '<div style="min-width:0;flex:1"><div class="name" style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(active.name) + '</div><div class="mu" style="font-size:12.5px">' + esc(active.category) + '</div></div>' +
+        '</div>' +
+        '<div id="myBizLeads" data-biz-id="' + esc(active.id) + '"><p class="mu">Loading leads...</p></div>';
+    }
+
     var imgs = (active.images || []).map(safeImgSrc).filter(Boolean);
-    var bannerMargin = list.length > 1 ? "margin:0 -14px 2px" : "margin:-12px -14px 2px";
+    var bannerMargin = "margin:0 -14px 8px";
     var galleryHTML = "";
     if (imgs.length > 1) {
       galleryHTML = '<div style="position:relative;aspect-ratio:16/9;overflow:hidden;' + bannerMargin + '">' +
@@ -15732,16 +16323,19 @@ $("cartBtn").onclick=function(){
     var ratingHTML = hasRating
       ? '<span><span style="color:var(--ac)">★</span> ' + Number(active.rating).toFixed(1) + "</span>"
       : '<span><span style="color:var(--ac)">★</span> <span class="mu">No reviews yet</span></span>';
-    var channelHeader = '<div style="padding:' + (galleryHTML ? "4px 0 0" : (list.length > 1 ? "2px 0 0" : "0")) + '">' +
+    var channelHeader = '<div style="padding:' + (galleryHTML ? "4px 0 0" : "0") + '">' +
       titleLeft +
       '<div class="mu" style="margin-top:8px;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
         ratingHTML +
         '<span style="display:inline-flex;align-items:center;gap:4px">' + pinSvg(16) + esc(active.location) + "</span>" +
       "</div>" +
       (active.description ? '<div style="margin-top:12px"><div class="name" style="font-size:14px;color:var(--act);margin-bottom:3px">About</div><p style="margin:0;line-height:1.5;white-space:pre-wrap">' + esc(active.description) + "</p></div>" : "") +
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;flex-wrap:wrap">' +
         contactInline +
-        '<button class="sec" onclick="window._bizShare(\'' + esc(active.id) + '\')" style="flex:none;padding:4px 10px;font-size:13px">Share business</button>' +
+        '<div style="display:flex;gap:8px;flex:none;flex-wrap:wrap">' +
+          '<button class="sec" onclick="window._bizEdit(\'' + esc(active.id) + '\')" style="flex:none;padding:4px 10px;font-size:13px">Edit</button>' +
+          '<button class="sec" onclick="window._bizShare(\'' + esc(active.id) + '\')" style="flex:none;padding:4px 10px;font-size:13px">Share business</button>' +
+        '</div>' +
       "</div>" +
     "</div>";
 
@@ -15777,7 +16371,7 @@ $("cartBtn").onclick=function(){
       }
     }, 0);
 
-    return switcherHTML + galleryHTML + channelHeader + prodsBox + postsBox + slotCard;
+    return switcherHTML + dashNavHTML + galleryHTML + channelHeader + prodsBox + postsBox + slotCard;
   };
   window._bizRetryMy = function () { _biz.my = null; loadMyBusinesses(true); render(); };
 
@@ -19418,7 +20012,7 @@ render();
 <script>
 (function(){
   if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) return;
-  var isDevPreview = /^ais-dev-/i.test(location.hostname) || location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  var isDevPreview = /^ais-(dev|pre)-/i.test(location.hostname) || location.hostname === "localhost" || location.hostname === "127.0.0.1";
   var isFramed = false;
   try { isFramed = self !== top; } catch (e) { isFramed = true; }
   if (isDevPreview || isFramed) {
