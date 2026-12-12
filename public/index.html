@@ -16407,12 +16407,16 @@ $("cartBtn").onclick=function(){
   }
 
   function renderLockedPremiumCard(featureKey, title, subtitle, bullets, previewStats) {
+    var isOverview = featureKey === "Overview";
     var cards = previewStats.map(function (st) {
-      return '<div class="card pad" style="padding:10px 14px;margin-bottom:8px">' +
-        '<div class="mu" style="font-size:12.5px;font-weight:500">' + esc(st.label) + '</div>' +
-        '<div style="font-size:20px;font-weight:700;margin-top:3px;color:var(--mu);filter:blur(8px);user-select:none;opacity:0.65;letter-spacing:1px">' + esc(st.val || "8,420") + '</div>' +
+      return '<div class="card pad" data-ov-metric="' + esc(st.label) + '" style="padding:10px 14px;box-sizing:border-box' + (isOverview ? ';margin-bottom:0' : ';margin-bottom:8px') + '">' +
+        '<div class="mu" style="font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(st.label) + '</div>' +
+        '<div style="font-size:20px;font-weight:700;margin-top:3px;color:var(--act);filter:blur(8px);user-select:none;opacity:0.65;letter-spacing:1px">' + esc(st.val || "8,420") + '</div>' +
       '</div>';
     }).join("");
+    var cardsContainer = isOverview
+      ? '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px;box-sizing:border-box">' + cards + '</div>'
+      : '<div style="display:flex;flex-direction:column;margin-bottom:12px">' + cards + '</div>';
     return '<div id="biz' + esc(featureKey) + 'Locked" style="margin-top:4px">' +
       '<div style="display:flex;align-items:center;gap:8px">' +
         '<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600">' +
@@ -16422,7 +16426,7 @@ $("cartBtn").onclick=function(){
       '</div>' +
       '<div class="name" style="font-size:18px;margin-top:10px">' + esc(title) + '</div>' +
       '<p class="mu" style="margin:4px 0 12px;font-size:13.5px;line-height:1.4">' + esc(subtitle) + '</p>' +
-      '<div style="display:flex;flex-direction:column;margin-bottom:12px">' + cards + '</div>' +
+      cardsContainer +
       '<ul style="margin:0 0 14px;padding-left:18px;display:grid;gap:5px;font-size:13px;color:var(--tx);line-height:1.4">' +
         bullets.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join("") +
       '</ul>' +
@@ -16792,10 +16796,7 @@ $("cartBtn").onclick=function(){
   window.loadBizOverviewInto = function (el, biz) {
     if (!el || !biz || !biz.id) return;
     var days = _biz.anaDays || "30";
-    var periodLabel = days === "7" ? "previous 7 days" : (days === "30" ? "previous 30 days" : "");
-    var timeframeNoun = days === "7" ? "last 7 days" : (days === "30" ? "last 30 days" : "all time");
-    var introDesc = '<p class="mu" style="margin:0 0 12px;font-size:14px;line-height:1.45">Every verified metric Procinity collects for ' + esc(biz.name) + ' across visibility, content, shopping, enquiries, bookings, transactions and customer reviews.</p>';
-    el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Analytics Overview</div><span class="tag" style="border:1px solid rgba(46,255,185,.3)"><span style="color:var(--act);font-weight:600">Procinity</span> <span class="prem-word" style="color:#d4af37;background:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:inline-block;font-weight:700">Premium</span></span></div><p class="mu">Loading complete analytics overview...</p>';
+    el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Overview</div><span class="tag" style="border:1px solid rgba(46,255,185,.3)"><span style="color:var(--act);font-weight:600">Procinity</span> <span class="prem-word" style="color:#d4af37;background:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:inline-block;font-weight:700">Premium</span></span></div><p class="mu">Loading overview...</p>';
 
     PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/analytics-overview?days=" + encodeURIComponent(days)).then(function (ovRes) {
       if (!document.body.contains(el)) return;
@@ -16803,19 +16804,19 @@ $("cartBtn").onclick=function(){
         el.innerHTML = renderLockedPremiumCard(
           "Overview",
           "Analytics Overview",
-          "Upgrade to Procinity Premium to see every business metric across visibility, videos, products, messaging, enquiries, bookings, transactions and reviews.",
+          "Upgrade to Procinity Premium to see your business metrics across visibility, videos, contact actions and conversions.",
           [
-            "Track profile visits, unique visitors, business followers and saves",
-            "Monitor video performance, watch time, likes, comments and business posts",
-            "Review contact clicks, direct messages, enquiries, bookings, paid sales and reviews"
+            "Track visitors, video views, followers and contact clicks",
+            "Monitor average watch time across Discover videos",
+            "Measure customer conversion rate and engagement"
           ],
           [
-            { label: "Profile Visits", val: "1,420" },
-            { label: "Unique Profile Visitors", val: "980" },
-            { label: "Qualified Video Views", val: "3,850" },
-            { label: "Customer Enquiries", val: "84" },
-            { label: "Verified Bookings & Purchases", val: "37" },
-            { label: "Average Star Rating", val: "4.8" }
+            { label: "Visitors", val: "980" },
+            { label: "Views", val: "3,850" },
+            { label: "Followers", val: "420" },
+            { label: "Contact Clicks", val: "210" },
+            { label: "Avg. Watch Time", val: "19.2s" },
+            { label: "Conversion Rate", val: "42.5%" }
           ]
         );
         return;
@@ -16828,257 +16829,46 @@ $("cartBtn").onclick=function(){
 
       var d = ovRes.d || {};
       var vis = d.visibility || {};
-      var visCmp = vis.comparisons || {};
       var cv = d.content_videos || {};
-      var cvCmp = cv.comparisons || {};
-      var ps = d.products_shopping || {};
-      var psCmp = ps.comparisons || {};
       var cl = d.contact_leads || {};
-      var clCmp = cl.comparisons || {};
-      var tb = d.transactions_bookings || {};
-      var tbCmp = tb.comparisons || {};
-      var rv = d.reviews_reputation || {};
-      var rvCmp = rv.comparisons || {};
-      var srcList = Array.isArray(d.traffic_sources) ? d.traffic_sources : [];
-      var notTracked = Array.isArray(d.not_tracked) ? d.not_tracked : [];
 
-      function fmtMoney(amount, cur) {
-        var c = String(cur || "USD").toUpperCase();
-        var n = Number(amount || 0);
-        return c + " " + (Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-      }
-      function fmtCurrencyBreakdown(arr, emptyText) {
-        if (!Array.isArray(arr) || !arr.length) return emptyText;
-        return arr.map(function (it) {
-          return fmtMoney(it.amount, it.currency) + " (" + Number(it.count || 0) + (Number(it.count || 0) === 1 ? " order" : " orders") + ")";
-        }).join(" · ");
-      }
       function fmtNum(n) {
         return Number(n || 0).toLocaleString();
       }
-      function fmtPctOrDash(v) {
-        return (v === null || v === undefined || !Number.isFinite(Number(v))) ? "—" : (Number(v) + "%");
-      }
-      function ovSection(key, title, subtitle, innerHTML) {
-        var isCol = !!(_biz.ovCollapsed && _biz.ovCollapsed[key]);
-        return '<div data-ov-sec="' + esc(key) + '" style="margin-bottom:16px">' +
-          '<button type="button" data-ov-sec-btn="' + esc(key) + '" aria-expanded="' + (isCol ? "false" : "true") + '" onclick="window._bizToggleOvSec(\'' + esc(key) + '\')" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 2px;border:0;border-bottom:1px solid var(--bd);margin-bottom:10px;background:none;color:var(--tx);text-align:left;cursor:pointer">' +
-            '<div style="min-width:0">' +
-              '<div class="name" style="font-size:15.5px;font-weight:700">' + esc(title) + '</div>' +
-              (subtitle ? '<div class="mu" style="font-size:12px;margin-top:2px">' + esc(subtitle) + '</div>' : '') +
-            '</div>' +
-            '<span data-ov-chev style="flex:none;font-size:12px;font-weight:600;color:var(--act)">' + (isCol ? "Show ▾" : "Hide ▴") + '</span>' +
-          '</button>' +
-          '<div data-ov-sec-body="' + esc(key) + '" style="display:' + (isCol ? "none" : "block") + '">' +
-            innerHTML +
-          '</div>' +
-        '</div>';
-      }
 
-      // 1. Business Visibility & Audience
-      var visibilityHTML =
-        renderMetricRow("Profile Visits", fmtNum(vis.profile_visits), true, "Total times customers opened your business profile (" + timeframeNoun + ")", { cmp: visCmp.profile_visits, periodLabel: periodLabel }) +
-        renderMetricRow("Unique Profile Visitors", fmtNum(vis.unique_profile_visitors), false, "Distinct visitors who opened your business profile (" + timeframeNoun + ")", { cmp: visCmp.unique_profile_visitors, periodLabel: periodLabel }) +
-        renderMetricRow("Total Business Followers", fmtNum(vis.followers_total), true, "All Procinity users currently following this business") +
-        renderMetricRow("New Followers", fmtNum(vis.followers_new), false, "Users who started following this business (" + timeframeNoun + ")", { cmp: visCmp.followers_new, periodLabel: periodLabel }) +
-        renderMetricRow("Total Business Saves", fmtNum(vis.saves_total), false, "Users who currently have this business saved or bookmarked") +
-        renderMetricRow("New Business Saves", fmtNum(vis.saves_new), false, "Users who saved this business (" + timeframeNoun + ")", { cmp: visCmp.saves_new, periodLabel: periodLabel });
+      var visitorsVal = fmtNum(vis.unique_profile_visitors != null ? vis.unique_profile_visitors : (vis.profile_visits || 0));
+      var viewsVal = fmtNum(cv.qualified_video_views || 0);
+      var followersVal = fmtNum(vis.followers_total != null ? vis.followers_total : 0);
+      var contactClicksVal = fmtNum(cl.total_contact_clicks || 0);
+      var avgWatchVal = bizFmtDuration(cv.avg_watch_sec || 0);
+      var convRateVal = (cl.lead_conversion_rate !== null && cl.lead_conversion_rate !== undefined)
+        ? (cl.lead_conversion_rate + "%")
+        : ((cl.visitor_to_contact_rate !== null && cl.visitor_to_contact_rate !== undefined) ? (cl.visitor_to_contact_rate + "%") : "0%");
 
-      // 2. Content & Video Performance
-      var vidList = Array.isArray(cv.videos) ? cv.videos : [];
-      var vidCardsHTML = !vidList.length
-        ? '<div class="card pad" style="width:100%;box-sizing:border-box;margin-bottom:8px"><div class="name" style="font-size:14px">No business videos uploaded</div><p class="mu" style="margin:4px 0 0;font-size:12.5px">Add videos in the Videos tab to see per-video watch performance.</p></div>'
-        : vidList.map(function (v) {
-            var thumb = safeImgSrc(v.thumbnail_url);
-            return '<div class="card pad" data-ov-video="' + esc(v.id) + '" style="width:100%;box-sizing:border-box;padding:10px 14px;margin-bottom:8px">' +
-              '<div style="display:flex;align-items:center;gap:10px">' +
-                (thumb
-                  ? '<img src="' + esc(thumb) + '" alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex:none;border:1px solid var(--bd)">'
-                  : '<div style="width:44px;height:44px;border-radius:8px;flex:none;background:#141416;border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;color:var(--act)">▶</div>') +
-                '<div style="flex:1;min-width:0">' +
-                  '<div class="name" style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(v.caption || "Untitled video") + '</div>' +
-                  '<div class="mu" style="font-size:12px;margin-top:2px">Status: <b style="color:' + (v.status === "active" ? "var(--act)" : "var(--tx)") + '">' + esc(v.status === "active" ? "Active" : "Paused") + '</b>' + (v.duration_sec ? (" · " + bizFmtDuration(v.duration_sec) + " clip") : "") + '</div>' +
-                '</div>' +
-              '</div>' +
-              '<div style="display:flex;flex-direction:column;gap:4px;margin-top:8px;padding-top:8px;border-top:1px solid var(--bd);font-size:12.5px">' +
-                '<div class="row"><span class="mu">Qualified Views</span><b>' + fmtNum(v.qualified_views) + '</b></div>' +
-                '<div class="row"><span class="mu">Unique Viewers</span><b>' + fmtNum(v.unique_viewers) + '</b></div>' +
-                '<div class="row"><span class="mu">Total Watch Time</span><b>' + esc(bizFmtDuration(v.total_watch_sec || 0)) + '</b></div>' +
-                '<div class="row"><span class="mu">Average Watch Duration</span><b>' + esc(bizFmtDuration(v.avg_watch_sec || 0)) + '</b></div>' +
-                '<div class="row"><span class="mu">Likes / Comments</span><b>' + fmtNum(v.likes) + ' / ' + fmtNum(v.comments) + '</b></div>' +
-                '<div class="row"><span class="mu">Video-Driven Profile Visits</span><b style="color:var(--act)">' + fmtNum(v.profile_visits) + '</b></div>' +
-              '</div>' +
-            '</div>';
-          }).join("");
+      var metrics = [
+        { label: "Visitors", val: visitorsVal },
+        { label: "Views", val: viewsVal },
+        { label: "Followers", val: followersVal },
+        { label: "Contact Clicks", val: contactClicksVal },
+        { label: "Avg. Watch Time", val: avgWatchVal },
+        { label: "Conversion Rate", val: convRateVal }
+      ];
 
-      var contentVideosHTML =
-        renderMetricRow("Total Business Videos", fmtNum(cv.videos_total), false, "All short videos linked to this business") +
-        renderMetricRow("Active Videos", fmtNum(cv.videos_active), true, "Videos currently active in Discover") +
-        renderMetricRow("Paused Videos", fmtNum(cv.videos_paused), false, "Videos currently paused or inactive") +
-        renderMetricRow("Qualified Video Views", fmtNum(cv.qualified_video_views), true, "Video plays that reached Procinity's view threshold", { cmp: cvCmp.qualified_video_views, periodLabel: periodLabel }) +
-        renderMetricRow("Unique Video Viewers", fmtNum(cv.unique_video_viewers), false, "Different people who watched your business videos", { cmp: cvCmp.unique_video_viewers, periodLabel: periodLabel }) +
-        renderMetricRow("Total Video Watch Time", bizFmtDuration(cv.total_watch_sec || 0), false, "Combined time viewers spent watching your videos", { cmp: cvCmp.total_watch_sec, periodLabel: periodLabel, fmtDelta: bizFmtDuration }) +
-        renderMetricRow("Average Watch Duration", bizFmtDuration(cv.avg_watch_sec || 0), false, "Total watch time divided by qualified video views") +
-        renderMetricRow("Video Likes", fmtNum(cv.video_likes), false, "Likes recorded across your Discover videos", { cmp: cvCmp.video_likes, periodLabel: periodLabel }) +
-        renderMetricRow("Video Comments", fmtNum(cv.video_comments), false, "Comments recorded across your Discover videos", { cmp: cvCmp.video_comments, periodLabel: periodLabel }) +
-        renderMetricRow("Video Engagement Actions", fmtNum(cv.video_engagement_actions), false, "Combined video likes and comments") +
-        renderMetricRow("Video-Driven Profile Visits", fmtNum(cv.video_profile_visits), true, "Profile visits recorded in video analytics (kept separate from Profile Visits above to avoid double-counting)", { cmp: cvCmp.video_profile_visits, periodLabel: periodLabel }) +
-        renderMetricRow("Total Business Posts", fmtNum(cv.posts_total), false, "Updates and announcements published on your business profile") +
-        renderMetricRow("New Business Posts", fmtNum(cv.posts_new), false, "Business posts published in this timeframe", { cmp: cvCmp.posts_new, periodLabel: periodLabel }) +
-        '<div class="mu" style="font-size:12.5px;font-weight:600;margin:10px 0 6px">Individual Video Breakdown (' + vidList.length + ')</div>' +
-        vidCardsHTML;
-
-      // 3. Product & Shopping Activity
-      var productsHTML =
-        renderMetricRow("Total Listed Products", fmtNum(ps.products_total), false, "All products registered under this business") +
-        renderMetricRow("Published Products", fmtNum(ps.products_published), true, "Products currently live and visible in Shopping") +
-        renderMetricRow("Draft / Unpublished Products", fmtNum(ps.products_draft), false, "Saved products not visible to shoppers") +
-        renderMetricRow("New Products Added", fmtNum(ps.products_new), false, "Products created in this timeframe", { cmp: psCmp.products_new, periodLabel: periodLabel }) +
-        renderMetricRow("Total Product Orders", fmtNum(ps.product_orders_total), false, "All Procinity product checkout orders (including pending)", { cmp: psCmp.product_orders_total, periodLabel: periodLabel }) +
-        renderMetricRow("Confirmed Product Purchases", fmtNum(ps.product_orders_paid_or_completed), true, "Paid or completed product orders placed via Procinity", { cmp: psCmp.product_orders_paid_or_completed, periodLabel: periodLabel }) +
-        renderMetricRow("Product Units Sold", fmtNum(ps.product_units_sold_confirmed), false, "Total item quantity from paid or completed product orders") +
-        renderMetricRow("Confirmed Product Sales", fmtCurrencyBreakdown(ps.product_revenue_by_currency, "No paid product sales"), true, "Paid product order totals grouped strictly by currency (excludes pending, cancelled and refunded orders)");
-
-      // 4. Customer Interest, Contact Actions & Direct Messaging
-      var contactHTML =
-        renderMetricRow("Total Contact Clicks", fmtNum(cl.total_contact_clicks), true, "Combined WhatsApp, phone/SMS, email, website and message taps", { cmp: clCmp.total_contact_clicks, periodLabel: periodLabel }) +
-        renderMetricRow("Unique Customers Who Tapped Contact", fmtNum(cl.unique_contactors), false, "Distinct visitors who clicked any contact option", { cmp: clCmp.unique_contactors, periodLabel: periodLabel }) +
-        renderMetricRow("Visitor-to-Contact Rate", fmtPctOrDash(cl.visitor_to_contact_rate), false, "Percentage of unique profile visitors who tapped a contact option") +
-        renderMetricRow("Contact Clicks per 100 Visits", (cl.contact_clicks_per_100_visits === null || cl.contact_clicks_per_100_visits === undefined) ? "—" : String(cl.contact_clicks_per_100_visits), false, "Average contact actions recorded per 100 profile visits") +
-        renderMetricRow("WhatsApp Clicks", fmtNum(cl.whatsapp_clicks), false, "Taps on your WhatsApp contact button") +
-        renderMetricRow("Phone & SMS Clicks", fmtNum(cl.phone_clicks), false, "Taps on your phone call or text message options") +
-        renderMetricRow("Email Clicks", fmtNum(cl.email_clicks), false, "Taps on your email contact link") +
-        renderMetricRow("Website Clicks", fmtNum(cl.website_clicks), false, "Taps on your official website link") +
-        renderMetricRow("Procinity Message Clicks", fmtNum(cl.procinity_message_clicks), false, "Taps on the Message on Procinity button") +
-        renderMetricRow("Tracked Inquiry Events", fmtNum(cl.inquiry_events_count), false, "Automated inquiry events recorded separately from manual Leads CRM entries") +
-        renderMetricRow("Business Direct Conversations", fmtNum(cl.conversations_total), true, fmtNum(cl.conversations_active_in_period) + " active in " + timeframeNoun + " (linked directly to this business)") +
-        renderMetricRow("Customer Messages Received", fmtNum(cl.customer_messages_received), false, "Direct messages sent by customers in business chats (" + timeframeNoun + ")", { cmp: clCmp.customer_messages_received, periodLabel: periodLabel }) +
-        renderMetricRow("Owner Replies Sent", fmtNum(cl.owner_replies_sent), false, "Messages you sent in business-linked chats (" + timeframeNoun + ")") +
-        renderMetricRow("Unread Customer Messages", fmtNum(cl.unread_customer_messages), false, "Customer messages in business chats waiting to be read");
-
-      // 5. Leads & Enquiries CRM
-      var leadsHTML =
-        renderMetricRow("Total Customer Enquiries (Leads)", fmtNum(cl.leads_total), true, "All customer enquiries saved in Leads & Conversions (" + timeframeNoun + ")", { cmp: clCmp.leads_total, periodLabel: periodLabel }) +
-        renderMetricRow("Lead Conversion Rate", fmtPctOrDash(cl.lead_conversion_rate), true, "Percentage of enquiries marked Converted out of total enquiries") +
-        renderMetricRow("New Leads", fmtNum(cl.leads_new), false, "Enquiries currently in New status") +
-        renderMetricRow("Contacted Leads", fmtNum(cl.leads_contacted), false, "Enquiries currently in Contacted status") +
-        renderMetricRow("Interested Leads", fmtNum(cl.leads_interested), false, "Enquiries currently in Interested status") +
-        renderMetricRow("Converted Leads", fmtNum(cl.leads_converted), true, "Enquiries marked as Converted customers", { cmp: clCmp.leads_converted, periodLabel: periodLabel }) +
-        renderMetricRow("Closed Leads", fmtNum(cl.leads_closed), false, "Enquiries marked Closed") +
-        renderMetricRow("Leads with Follow-Up Notes", fmtNum(cl.leads_with_notes), false, "Enquiries that have saved owner follow-up notes");
-
-      // 6. Bookings & Procinity Transactions
-      var payMethodText = (Array.isArray(tb.payment_methods) && tb.payment_methods.length)
-        ? tb.payment_methods.map(function (pm) {
-            var lbl = pm.method === "mobile_money" ? "Mobile Money" : pm.method === "cash_on_delivery" ? "Cash on Delivery" : pm.method === "card" ? "Card" : pm.method === "cash" ? "Cash" : pm.method;
-            return lbl + ": " + fmtNum(pm.count);
-          }).join(" · ")
-        : "No orders recorded";
-      var delModeText = (Array.isArray(tb.delivery_modes) && tb.delivery_modes.length)
-        ? tb.delivery_modes.map(function (dm) { return dm.mode + ": " + fmtNum(dm.count); }).join(" · ")
-        : "No orders recorded";
-
-      var txBookingsHTML =
-        renderMetricRow("Total Booking Requests", fmtNum(tb.bookings_total), false, "Procinity orders categorized as a booking or service (" + timeframeNoun + ")") +
-        renderMetricRow("Verified Procinity Bookings", fmtNum(tb.verified_bookings), true, "Paid or completed bookings/services on Procinity", { cmp: tbCmp.verified_bookings, periodLabel: periodLabel }) +
-        renderMetricRow("Verified Procinity Product Purchases", fmtNum(tb.product_purchases_verified), true, "Paid or completed product orders on Procinity", { cmp: tbCmp.product_purchases_verified, periodLabel: periodLabel }) +
-        renderMetricRow("Total Procinity Orders", fmtNum(tb.orders_total), false, "All checkout transactions recorded in Procinity", { cmp: tbCmp.orders_total, periodLabel: periodLabel }) +
-        renderMetricRow("Paid Orders", fmtNum(tb.orders_paid), true, "Orders with payment confirmed as Paid", { cmp: tbCmp.orders_paid, periodLabel: periodLabel }) +
-        renderMetricRow("Pending Payment Orders", fmtNum(tb.orders_pending_payment), false, "Orders waiting for payment confirmation (not cancelled or refunded)") +
-        renderMetricRow("Processing Orders", fmtNum(tb.orders_processing), false, "Orders currently being prepared or fulfilled") +
-        renderMetricRow("Completed Orders", fmtNum(tb.orders_completed), true, "Paid orders fulfilled and marked Completed", { cmp: tbCmp.orders_completed, periodLabel: periodLabel }) +
-        renderMetricRow("Cancelled Orders", fmtNum(tb.orders_cancelled), false, "Orders marked Cancelled") +
-        renderMetricRow("Refunded Orders", fmtNum(tb.orders_refunded), false, "Orders marked Refunded") +
-        renderMetricRow("Failed Payment Orders", fmtNum(tb.orders_failed), false, "Orders whose payment attempt failed") +
-        renderMetricRow("Unique Customers (All Orders)", fmtNum(tb.unique_buyers_all), false, "Distinct buyers who placed any Procinity order") +
-        renderMetricRow("Unique Paying Customers", fmtNum(tb.unique_paying_customers), false, "Distinct buyers with at least one paid or completed order") +
-        renderMetricRow("Confirmed Units Ordered", fmtNum(tb.confirmed_units_total), false, "Total item quantity across paid or completed orders") +
-        renderMetricRow("Confirmed Paid Revenue", fmtCurrencyBreakdown(tb.confirmed_revenue_by_currency, "No confirmed paid revenue"), true, "Strictly Paid orders (excluding pending, cancelled and refunded), grouped by currency") +
-        renderMetricRow("Pending Order Value (Unconfirmed)", fmtCurrencyBreakdown(tb.pending_value_by_currency, "No pending payment value"), false, "Awaiting payment confirmation — kept separate from confirmed revenue") +
-        renderMetricRow("Refunded Amount", fmtCurrencyBreakdown(tb.refunded_value_by_currency, "No refunds"), false, "Total refunded order value grouped by currency") +
-        renderMetricRow("Orders by Payment Method", payMethodText, false, "Distribution across Mobile Money, Card and Cash on Delivery") +
-        renderMetricRow("Orders by Fulfillment Mode", delModeText, false, "Delivery vs Pickup orders in this timeframe");
-
-      // 7. Customer Feedback & Reviews
-      var rb = rv.rating_breakdown || {};
-      var allTimeRevSub = (days !== "all" && Number(rv.reviews_all_time || 0) > 0)
-        ? ("All-time average: " + Number(rv.average_rating_all_time || 0).toFixed(1) + "★ across " + fmtNum(rv.reviews_all_time) + " reviews")
-        : "Average score from 1 to 5 stars for active customer reviews";
-      var reviewsHTML =
-        renderMetricRow("Customer Reviews (Selected Period)", fmtNum(rv.reviews_in_period), true, "Active reviews posted in " + timeframeNoun, { cmp: rvCmp.reviews_in_period, periodLabel: periodLabel }) +
-        renderMetricRow("Average Star Rating", (rv.average_rating_period === null || rv.average_rating_period === undefined) ? "—" : (Number(rv.average_rating_period).toFixed(1) + " ★"), true, allTimeRevSub) +
-        renderMetricRow("All-Time Active Reviews", fmtNum(rv.reviews_all_time), false, "Total active customer reviews across all time") +
-        renderMetricRow("5-Star Reviews", fmtNum(rb["5"] || 0), false, "Five-star reviews in this timeframe") +
-        renderMetricRow("4-Star Reviews", fmtNum(rb["4"] || 0), false, "Four-star reviews in this timeframe") +
-        renderMetricRow("3-Star Reviews", fmtNum(rb["3"] || 0), false, "Three-star reviews in this timeframe") +
-        renderMetricRow("2-Star Reviews", fmtNum(rb["2"] || 0), false, "Two-star reviews in this timeframe") +
-        renderMetricRow("1-Star Reviews", fmtNum(rb["1"] || 0), false, "One-star reviews in this timeframe") +
-        renderMetricRow("Verified-Purchase Reviews", fmtNum(rv.verified_purchase_reviews), false, "Reviews linked server-side to a confirmed paid or completed order") +
-        renderMetricRow("Owner Replies Posted", fmtNum(rv.replied_reviews), false, "Reviews in this period with a public reply from you") +
-        renderMetricRow("Unreplied Reviews", fmtNum(rv.unreplied_reviews), false, "Active reviews in this period awaiting an owner reply") +
-        renderMetricRow("Owner Reply Rate", fmtPctOrDash(rv.owner_reply_rate), false, "Percentage of period reviews that received an owner reply") +
-        renderMetricRow("Moderation Review Reports", fmtNum(rv.review_reports_submitted), false, "Reviews flagged by you for moderator inspection");
-
-      // 8. Traffic Sources & Attribution
-      function srcLabel(s) {
-        if (s === "video") return "Discover Videos";
-        if (s === "discover") return "Discover Feed";
-        if (s === "map") return "Near Me Map";
-        if (s === "search") return "Search";
-        if (s === "shopping") return "Shopping";
-        if (s === "profile") return "Business Profile";
-        if (s === "direct") return "Direct Link";
-        if (s === "manual") return "Manual Lead Entry";
-        if (s === "referral") return "Referral";
-        return s || "Other";
-      }
-      var trafficHTML = !srcList.length
-        ? '<div class="card pad" style="width:100%;box-sizing:border-box;margin-bottom:8px"><div class="name" style="font-size:14px">No traffic source activity recorded yet</div><p class="mu" style="margin:4px 0 0;font-size:12.5px">Visits, contact taps and enquiries attributed to Discover, Search, Shopping or Profile will appear here without double-counting.</p></div>'
-        : srcList.map(function (it) {
-            return '<div class="card pad" data-ov-source="' + esc(it.source) + '" style="width:100%;box-sizing:border-box;padding:11px 14px;margin-bottom:8px">' +
-              '<div class="row" style="margin-bottom:6px">' +
-                '<div class="name" style="font-size:14.5px">' + esc(srcLabel(it.source)) + '</div>' +
-                '<b style="color:var(--act);font-size:14px">' + fmtNum(it.total_actions) + ' actions</b>' +
-              '</div>' +
-              '<div style="display:flex;flex-direction:column;gap:3px;font-size:12.5px">' +
-                '<div class="row"><span class="mu">Profile Visits</span><b>' + fmtNum(it.profile_visits) + '</b></div>' +
-                '<div class="row"><span class="mu">Contact Clicks</span><b>' + fmtNum(it.contact_clicks) + '</b></div>' +
-                '<div class="row"><span class="mu">Inquiry Events</span><b>' + fmtNum(it.inquiry_events) + '</b></div>' +
-                '<div class="row"><span class="mu">Saved Leads</span><b>' + fmtNum(it.leads_count) + '</b></div>' +
-              '</div>' +
-            '</div>';
-          }).join("");
-
-      // 9. Not Currently Tracked
-      var notTrackedHTML = notTracked.map(function (grp) {
-        return '<div class="card pad" data-ov-not-tracked="' + esc(grp.category) + '" style="width:100%;box-sizing:border-box;padding:11px 14px;margin-bottom:8px;border-style:dashed">' +
-          '<div class="row" style="margin-bottom:6px;gap:8px">' +
-            '<div class="name" style="font-size:14px">' + esc(grp.category) + '</div>' +
-            '<span class="tag" style="font-size:10.5px;color:var(--mu);border:1px solid var(--bd)">Not Currently Tracked</span>' +
-          '</div>' +
-          '<ul style="margin:0;padding-left:18px;display:grid;gap:4px;font-size:12.5px;color:var(--mu);line-height:1.4">' +
-            (grp.metrics || []).map(function (m) { return '<li>' + esc(m) + '</li>'; }).join("") +
-          '</ul>' +
+      var cardsHTML = metrics.map(function (m) {
+        return '<div class="card pad" data-ov-metric="' + esc(m.label) + '" style="box-sizing:border-box;padding:12px 14px;min-width:0;display:flex;flex-direction:column;justify-content:center">' +
+          '<div class="mu" style="font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(m.label) + '</div>' +
+          '<div style="font-size:22px;font-weight:700;margin-top:4px;color:var(--act);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(String(m.val)) + '</div>' +
         '</div>';
       }).join("");
 
       el.innerHTML =
         '<div class="row" style="margin-bottom:6px">' +
-          '<div class="name" style="font-size:17px">Analytics Overview</div>' +
+          '<div class="name" style="font-size:17px">Overview</div>' +
           '<button type="button" id="bovRefresh" class="sec" style="padding:5px 10px;font-size:12px">Refresh</button>' +
         '</div>' +
-        introDesc +
         renderAnaTimeframePills() +
-        '<div id="bovAllSections" style="display:flex;flex-direction:column;width:100%;max-width:100%">' +
-          ovSection("visibility", "Business Visibility & Audience", "Profile opens, distinct visitors, followers and bookmarks", visibilityHTML) +
-          ovSection("content", "Content & Video Performance", "Video plays, watch duration, interactions and profile posts", contentVideosHTML) +
-          ovSection("products", "Product & Shopping Activity", "Catalog inventory and confirmed Procinity product sales", productsHTML) +
-          ovSection("contact", "Customer Interest, Contact & Messaging", "Contact button clicks and business-linked direct chats", contactHTML) +
-          ovSection("leads", "Leads & Enquiries", "Enquiry pipeline statuses and conversion rate", leadsHTML) +
-          ovSection("transactions", "Bookings & Procinity Transactions", "Orders, payment confirmation states, bookings and revenue by currency", txBookingsHTML) +
-          ovSection("reviews", "Customer Feedback & Reviews", "Star ratings, verified purchases, owner replies and reports", reviewsHTML) +
-          ovSection("sources", "Traffic Sources & Attribution", "Recorded source breakdown with non-overlapping counts", trafficHTML) +
-          ovSection("untracked", "Not Currently Tracked", "Metrics Procinity does not yet collect (shown transparently rather than estimated)", notTrackedHTML) +
+        '<div id="bovGrid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;box-sizing:border-box;margin-bottom:12px">' +
+          cardsHTML +
         '</div>';
 
       el.querySelector("#bovRefresh").onclick = function () { loadBizOverviewInto(el, biz); };
@@ -17917,18 +17707,18 @@ $("cartBtn").onclick=function(){
       if (!isPremium) {
         var lockedTitle = anaTab === "overview" ? "Analytics Overview" : (anaTab === "leads" ? "Leads & Conversions" : "Video Performance");
         var lockedSub = anaTab === "overview"
-          ? "Upgrade to Procinity Premium to see every business metric across visibility, videos, products, messaging, enquiries, bookings, transactions and reviews."
+          ? "Upgrade to Procinity Premium to see your business metrics across visibility, videos, contact actions and conversions."
           : (anaTab === "leads"
             ? "Track customer enquiries, manage potential customers and see which Procinity features bring people to your business."
             : "Upgrade to Procinity Premium to see how many people watch your videos, which videos perform best and how much interest they bring to your business.");
         var lockedStats = anaTab === "overview"
           ? [
-              { label: "Profile Visits", val: "1,420" },
-              { label: "Unique Profile Visitors", val: "980" },
-              { label: "Qualified Video Views", val: "3,850" },
-              { label: "Customer Enquiries", val: "84" },
-              { label: "Verified Bookings & Purchases", val: "37" },
-              { label: "Average Star Rating", val: "4.8" }
+              { label: "Visitors", val: "980" },
+              { label: "Views", val: "3,850" },
+              { label: "Followers", val: "420" },
+              { label: "Contact Clicks", val: "210" },
+              { label: "Avg. Watch Time", val: "19.2s" },
+              { label: "Conversion Rate", val: "42.5%" }
             ]
           : (anaTab === "leads"
             ? [{ label: "Profile Visits", val: "1,420" }, { label: "Contact Clicks", val: "210" }, { label: "Enquiries", val: "84" }, { label: "Customer Conversion Rate", val: "42.5%" }]
@@ -17939,9 +17729,9 @@ $("cartBtn").onclick=function(){
           lockedSub,
           anaTab === "overview"
             ? [
-                "Track profile visits, unique visitors, business followers and saves",
-                "Monitor video performance, watch time, likes, comments and business posts",
-                "Review contact clicks, direct messages, enquiries, bookings, paid sales and reviews"
+                "Track visitors, video views, followers and contact clicks",
+                "Monitor average watch time across Discover videos",
+                "Measure customer conversion rate and engagement"
               ]
             : ["See profile visits, video views and customer enquiries in one place", "Track WhatsApp, phone, email and website contact actions", "See verified bookings, purchases and traffic sources"],
           lockedStats

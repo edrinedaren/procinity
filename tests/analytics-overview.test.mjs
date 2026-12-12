@@ -355,3 +355,29 @@ test("GET /api/businesses/:id/analytics-overview aggregates every tracked source
   assert.equal(resAll.data.products_shopping.products_new, 3);
   assert.equal(resAll.data.visibility.comparisons, null);
 });
+
+test("public/index.html Overview reintroduces exactly 6 metrics in 2-column grid in exact order", () => {
+  const html = fs.readFileSync(path.join(ROOT, "public/index.html"), "utf-8");
+
+  // Verify the 2-column grid layout exists in bovGrid
+  assert.ok(
+    html.includes('id="bovGrid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;box-sizing:border-box;margin-bottom:12px"'),
+    "Expected bovGrid with 2-column grid layout"
+  );
+
+  // Extract the metrics array defined in loadBizOverviewInto
+  const overviewMetricsMatch = html.match(/var\s+metrics\s*=\s*\[([\s\S]*?)\];/);
+  assert.ok(overviewMetricsMatch, "Expected metrics array in loadBizOverviewInto");
+
+  const labelMatches = [...overviewMetricsMatch[1].matchAll(/label:\s*"([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(
+    labelMatches,
+    ["Visitors", "Views", "Followers", "Contact Clicks", "Avg. Watch Time", "Conversion Rate"],
+    "Overview must display only these 6 metrics in this exact order"
+  );
+
+  // Verify no other sections or accordion groups are rendered on Overview
+  assert.ok(!html.includes('id="bovAllSections"'), "Expected bovAllSections to be removed from Overview");
+  assert.ok(!html.includes('ovSection("visibility"'), "Expected ovSection visibility to be removed from Overview");
+});
+
