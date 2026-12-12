@@ -30,6 +30,9 @@ h1.meC #logo{position:absolute;left:50%;transform:translateX(-50%);white-space:n
 h1 span{color:var(--act)}
 input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);font:inherit}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:14px 0 0;scrollbar-width:none}
+#bizManageNav{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none;-ms-overflow-style:none}
+#bizManageNav::-webkit-scrollbar{display:none;width:0;height:0}
+#bizManageNav .chip{flex:0 0 auto;white-space:nowrap}
 .chip{flex:none;padding:6px 12px;border-radius:99px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;font-size:13px;cursor:pointer}
 #locBtn{padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--act);line-height:0}#locBtn.on{background:none;color:var(--act)}.chip.on{background:var(--ac);color:#111;border-color:var(--ac)}
 header .chips{margin:0 -14px;padding:14px 14px 0}
@@ -13655,6 +13658,7 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
   if(S.tab==="me"){h=meView();$("chips").innerHTML=""}
   if(window._discPauseAllVideos)window._discPauseAllVideos();
   v.innerHTML=h;
+  if(window._bizSyncNav)window._bizSyncNav();
   if(!window._discVideoPlayback){
     window._discVideoPlayback=(function(){
       var st={activeCard:null,modalOpen:false,visMap:typeof Map==="function"?new Map():null,evalTimer:null};
@@ -15471,11 +15475,72 @@ $("cartBtn").onclick=function(){
   var _biz = (window._biz = {
     dir: null, dirKey: "", dirLoading: false, dirErr: "",
     my: null, myUid: null, myLoading: false, myErr: "", limit: 1, isPremium: false, selId: null,
-    sec: "manage", leadsFilter: "All",
+    sec: "manage", leadsFilter: "All", navScrollLeft: 0,
     cat: "All", q: ""
   });
   var _searchTimer = null;
   var _bizProdTimer = null;
+  var _bizNavRaf = 0;
+  var _navMoved = false;
+  var _navDragUntil = 0;
+  var _navStartX = 0;
+  var _navStartY = 0;
+  var _navAutoScroll = false;
+
+  function syncBizManageNav() {
+    var nav = $("bizManageNav");
+    if (!nav) return;
+    if (_biz.navScrollLeft) nav.scrollLeft = _biz.navScrollLeft;
+    if (!nav._bizScrollBound) {
+      nav._bizScrollBound = true;
+      nav.addEventListener("scroll", function () {
+        _biz.navScrollLeft = nav.scrollLeft;
+      }, { passive: true });
+      nav.addEventListener("touchstart", function (e) {
+        _navMoved = false;
+        var t = e.touches && e.touches[0];
+        if (t) { _navStartX = t.clientX; _navStartY = t.clientY; }
+      }, { passive: true });
+      nav.addEventListener("touchmove", function (e) {
+        var t = e.touches && e.touches[0];
+        if (!t) return;
+        if (Math.abs(t.clientX - _navStartX) > 6 || Math.abs(t.clientY - _navStartY) > 10) {
+          _navMoved = true;
+          _navDragUntil = Date.now() + 350;
+        }
+      }, { passive: true });
+      nav.addEventListener("touchend", function () {
+        if (_navMoved) _navDragUntil = Date.now() + 350;
+        setTimeout(function () { _navMoved = false; }, 60);
+      }, { passive: true });
+      nav.addEventListener("touchcancel", function () {
+        _navMoved = false;
+      }, { passive: true });
+    }
+    if (_navAutoScroll) {
+      _navAutoScroll = false;
+      var activeBtn = nav.querySelector('[data-biz-sec="' + (_biz.sec || "manage") + '"]');
+      if (activeBtn) {
+        var nr = nav.getBoundingClientRect();
+        var br = activeBtn.getBoundingClientRect();
+        if (br.left < nr.left + 1) {
+          var leftTarget = Math.max(0, nav.scrollLeft + (br.left - nr.left) - 8);
+          if (Math.abs(leftTarget - nav.scrollLeft) > 1) {
+            try { nav.scrollTo({ left: leftTarget, behavior: "smooth" }); } catch (e) { nav.scrollLeft = leftTarget; }
+            _biz.navScrollLeft = leftTarget;
+          }
+        } else if (br.right > nr.right - 1) {
+          var maxLeft = Math.max(0, nav.scrollWidth - nav.clientWidth);
+          var rightTarget = Math.min(maxLeft, nav.scrollLeft + (br.right - nr.right) + 8);
+          if (Math.abs(rightTarget - nav.scrollLeft) > 1) {
+            try { nav.scrollTo({ left: rightTarget, behavior: "smooth" }); } catch (e) { nav.scrollLeft = rightTarget; }
+            _biz.navScrollLeft = rightTarget;
+          }
+        }
+      }
+    }
+  }
+  window._bizSyncNav = syncBizManageNav;
 
   function safeImgSrc(s) {
     if (typeof s !== "string" || !s) return "";
@@ -15608,11 +15673,17 @@ $("cartBtn").onclick=function(){
   };
   window._bizSelect = function (id) {
     _biz.selId = id;
+    _biz.navScrollLeft = 0;
+    _navAutoScroll = true;
     render();
   };
   window._bizSetSection = function (sec) {
+    if (_navMoved || Date.now() < _navDragUntil) return;
+    var nav = $("bizManageNav");
+    if (nav) _biz.navScrollLeft = nav.scrollLeft;
     var allowed = { manage: 1, videos: 1, analytics: 1, leads: 1 };
     _biz.sec = allowed[sec] ? sec : "manage";
+    _navAutoScroll = true;
     render();
   };
   window._bizSetLeadsFilter = function (st) {
@@ -16204,13 +16275,19 @@ $("cartBtn").onclick=function(){
       { id: "analytics", label: "Video Analytics", lock: !isPremium },
       { id: "leads", label: "Leads & Conversions", lock: !isPremium }
     ];
-    var dashNavHTML = '<div id="bizManageNav" role="tablist" aria-label="Business management sections" style="display:flex;flex-wrap:wrap;gap:8px;margin:' + (list.length > 1 ? "0 0 14px" : "-4px 0 14px") + '">' +
+    var dashNavHTML = '<div id="bizManageNav" role="tablist" aria-label="Business management sections" style="display:flex;flex-wrap:nowrap;align-items:center;gap:8px;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none;margin:' + (list.length > 1 ? "0 0 14px" : "-4px 0 14px") + '">' +
       navSections.map(function (ns) {
         var on = sec === ns.id;
-        return '<button type="button" role="tab" aria-selected="' + (on ? "true" : "false") + '" data-biz-sec="' + ns.id + '" class="chip' + (on ? " on" : "") + '" onclick="window._bizSetSection(\'' + ns.id + '\')" style="display:inline-flex;align-items:center;gap:5px;padding:7px 12px;font-size:13px">' +
+        return '<button type="button" role="tab" aria-selected="' + (on ? "true" : "false") + '" data-biz-sec="' + ns.id + '" class="chip' + (on ? " on" : "") + '" onclick="window._bizSetSection(\'' + ns.id + '\')" style="flex:0 0 auto;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;padding:7px 12px;font-size:13px">' +
           (ns.lock ? lockIcon : "") + '<span>' + esc(ns.label) + '</span></button>';
       }).join("") +
     '</div>';
+    if (typeof requestAnimationFrame === "function") {
+      if (_bizNavRaf) cancelAnimationFrame(_bizNavRaf);
+      _bizNavRaf = requestAnimationFrame(syncBizManageNav);
+    } else {
+      setTimeout(syncBizManageNav, 0);
+    }
 
     if (sec === "videos") {
       clearTimeout(_bizProdTimer);
