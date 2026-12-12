@@ -15656,6 +15656,67 @@ $("cartBtn").onclick=function(){
   }
   window._bizSyncNav = syncBizManageNav;
 
+  var _anaNavScrollLeft = 0;
+  var _anaNavMoved = false;
+  var _anaNavDragUntil = 0;
+  var _anaNavStartX = 0;
+  var _anaNavStartY = 0;
+  var _anaNavAutoScroll = false;
+
+  function syncAnaSubNav() {
+    var nav = $("anaSubNav");
+    if (!nav) return;
+    if (_anaNavScrollLeft) nav.scrollLeft = _anaNavScrollLeft;
+    if (!nav._anaScrollBound) {
+      nav._anaScrollBound = true;
+      nav.addEventListener("scroll", function () {
+        _anaNavScrollLeft = nav.scrollLeft;
+      }, { passive: true });
+      nav.addEventListener("touchstart", function (e) {
+        _anaNavMoved = false;
+        var t = e.touches && e.touches[0];
+        if (t) { _anaNavStartX = t.clientX; _anaNavStartY = t.clientY; }
+      }, { passive: true });
+      nav.addEventListener("touchmove", function (e) {
+        var t = e.touches && e.touches[0];
+        if (!t) return;
+        if (Math.abs(t.clientX - _anaNavStartX) > 6 || Math.abs(t.clientY - _anaNavStartY) > 10) {
+          _anaNavMoved = true;
+          _anaNavDragUntil = Date.now() + 350;
+        }
+      }, { passive: true });
+      nav.addEventListener("touchend", function () {
+        if (_anaNavMoved) _anaNavDragUntil = Date.now() + 350;
+        setTimeout(function () { _anaNavMoved = false; }, 60);
+      }, { passive: true });
+      nav.addEventListener("touchcancel", function () {
+        _anaNavMoved = false;
+      }, { passive: true });
+    }
+    if (_anaNavAutoScroll) {
+      _anaNavAutoScroll = false;
+      var activeBtn = nav.querySelector('[data-ana-tab="' + (_biz.anaTab || "overview") + '"]');
+      if (activeBtn) {
+        var nr = nav.getBoundingClientRect();
+        var br = activeBtn.getBoundingClientRect();
+        if (br.left < nr.left + 1) {
+          var leftTarget = Math.max(0, nav.scrollLeft + (br.left - nr.left) - 8);
+          if (Math.abs(leftTarget - nav.scrollLeft) > 1) {
+            try { nav.scrollTo({ left: leftTarget, behavior: "smooth" }); } catch (e) { nav.scrollLeft = leftTarget; }
+            _anaNavScrollLeft = leftTarget;
+          }
+        } else if (br.right > nr.right - 1) {
+          var maxLeft = Math.max(0, nav.scrollWidth - nav.clientWidth);
+          var rightTarget = Math.min(maxLeft, nav.scrollLeft + (br.right - nr.right) + 8);
+          if (Math.abs(rightTarget - nav.scrollLeft) > 1) {
+            try { nav.scrollTo({ left: rightTarget, behavior: "smooth" }); } catch (e) { nav.scrollLeft = rightTarget; }
+            _anaNavScrollLeft = rightTarget;
+          }
+        }
+      }
+    }
+  }
+
   function safeImgSrc(s) {
     if (typeof s !== "string" || !s) return "";
     if (s.startsWith("/api/images/") || s.startsWith("/images/") || s.startsWith("/assets/")) return s;
@@ -15802,7 +15863,9 @@ $("cartBtn").onclick=function(){
     render();
   };
   window._bizSetAnaTab = function (tab) {
-    _biz.anaTab = (tab === "video" || tab === "leads" || tab === "overview") ? tab : "overview";
+    var t = (tab === "video" || tab === "leads" || tab === "overview") ? tab : "overview";
+    _biz.anaTab = t;
+    _anaNavAutoScroll = true;
     render();
   };
   window._bizSetAnaDays = function (days) {
@@ -15889,7 +15952,7 @@ $("cartBtn").onclick=function(){
     var cards = previewStats.map(function (st) {
       return '<div style="padding:10px 12px;border-radius:12px;border:1px solid var(--bd);background:rgba(255,255,255,.02)">' +
         '<div class="mu" style="font-size:12px">' + esc(st.label) + '</div>' +
-        '<div style="font-size:18px;font-weight:700;margin-top:4px;color:var(--mu);filter:blur(3px);user-select:none">' + esc(st.val) + '</div>' +
+        '<div style="margin-top:8px;height:12px;width:56px;background:var(--bd);border-radius:4px"></div>' +
       '</div>';
     }).join("");
     return '<div id="biz' + esc(featureKey) + 'Locked" class="card pad" style="margin-top:4px;border:1px solid rgba(46,255,185,0.28);background:linear-gradient(160deg, rgba(46,255,185,0.06) 0%, var(--card) 55%)">' +
@@ -17186,11 +17249,16 @@ $("cartBtn").onclick=function(){
     if (sec === "analytics") {
       clearTimeout(_bizProdTimer);
       var anaTab = (_biz.anaTab === "video" || _biz.anaTab === "leads" || _biz.anaTab === "overview") ? _biz.anaTab : "overview";
-      var anaSubNav = '<div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">' +
-        '<button type="button" class="chip' + (anaTab === "overview" ? " on" : "") + '" onclick="window._bizSetAnaTab(\'overview\')" style="padding:6px 12px;font-size:13px">Overview</button>' +
-        '<button type="button" class="chip' + (anaTab === "video" ? " on" : "") + '" onclick="window._bizSetAnaTab(\'video\')" style="padding:6px 12px;font-size:13px">Video Performance</button>' +
-        '<button type="button" class="chip' + (anaTab === "leads" ? " on" : "") + '" onclick="window._bizSetAnaTab(\'leads\')" style="padding:6px 12px;font-size:13px">Leads & Conversions</button>' +
+      var anaSubNav = '<div id="anaSubNav" role="tablist" aria-label="Analytics sections" style="display:flex;flex-wrap:nowrap;align-items:center;gap:8px;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none;margin:0 0 14px">' +
+        '<button type="button" role="tab" aria-selected="' + (anaTab === "overview" ? "true" : "false") + '" data-ana-tab="overview" class="chip' + (anaTab === "overview" ? " on" : "") + '" onclick="if(Date.now()<(_anaNavDragUntil||0))return;window._bizSetAnaTab(\'overview\')" style="flex:0 0 auto;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;padding:6px 12px;font-size:13px">Overview</button>' +
+        '<button type="button" role="tab" aria-selected="' + (anaTab === "video" ? "true" : "false") + '" data-ana-tab="video" class="chip' + (anaTab === "video" ? " on" : "") + '" onclick="if(Date.now()<(_anaNavDragUntil||0))return;window._bizSetAnaTab(\'video\')" style="flex:0 0 auto;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;padding:6px 12px;font-size:13px">Video Performance</button>' +
+        '<button type="button" role="tab" aria-selected="' + (anaTab === "leads" ? "true" : "false") + '" data-ana-tab="leads" class="chip' + (anaTab === "leads" ? " on" : "") + '" onclick="if(Date.now()<(_anaNavDragUntil||0))return;window._bizSetAnaTab(\'leads\')" style="flex:0 0 auto;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;padding:6px 12px;font-size:13px">Leads & Conversions</button>' +
       '</div>';
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(syncAnaSubNav);
+      } else {
+        setTimeout(syncAnaSubNav, 0);
+      }
       if (!isPremium) {
         var lockedTitle = anaTab === "overview" ? "Analytics Overview" : (anaTab === "leads" ? "Leads & Conversions" : "Video Performance");
         var lockedSub = anaTab === "overview"
@@ -17198,12 +17266,17 @@ $("cartBtn").onclick=function(){
           : (anaTab === "leads"
             ? "Track customer enquiries, manage potential customers and see which Procinity features bring people to your business."
             : "Upgrade to Procinity Premium to see how many people watch your videos, which videos perform best and how much interest they bring to your business.");
+        var lockedStats = anaTab === "overview"
+          ? [{ label: "Business Profile Visits" }, { label: "Video Views" }, { label: "Customer Enquiries" }, { label: "Customer Conversion Rate" }]
+          : (anaTab === "leads"
+            ? [{ label: "Business Profile Visits" }, { label: "Contact Button Clicks" }, { label: "Customer Enquiries" }, { label: "Customer Conversion Rate" }]
+            : [{ label: "Video Views" }, { label: "Unique Viewers" }, { label: "Average Time Watched" }, { label: "Business Profile Visits" }]);
         var lockedCard = renderLockedPremiumCard(
           anaTab === "overview" ? "Overview" : (anaTab === "leads" ? "Leads" : "Analytics"),
           lockedTitle,
           lockedSub,
           ["See profile visits, video views and customer enquiries in one place", "Track WhatsApp, phone, email and website contact actions", "See verified bookings, purchases and traffic sources"],
-          [{ label: "Profile Visits", val: "420" }, { label: "Video Views", val: "1,280" }, { label: "Customer Enquiries", val: "48" }, { label: "Customer Conversion Rate", val: "39.6%" }]
+          lockedStats
         );
         return switcherHTML + dashNavHTML + bizMiniHeader + anaSubNav + lockedCard;
       }
