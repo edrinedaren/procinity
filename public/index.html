@@ -10055,7 +10055,7 @@ window.adminVerifyPayment = function(id, action){
 
 function payView(){
   if(!window.PX || !PX.u){
-    return '<div class="card pad" style="margin-top:8px;padding:16px"><div class="name" style="font-size:20px">Sign in to manage payments & Premium</div><p class="mu" style="margin:8px 0 18px;font-size:16px;line-height:1.45">Sign in to upgrade to <span style="color:var(--act);font-weight:600">Procinity</span> <span style="color:#D4AF37;font-weight:700">Premium</span> or manage payment options.</p><button class="pri" onclick="authRun(\'Sign in to access payments and Premium.\',function(){render()})" style="width:100%;font-size:16px;padding:12px">Sign in</button></div>';
+    return '<div class="card pad" style="margin-top:8px;padding:16px"><div class="name" style="font-size:20px">Sign in to manage payments & Premium</div><p class="mu" style="margin:8px 0 18px;font-size:16px;line-height:1.45">Sign in to upgrade to <span style="color:var(--act);font-weight:600">Procinity</span> <span style="color:#C5A059;font-weight:700">Premium</span> or manage payment options.</p><button class="pri" onclick="authRun(\'Sign in to access payments and Premium.\',function(){render()})" style="width:100%;font-size:16px;padding:12px">Sign in</button></div>';
   }
   var uid = PX.u.id ? String(PX.u.id) : "";
   if(window._premUid !== uid){
@@ -10079,7 +10079,7 @@ function payView(){
   var statusBadge = "";
   if(latest){
     var st = latest.status;
-    if(st === "verified") statusBadge = '<div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:rgba(46,255,185,0.1);border:1px solid rgba(46,255,185,0.3);color:var(--act);font-size:15.5px;line-height:1.45;font-weight:600">● Verified — <span style="color:var(--act)">Procinity</span> <span style="color:#D4AF37;font-weight:700">Premium</span> Active</div>';
+    if(st === "verified") statusBadge = '<div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:rgba(46,255,185,0.1);border:1px solid rgba(46,255,185,0.3);color:var(--act);font-size:15.5px;line-height:1.45;font-weight:600">● Verified — <span style="color:var(--act)">Procinity</span> <span style="color:#C5A059;font-weight:700">Premium</span> Active</div>';
     else if(st === "rejected") statusBadge = '<div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:#ef4444;font-size:15.5px;line-height:1.45;font-weight:600">● Rejected — Please check your reference and resubmit</div>';
     else statusBadge = '<div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:rgba(234,179,8,0.1);border:1px solid rgba(234,179,8,0.3);color:#eab308;font-size:15.5px;line-height:1.45;font-weight:600">● Pending verification — Waiting for admin review</div>';
   } else if(window._premErr && !window._premInfo){
@@ -15963,22 +15963,26 @@ $("cartBtn").onclick=function(){
 
   function renderLockedPremiumCard(featureKey, title, subtitle, bullets, previewStats) {
     var cards = previewStats.map(function (st) {
-      return '<div style="padding:10px 12px;border-radius:12px;border:1px solid var(--bd);background:rgba(255,255,255,.02)">' +
-        '<div class="mu" style="font-size:12px">' + esc(st.label) + '</div>' +
-        '<div style="font-size:18px;font-weight:700;margin-top:4px;color:var(--mu);filter:blur(6px);user-select:none;opacity:0.75">' + esc(st.val) + '</div>' +
+      return '<div class="card pad" style="padding:14px 16px;margin-bottom:10px">' +
+        '<div class="row" style="margin-bottom:6px">' +
+          '<div class="mu" style="font-size:13px;font-weight:500">' + esc(st.label) + '</div>' +
+          '<span style="font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:rgba(46,255,185,0.12);color:var(--act)">+18.4% vs last period</span>' +
+        '</div>' +
+        '<div style="font-size:24px;font-weight:700;margin-top:4px;color:var(--mu);filter:blur(6px);user-select:none;opacity:0.75">' + esc(st.val) + '</div>' +
+        '<svg viewBox="0 0 140 28" width="100%" height="28" style="margin-top:10px;overflow:visible;opacity:0.4"><path d="M 0 22 Q 25 12, 50 18 T 100 8 T 140 5" fill="none" stroke="var(--act)" stroke-width="2" stroke-linecap="round"/><path d="M 0 22 Q 25 12, 50 18 T 100 8 T 140 5 L 140 28 L 0 28 Z" fill="rgba(46,255,185,0.04)" stroke="none"/></svg>' +
       '</div>';
     }).join("");
     return '<div id="biz' + esc(featureKey) + 'Locked" class="card pad" style="margin-top:4px;border:1px solid rgba(46,255,185,0.28);background:linear-gradient(160deg, rgba(46,255,185,0.06) 0%, var(--card) 55%)">' +
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
         '<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(46,255,185,0.12);border:1px solid rgba(46,255,185,0.3);color:var(--act);font-size:12px;font-weight:600">' +
           '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>' +
-          '<span style="color:var(--act)">Procinity</span> <span style="color:#D4AF37;font-weight:700">Premium</span>' +
+          '<span style="color:var(--act)">Procinity</span> <span style="color:#C5A059;font-weight:700">Premium</span>' +
         '</span>' +
         '<span class="tag" style="color:var(--mu)">Locked Preview</span>' +
       '</div>' +
       '<div class="name" style="font-size:19px;margin-top:12px">' + esc(title) + '</div>' +
       '<p class="mu" style="margin:6px 0 14px;font-size:14px;line-height:1.45">' + fmtProcinityPremiumHTML(subtitle) + '</p>' +
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">' + cards + '</div>' +
+      '<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px">' + cards + '</div>' +
       '<ul style="margin:0 0 16px;padding-left:18px;display:grid;gap:6px;font-size:13.5px;color:var(--tx);line-height:1.45">' +
         bullets.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join("") +
       '</ul>' +
