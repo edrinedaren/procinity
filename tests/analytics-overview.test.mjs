@@ -359,10 +359,10 @@ test("GET /api/businesses/:id/analytics-overview aggregates every tracked source
 test("public/index.html Overview renders metrics in 2-column grid in exact order with Search Appearances and Direct Searches and no Overview header row", () => {
   const html = fs.readFileSync(path.join(ROOT, "public/index.html"), "utf-8");
 
-  // Verify the 2-column grid layout exists in bovGrid
+  // Verify the 2-column grid layout exists in bovGrid with 16px gap
   assert.ok(
-    html.includes('id="bovGrid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;box-sizing:border-box;margin-bottom:12px"'),
-    "Expected bovGrid with 2-column grid layout"
+    html.includes('id="bovGrid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;width:100%;box-sizing:border-box;margin-bottom:16px"'),
+    "Expected bovGrid with 2-column grid layout and 16px gap"
   );
 
   // Extract the metrics array defined in loadBizOverviewInto
@@ -386,6 +386,26 @@ test("public/index.html Overview renders metrics in 2-column grid in exact order
   assert.ok(
     !loadBizOverviewFn[0].includes('>Overview</div>'),
     "Expected Overview title row to be removed from loadBizOverviewInto"
+  );
+
+  // Verify padlock icon on analytics button is removed
+  assert.ok(
+    html.includes('{ id: "analytics", label: "Analytics", lock: false }'),
+    "Expected Analytics button lock to be false (no padlock icon)"
+  );
+
+  // Verify anaSubNav row is removed
+  assert.ok(
+    html.includes('var anaSubNav = "";'),
+    "Expected anaSubNav row containing tab buttons to be removed"
+  );
+
+  // Verify Upgrade to Premium button is inline with Procinity Premium
+  assert.ok(
+    html.includes("renderLockedPremiumCard") &&
+    html.includes("Upgrade to Premium</button>") &&
+    html.includes('border-radius:99px;cursor:pointer">Upgrade to Premium</button>'),
+    "Expected Upgrade to Premium button inline on right corner of Procinity Premium"
   );
 
   // Verify no other sections or accordion groups are rendered on Overview

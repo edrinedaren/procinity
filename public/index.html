@@ -16409,28 +16409,28 @@ $("cartBtn").onclick=function(){
   function renderLockedPremiumCard(featureKey, title, subtitle, bullets, previewStats) {
     var isOverview = featureKey === "Overview";
     var cards = previewStats.map(function (st) {
-      return '<div class="card pad" data-ov-metric="' + esc(st.label) + '" style="padding:10px 14px;box-sizing:border-box' + (isOverview ? ';margin-bottom:0' : ';margin-bottom:8px') + '">' +
+      return '<div class="card pad" data-ov-metric="' + esc(st.label) + '" style="padding:12px 16px;box-sizing:border-box' + (isOverview ? ';margin-bottom:0' : ';margin-bottom:8px') + '">' +
         '<div class="mu" style="font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(st.label) + '</div>' +
-        '<div style="font-size:20px;font-weight:700;margin-top:3px;color:var(--act);filter:blur(8px);user-select:none;opacity:0.65;letter-spacing:1px">' + esc(st.val || "8,420") + '</div>' +
+        '<div style="font-size:20px;font-weight:700;margin-top:4px;color:var(--act);filter:blur(8px);user-select:none;opacity:0.65;letter-spacing:1px">' + esc(st.val || "8,420") + '</div>' +
       '</div>';
     }).join("");
     var cardsContainer = isOverview
-      ? '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px;box-sizing:border-box">' + cards + '</div>'
+      ? '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px;box-sizing:border-box">' + cards + '</div>'
       : '<div style="display:flex;flex-direction:column;margin-bottom:12px">' + cards + '</div>';
     return '<div id="biz' + esc(featureKey) + 'Locked" style="margin-top:4px">' +
-      '<div style="display:flex;align-items:center;gap:8px">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">' +
         '<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600">' +
           '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;color:var(--act)"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>' +
           '<span style="color:var(--act);font-weight:600">Procinity</span> <span class="prem-word" style="color:#d4af37;background:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:inline-block;font-weight:700">Premium</span>' +
         '</span>' +
+        '<button type="button" class="pri" onclick="goMe(\'Premium\')" style="padding:6px 14px;font-size:12.5px;font-weight:600;white-space:nowrap;border-radius:99px;cursor:pointer">Upgrade to Premium</button>' +
       '</div>' +
-      '<div class="name" style="font-size:18px;margin-top:10px">' + esc(title) + '</div>' +
+      '<div class="name" style="font-size:18px;margin-top:8px">' + esc(title) + '</div>' +
       '<p class="mu" style="margin:4px 0 12px;font-size:13.5px;line-height:1.4">' + esc(subtitle) + '</p>' +
       cardsContainer +
       '<ul style="margin:0 0 14px;padding-left:18px;display:grid;gap:5px;font-size:13px;color:var(--tx);line-height:1.4">' +
         bullets.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join("") +
       '</ul>' +
-      '<button type="button" class="pri" onclick="goMe(\'Premium\')" style="width:100%;padding:10px 14px;font-size:15px">Upgrade to Premium</button>' +
     '</div>';
   }
 
@@ -16869,15 +16869,15 @@ $("cartBtn").onclick=function(){
       ];
 
       var cardsHTML = metrics.map(function (m) {
-        return '<div class="card pad" data-ov-metric="' + esc(m.label) + '" style="box-sizing:border-box;padding:12px 14px;min-width:0;display:flex;flex-direction:column;justify-content:center">' +
+        return '<div class="card pad" data-ov-metric="' + esc(m.label) + '" style="box-sizing:border-box;padding:14px 16px;min-width:0;display:flex;flex-direction:column;justify-content:center">' +
           '<div class="mu" style="font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(m.label) + '</div>' +
-          '<div style="font-size:22px;font-weight:700;margin-top:4px;color:var(--act);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(String(m.val)) + '</div>' +
+          '<div style="font-size:22px;font-weight:700;margin-top:6px;color:var(--act);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(String(m.val)) + '</div>' +
         '</div>';
       }).join("");
 
       el.innerHTML =
         renderAnaTimeframePills() +
-        '<div id="bovGrid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;box-sizing:border-box;margin-bottom:12px">' +
+        '<div id="bovGrid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;width:100%;box-sizing:border-box;margin-bottom:16px">' +
           cardsHTML +
         '</div>';
     }).catch(function () {
@@ -17662,7 +17662,7 @@ $("cartBtn").onclick=function(){
     var lockIcon = !isPremium ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>' : "";
     var navSections = [
       { id: "profile", label: "Profile", lock: false },
-      { id: "analytics", label: "Analytics", lock: !isPremium },
+      { id: "analytics", label: "Analytics", lock: false },
       { id: "videos", label: "Videos", lock: false },
       { id: "reviews", label: "Reviews", lock: false },
       { id: "transactions", label: "Transactions", lock: false }
@@ -17702,11 +17702,7 @@ $("cartBtn").onclick=function(){
     if (sec === "analytics") {
       clearTimeout(_bizProdTimer);
       var anaTab = (_biz.anaTab === "video" || _biz.anaTab === "leads" || _biz.anaTab === "overview") ? _biz.anaTab : "overview";
-      var anaSubNav = '<div id="anaSubNav" role="tablist" aria-label="Analytics sections" style="display:flex;flex-wrap:nowrap;align-items:center;gap:8px;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none;margin:0 0 14px">' +
-        '<button type="button" role="tab" aria-selected="' + (anaTab === "overview" ? "true" : "false") + '" data-ana-tab="overview" class="chip' + (anaTab === "overview" ? " on" : "") + '" onclick="window._bizSetAnaTab(\'overview\')" style="flex:0 0 auto;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;padding:6px 12px;font-size:13px;cursor:pointer">Overview</button>' +
-        '<button type="button" role="tab" aria-selected="' + (anaTab === "video" ? "true" : "false") + '" data-ana-tab="video" class="chip' + (anaTab === "video" ? " on" : "") + '" onclick="window._bizSetAnaTab(\'video\')" style="flex:0 0 auto;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;padding:6px 12px;font-size:13px;cursor:pointer">Video Performance</button>' +
-        '<button type="button" role="tab" aria-selected="' + (anaTab === "leads" ? "true" : "false") + '" data-ana-tab="leads" class="chip' + (anaTab === "leads" ? " on" : "") + '" onclick="window._bizSetAnaTab(\'leads\')" style="flex:0 0 auto;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;padding:6px 12px;font-size:13px;cursor:pointer">Leads & Conversions</button>' +
-      '</div>';
+      var anaSubNav = "";
       if (typeof requestAnimationFrame === "function") {
         requestAnimationFrame(syncAnaSubNav);
       } else {
