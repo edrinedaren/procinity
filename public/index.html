@@ -13,8 +13,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 </head><body>
 <style>
-:root{--bg:#000;--card:#000;--tx:#f1eee7;--mu:#a1a1aa;--ac:#2effb9;--act:#2effb9;--pc:#1db386;--ac2:#2effb9;--bd:#2b2b2e;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg:#000;--card:#000;--tx:#f1eee7;--mu:#a1a1aa;--ac:#2effb9;--act:#2effb9;--pc:#1db386;--ac2:#2effb9;--bd:#2b2b2e;--prem-gold:#d4af37;--prem-gold-grad:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{background:#000}
+.prem-word{color:#d4af37!important;background:linear-gradient(135deg,#f5d77f 0%,#d4af37 50%,#aa7c11 100%)!important;-webkit-background-clip:text!important;-webkit-text-fill-color:transparent!important;background-clip:text!important;display:inline-block!important;font-weight:700!important;opacity:1!important;filter:none!important;text-shadow:none!important;vertical-align:baseline}
 #app .card .chip{background:#000;border:1.5px solid #8a8a8f;color:var(--tx)}
 #mgQ::placeholder{color:#fff!important;opacity:1}
 #logo,#logo.brand{color:#2effb9;letter-spacing:.8px;font-weight:650;text-shadow:none}
@@ -10055,7 +10056,7 @@ window.adminVerifyPayment = function(id, action){
 
 function payView(){
   if(!window.PX || !PX.u){
-    return '<div class="card pad" style="margin-top:8px;padding:16px"><div class="name" style="font-size:20px">Sign in to manage payments & Premium</div><p class="mu" style="margin:8px 0 18px;font-size:16px;line-height:1.45">Sign in to upgrade to <span style="color:var(--act);font-weight:600">Procinity</span> <span style="color:#C5A059;font-weight:700">Premium</span> or manage payment options.</p><button class="pri" onclick="authRun(\'Sign in to access payments and Premium.\',function(){render()})" style="width:100%;font-size:16px;padding:12px">Sign in</button></div>';
+    return '<div class="card pad" style="margin-top:8px;padding:16px"><div class="name" style="font-size:20px">Sign in to manage payments & Premium</div><p class="mu" style="margin:8px 0 18px;font-size:16px;line-height:1.45">Sign in to upgrade to <span style="color:var(--act);font-weight:600">Procinity</span> <span class="prem-word" style="color:#d4af37;background:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:inline-block;font-weight:700">Premium</span> or manage payment options.</p><button class="pri" onclick="authRun(\'Sign in to access payments and Premium.\',function(){render()})" style="width:100%;font-size:16px;padding:12px">Sign in</button></div>';
   }
   var uid = PX.u.id ? String(PX.u.id) : "";
   if(window._premUid !== uid){
@@ -10079,7 +10080,7 @@ function payView(){
   var statusBadge = "";
   if(latest){
     var st = latest.status;
-    if(st === "verified") statusBadge = '<div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:rgba(46,255,185,0.1);border:1px solid rgba(46,255,185,0.3);color:var(--act);font-size:15.5px;line-height:1.45;font-weight:600">● Verified — <span style="color:var(--act)">Procinity</span> <span style="color:#C5A059;font-weight:700">Premium</span> Active</div>';
+    if(st === "verified") statusBadge = '<div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:rgba(46,255,185,0.1);border:1px solid rgba(46,255,185,0.3);color:var(--act);font-size:15.5px;line-height:1.45;font-weight:600">● Verified — <span style="color:var(--act);font-weight:600">Procinity</span> <span class="prem-word" style="color:#d4af37;background:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:inline-block;font-weight:700">Premium</span> Active</div>';
     else if(st === "rejected") statusBadge = '<div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:#ef4444;font-size:15.5px;line-height:1.45;font-weight:600">● Rejected — Please check your reference and resubmit</div>';
     else statusBadge = '<div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:rgba(234,179,8,0.1);border:1px solid rgba(234,179,8,0.3);color:#eab308;font-size:15.5px;line-height:1.45;font-weight:600">● Pending verification — Waiting for admin review</div>';
   } else if(window._premErr && !window._premInfo){
@@ -10116,7 +10117,7 @@ function payView(){
       +'<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">'
         +'<div>'
           +'<div style="font-size:19px;font-weight:500;color:var(--act);line-height:1.2">Procinity</div>'
-          +'<div style="font-size:23px;font-weight:700;margin-top:2px;line-height:1.2;color:#d4af37;background:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent">Premium</div>'
+          +'<div class="prem-word" style="font-size:23px;font-weight:700;margin-top:2px;line-height:1.2;color:#d4af37;background:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:inline-block">Premium</div>'
         +'</div>'
         +'<div style="text-align:right;flex:none"><div style="font-size:24px;font-weight:700;color:var(--act)">UGX 5,000</div><div class="mu" style="font-size:13.5px;margin-top:2px">per month</div></div>'
       +'</div>'
@@ -15945,7 +15946,7 @@ $("cartBtn").onclick=function(){
   }
 
   function fmtProcinityPremiumHTML(str) {
-    return esc(str).replace(/Procinity Premium/g, '<span style="color:var(--act);font-weight:600">Procinity</span> <span style="color:#C5A059;font-weight:700">Premium</span>');
+    return esc(str).replace(/Procinity Premium/g, '<span style="color:var(--act);font-weight:600">Procinity</span> <span class="prem-word" style="color:#d4af37;background:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:inline-block;font-weight:700">Premium</span>');
   }
 
   function renderMetricRow(label, val, accent, sub) {
@@ -15965,9 +15966,9 @@ $("cartBtn").onclick=function(){
     }).join("");
     return '<div id="biz' + esc(featureKey) + 'Locked" class="card pad" style="margin-top:4px;border:1px solid rgba(46,255,185,0.28);background:linear-gradient(160deg, rgba(46,255,185,0.06) 0%, var(--card) 55%)">' +
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
-        '<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(46,255,185,0.12);border:1px solid rgba(46,255,185,0.3);color:var(--act);font-size:12px;font-weight:600">' +
-          '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>' +
-          '<span style="color:var(--act)">Procinity</span> <span style="color:#C5A059;font-weight:700">Premium</span>' +
+        '<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(46,255,185,0.12);border:1px solid rgba(46,255,185,0.3);color:var(--act);font-size:12.5px;font-weight:600">' +
+          '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>' +
+          '<span style="color:var(--act);font-weight:600">Procinity</span> <span class="prem-word" style="color:#d4af37;background:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:inline-block;font-weight:700">Premium</span>' +
         '</span>' +
         '<span class="tag" style="color:var(--mu)">Locked Preview</span>' +
       '</div>' +
@@ -16330,7 +16331,7 @@ $("cartBtn").onclick=function(){
     if (!el || !biz || !biz.id) return;
     var days = _biz.anaDays || "30";
     var introDesc = '<p class="mu" style="margin:0 0 12px;font-size:14px;line-height:1.45">See your business\'s overall performance, visibility, customer enquiries and traffic sources across Procinity in one unified dashboard.</p>';
-    el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Analytics Overview</div><span class="tag" style="border:1px solid rgba(46,255,185,.3)"><span style="color:var(--act)">Procinity</span> <span style="color:#C5A059;font-weight:700">Premium</span></span></div><p class="mu">Loading overview...</p>';
+    el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Analytics Overview</div><span class="tag" style="border:1px solid rgba(46,255,185,.3)"><span style="color:var(--act);font-weight:600">Procinity</span> <span class="prem-word" style="color:#d4af37;background:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:inline-block;font-weight:700">Premium</span></span></div><p class="mu">Loading overview...</p>';
     
     Promise.all([
       PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/video-analytics?days=" + encodeURIComponent(days)),
@@ -16424,7 +16425,7 @@ $("cartBtn").onclick=function(){
     if (!el || !biz || !biz.id) return;
     var days = _biz.anaDays || "30";
     var anaDesc = '<p class="mu" style="margin:0 0 12px;font-size:14px;line-height:1.45">See how many people watch your business videos, how long they watch and which videos get the most attention.</p>';
-    el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Video Performance</div><span class="tag" style="border:1px solid rgba(46,255,185,.3)"><span style="color:var(--act)">Procinity</span> <span style="color:#C5A059;font-weight:700">Premium</span></span></div><p class="mu">Loading analytics...</p>';
+    el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Video Performance</div><span class="tag" style="border:1px solid rgba(46,255,185,.3)"><span style="color:var(--act);font-weight:600">Procinity</span> <span class="prem-word" style="color:#d4af37;background:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:inline-block;font-weight:700">Premium</span></span></div><p class="mu">Loading analytics...</p>';
     PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/video-analytics?days=" + encodeURIComponent(days)).then(function (res) {
       if (!document.body.contains(el)) return;
       if (!res.ok) {
@@ -16551,7 +16552,7 @@ $("cartBtn").onclick=function(){
     if (!el || !biz || !biz.id) return;
     var days = _biz.anaDays || "30";
     var leadsDesc = '<p class="mu" style="margin:0 0 12px;font-size:14px;line-height:1.45">See who is interested in your business, keep track of customer enquiries and follow up with potential customers. Find out how people discover and contact your business.</p>';
-    el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Leads & Conversions</div><span class="tag" style="border:1px solid rgba(46,255,185,.3)"><span style="color:var(--act)">Procinity</span> <span style="color:#C5A059;font-weight:700">Premium</span></span></div><p class="mu">Loading enquiries...</p>';
+    el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Leads & Conversions</div><span class="tag" style="border:1px solid rgba(46,255,185,.3)"><span style="color:var(--act);font-weight:600">Procinity</span> <span class="prem-word" style="color:#d4af37;background:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:inline-block;font-weight:700">Premium</span></span></div><p class="mu">Loading enquiries...</p>';
     PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/leads?days=" + encodeURIComponent(days)).then(function (res) {
       if (!document.body.contains(el)) return;
       if (!res.ok) {
