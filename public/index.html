@@ -1409,10 +1409,22 @@ window.bkEndpointForBucket = function(bucket) {
   return "/api/bookings/" + bucket;
 };
 
+window.BK_REFRESH_INTERVAL_MS = 20 * 60 * 1000;
 window._bkCacheKeyLS = "px_bk_cache_v2";
+window._bkRecentKeyLS = "px_bk_recent_v1";
 window._bkBrokenImgUrls = window._bkBrokenImgUrls || {};
 window._bkLastDefaultKeyByBucket = window._bkLastDefaultKeyByBucket || {};
 window._bkViewState = window._bkViewState || { wasOnBookings: false, bucket: "", maxSeenIdxByBucket: {}, seenIdsByBucket: {}, renderedKeyByBucket: {} };
+
+window._bkLsGet = function(k) {
+  try { return localStorage.getItem(k); } catch (e) { return null; }
+};
+window._bkLsSet = function(k, v) {
+  try { localStorage.setItem(k, v); } catch (e) {}
+};
+window._bkLsDel = function(k) {
+  try { localStorage.removeItem(k); } catch (e) {}
+};
 
 window._bkNormImgUrl = function(u) {
   if (typeof u !== "string") return "";
@@ -1447,44 +1459,90 @@ window.bkFilterVerifiedItems = function(items) {
 
 window._bkLoadPersistentCache = function() {
   window._bkValidCache = window._bkValidCache || {};
-  try {
-    var raw = localStorage.getItem(window._bkCacheKeyLS);
-    if (!raw) return;
-    var parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === "object") {
-      if (parsed.entries && typeof parsed.entries === "object") {
-        Object.keys(parsed.entries).forEach(function(k) {
-          var ent = parsed.entries[k];
-          var b = k.split("|")[0];
-          if (ent && window._bkHasValidContent(ent, b)) {
-            if (b !== "flights" && Array.isArray(ent.items)) {
-              ent.items = window.bkFilterVerifiedItems(ent.items);
-            }
-            if (window._bkHasValidContent(ent, b)) {
-              window._bkValidCache[k] = ent;
-            }
+  function ingestEntries(entryMap, defaultMap) {
+    var count = 0;
+    if (entryMap && typeof entryMap === "object") {
+      Object.keys(entryMap).forEach(function(k) {
+        var ent = entryMap[k];
+        if (!ent || typeof ent !== "object") return;
+        var normKey = k.indexOf("|") >= 0 ? k : (k + "|" + (window.bkBuildQuery ? window.bkBuildQuery(k) : ""));
+        var b = normKey.split("|")[0];
+        if (window._bkHasValidContent(ent, b)) {
+          var copy = Object.assign({}, ent);
+          if (b !== "flights" && Array.isArray(copy.items)) {
+            copy.items = window.bkFilterVerifiedItems(copy.items);
           }
-        });
-      }
-      if (parsed.lastDefault && typeof parsed.lastDefault === "object") {
-        window._bkLastDefaultKeyByBucket = parsed.lastDefault;
+          var ts = Number(copy.fetchedAt);
+          copy.fetchedAt = (isFinite(ts) && ts > 0) ? ts : 0;
+          if (window._bkHasValidContent(copy, b)) {
+            window._bkValidCache[normKey] = copy;
+            if (!copy.hasQuery && window._bkLastDefaultKeyByBucket && !window._bkLastDefaultKeyByBucket[b]) {
+              window._bkLastDefaultKeyByBucket[b] = normKey;
+            }
+            count++;
+          }
+        }
+      });
+    }
+    if (defaultMap && typeof defaultMap === "object") {
+      Object.keys(defaultMap).forEach(function(bk) {
+        if (defaultMap[bk] && window._bkValidCache[defaultMap[bk]]) {
+          window._bkLastDefaultKeyByBucket[bk] = defaultMap[bk];
+        }
+      });
+    }
+    return count;
+  }
+
+  var loadedCount = 0;
+  try {
+    var raw = window._bkLsGet(window._bkCacheKeyLS);
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        if (parsed.entries && typeof parsed.entries === "object") {
+          loadedCount = ingestEntries(parsed.entries, parsed.lastDefault);
+        } else {
+          loadedCount = ingestEntries(parsed, null);
+        }
+      } else {
+        window._bkLsDel(window._bkCacheKeyLS);
       }
     }
-  } catch (e) {}
+  } catch (e) {
+    window._bkLsDel(window._bkCacheKeyLS);
+  }
+
+  // Safely migrate usable entries from legacy px_bk_cache_v1 without wiping unrelated storage
+  var legacyRaw = window._bkLsGet("px_bk_cache_v1");
+  if (legacyRaw) {
+    try {
+      var legParsed = JSON.parse(legacyRaw);
+      if (legParsed && typeof legParsed === "object" && loadedCount === 0) {
+        var migrated = (legParsed.entries && typeof legParsed.entries === "object")
+          ? ingestEntries(legParsed.entries, legParsed.lastDefault)
+          : ingestEntries(legParsed, null);
+        if (migrated > 0) {
+          window._bkSavePersistentCache();
+        }
+      }
+    } catch (e2) {}
+    window._bkLsDel("px_bk_cache_v1");
+  }
 };
 
 window._bkSavePersistentCache = function() {
   try {
-    try { localStorage.removeItem("px_bk_cache_v1"); } catch (e0) {}
+    window._bkLsDel("px_bk_cache_v1");
     var entries = window._bkValidCache || {};
     var keys = Object.keys(entries);
-    if (keys.length > 10) {
+    if (keys.length > 12) {
       keys.sort(function(a, b) { return (entries[b].fetchedAt || 0) - (entries[a].fetchedAt || 0); });
       var trimmed = {};
-      keys.slice(0, 10).forEach(function(k) { trimmed[k] = entries[k]; });
+      keys.slice(0, 12).forEach(function(k) { trimmed[k] = entries[k]; });
       window._bkValidCache = trimmed;
     }
-    localStorage.setItem(window._bkCacheKeyLS, JSON.stringify({
+    window._bkLsSet(window._bkCacheKeyLS, JSON.stringify({
       entries: window._bkValidCache,
       lastDefault: window._bkLastDefaultKeyByBucket || {}
     }));
@@ -2463,13 +2521,20 @@ window._bkUpdateSeenForActiveBucket = function() {
   var vs = window._bkViewState;
   vs.maxSeenIdxByBucket[bucket] = vs.maxSeenIdxByBucket[bucket] === undefined ? -1 : vs.maxSeenIdxByBucket[bucket];
   vs.seenIdsByBucket[bucket] = vs.seenIdsByBucket[bucket] || {};
+  var newlySeen = [];
   for (var i = 0; i < cards.length; i++) {
     var r = cards[i].getBoundingClientRect();
     if (r.top < vh) {
       if (i > vs.maxSeenIdxByBucket[bucket]) vs.maxSeenIdxByBucket[bucket] = i;
       var id = cards[i].getAttribute("data-bk-id");
-      if (id) vs.seenIdsByBucket[bucket][id] = true;
+      if (id) {
+        if (!vs.seenIdsByBucket[bucket][id]) newlySeen.push(id);
+        vs.seenIdsByBucket[bucket][id] = true;
+      }
     }
+  }
+  if (newlySeen.length && window._bkRecordRecentIds) {
+    window._bkRecordRecentIds(bucket, newlySeen);
   }
 };
 
@@ -2492,7 +2557,11 @@ window.bkFlushDeferred = function(onlyBuckets) {
     var st = live[b];
     if (st && st.pendingDeferred && st.pendingDeferred.key === st.key) {
       var def = st.pendingDeferred;
-      st.items = Array.isArray(def.items) ? def.items.slice() : st.items;
+      var defItems = Array.isArray(def.items) ? def.items.slice() : st.items;
+      if (b !== "flights" && window.bkOrderWithHistory) {
+        defItems = window.bkOrderWithHistory(b, defItems, { bumpVisit: true });
+      }
+      st.items = defItems;
       st.provider = def.provider || st.provider;
       st.areaLabel = def.areaLabel || st.areaLabel;
       st.ratingNotice = def.ratingNotice !== undefined ? def.ratingNotice : st.ratingNotice;
@@ -2662,7 +2731,10 @@ window._bkApplyFreshResult = function(bucket, freshPayload, isManual, forceFullR
         return;
       }
     }
-    latest.items = freshItems.slice();
+    var orderedImmediate = (bucket === "flights" || !window.bkOrderWithHistory)
+      ? freshItems.slice()
+      : window.bkOrderWithHistory(bucket, freshItems, { bumpVisit: !!isManual });
+    latest.items = orderedImmediate;
     latest.provider = cacheEntry.provider;
     latest.areaLabel = cacheEntry.areaLabel;
     latest.configured = cacheEntry.configured;
@@ -2670,6 +2742,8 @@ window._bkApplyFreshResult = function(bucket, freshPayload, isManual, forceFullR
     latest.message = cacheEntry.message;
     latest.ratingNotice = cacheEntry.ratingNotice;
     latest.fetchedAt = cacheEntry.fetchedAt;
+    latest.hasMorePages = !!freshPayload.hasMorePages;
+    latest.serverPage = freshPayload.page || 1;
     latest.isDefault = false;
     latest.pendingDeferred = null;
     latest.pendingRefresh = false;
@@ -2714,6 +2788,9 @@ window._bkApplyFreshResult = function(bucket, freshPayload, isManual, forceFullR
   }
 
   var unseenFreshTail = freshItems.filter(function(it) { return it && it.id && !lockedIds[it.id]; });
+  if (bucket !== "flights" && window.bkOrderWithHistory) {
+    unseenFreshTail = window.bkOrderWithHistory(bucket, unseenFreshTail, { readOnly: true });
+  }
   var mergedItems = window.bkFilterVerifiedItems(lockedItems.concat(unseenFreshTail));
 
   latest.items = mergedItems;
@@ -2721,6 +2798,8 @@ window._bkApplyFreshResult = function(bucket, freshPayload, isManual, forceFullR
   latest.areaLabel = cacheEntry.areaLabel;
   latest.ratingNotice = cacheEntry.ratingNotice;
   latest.fetchedAt = cacheEntry.fetchedAt;
+  latest.hasMorePages = !!freshPayload.hasMorePages;
+  latest.serverPage = freshPayload.page || 1;
   latest.isDefault = false;
   latest.pendingRefresh = false;
   latest.waitingConnection = false;
@@ -2786,6 +2865,117 @@ window.hasGoodConnection = function(opts) {
   return true;
 };
 
+window._bkLoadRecentStore = function() {
+  var store = { byBucket: {} };
+  try {
+    var raw = window._bkLsGet(window._bkRecentKeyLS);
+    if (!raw) return store;
+    var parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && parsed.byBucket && typeof parsed.byBucket === "object") {
+      return parsed;
+    }
+    window._bkLsDel(window._bkRecentKeyLS);
+  } catch (e) {
+    window._bkLsDel(window._bkRecentKeyLS);
+  }
+  return store;
+};
+
+window._bkSaveRecentStore = function(store) {
+  try {
+    window._bkLsSet(window._bkRecentKeyLS, JSON.stringify(store));
+  } catch (e) {}
+};
+
+window._bkGetRecentIds = function(bucket) {
+  if (!bucket || bucket === "flights") return [];
+  var store = window._bkLoadRecentStore();
+  var rec = store.byBucket && store.byBucket[bucket];
+  return (rec && Array.isArray(rec.ids)) ? rec.ids.slice() : [];
+};
+
+window._bkRecordRecentIds = function(bucket, ids) {
+  if (!bucket || bucket === "flights" || !Array.isArray(ids) || !ids.length) return;
+  var store = window._bkLoadRecentStore();
+  store.byBucket = store.byBucket || {};
+  var rec = store.byBucket[bucket] || { ids: [], visits: 0 };
+  if (!Array.isArray(rec.ids)) rec.ids = [];
+  var map = {};
+  var next = [];
+  // Most recently seen IDs at the front
+  for (var i = 0; i < ids.length; i++) {
+    var id = String(ids[i] || "").trim();
+    if (id && !map[id]) {
+      map[id] = true;
+      next.push(id);
+    }
+  }
+  for (var j = 0; j < rec.ids.length && next.length < 80; j++) {
+    var oldId = String(rec.ids[j] || "").trim();
+    if (oldId && !map[oldId]) {
+      map[oldId] = true;
+      next.push(oldId);
+    }
+  }
+  rec.ids = next;
+  store.byBucket[bucket] = rec;
+  window._bkSaveRecentStore(store);
+};
+
+window.bkOrderWithHistory = function(bucket, items, opts) {
+  if (!Array.isArray(items) || items.length <= 1 || bucket === "flights") return Array.isArray(items) ? items.slice() : [];
+  opts = opts || {};
+  var store = window._bkLoadRecentStore();
+  store.byBucket = store.byBucket || {};
+  var rec = store.byBucket[bucket] || { ids: [], visits: 0 };
+  if (!Array.isArray(rec.ids)) rec.ids = [];
+  if (opts.bumpVisit && !opts.readOnly) {
+    rec.visits = (Number(rec.visits) || 0) + 1;
+    store.byBucket[bucket] = rec;
+    window._bkSaveRecentStore(store);
+  }
+
+  var rank = {};
+  for (var i = 0; i < rec.ids.length; i++) {
+    if (rank[rec.ids[i]] === undefined) rank[rec.ids[i]] = i;
+  }
+
+  var unseen = [];
+  var seen = [];
+  for (var j = 0; j < items.length; j++) {
+    var it = items[j];
+    if (!it) continue;
+    var id = it.id ? String(it.id) : "";
+    if (id && rank[id] !== undefined) {
+      seen.push({ it: it, r: rank[id] });
+    } else {
+      unseen.push(it);
+    }
+  }
+
+  // Rotate unseen pool gently across visits when plenty of unseen verified alternatives exist
+  var visits = Number(rec.visits) || 0;
+  if (unseen.length > 20 && visits > 1) {
+    var step = Math.min(20, Math.max(5, Math.floor(unseen.length / 4)));
+    var rot = ((visits - 1) * step) % unseen.length;
+    if (rot > 0) unseen = unseen.slice(rot).concat(unseen.slice(0, rot));
+  }
+
+  // Least-recently-displayed items (larger index in rec.ids) come before most-recently-displayed items
+  seen.sort(function(a, b) { return b.r - a.r; });
+  return unseen.concat(seen.map(function(x) { return x.it; }));
+};
+
+window.bkRotateItems = function(items, bucket) {
+  if (!Array.isArray(items) || items.length <= 1) return items;
+  if (bucket && window.bkOrderWithHistory) {
+    return window.bkOrderWithHistory(bucket, items, { readOnly: true });
+  }
+  var rotIdx = Math.floor(Date.now() / window.BK_REFRESH_INTERVAL_MS) % items.length;
+  if (rotIdx <= 0) return items;
+  return items.slice(rotIdx).concat(items.slice(0, rotIdx));
+};
+
 window._bkHasValidContent = function(st, bucket) {
   if (!st) return false;
   if (Array.isArray(st.items) && st.items.length > 0) return true;
@@ -2815,24 +3005,33 @@ window.bkGetBucketState = function(bucket) {
     }
   }
   if (cached && window._bkHasValidContent(cached, bucket)) {
+    var cFetchedAt = Number(cached.fetchedAt) || 0;
+    var isExpired = !(cFetchedAt > 0 && (Date.now() - cFetchedAt) < window.BK_REFRESH_INTERVAL_MS);
+    var hydratedItems = bucket === "flights"
+      ? cached.items.slice()
+      : window.bkOrderWithHistory(bucket, window.bkFilterVerifiedItems(cached.items), { bumpVisit: true });
     var hydrated = {
       key: key,
       loading: false,
       waitingConnection: false,
-      pendingRefresh: true,
+      pendingRefresh: isExpired,
       isDefault: false,
       error: "",
-      items: (bucket === "flights" ? cached.items.slice() : window.bkFilterVerifiedItems(cached.items)),
+      items: hydratedItems,
       provider: cached.provider || "",
       areaLabel: cached.areaLabel || "",
       configured: cached.configured !== false,
       requiredEnv: Array.isArray(cached.requiredEnv) ? cached.requiredEnv : [],
       message: cached.message || "",
       ratingNotice: cached.ratingNotice || "",
-      fetchedAt: cached.fetchedAt || 0
+      fetchedAt: cFetchedAt,
+      hasMorePages: !!cached.hasMorePages,
+      serverPage: cached.serverPage || 1
     };
     window._bkLive[bucket] = hydrated;
-    window.ensureBkCategory(bucket);
+    if (isExpired) {
+      window.ensureBkCategory(bucket);
+    }
     return hydrated;
   }
 
@@ -2846,14 +3045,16 @@ window.bkGetBucketState = function(bucket) {
       pendingRefresh: true,
       isDefault: true,
       error: "",
-      items: ugDefaults,
+      items: window.bkOrderWithHistory(bucket, ugDefaults, { bumpVisit: true }),
       provider: "Verified Uganda Directory",
       areaLabel: "Kampala, Uganda",
       configured: true,
       requiredEnv: [],
       message: "",
       ratingNotice: "",
-      fetchedAt: 0
+      fetchedAt: 0,
+      hasMorePages: false,
+      serverPage: 1
     };
     window._bkLive[bucket] = defState;
     window.ensureBkCategory(bucket);
@@ -2955,6 +3156,7 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
   var isManual = !!opts.manual;
   var isBackgroundNav = !!opts.background;
   var isAutoResume = !!opts.autoResume;
+  var nextPage = opts.nextPage ? Math.max(2, parseInt(opts.nextPage, 10) || 2) : 0;
 
   var qs = window.bkBuildQuery(bucket);
   var key = bucket + "|" + qs;
@@ -2970,11 +3172,41 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
     if (lastDefKey && window._bkValidCache[lastDefKey]) cachedForKey = window._bkValidCache[lastDefKey];
   }
 
-  if (cur && cur.loading && cur.key === key) return;
+  if (cur && (cur.loading || cur.pagingServer) && cur.key === key) return;
 
-  if (!isManual && !isAutoResume && cur && cur.key === key && cur.fetchedAt > 0 && !cur.pendingRefresh) {
-    if (!isBackgroundNav) return;
-    if ((Date.now() - cur.fetchedAt) < 15000) return;
+  // Enforce per-category 20-minute freshness rule before firing network requests
+  if (!isManual && !isAutoResume && !nextPage) {
+    if (cur && cur.key === key && cur.fetchedAt > 0 && (Date.now() - cur.fetchedAt) < window.BK_REFRESH_INTERVAL_MS) {
+      cur.pendingRefresh = false;
+      return;
+    }
+    if ((!cur || cur.key !== key) && cachedForKey && window._bkHasValidContent(cachedForKey, bucket)) {
+      var cFetchedAt = Number(cachedForKey.fetchedAt) || 0;
+      if (cFetchedAt > 0 && (Date.now() - cFetchedAt) < window.BK_REFRESH_INTERVAL_MS) {
+        var hydratedItems = bucket === "flights"
+          ? cachedForKey.items.slice()
+          : window.bkOrderWithHistory(bucket, window.bkFilterVerifiedItems(cachedForKey.items), { bumpVisit: true });
+        window._bkLive[bucket] = {
+          key: key,
+          loading: false,
+          waitingConnection: false,
+          pendingRefresh: false,
+          isDefault: false,
+          error: "",
+          items: hydratedItems,
+          provider: cachedForKey.provider || "",
+          areaLabel: cachedForKey.areaLabel || "",
+          configured: cachedForKey.configured !== false,
+          requiredEnv: Array.isArray(cachedForKey.requiredEnv) ? cachedForKey.requiredEnv : [],
+          message: cachedForKey.message || "",
+          ratingNotice: cachedForKey.ratingNotice || "",
+          fetchedAt: cFetchedAt,
+          hasMorePages: !!cachedForKey.hasMorePages,
+          serverPage: cachedForKey.serverPage || 1
+        };
+        return;
+      }
+    }
   }
 
   var ugDefaults = window.bkGetDefaultUgandaItems(bucket);
@@ -2999,6 +3231,9 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
         cur.waitingConnection = false;
         return;
       }
+      var offlineItems = bucket === "flights"
+        ? fallback.items.slice()
+        : window.bkOrderWithHistory(bucket, window.bkFilterVerifiedItems(fallback.items), { bumpVisit: true });
       window._bkLive[bucket] = {
         key: key,
         loading: false,
@@ -3006,14 +3241,16 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
         pendingRefresh: true,
         isDefault: !!fallback.isDefault,
         error: "",
-        items: (bucket === "flights" ? fallback.items.slice() : window.bkFilterVerifiedItems(fallback.items)),
+        items: offlineItems,
         provider: fallback.provider || "",
         areaLabel: fallback.areaLabel || "",
         configured: fallback.configured !== false,
         requiredEnv: Array.isArray(fallback.requiredEnv) ? fallback.requiredEnv : [],
         message: fallback.message || "",
         ratingNotice: fallback.ratingNotice || "",
-        fetchedAt: fallback.fetchedAt || 0
+        fetchedAt: fallback.fetchedAt || 0,
+        hasMorePages: !!fallback.hasMorePages,
+        serverPage: fallback.serverPage || 1
       };
       window.bkRepaintBucket(bucket);
       return;
@@ -3051,7 +3288,7 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
           pendingRefresh: true,
           isDefault: !!fallback.isDefault,
           error: "",
-          items: (bucket === "flights" ? fallback.items.slice() : window.bkFilterVerifiedItems(fallback.items)),
+          items: (bucket === "flights" ? fallback.items.slice() : window.bkOrderWithHistory(bucket, window.bkFilterVerifiedItems(fallback.items), { readOnly: true })),
           provider: fallback.provider || "",
           areaLabel: fallback.areaLabel || "",
           configured: fallback.configured !== false,
@@ -3083,13 +3320,17 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
     return;
   }
 
-  var existingItems = hasFallback
-    ? (bucket === "flights" ? fallback.items.slice() : window.bkFilterVerifiedItems(fallback.items))
-    : [];
+  // Keep existing rendered order while refreshing in background so visible cards stay anchored
+  var existingItems = (cur && cur.key === key && window._bkHasValidContent(cur, bucket))
+    ? cur.items.slice()
+    : (hasFallback
+      ? (bucket === "flights" ? fallback.items.slice() : window.bkOrderWithHistory(bucket, window.bkFilterVerifiedItems(fallback.items), { bumpVisit: true }))
+      : []);
 
   var st = {
     key: key,
-    loading: true,
+    loading: !nextPage,
+    pagingServer: !!nextPage,
     waitingConnection: false,
     pendingRefresh: hasFallback ? !!(cur && cur.pendingRefresh) : false,
     isDefault: hasFallback ? !!fallback.isDefault : false,
@@ -3102,6 +3343,8 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
     message: hasFallback ? (fallback.message || "") : "",
     ratingNotice: hasFallback ? (fallback.ratingNotice || "") : "",
     fetchedAt: hasFallback ? (fallback.fetchedAt || 0) : 0,
+    hasMorePages: (cur && cur.key === key) ? !!cur.hasMorePages : !!(fallback && fallback.hasMorePages),
+    serverPage: (cur && cur.key === key && cur.serverPage) ? cur.serverPage : 1,
     pendingDeferred: (cur && cur.key === key) ? cur.pendingDeferred : null
   };
   window._bkLive[bucket] = st;
@@ -3109,9 +3352,15 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
     window.bkRepaintBucket(bucket);
   }
 
-  // On Flights without a destination search and no Amadeus key, skip unnecessary failed loop if already known unconfigured unless manual search.
   var url = window.bkEndpointForBucket(bucket) + (qs ? "?" + qs : "");
   if (isManual) url += (url.indexOf("?") === -1 ? "?" : "&") + "refresh=1";
+  if (nextPage > 1) url += (url.indexOf("?") === -1 ? "?" : "&") + "page=" + encodeURIComponent(String(nextPage));
+  if (bucket !== "flights" && window._bkGetRecentIds) {
+    var recentIds = window._bkGetRecentIds(bucket).slice(0, 40);
+    if (recentIds.length && url.length < 1400) {
+      url += (url.indexOf("?") === -1 ? "?" : "&") + "recent=" + encodeURIComponent(recentIds.join(","));
+    }
+  }
 
   var startedAt = Date.now();
   var ctrl = typeof AbortController === "function" ? new AbortController() : null;
@@ -3128,8 +3377,10 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
       var latest = window._bkLive[bucket];
       if (!latest || latest.key !== key) return;
       latest.loading = false;
+      latest.pagingServer = false;
       var d = res.d || {};
       if (!res.ok || (d.ok === false && bucket !== "flights")) {
+        if (nextPage) return;
         window._bkConnState.lastFailureAt = Date.now();
         window._bkConnState.consecutiveFailures = (window._bkConnState.consecutiveFailures || 0) + 1;
         latest.pendingRefresh = true;
@@ -3158,6 +3409,25 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
         ? (Array.isArray(d.flights) ? d.flights : (Array.isArray(d.items) ? d.items : []))
         : (Array.isArray(d.items) ? d.items : []);
 
+      if (nextPage > 1) {
+        var existingById = {};
+        (latest.items || []).forEach(function(it) { if (it && it.id) existingById[it.id] = true; });
+        var brandNew = window.bkFilterVerifiedItems(rawItems).filter(function(it) { return it && it.id && !existingById[it.id]; });
+        latest.serverPage = nextPage;
+        latest.hasMorePages = !!d.hasMorePages;
+        if (brandNew.length) {
+          latest.items = (latest.items || []).concat(brandNew);
+          if (window._bkValidCache && window._bkValidCache[key]) {
+            window._bkValidCache[key].items = latest.items.slice();
+            window._bkValidCache[key].hasMorePages = latest.hasMorePages;
+            window._bkValidCache[key].serverPage = latest.serverPage;
+            window._bkSavePersistentCache();
+          }
+          if (window._bkAppendMoreCards) window._bkAppendMoreCards(bucket);
+        }
+        return;
+      }
+
       window._bkApplyFreshResult(bucket, {
         items: rawItems,
         provider: d.provider || "",
@@ -3166,6 +3436,8 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
         requiredEnv: Array.isArray(d.requiredEnv) ? d.requiredEnv : [],
         message: d.message || "",
         ratingNotice: d.ratingNotice || "",
+        hasMorePages: !!d.hasMorePages,
+        page: d.page || 1,
         fetchedAt: Date.now()
       }, isManual, keyChanged);
     })
@@ -3174,6 +3446,8 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
       var latest = window._bkLive[bucket];
       if (!latest || latest.key !== key) return;
       latest.loading = false;
+      latest.pagingServer = false;
+      if (nextPage) return;
       window._bkConnState.lastFailureAt = Date.now();
       window._bkConnState.consecutiveFailures = (window._bkConnState.consecutiveFailures || 0) + 1;
       latest.pendingRefresh = true;
@@ -3188,6 +3462,8 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
 window.ensureBkCategory = function(bucket) {
   var st = window._bkLive && window._bkLive[bucket];
   var key = bucket + "|" + window.bkBuildQuery(bucket);
+  var isFresh = !!(st && st.key === key && st.fetchedAt > 0 && (Date.now() - st.fetchedAt) < window.BK_REFRESH_INTERVAL_MS && !st.pendingRefresh);
+  if (isFresh) return;
   if (!st || st.key !== key || st.pendingRefresh) {
     setTimeout(function(){ window.fetchBkCategory(bucket, { background: true }); }, 0);
   }
@@ -5089,8 +5365,14 @@ window._bkAppendMoreCards = function(bucket) {
 window.bkLoadMoreBucket = function(bucket) {
   if (!bucket) return;
   window._bkPageLimits = window._bkPageLimits || {};
-  window._bkPageLimits[bucket] = (window._bkPageLimits[bucket] || 20) + 20;
+  var prevLimit = window._bkPageLimits[bucket] || 20;
+  var st = window.bkGetBucketState(bucket);
+  var total = (st && Array.isArray(st.items)) ? window.bkFilterVerifiedItems(st.items).length : 0;
+  window._bkPageLimits[bucket] = prevLimit + 20;
   window._bkAppendMoreCards(bucket);
+  if (prevLimit + 20 >= total && st && st.hasMorePages && !st.loading && !st.pagingServer && window.fetchBkCategory) {
+    window.fetchBkCategory(bucket, { nextPage: (st.serverPage || 1) + 1 });
+  }
 };
 window.addEventListener("scroll", function() {
   var S = window.S || {};
@@ -5108,6 +5390,8 @@ window.addEventListener("scroll", function() {
     if (curLimit < total) {
       window._bkPageLimits[bucket] = curLimit + 20;
       window._bkAppendMoreCards(bucket);
+    } else if (st && st.hasMorePages && !st.loading && !st.pagingServer && window.fetchBkCategory) {
+      window.fetchBkCategory(bucket, { nextPage: (st.serverPage || 1) + 1 });
     }
   }
 }, { passive: true });
@@ -7368,6 +7652,21 @@ var EXTRA_REAL_POSTS=[
 ];
 var DISC_PH_COUNT=BIZ.length;
 var DISC_CACHE_KEY="procinity_disc_real_cache_v10";
+var DISC_LEGACY_CACHE_KEY="procinity_disc_cache_v1";
+var DISC_BG_AT_KEY="procinity_disc_bg_at";
+var DISC_REFRESH_INTERVAL_MS=20*60*1000;
+window._discLsGet=function(k){try{return localStorage.getItem(k)}catch(e){return null}};
+window._discLsSet=function(k,v){try{localStorage.setItem(k,v)}catch(e){}};
+window._discLsDel=function(k){try{localStorage.removeItem(k)}catch(e){}};
+window._discGetBgAt=function(){
+  var raw=window._discLsGet(DISC_BG_AT_KEY);
+  if(!raw||raw==="0")return 0;
+  var n=parseInt(raw,10);
+  return (isFinite(n)&&n>0)?n:0;
+};
+window._discSetBgAt=function(ts){
+  window._discLsSet(DISC_BG_AT_KEY,ts>0?String(ts):"0");
+};
 try{localStorage.removeItem("procinity_disc_real_cache_v1");localStorage.removeItem("procinity_disc_real_cache_v2");localStorage.removeItem("procinity_disc_real_cache_v3");localStorage.removeItem("procinity_disc_real_cache_v4");localStorage.removeItem("procinity_disc_real_cache_v5");localStorage.removeItem("procinity_disc_real_cache_v6");localStorage.removeItem("procinity_disc_real_cache_v7");localStorage.removeItem("procinity_disc_real_cache_v8");localStorage.removeItem("procinity_disc_real_cache_v9")}catch(e){}
 window._discNormKey=function(s){
   return String(s||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");
@@ -7620,24 +7919,48 @@ window._discDistributeItems=function(items,seed){
   }
   return out;
 };
-window._discDefaultRealList=function(){
+window._discDefaultRealList=function(seedOpt){
   var list=REAL_BIZ.concat(EXTRA_REAL_POSTS).map(window._discNormalizeRealItem).filter(Boolean);
-  return window._discDistributeItems(list,Math.floor(Math.random()*1000000)+1);
+  return window._discDistributeItems(list,seedOpt||77);
 };
-window._discLoadCache=function(){
-  try{
-    var raw=localStorage.getItem(DISC_CACHE_KEY);
-    if(!raw)return null;
-    var parsed=JSON.parse(raw);
-    if(!parsed||!Array.isArray(parsed.items))return null;
-    var norm=parsed.items.map(window._discNormalizeRealItem).filter(Boolean);
-    if(norm.length<5)return null;
-    return {items:window._discDistributeItems(norm,Math.floor(Math.random()*1000000)+1),fetchedAt:Number(parsed.fetchedAt)||0};
-  }catch(e){return null}
+window._discLoadCache=function(seedOpt){
+  function readFromKey(keyName,isLegacy){
+    try{
+      var raw=window._discLsGet(keyName);
+      if(!raw)return null;
+      var parsed=JSON.parse(raw);
+      var rawItems=Array.isArray(parsed)?parsed:(parsed&&Array.isArray(parsed.items)?parsed.items:null);
+      if(!rawItems){
+        window._discLsDel(keyName);
+        return null;
+      }
+      var norm=rawItems.map(window._discNormalizeRealItem).filter(Boolean);
+      if(norm.length<5){
+        window._discLsDel(keyName);
+        return null;
+      }
+      var rawTs=parsed&&!Array.isArray(parsed)?Number(parsed.fetchedAt):0;
+      var fetchedAt=(isFinite(rawTs)&&rawTs>0)?rawTs:0;
+      var distributed=isLegacy?window._discDistributeItems(norm,seedOpt||77):norm;
+      if(isLegacy){
+        window._discSaveCache(distributed,fetchedAt||Date.now());
+        window._discLsDel(keyName);
+      }
+      return {items:distributed,fetchedAt:fetchedAt};
+    }catch(e){
+      window._discLsDel(keyName);
+      return null;
+    }
+  }
+  var mainHit=readFromKey(DISC_CACHE_KEY,false);
+  if(mainHit)return mainHit;
+  var legHit=readFromKey(DISC_LEGACY_CACHE_KEY,true);
+  if(legHit)return legHit;
+  return null;
 };
 window._discSaveCache=function(items,fetchedAt){
   try{
-    localStorage.setItem(DISC_CACHE_KEY,JSON.stringify({
+    window._discLsSet(DISC_CACHE_KEY,JSON.stringify({
       items:items,
       fetchedAt:fetchedAt||Date.now()
     }));
@@ -7716,16 +8039,20 @@ window._discLive={
   catState:{},
   pendingRefresh:false,
   sessionRefreshed:false,
+  hasValidCache:false,
+  initChecked:false,
   lastAttemptAt:0,
   fetchedAt:0,
   seed:Math.floor(Date.now()+Math.random()*1000000),
+  renderSeed:Math.floor(Date.now()+Math.random()*1000000),
   items:[],
   pendingDeferred:null
 };
 (function(){
-  var cached=window._discLoadCache();
+  var cached=window._discLoadCache(window._discLive.renderSeed);
   var cachedBizCount=cached&&cached.items?cached.items.filter(function(it){return it&&!it.noCard;}).length:0;
-  var poolItems=(cached&&cached.items&&cachedBizCount>=100)?cached.items:window._discDefaultRealList();
+  var hasCached=!!(cached&&cached.items&&cachedBizCount>=100);
+  var poolItems=hasCached?cached.items:window._discDefaultRealList(window._discLive.renderSeed);
   var initItems=[],bizPicked=0;
   for(var pi=0;pi<poolItems.length;pi++){
     var it=poolItems[pi];
@@ -7737,7 +8064,9 @@ window._discLive={
   window._discApplyFullBatch(initItems);
   window._discLive.items=poolItems.slice(0,300);
   window._discLive.nextOffset=initItems.length;
-  window._discLive.fetchedAt=(cached&&cachedBizCount>=100)?cached.fetchedAt:0;
+  window._discLive.hasValidCache=hasCached;
+  window._discLive.fetchedAt=hasCached?cached.fetchedAt:0;
+  if(window.S&&!window.S.seed)window.S.seed=window._discLive.renderSeed;
 })();
 window._discUpdateSeen=function(){
   if(!window.S||S.tab!=="discover")return;
@@ -7768,6 +8097,10 @@ window.discFlushDeferred=function(){
     st.items=def.items.slice();
     st.fetchedAt=def.fetchedAt||st.fetchedAt;
     st.pendingDeferred=null;
+    if(window._discViewState){
+      window._discViewState.dirty=true;
+      window._discViewState.preservedFrag=null;
+    }
   }
   window._discResetSeen();
 };
@@ -7792,12 +8125,23 @@ window._discScheduleRecoveryCheck=function(){
 };
 window._discTriggerPendingRefresh=function(){
   if(window._discConnTimer){clearTimeout(window._discConnTimer);window._discConnTimer=null}
-  if(!window._discHasGoodConnection({isBackgroundRefresh:true}))return;
-  if(!window.S||S.tab!=="discover")return;
   var st=window._discLive;
-  if(st&&(st.pendingRefresh||!st.sessionRefreshed)){
-    window.fetchDiscoverReal({autoResume:true});
+  if(!st||st.loading)return;
+  var bgAt=window._discGetBgAt?window._discGetBgAt():0;
+  if(bgAt>0){
+    var now=Date.now();
+    if(bgAt>now+60000){
+      window._discSetBgAt(0);
+    }else if((now-bgAt)>=DISC_REFRESH_INTERVAL_MS){
+      window._discSetBgAt(0);
+      st.pendingRefresh=true;
+    }else{
+      return;
+    }
   }
+  if(!st.pendingRefresh)return;
+  if(!window._discHasGoodConnection({isBackgroundRefresh:true}))return;
+  window.fetchDiscoverReal({autoResume:true});
 };
 window._discApplyFreshResult=function(freshItems,fetchedAt){
   var st=window._discLive;
@@ -7819,16 +8163,24 @@ window._discApplyFreshResult=function(freshItems,fetchedAt){
   }
   window._discSaveCache(mergedForCache,fetchedAt);
   st.items=mergedForCache.slice();
+  st.hasValidCache=true;
   st.fetchedAt=fetchedAt||Date.now();
   st.pendingRefresh=false;
+  var nextSeed=Math.floor(Date.now()+Math.random()*1000000);
 
   var isViewingDiscover=!!(window.S&&S.tab==="discover");
   var v=isViewingDiscover?document.getElementById("view"):null;
   var existingCards=v?v.querySelectorAll(".card[data-disc-id]"):[];
 
   if(!isViewingDiscover||!existingCards||existingCards.length===0){
-    window._discApplyFullBatch(freshItems);
+    st.renderSeed=nextSeed;
+    if(window.S)window.S.seed=nextSeed;
+    window._discApplyFullBatch(mergedForCache);
     st.pendingDeferred=null;
+    if(window._discViewState){
+      window._discViewState.dirty=true;
+      window._discViewState.preservedFrag=null;
+    }
     if(isViewingDiscover&&typeof render==="function"){
       render();
     }
@@ -7925,7 +8277,7 @@ window._discApplyFreshResult=function(freshItems,fetchedAt){
   if(Math.abs(afterScrollY-prevScrollY)>1){
     window.scrollTo(0,prevScrollY);
   }
-  st.pendingDeferred={items:freshItems.slice(),fetchedAt:st.fetchedAt};
+  st.pendingDeferred={items:mergedForCache.slice(),fetchedAt:st.fetchedAt};
 };
 window.fetchDiscoverReal=function(opts){
   opts=opts||{};
@@ -7985,6 +8337,7 @@ window.fetchDiscoverReal=function(opts){
         window._discConnState.slowCount=0;
       }
       st.sessionRefreshed=true;
+      st.pendingRefresh=false;
       st.page=1;
       st.nextOffset=d.items.length;
       if(d.hasMore!==undefined){
@@ -8232,12 +8585,47 @@ window.fetchDiscoverMore=function(){
       window._discAppendOfflineCachedPage();
     });
 };
-window.ensureDiscoverFresh=function(){
+window._discEvaluateAwayAndRefresh=function(isColdStart){
   var st=window._discLive;
-  if(!st||st.loading)return;
-  if(!st.sessionRefreshed||st.pendingRefresh||(Date.now()-st.lastAttemptAt)>=15000){
-    setTimeout(function(){window.fetchDiscoverReal({background:true})},0);
+  if(!st)return;
+  var now=Date.now();
+  var bgAt=window._discGetBgAt?window._discGetBgAt():0;
+  if(bgAt>0){
+    if(bgAt>now+60000){
+      window._discSetBgAt(0);
+      st.pendingRefresh=false;
+      return;
+    }
+    var elapsed=now-bgAt;
+    // Clear timestamp atomically so duplicate visibilitychange/pageshow events cannot double-trigger
+    window._discSetBgAt(0);
+    if(elapsed>=DISC_REFRESH_INTERVAL_MS){
+      if(st.loading)return;
+      if(!window._discHasGoodConnection({isBackgroundRefresh:true})){
+        st.pendingRefresh=true;
+        return;
+      }
+      st.pendingRefresh=true;
+      window.fetchDiscoverReal({autoResume:true});
+    }else{
+      st.pendingRefresh=false;
+    }
+    return;
   }
+  if(isColdStart&&!st.initChecked){
+    st.initChecked=true;
+    if(!st.hasValidCache&&!st.loading){
+      if(!window._discHasGoodConnection({isBackgroundRefresh:true})){
+        st.pendingRefresh=true;
+        return;
+      }
+      st.pendingRefresh=true;
+      window.fetchDiscoverReal({autoResume:true});
+    }
+  }
+};
+window.ensureDiscoverFresh=function(){
+  window._discEvaluateAwayAndRefresh(true);
 };
 if(!window._discConnListenersBound){
   window._discConnListenersBound=true;
@@ -8261,8 +8649,18 @@ if(!window._discConnListenersBound){
     });
   }
   document.addEventListener("visibilitychange",function(){
-    if(document.visibilityState==="visible"){
-      window._discTriggerPendingRefresh();
+    if(document.visibilityState==="hidden"){
+      if(!(window._discGetBgAt&&window._discGetBgAt()>0)){
+        window._discSetBgAt(Date.now());
+      }
+      if(window._discPauseAllVideos)window._discPauseAllVideos();
+    }else if(document.visibilityState==="visible"){
+      window._discEvaluateAwayAndRefresh(false);
+    }
+  });
+  window.addEventListener("pageshow",function(ev){
+    if(ev&&ev.persisted){
+      window._discEvaluateAwayAndRefresh(false);
     }
   });
   var _discScrollTimer=null;
@@ -8282,8 +8680,13 @@ if(!window._discConnListenersBound){
     }
   },{passive:true});
   window.addEventListener("pagehide",function(){
-    if(window.discFlushDeferred)window.discFlushDeferred();
+    if(!(window._discGetBgAt&&window._discGetBgAt()>0)){
+      window._discSetBgAt(Date.now());
+    }
   });
+  setTimeout(function(){
+    if(window.ensureDiscoverFresh)window.ensureDiscoverFresh();
+  },0);
 }
 window._discVideoMgr=(function(){
   var RECENT_LIMIT=28;
@@ -13152,15 +13555,28 @@ function render(){
   if(window._bkOnRenderCheck)window._bkOnRenderCheck();
   var onDiscoverNow=S.tab==="discover";
   var dvs=window._discViewState;
+  var _discSnapKey=function(fk){
+    var uid=(window.PX&&PX.u&&PX.u.id)?String(PX.u.id):"";
+    var hk=S&&S.hiddenKeys?Object.keys(S.hiddenKeys).length:0;
+    var bk=S&&S.blockedKeys?Object.keys(S.blockedKeys).length:0;
+    var sk=S&&S.savedKeys?Object.keys(S.savedKeys).length:0;
+    var rs=window._discLive?window._discLive.renderSeed:0;
+    return String(fk||"")+"|"+rs+"|"+uid+"|"+hk+"|"+bk+"|"+sk;
+  };
   if(dvs){
-    if(dvs.wasOnDiscover&&!onDiscoverNow&&window.discFlushDeferred){
-      window.discFlushDeferred();
+    if(dvs.wasOnDiscover&&!onDiscoverNow&&dvs.lastFilterKey!==null&&v&&v.children&&v.children.length&&!(window.S&&S.cat==="Saved")){
+      var frag=document.createDocumentFragment();
+      while(v.firstChild)frag.appendChild(v.firstChild);
+      dvs.preservedFrag=frag;
+      dvs.preservedKey=_discSnapKey(dvs.lastFilterKey);
+      dvs.dirty=false;
     }
     dvs.wasOnDiscover=onDiscoverNow;
     if(onDiscoverNow){
       var curFilterKey=(S.cat||"")+"|"+(S.q||"")+"|"+(S.near?"1":"0");
-      if(dvs.lastFilterKey!==null&&dvs.lastFilterKey!==curFilterKey&&window.discFlushDeferred){
-        window.discFlushDeferred();
+      if(dvs.lastFilterKey!==null&&dvs.lastFilterKey!==curFilterKey){
+        dvs.preservedFrag=null;
+        if(window.discFlushDeferred)window.discFlushDeferred();
       }
       dvs.lastFilterKey=curFilterKey;
     }else{
@@ -13192,7 +13608,11 @@ function render(){
   if(!window._discBuildCardsForList){
     window._discBuildCardsForList=function(list){
       var buildOpts=arguments[1]||{};
-      S.seed=Math.floor(Math.random()*1000000)+1;
+      if(window._discLive&&window._discLive.renderSeed){
+        S.seed=window._discLive.renderSeed;
+      }else if(!S.seed){
+        S.seed=Math.floor(Math.random()*1000000)+1;
+      }
       function rnd(j){var x=Math.sin((S.seed+j*97)*12.9898)*43758.5453;return x-Math.floor(x)}
       function videoCardHTML(v){
         var w=Number(v.width)||16,h=Number(v.height)||9;
@@ -13684,7 +14104,9 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
         setTimeout(function(){window.fetchDiscoverMore()},20);
       }
     });
+    var _discRestoredFromSnap=false;
     if(S.cat==="Saved"){
+      if(dvs)dvs.preservedFrag=null;
       if(!window.PX||!PX.u){
         h='<div class="card pad" style="text-align:center;padding:32px 16px;margin-top:12px"><div class="name" style="font-size:18px">Sign in to view saved items</div><p class="mu" style="margin:8px 0 16px">Your saved businesses will appear here once you sign in.</p><button class="pri" onclick="authRun(\'Signing in or creating an account is required to view saved items.\',function(){render()})" style="padding:10px 24px">Sign in</button></div>';
       }else{
@@ -13699,7 +14121,10 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
           h='<div class="card pad" style="text-align:center;padding:32px 16px;margin-top:12px"><div class="name" style="font-size:18px">No saved businesses yet</div><div class="mu" style="margin-top:6px;font-size:14px">Tap the menu (···) on any business card and choose Save to keep it here.</div></div>';
         }
       }
+    }else if(dvs&&dvs.preservedFrag&&!dvs.dirty&&dvs.preservedKey===_discSnapKey((S.cat||"")+"|"+(S.q||"")+"|"+(S.near?"1":"0"))){
+      _discRestoredFromSnap=true;
     }else{
+      if(dvs){dvs.preservedFrag=null;dvs.dirty=false;}
       var distVal=function(b){var n=parseFloat(b.d);return isFinite(n)?n:999999};
       var l=BIZ.filter(function(b){
         var idx=BIZ.indexOf(b),bk=window._discBizKey(b);
@@ -13729,7 +14154,13 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
   if(S.tab==="profile"){h=profileView();$("chips").innerHTML=""}
   if(S.tab==="me"){h=meView();$("chips").innerHTML=""}
   if(window._discPauseAllVideos)window._discPauseAllVideos();
-  v.innerHTML=h;
+  if(S.tab==="discover"&&typeof _discRestoredFromSnap!=="undefined"&&_discRestoredFromSnap&&dvs&&dvs.preservedFrag){
+    v.innerHTML="";
+    v.appendChild(dvs.preservedFrag);
+    dvs.preservedFrag=null;
+  }else{
+    v.innerHTML=h;
+  }
   if(window._bizSyncNav)window._bizSyncNav();
   if(!window._discVideoPlayback){
     window._discVideoPlayback=(function(){
@@ -14356,7 +14787,6 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
   if(S.tab==="discover"){
     setTimeout(function(){
       if(window._discUpdateSeen)window._discUpdateSeen();
-      if(window.ensureDiscoverFresh)window.ensureDiscoverFresh();
     },0);
   }
   if(window._edgeScroll)window._edgeScroll.flush();

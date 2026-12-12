@@ -1,9 +1,47 @@
 import { listRestaurantMenusMeta } from "./restaurantMenus.js";
 
-const CACHE_TTL_MS = 5 * 60 * 1000;
+const CACHE_TTL_MS = 20 * 60 * 1000;
 const GEO_TTL_MS = 24 * 60 * 60 * 1000;
 const UPSTREAM_TIMEOUT_MS = 7000;
 const UA = "ProcinityBookings/1.0 (+https://procinity.app)";
+
+function rotateBookingsItems(items, opts = {}) {
+  if (!Array.isArray(items) || items.length <= 1) return items;
+  const recentRaw = opts && opts.recent;
+  const recentList = Array.isArray(recentRaw)
+    ? recentRaw.map((x) => String(x || "").trim()).filter(Boolean)
+    : String(recentRaw || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const recentRank = new Map();
+  recentList.forEach((id, idx) => {
+    if (!recentRank.has(id)) recentRank.set(id, idx);
+  });
+
+  const seedNum = Number(opts && opts.seed) || 0;
+  const windowStep = Math.floor(Date.now() / (20 * 60 * 1000));
+  const blockSize = Math.min(20, Math.max(1, Math.floor(items.length / 4)));
+  const shiftCount = (recentRank.size > 0 || seedNum > 0)
+    ? ((seedNum + windowStep) * blockSize) % items.length
+    : (windowStep * blockSize) % items.length;
+
+  let ordered = items.slice();
+  if (shiftCount > 0 && ordered.length > 20) {
+    // Keep up to top 2 regional-priority anchors or rotate whole pool when rotating by window/seed
+    ordered = ordered.slice(shiftCount).concat(ordered.slice(0, shiftCount));
+  }
+
+  if (recentRank.size > 0) {
+    const unseen = [];
+    const seen = [];
+    for (const it of ordered) {
+      if (it && it.id && recentRank.has(String(it.id))) seen.push(it);
+      else unseen.push(it);
+    }
+    // Older-shown items (higher index in recent-first list) appear before most-recently-shown items
+    seen.sort((a, b) => (recentRank.get(String(b.id)) || 0) - (recentRank.get(String(a.id)) || 0));
+    ordered = unseen.concat(seen);
+  }
+  return ordered;
+}
 
 const memCache = new Map();
 const geoCache = new Map();
@@ -2615,7 +2653,7 @@ async function resolveArea({ location = "", q = "", lat = null, lng = null, dloc
   return { ...DEFAULT_AREAS.uganda, explicitLocation: "", keywordQuery: qStr };
 }
 
-async function nominatimSearch(q, { viewbox = null, bounded = false, limit = 18 } = {}) {
+async function nominatimSearch(q, { viewbox = null, bounded = false, limit = 18, excludePlaceIds = [] } = {}) {
   let url =
     "https://nominatim.openstreetmap.org/search?q=" +
     encodeURIComponent(q) +
@@ -2625,8 +2663,22 @@ async function nominatimSearch(q, { viewbox = null, bounded = false, limit = 18 
     url += "&viewbox=" + viewbox.join(",");
     if (bounded) url += "&bounded=1";
   }
+  if (Array.isArray(excludePlaceIds) && excludePlaceIds.length) {
+    url += "&exclude_place_ids=" + encodeURIComponent(excludePlaceIds.slice(0, 60).join(","));
+  }
   const rows = await fetchJson(url);
   return Array.isArray(rows) ? rows : [];
+}
+
+async function nominatimSearchPaged(q, { viewbox = null, bounded = false, limit = 20, pages = 2 } = {}) {
+  const first = await nominatimSearch(q, { viewbox, bounded, limit }).catch(() => []);
+  if (!Array.isArray(first) || !first.length || pages <= 1 || first.length < Math.min(limit, 12)) {
+    return first || [];
+  }
+  const excludeIds = first.map((r) => r && r.place_id).filter(Boolean);
+  if (!excludeIds.length) return first;
+  const second = await nominatimSearch(q, { viewbox, bounded, limit, excludePlaceIds: excludeIds }).catch(() => []);
+  return [...first, ...(Array.isArray(second) ? second : [])];
 }
 
 async function enrichWithWikipediaExtracts(items) {
@@ -4270,8 +4322,9 @@ export async function getLiveHotels(env, params = {}) {
   const dloc = String(params.dloc || "").trim().slice(0, 60);
   const refresh = params.refresh === true || params.refresh === "1";
 
+  const page = Math.max(1, parseInt(params.page || "1", 10) || 1);
   const area = await resolveArea({ q, lat, lng, dloc, singleQueryBox: true });
-  const cacheKey = `hotels|${normStr(area.label)}|${normStr(area.keywordQuery)}|${Math.round(area.lat * 100)}|${Math.round(area.lng * 100)}`;
+  const cacheKey = `hotels|${normStr(area.label)}|${normStr(area.keywordQuery)}|${Math.round(area.lat * 100)}|${Math.round(area.lng * 100)}|p${page > 1 ? page : 1}`;
 
   const data = await withCache(env, cacheKey, refresh, async () => {
     const dir = await readDirectoryPool(env, "hotels");
@@ -4328,20 +4381,21 @@ export async function getLiveHotels(env, params = {}) {
       });
     }
 
-    // Live OSM lookup only for custom non-directory queries or when directory pool is still warming up
-    if (area.keywordQuery || area.explicitLocation || dir.items.length < 30) {
+    // Live OSM lookup (including multi-page pagination when additional provider pages are needed)
+    if (area.keywordQuery || area.explicitLocation || dir.items.length < 30 || page > 1) {
       const rawOsm = [];
+      const pagesToFetch = (area.keywordQuery || area.explicitLocation || page > 1) ? 2 : 1;
       if (area.keywordQuery) {
         const [kwRows, tagged] = await Promise.all([
-          nominatimSearch(`${area.keywordQuery} hotel`, { viewbox: area.viewbox, bounded: false, limit: 25 }).catch(() => []),
-          nominatimSearch("[tourism=hotel]", { viewbox: area.viewbox, bounded: true, limit: 35 }).catch(() => []),
+          nominatimSearchPaged(`${area.keywordQuery} hotel`, { viewbox: area.viewbox, bounded: false, limit: 25, pages: pagesToFetch }).catch(() => []),
+          nominatimSearchPaged("[tourism=hotel]", { viewbox: area.viewbox, bounded: true, limit: 30, pages: pagesToFetch }).catch(() => []),
         ]);
         rawOsm.push(...kwRows);
         const nq = normStr(area.keywordQuery);
         rawOsm.push(...tagged.filter((x) => normStr((x.name || "") + " " + (x.display_name || "")).includes(nq)));
       } else {
         const [hotels, ovHotels] = await Promise.all([
-          nominatimSearch("[tourism=hotel]", { viewbox: area.viewbox, bounded: true, limit: 30 }).catch(() => []),
+          nominatimSearchPaged("[tourism=hotel]", { viewbox: area.viewbox, bounded: true, limit: 30, pages: pagesToFetch }).catch(() => []),
           overpassHotelSearch(area),
         ]);
         rawOsm.push(...ovHotels, ...hotels);
@@ -4355,7 +4409,7 @@ export async function getLiveHotels(env, params = {}) {
           return cls === "tourism" || ["hotel", "motel", "resort", "hostel", "guest_house", "lodge"].includes(tp);
         }),
         (x) => `${x.osm_type}:${x.osm_id}|${normStr(x.name)}`
-      ).slice(0, 30);
+      ).slice(0, page > 1 ? 50 : 35);
 
       const resolvedOsm = await resolveOsmElementsToItems(dedupedNamed, {
         idPrefix: "osm",
@@ -4373,11 +4427,17 @@ export async function getLiveHotels(env, params = {}) {
       provider: "OpenStreetMap + Wikivoyage + Wikipedia + Wikidata + Procinity Verified Directory",
       areaLabel: area.label,
       items: verifiedItems,
+      page,
+      hasMorePages: page === 1 && Boolean(area.keywordQuery || area.explicitLocation),
       fetchedAt: Date.now(),
     };
   });
 
-  const enrichedItems = (data.items || []).map((it) => {
+  const rotated = rotateBookingsItems(dedupeVerifiedBookingItems(data.items || []), {
+    recent: params.recent,
+    seed: params.seed,
+  });
+  const enrichedItems = rotated.map((it) => {
     if (!it.isDirect && String(it.bookingUrl || "").includes("booking.com")) {
       return { ...it, bookingUrl: bookingComSearchUrl(it.name, it.destination, { checkin, checkout, guests }) };
     }
@@ -4400,8 +4460,9 @@ export async function getLiveRentals(env, params = {}) {
   const dloc = String(params.dloc || "").trim().slice(0, 60);
   const refresh = params.refresh === true || params.refresh === "1";
 
+  const page = Math.max(1, parseInt(params.page || "1", 10) || 1);
   const area = await resolveArea({ q, lat, lng, dloc, singleQueryBox: true });
-  const cacheKey = `rentals_${tab}|${normStr(area.label)}|${normStr(area.keywordQuery)}|${normStr(vtype)}|${Math.round(area.lat * 100)}|${Math.round(area.lng * 100)}`;
+  const cacheKey = `rentals_${tab}|${normStr(area.label)}|${normStr(area.keywordQuery)}|${normStr(vtype)}|${Math.round(area.lat * 100)}|${Math.round(area.lng * 100)}|p${page > 1 ? page : 1}`;
 
   const data = await withCache(env, cacheKey, refresh, async () => {
     const bucket = tab === "V" ? "rentals_V" : "rentals_A";
@@ -4434,11 +4495,12 @@ export async function getLiveRentals(env, params = {}) {
         }
       }
 
-      if (area.keywordQuery || area.explicitLocation || dir.items.length < 25) {
+      if (area.keywordQuery || area.explicitLocation || dir.items.length < 25 || page > 1) {
         const vb = area.viewbox ? [area.viewbox[0] - 0.12, area.viewbox[1] + 0.12, area.viewbox[2] + 0.12, area.viewbox[3] - 0.12] : null;
-        const raw = await nominatimSearch("[amenity=car_rental]", { viewbox: vb, bounded: true, limit: 30 }).catch(() => []);
+        const pagesToFetch = (area.keywordQuery || area.explicitLocation || page > 1) ? 2 : 1;
+        const raw = await nominatimSearchPaged("[amenity=car_rental]", { viewbox: vb, bounded: true, limit: 30, pages: pagesToFetch }).catch(() => []);
         if (area.keywordQuery) {
-          const kw = await nominatimSearch(`${area.keywordQuery} car rental`, { viewbox: vb, bounded: false, limit: 15 }).catch(() => []);
+          const kw = await nominatimSearchPaged(`${area.keywordQuery} car rental`, { viewbox: vb, bounded: false, limit: 15, pages: pagesToFetch }).catch(() => []);
           raw.push(...kw);
         }
 
@@ -4451,7 +4513,7 @@ export async function getLiveRentals(env, params = {}) {
           if (kwNorm && !hay.includes(kwNorm)) return false;
           if (vtNorm && !hay.includes(vtNorm)) return false;
           return true;
-        }).slice(0, 20);
+        }).slice(0, page > 1 ? 35 : 25);
 
         const resolvedOsm = await resolveOsmElementsToItems(filtered, {
           idPrefix: "veh_osm",
@@ -4468,6 +4530,8 @@ export async function getLiveRentals(env, params = {}) {
         provider: "OpenStreetMap + Wikivoyage + Verified Uganda Fleets",
         areaLabel: area.label,
         items: dedupeVerifiedBookingItems(sortByRegionPriority(items)),
+        page,
+        hasMorePages: page === 1 && Boolean(area.keywordQuery || area.explicitLocation),
         fetchedAt: Date.now(),
       };
     }
@@ -4499,16 +4563,17 @@ export async function getLiveRentals(env, params = {}) {
       }
     }
 
-    if (area.keywordQuery || area.explicitLocation || dir.items.length < 30) {
+    if (area.keywordQuery || area.explicitLocation || dir.items.length < 30 || page > 1) {
+      const pagesToFetch = (area.keywordQuery || area.explicitLocation || page > 1) ? 2 : 1;
       const raw = [];
       const [apts, ghs, hostels] = await Promise.all([
-        nominatimSearch("[tourism=apartment]", { viewbox: area.viewbox, bounded: true, limit: 20 }).catch(() => []),
-        nominatimSearch("[tourism=guest_house]", { viewbox: area.viewbox, bounded: true, limit: 20 }).catch(() => []),
+        nominatimSearchPaged("[tourism=apartment]", { viewbox: area.viewbox, bounded: true, limit: 20, pages: pagesToFetch }).catch(() => []),
+        nominatimSearchPaged("[tourism=guest_house]", { viewbox: area.viewbox, bounded: true, limit: 20, pages: pagesToFetch }).catch(() => []),
         nominatimSearch("[tourism=hostel]", { viewbox: area.viewbox, bounded: true, limit: 15 }).catch(() => []),
       ]);
       raw.push(...apts, ...ghs, ...hostels);
       if (area.keywordQuery) {
-        const kw = await nominatimSearch(`${area.keywordQuery} apartment`, { viewbox: area.viewbox, bounded: false, limit: 15 }).catch(() => []);
+        const kw = await nominatimSearchPaged(`${area.keywordQuery} apartment`, { viewbox: area.viewbox, bounded: false, limit: 15, pages: pagesToFetch }).catch(() => []);
         raw.push(...kw);
       }
       const named = dedupeByKey(
@@ -4521,7 +4586,7 @@ export async function getLiveRentals(env, params = {}) {
           return true;
         }),
         (x) => `${x.osm_type}:${x.osm_id}|${normStr(x.name)}`
-      ).slice(0, 25);
+      ).slice(0, page > 1 ? 45 : 30);
 
       const resolvedOsm = await resolveOsmElementsToItems(named, {
         idPrefix: "osm",
@@ -4538,20 +4603,26 @@ export async function getLiveRentals(env, params = {}) {
       provider: "OpenStreetMap + Wikivoyage + Verified Rentals",
       areaLabel: area.label,
       items: dedupeVerifiedBookingItems(sortByRegionPriority(items)),
+      page,
+      hasMorePages: page === 1 && Boolean(area.keywordQuery || area.explicitLocation),
       fetchedAt: Date.now(),
     };
   });
 
+  const rotated = rotateBookingsItems(dedupeVerifiedBookingItems(data.items || []), {
+    recent: params.recent,
+    seed: params.seed,
+  });
   if (tab === "A") {
-    const items = (data.items || []).map((it) => {
+    const items = rotated.map((it) => {
       if (!it.isDirect && String(it.bookingUrl || "").includes("booking.com")) {
         return { ...it, bookingUrl: bookingComSearchUrl(it.name, it.destination, { checkin, checkout, guests }) };
       }
       return it;
     });
-    return { ...data, items: dedupeVerifiedBookingItems(items) };
+    return { ...data, items };
   }
-  return { ...data, items: dedupeVerifiedBookingItems(data.items || []) };
+  return { ...data, items: rotated };
 }
 
 // ==================== RESTAURANTS ====================
@@ -4594,10 +4665,11 @@ export async function getLiveRestaurants(env, params = {}) {
   const dloc = String(params.dloc || "").trim().slice(0, 60);
   const refresh = params.refresh === true || params.refresh === "1";
 
+  const page = Math.max(1, parseInt(params.page || "1", 10) || 1);
   const area = await resolveArea({ location, q, lat, lng, dloc, singleQueryBox: false });
-  const cacheKey = `restaurants|${normStr(area.label)}|${normStr(q)}|${normStr(category)}|${Math.round(area.lat * 100)}|${Math.round(area.lng * 100)}`;
+  const cacheKey = `restaurants|${normStr(area.label)}|${normStr(q)}|${normStr(category)}|${Math.round(area.lat * 100)}|${Math.round(area.lng * 100)}|p${page > 1 ? page : 1}`;
 
-  return await withCache(env, cacheKey, refresh, async () => {
+  const data = await withCache(env, cacheKey, refresh, async () => {
     const dir = await readDirectoryPool(env, "restaurants");
     if (dir.stale || !dir.items.length) triggerDirectoryWarm(env);
 
@@ -4656,12 +4728,13 @@ export async function getLiveRestaurants(env, params = {}) {
       });
     }
 
-    if (q || location || dir.items.length < 30) {
-      const osmRest = await nominatimSearch("[amenity=restaurant]", { viewbox: area.viewbox, bounded: true, limit: 25 }).catch(() => []);
+    if (q || location || dir.items.length < 30 || page > 1) {
+      const pagesToFetch = (q || location || page > 1) ? 2 : 1;
+      const osmRest = await nominatimSearchPaged("[amenity=restaurant]", { viewbox: area.viewbox, bounded: true, limit: 25, pages: pagesToFetch }).catch(() => []);
       const osmNamed = dedupeByKey(
         (osmRest || []).filter((x) => isNamedRealPoi(x) && (x.type === "restaurant" || x.category === "amenity")),
         (x) => `${x.osm_type}:${x.osm_id}|${normStr(x.name)}`
-      ).slice(0, 20);
+      ).slice(0, page > 1 ? 40 : 25);
       const resolvedOsm = await resolveOsmElementsToItems(osmNamed, {
         idPrefix: "res_osm",
         kind: "restaurant",
@@ -4679,9 +4752,19 @@ export async function getLiveRestaurants(env, params = {}) {
       provider: "Wikivoyage + OpenStreetMap + Verified Restaurant Directory",
       areaLabel: area.label,
       items: verifiedItems,
+      page,
+      hasMorePages: page === 1 && Boolean(q || location),
       fetchedAt: Date.now(),
     };
   });
+
+  return {
+    ...data,
+    items: rotateBookingsItems(dedupeVerifiedBookingItems(data.items || []), {
+      recent: params.recent,
+      seed: params.seed,
+    }),
+  };
 }
 
 // ==================== TRIPS ====================
@@ -4691,12 +4774,13 @@ export async function getLiveTrips(env, params = {}) {
   const lat = params.lat != null && params.lat !== "" ? Number(params.lat) : null;
   const lng = params.lng != null && params.lng !== "" ? Number(params.lng) : null;
   const refresh = params.refresh === true || params.refresh === "1";
+  const page = Math.max(1, parseInt(params.page || "1", 10) || 1);
 
   const targetQuery = q || dloc || "Uganda";
   const area = await resolveArea({ location: targetQuery, lat, lng, dloc, singleQueryBox: false });
-  const cacheKey = `trips|${normStr(targetQuery)}|${normStr(area.label)}`;
+  const cacheKey = `trips|${normStr(targetQuery)}|${normStr(area.label)}|p${page > 1 ? page : 1}`;
 
-  return await withCache(env, cacheKey, refresh, async () => {
+  const data = await withCache(env, cacheKey, refresh, async () => {
     const dir = await readDirectoryPool(env, "trips");
     if (dir.stale || !dir.items.length) triggerDirectoryWarm(env);
 
@@ -4723,12 +4807,13 @@ export async function getLiveTrips(env, params = {}) {
       }
     }
 
-    if (q || dir.items.length < 30) {
-      const osmAttractions = await nominatimSearch("[tourism=attraction]", { viewbox: area.viewbox, bounded: true, limit: 25 }).catch(() => []);
+    if (q || dir.items.length < 30 || page > 1) {
+      const pagesToFetch = (q || page > 1) ? 2 : 1;
+      const osmAttractions = await nominatimSearchPaged("[tourism=attraction]", { viewbox: area.viewbox, bounded: true, limit: 25, pages: pagesToFetch }).catch(() => []);
       const namedAttr = dedupeByKey(
         (osmAttractions || []).filter((x) => isNamedRealPoi(x) && (x.category === "tourism" || ["attraction", "museum", "viewpoint", "zoo", "theme_park"].includes(x.type))),
         (x) => `${x.osm_type}:${x.osm_id}|${normStr(x.name)}`
-      ).slice(0, 20);
+      ).slice(0, page > 1 ? 40 : 25);
       const resolvedOsm = await resolveOsmElementsToItems(namedAttr, {
         idPrefix: "trip_osm",
         kind: "trip",
@@ -4745,9 +4830,19 @@ export async function getLiveTrips(env, params = {}) {
       provider: "Wikipedia + Wikivoyage + Wikidata + OpenStreetMap + Verified Trips",
       areaLabel: area.label,
       items: verifiedItems,
+      page,
+      hasMorePages: page === 1 && Boolean(q),
       fetchedAt: Date.now(),
     };
   });
+
+  return {
+    ...data,
+    items: rotateBookingsItems(dedupeVerifiedBookingItems(data.items || []), {
+      recent: params.recent,
+      seed: params.seed,
+    }),
+  };
 }
 
 // ==================== SERVICES ====================
@@ -4802,8 +4897,9 @@ export async function getLiveServices(env, params = {}) {
   const dloc = String(params.dloc || "").trim().slice(0, 60);
   const refresh = params.refresh === true || params.refresh === "1";
 
+  const page = Math.max(1, parseInt(params.page || "1", 10) || 1);
   const area = await resolveArea({ location, q, lat, lng, dloc, singleQueryBox: false });
-  const cacheKey = `services|${normStr(area.label)}|${normStr(q)}|${normStr(category)}|${Math.round(area.lat * 100)}|${Math.round(area.lng * 100)}`;
+  const cacheKey = `services|${normStr(area.label)}|${normStr(q)}|${normStr(category)}|${Math.round(area.lat * 100)}|${Math.round(area.lng * 100)}|p${page > 1 ? page : 1}`;
 
   const data = await withCache(env, cacheKey, refresh, async () => {
     const dir = await readDirectoryPool(env, "services");
@@ -4862,10 +4958,11 @@ export async function getLiveServices(env, params = {}) {
       });
     }
 
-    if (q || location || (category && category !== "All") || dir.items.length < 30) {
+    if (q || location || (category && category !== "All") || dir.items.length < 30 || page > 1) {
+      const pagesToFetch = (q || location || (category && category !== "All") || page > 1) ? 2 : 1;
       const rawOsm = [];
       if (q) {
-        const textRows = await nominatimSearch(`${q} ${area.label.split(",")[0]}`, { viewbox: area.viewbox, bounded: false, limit: 18 }).catch(() => []);
+        const textRows = await nominatimSearchPaged(`${q} ${area.label.split(",")[0]}`, { viewbox: area.viewbox, bounded: false, limit: 18, pages: pagesToFetch }).catch(() => []);
         rawOsm.push(...textRows);
         const kwLow = normStr(q);
         const extraTag =
@@ -4879,13 +4976,13 @@ export async function getLiveServices(env, params = {}) {
           /dent/.test(kwLow) ? "[amenity=dentist]" :
           /laundry|clean/.test(kwLow) ? "[shop=laundry]" : "";
         if (extraTag) {
-          const tagRows = await nominatimSearch(extraTag, { viewbox: area.viewbox, bounded: true, limit: 15 }).catch(() => []);
+          const tagRows = await nominatimSearchPaged(extraTag, { viewbox: area.viewbox, bounded: true, limit: 15, pages: pagesToFetch }).catch(() => []);
           rawOsm.push(...tagRows);
         }
       } else if (category && category !== "All" && SRV_CATEGORY_TAGS[category]) {
         for (const spec of SRV_CATEGORY_TAGS[category]) {
           const query = spec.startsWith("[") ? spec : `${spec} ${area.label.split(",")[0]}`;
-          const rows = await nominatimSearch(query, { viewbox: area.viewbox, bounded: spec.startsWith("["), limit: 15 }).catch(() => []);
+          const rows = await nominatimSearchPaged(query, { viewbox: area.viewbox, bounded: spec.startsWith("["), limit: 15, pages: pagesToFetch }).catch(() => []);
           rawOsm.push(...rows);
         }
       } else {
@@ -4898,7 +4995,7 @@ export async function getLiveServices(env, params = {}) {
       const named = dedupeByKey(
         rawOsm.filter((x) => isNamedRealPoi(x)),
         (x) => `${x.osm_type}:${x.osm_id}|${normStr(x.name)}`
-      ).slice(0, 25);
+      ).slice(0, page > 1 ? 40 : 25);
 
       const resolvedOsm = await resolveOsmElementsToItems(named, {
         idPrefix: "srv_osm",
@@ -4917,14 +5014,24 @@ export async function getLiveServices(env, params = {}) {
       provider: "OpenStreetMap + Wikivoyage + Wikidata + Verified Services",
       areaLabel: area.label,
       items: verifiedItems,
+      page,
+      hasMorePages: page === 1 && Boolean(q || location || (category && category !== "All")),
       fetchedAt: Date.now(),
     };
   });
 
+  const rotatedData = {
+    ...data,
+    items: rotateBookingsItems(dedupeVerifiedBookingItems(data.items || []), {
+      recent: params.recent,
+      seed: params.seed,
+    }),
+  };
+
   if (minRatingRaw && minRatingRaw !== "Any rating") {
-    const rated = (data.items || []).filter((it) => typeof it.rating === "number" && it.rating > 0);
+    const rated = (rotatedData.items || []).filter((it) => typeof it.rating === "number" && it.rating > 0);
     return {
-      ...data,
+      ...rotatedData,
       items: rated,
       ratingNotice: rated.length
         ? ""
@@ -4932,7 +5039,7 @@ export async function getLiveServices(env, params = {}) {
     };
   }
 
-  return data;
+  return rotatedData;
 }
 
 // ==================== FLIGHTS ====================

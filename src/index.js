@@ -2073,6 +2073,9 @@ async function handle(request, env, url, ctx = null) {
       lat: sp.get("lat"),
       lng: sp.get("lng"),
       refresh: sp.get("refresh") === "1",
+      page: sp.get("page") || "1",
+      recent: sp.get("recent") || "",
+      seed: sp.get("seed") || "",
     };
     try {
       if (sub === "hotels") {
