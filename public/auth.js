@@ -504,13 +504,18 @@
           return reset("Pop-up was blocked by your browser (auth/popup-blocked). Allow pop-ups and try again.");
         }
         if (code === "auth/unauthorized-domain") {
+          var fbOAuthId = (PX.cfg && PX.cfg.firebaseConfig && PX.cfg.firebaseConfig.oAuthClientId) || "";
+          if (PX.cfg && PX.cfg.googleClientId && PX.cfg.googleClientId !== fbOAuthId) {
+            return runGisFallback(PX.cfg.googleClientId);
+          }
           return reset("This domain (" + location.hostname + ") is not authorized for Google sign-in (auth/unauthorized-domain). Add it in Firebase Auth Authorized domains.");
         }
         if (code === "auth/operation-not-allowed") {
           return reset("Google sign-in is disabled in Firebase Authentication (auth/operation-not-allowed).");
         }
         if (code === "auth/invalid-api-key" || /api-key-expired|api-key-not-valid/i.test(code + " " + msg)) {
-          return reset("Firebase API key is invalid or expired (" + (code || "auth/invalid-api-key") + "). Renew the Web API key for project gen-lang-client-0126283944 or set FIREBASE_API_KEY.");
+          var fbProjId = (PX.cfg && PX.cfg.firebaseConfig && PX.cfg.firebaseConfig.projectId) || "your Firebase project";
+          return reset("Firebase API key is invalid or expired (" + (code || "auth/invalid-api-key") + "). Renew the Web API key for project " + fbProjId + " or set FIREBASE_API_KEY.");
         }
         if (code === "auth/internal-error") {
           return reset("Firebase authentication error (auth/internal-error). Check the Google provider OAuth client ID/secret and authorized domains in Firebase Authentication.");

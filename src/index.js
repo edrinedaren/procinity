@@ -1267,7 +1267,8 @@ async function handle(request, env, url, ctx = null) {
           const safeMsg = sanitizeAuthErr(errObj.message || "").slice(0, 140);
           console.error("[Auth Google] Firebase accounts:lookup failed:", r.status, safeReason || "unknown", safeMsg);
           if (safeReason === "API_KEY_INVALID" || /api key expired|api key not valid/i.test(safeMsg)) {
-            throw bad("Firebase API key is invalid or expired (API_KEY_INVALID). Renew the Web API key for project gen-lang-client-0126283944 or set FIREBASE_API_KEY.", 502);
+            const projLabel = (fbConfig && fbConfig.projectId) || env.FIREBASE_PROJECT_ID || "your Firebase project";
+            throw bad(`Firebase API key is invalid or expired (API_KEY_INVALID). Renew the Web API key for project ${projLabel} or set FIREBASE_API_KEY.`, 502);
           }
           throw bad("Google sign-in verification failed" + (safeReason ? " (" + safeReason + ")" : safeMsg ? " (" + safeMsg + ")" : "") + ".", 401);
         }

@@ -9981,7 +9981,7 @@ window.adminVerifyPayment = function(id, action){
 
 function payView(){
   if(!window.PX || !PX.u){
-    return '<div class="card pad" style="margin-top:8px;padding:16px"><div class="name" style="font-size:20px">Sign in to manage payments & Premium</div><p class="mu" style="margin:8px 0 18px;font-size:16px;line-height:1.45">Sign in to upgrade to Procinity Premium or manage payment options.</p><button class="pri" onclick="authRun(\'Sign in to access payments and Premium.\',function(){render()})" style="width:100%;font-size:16px;padding:12px">Sign in</button></div>';
+    return '<div class="card pad" style="margin-top:8px;padding:16px"><div class="name" style="font-size:20px">Sign in to manage payments & Premium</div><p class="mu" style="margin:8px 0 18px;font-size:16px;line-height:1.45">Sign in to upgrade to <span style="color:var(--act);font-weight:600">Procinity</span> <span style="color:#D4AF37;font-weight:700">Premium</span> or manage payment options.</p><button class="pri" onclick="authRun(\'Sign in to access payments and Premium.\',function(){render()})" style="width:100%;font-size:16px;padding:12px">Sign in</button></div>';
   }
   var uid = PX.u.id ? String(PX.u.id) : "";
   if(window._premUid !== uid){
@@ -10005,7 +10005,7 @@ function payView(){
   var statusBadge = "";
   if(latest){
     var st = latest.status;
-    if(st === "verified") statusBadge = '<div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:rgba(46,255,185,0.1);border:1px solid rgba(46,255,185,0.3);color:var(--act);font-size:15.5px;line-height:1.45;font-weight:600">● Verified — Procinity Premium Active</div>';
+    if(st === "verified") statusBadge = '<div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:rgba(46,255,185,0.1);border:1px solid rgba(46,255,185,0.3);color:var(--act);font-size:15.5px;line-height:1.45;font-weight:600">● Verified — <span style="color:var(--act)">Procinity</span> <span style="color:#D4AF37;font-weight:700">Premium</span> Active</div>';
     else if(st === "rejected") statusBadge = '<div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:#ef4444;font-size:15.5px;line-height:1.45;font-weight:600">● Rejected — Please check your reference and resubmit</div>';
     else statusBadge = '<div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:rgba(234,179,8,0.1);border:1px solid rgba(234,179,8,0.3);color:#eab308;font-size:15.5px;line-height:1.45;font-weight:600">● Pending verification — Waiting for admin review</div>';
   } else if(window._premErr && !window._premInfo){
@@ -15679,6 +15679,10 @@ $("cartBtn").onclick=function(){
     return m > 0 ? (m + "m " + r + "s") : (r + "s");
   }
 
+  function fmtProcinityPremiumHTML(str) {
+    return esc(str).replace(/Procinity Premium/g, '<span style="color:var(--act);font-weight:600">Procinity</span> <span style="color:#D4AF37;font-weight:700">Premium</span>');
+  }
+
   function renderLockedPremiumCard(featureKey, title, subtitle, bullets, previewStats) {
     var cards = previewStats.map(function (st) {
       return '<div style="padding:10px 12px;border-radius:12px;border:1px solid var(--bd);background:rgba(255,255,255,.02)">' +
@@ -15690,12 +15694,12 @@ $("cartBtn").onclick=function(){
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
         '<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(46,255,185,0.12);border:1px solid rgba(46,255,185,0.3);color:var(--act);font-size:12px;font-weight:600">' +
           '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>' +
-          'Procinity Premium' +
+          '<span style="color:var(--act)">Procinity</span> <span style="color:#D4AF37;font-weight:700">Premium</span>' +
         '</span>' +
         '<span class="tag" style="color:var(--mu)">Locked Preview</span>' +
       '</div>' +
       '<div class="name" style="font-size:19px;margin-top:12px">' + esc(title) + '</div>' +
-      '<p class="mu" style="margin:6px 0 14px;font-size:14px;line-height:1.45">' + esc(subtitle) + '</p>' +
+      '<p class="mu" style="margin:6px 0 14px;font-size:14px;line-height:1.45">' + fmtProcinityPremiumHTML(subtitle) + '</p>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">' + cards + '</div>' +
       '<ul style="margin:0 0 16px;padding-left:18px;display:grid;gap:6px;font-size:13.5px;color:var(--tx);line-height:1.45">' +
         bullets.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join("") +
@@ -15811,17 +15815,18 @@ $("cartBtn").onclick=function(){
 
   window.loadBizVideosInto = function (el, biz) {
     if (!el || !biz || !biz.id) return;
-    el.innerHTML = '<div class="row" style="margin-bottom:10px"><div class="name" style="font-size:17px">Videos</div>' +
+    var introDesc = '<p class="mu" style="margin:0 0 12px;font-size:14px;line-height:1.45">Upload short videos to show customers your products, services and what makes your business special. You can publish, manage and remove your videos here.</p>';
+    el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Videos & Publishing</div>' +
       '<button id="bvAddTop" class="pri" style="padding:6px 12px;font-size:13px">Add video</button>' +
-      '</div><p class="mu">Loading videos...</p>';
+      '</div>' + introDesc + '<p class="mu">Loading videos...</p>';
     var addTop = el.querySelector("#bvAddTop");
     if (addTop) addTop.onclick = function () { openBizVideoForm(biz, null, function () { loadBizVideosInto(el, biz); }); };
 
     PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/videos").then(function (res) {
       if (!document.body.contains(el)) return;
       if (!res.ok) {
-        el.innerHTML = '<div class="row" style="margin-bottom:10px"><div class="name" style="font-size:17px">Videos</div>' +
-          '<button id="bvAddErr" class="pri" style="padding:6px 12px;font-size:13px">Add video</button></div>' +
+        el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Videos & Publishing</div>' +
+          '<button id="bvAddErr" class="pri" style="padding:6px 12px;font-size:13px">Add video</button></div>' + introDesc +
           '<div class="card pad"><p style="margin:0 0 10px;color:#ff6b6b">' + esc((res.d && res.d.error) || "Could not load videos.") + '</p>' +
           '<button class="sec" id="bvRetry">Try again</button></div>';
         el.querySelector("#bvAddErr").onclick = function () { openBizVideoForm(biz, null, function () { loadBizVideosInto(el, biz); }); };
@@ -15829,11 +15834,11 @@ $("cartBtn").onclick=function(){
         return;
       }
       var list = (res.d && res.d.videos) || [];
-      var hdr = '<div class="row" style="margin-bottom:10px"><div class="name" style="font-size:17px">Videos <span class="mu" style="font-weight:500;font-size:14px">(' + list.length + ')</span></div>' +
-        '<button id="bvAddBtn" class="pri" style="padding:6px 12px;font-size:13px">Add video</button></div>';
+      var hdr = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Videos & Publishing <span class="mu" style="font-weight:500;font-size:14px">(' + list.length + ')</span></div>' +
+        '<button id="bvAddBtn" class="pri" style="padding:6px 12px;font-size:13px">Add video</button></div>' + introDesc;
       if (!list.length) {
-        el.innerHTML = hdr + '<div class="card pad"><div class="name" style="font-size:16px">No business videos yet</div>' +
-          '<p class="mu" style="margin:6px 0 14px;font-size:14px;line-height:1.45">Publish short showcase clips for ' + esc(biz.name) + ' to appear in Discover and track viewer engagement.</p>' +
+        el.innerHTML = hdr + '<div class="card pad"><div class="name" style="font-size:16px">No videos yet</div>' +
+          '<p class="mu" style="margin:6px 0 14px;font-size:14px;line-height:1.45">Add your first short video for ' + esc(biz.name) + ' so customers can find and watch it in Discover.</p>' +
           '<button id="bvAddEmpty" class="pri" style="width:100%">Add your first video</button></div>';
         el.querySelector("#bvAddBtn").onclick = function () { openBizVideoForm(biz, null, function () { loadBizVideosInto(el, biz); }); };
         el.querySelector("#bvAddEmpty").onclick = function () { openBizVideoForm(biz, null, function () { loadBizVideosInto(el, biz); }); };
@@ -15914,7 +15919,8 @@ $("cartBtn").onclick=function(){
 
   window.loadBizVideoAnalyticsInto = function (el, biz) {
     if (!el || !biz || !biz.id) return;
-    el.innerHTML = '<div class="row" style="margin-bottom:10px"><div class="name" style="font-size:17px">Video Analytics</div><span class="tag" style="color:var(--act);border:1px solid rgba(46,255,185,.3)">Premium</span></div><p class="mu">Loading analytics...</p>';
+    var anaDesc = '<p class="mu" style="margin:0 0 12px;font-size:14px;line-height:1.45">See how many people watch your business videos, how long they watch and which videos get the most attention</p>';
+    el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Video Analytics</div><span class="tag" style="border:1px solid rgba(46,255,185,.3)"><span style="color:var(--act)">Procinity</span> <span style="color:#D4AF37;font-weight:700">Premium</span></span></div><p class="mu">Loading analytics...</p>';
     PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/video-analytics").then(function (res) {
       if (!document.body.contains(el)) return;
       if (!res.ok) {
@@ -15922,8 +15928,8 @@ $("cartBtn").onclick=function(){
           el.innerHTML = renderLockedPremiumCard(
             "Analytics",
             "Video Analytics",
-            "Track how customers discover and watch your business videos across Procinity.",
-            ["Qualified views and unique viewers per video", "Total and average watch duration", "Likes, comments, and business profile visits"],
+            "Upgrade to Procinity Premium to see how many people watch your videos, which videos perform best and how much interest they bring to your business.",
+            ["See how many people watch each video", "See average watch time and total watch time", "See likes, comments and business profile visits"],
             [{ label: "Qualified Views", val: "1,280" }, { label: "Unique Viewers", val: "940" }, { label: "Avg Watch Time", val: "18.4s" }, { label: "Profile Visits", val: "162" }]
           );
           return;
@@ -15951,7 +15957,7 @@ $("cartBtn").onclick=function(){
 
       var breakdownHTML = '<div style="margin-top:16px"><div class="row" style="margin-bottom:10px"><div class="name" style="font-size:16px">Video Breakdown</div><span class="mu" style="font-size:13px">' + vids.length + (vids.length === 1 ? " video" : " videos") + '</span></div>' +
         (!vids.length
-          ? '<div class="card pad"><p class="mu" style="margin:0">No business videos yet. Add videos in the Videos tab to start tracking performance.</p></div>'
+          ? '<div class="card pad"><p class="mu" style="margin:0">No videos yet. Add videos in the Videos tab to see how people watch them.</p></div>'
           : '<div style="display:grid;gap:10px">' + vids.map(function (v) {
               var thumb = safeImgSrc(v.thumbnail_url);
               return '<div class="card pad" style="padding:10px 12px">' +
@@ -15973,9 +15979,9 @@ $("cartBtn").onclick=function(){
             }).join("") + '</div>') +
       '</div>';
 
-      el.innerHTML = '<div class="row" style="margin-bottom:12px"><div class="name" style="font-size:17px">Video Analytics</div>' +
+      el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Video Analytics</div>' +
         '<button type="button" id="bvaRefresh" class="sec" style="padding:5px 10px;font-size:12px">Refresh</button></div>' +
-        kpiGrid + breakdownHTML;
+        anaDesc + kpiGrid + breakdownHTML;
       el.querySelector("#bvaRefresh").onclick = function () { loadBizVideoAnalyticsInto(el, biz); };
     });
   };
@@ -16045,7 +16051,8 @@ $("cartBtn").onclick=function(){
 
   window.loadBizLeadsInto = function (el, biz) {
     if (!el || !biz || !biz.id) return;
-    el.innerHTML = '<div class="row" style="margin-bottom:10px"><div class="name" style="font-size:17px">Leads & Conversions</div><span class="tag" style="color:var(--act);border:1px solid rgba(46,255,185,.3)">Premium</span></div><p class="mu">Loading leads...</p>';
+    var leadsDesc = '<p class="mu" style="margin:0 0 12px;font-size:14px;line-height:1.45">See who is interested in your business, keep track of customer enquiries and follow up with potential customers. Find out how people discover and contact your business.</p>';
+    el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Leads & Conversions</div><span class="tag" style="border:1px solid rgba(46,255,185,.3)"><span style="color:var(--act)">Procinity</span> <span style="color:#D4AF37;font-weight:700">Premium</span></span></div><p class="mu">Loading enquiries...</p>';
     PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/leads").then(function (res) {
       if (!document.body.contains(el)) return;
       if (!res.ok) {
@@ -16053,9 +16060,9 @@ $("cartBtn").onclick=function(){
           el.innerHTML = renderLockedPremiumCard(
             "Leads",
             "Leads & Conversions",
-            "Capture customer inquiries, manage follow-up statuses, and track your business conversion rate.",
-            ["Organize inquiries from New to Converted", "Track conversion rate across your pipeline", "Store contact details and follow-up notes"],
-            [{ label: "Total Leads", val: "48" }, { label: "Converted", val: "19" }, { label: "Conversion Rate", val: "39.6%" }, { label: "Open Inquiries", val: "14" }]
+            "Track customer enquiries, manage potential customers and see which Procinity features bring people to your business.",
+            ["Save customer enquiries from New to Converted", "See how many enquiries turn into customers", "Keep contact details and follow-up notes in one place"],
+            [{ label: "Total Leads", val: "48" }, { label: "Converted", val: "19" }, { label: "Conversion Rate", val: "39.6%" }, { label: "Open Enquiries", val: "14" }]
           );
           return;
         }
@@ -16072,7 +16079,7 @@ $("cartBtn").onclick=function(){
       var summaryHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">' +
         '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Total Leads</div><div style="font-size:20px;font-weight:700;margin-top:4px">' + Number(sum.total || 0) + '</div></div>' +
         '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Conversion Rate</div><div style="font-size:20px;font-weight:700;margin-top:4px;color:var(--act)">' + Number(sum.conversion_rate || 0) + '%</div></div>' +
-        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">New Inquiries</div><div style="font-size:20px;font-weight:700;margin-top:4px">' + Number(sum.new_count || 0) + '</div></div>' +
+        '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">New Enquiries</div><div style="font-size:20px;font-weight:700;margin-top:4px">' + Number(sum.new_count || 0) + '</div></div>' +
         '<div class="card pad" style="padding:12px"><div class="mu" style="font-size:12px">Converted</div><div style="font-size:20px;font-weight:700;margin-top:4px;color:var(--act)">' + Number(sum.converted_count || 0) + '</div></div>' +
       '</div>';
 
@@ -16083,12 +16090,12 @@ $("cartBtn").onclick=function(){
         }).join("") +
       '</div>';
 
-      var headerHTML = '<div class="row" style="margin-bottom:12px"><div class="name" style="font-size:17px">Leads & Conversions</div>' +
-        '<button type="button" id="blAddBtn" class="pri" style="padding:6px 12px;font-size:13px">Add lead</button></div>';
+      var headerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Leads & Conversions</div>' +
+        '<button type="button" id="blAddBtn" class="pri" style="padding:6px 12px;font-size:13px">Add lead</button></div>' + leadsDesc;
 
       var listHTML = !filtered.length
-        ? '<div class="card pad"><div class="name" style="font-size:15px">' + (allLeads.length ? "No leads in " + esc(activeFilter) : "No leads recorded yet") + '</div>' +
-            '<p class="mu" style="margin:6px 0 12px;font-size:13.5px">Track inquiries and follow-ups for ' + esc(biz.name) + ' from here.</p>' +
+        ? '<div class="card pad"><div class="name" style="font-size:15px">' + (allLeads.length ? "No enquiries in " + esc(activeFilter) : "No enquiries yet") + '</div>' +
+            '<p class="mu" style="margin:6px 0 12px;font-size:13.5px">Keep track of customer enquiries and follow-ups for ' + esc(biz.name) + ' here.</p>' +
             '<button type="button" id="blAddEmpty" class="pri" style="width:100%">Add your first lead</button></div>'
         : '<div style="display:grid;gap:10px">' + filtered.map(function (l) {
             var stOpts = ["New", "Contacted", "Interested", "Converted", "Closed"].map(function (st) {
@@ -16234,8 +16241,8 @@ $("cartBtn").onclick=function(){
           renderLockedPremiumCard(
             "Analytics",
             "Video Analytics",
-            "Track how customers discover and watch your business videos across Procinity.",
-            ["Qualified views and unique viewers per video", "Total and average watch duration", "Likes, comments, and business profile visits"],
+            "Upgrade to Procinity Premium to see how many people watch your videos, which videos perform best and how much interest they bring to your business.",
+            ["See how many people watch each video", "See average watch time and total watch time", "See likes, comments and business profile visits"],
             [{ label: "Qualified Views", val: "1,280" }, { label: "Unique Viewers", val: "940" }, { label: "Avg Watch Time", val: "18.4s" }, { label: "Profile Visits", val: "162" }]
           );
       }
@@ -16265,9 +16272,9 @@ $("cartBtn").onclick=function(){
           renderLockedPremiumCard(
             "Leads",
             "Leads & Conversions",
-            "Capture customer inquiries, manage follow-up statuses, and track your business conversion rate.",
-            ["Organize inquiries from New to Converted", "Track conversion rate across your pipeline", "Store contact details and follow-up notes"],
-            [{ label: "Total Leads", val: "48" }, { label: "Converted", val: "19" }, { label: "Conversion Rate", val: "39.6%" }, { label: "Open Inquiries", val: "14" }]
+            "Track customer enquiries, manage potential customers and see which Procinity features bring people to your business.",
+            ["Save customer enquiries from New to Converted", "See how many enquiries turn into customers", "Keep contact details and follow-up notes in one place"],
+            [{ label: "Total Leads", val: "48" }, { label: "Converted", val: "19" }, { label: "Conversion Rate", val: "39.6%" }, { label: "Open Enquiries", val: "14" }]
           );
       }
       _bizProdTimer = setTimeout(function () {
