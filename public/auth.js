@@ -429,7 +429,7 @@
               if (!resp || /popup_closed|access_denied|user_cancel/i.test(String(eStr))) {
                 return reset();
               }
-              console.error("[PX Google] OAuth token error:", String(eStr || "unknown"));
+              console.warn("[PX Google] OAuth token error:", String(eStr || "unknown"));
               return reset("Could not sign in with Google (" + (eStr || "oauth_error") + "). Please try again.");
             }
             cachedGoogleAccessToken = resp.access_token;
@@ -438,7 +438,7 @@
               if (r.ok && r.d && r.d.user) signedIn(r.d);
               else {
                 var errTxt = (r.d && r.d.error) || ("Google sign-in failed (HTTP " + r.status + ").");
-                console.error("[PX Google] Backend auth/google failed:", r.status, errTxt);
+                console.warn("[PX Google] Backend auth/google failed:", r.status, errTxt);
                 reset(errTxt);
               }
             });
@@ -449,7 +449,7 @@
             var t = errObj && errObj.type ? String(errObj.type) : "";
             if (t === "popup_closed") return reset();
             if (t === "popup_failed_to_open") return reset("Pop-up was blocked by your browser (" + t + "). Allow pop-ups and try again.");
-            console.error("[PX Google] OAuth popup error:", t || "unknown");
+            console.warn("[PX Google] OAuth popup error:", t || "unknown");
             reset("Could not sign in with Google" + (t ? " (" + t + ")" : "") + ". Please try again.");
           }
         });
@@ -482,7 +482,7 @@
               signedIn(r.d);
             } else {
               var errTxt = (r.d && r.d.error) || ("Google sign-in failed (HTTP " + r.status + ").");
-              console.error("[PX Google] Backend auth/google failed:", r.status, errTxt);
+              console.warn("[PX Google] Backend auth/google failed:", r.status, errTxt);
               reset(errTxt);
             }
           });
@@ -499,7 +499,7 @@
         ) {
           return reset();
         }
-        console.error("[PX Google] Firebase sign-in error:", code || "unknown", msg);
+        console.warn("[PX Google] Firebase sign-in error:", code || "unknown", msg);
         if (code === "auth/popup-blocked") {
           return reset("Pop-up was blocked by your browser (auth/popup-blocked). Allow pop-ups and try again.");
         }
@@ -540,7 +540,7 @@
     }).catch(function (err) {
       var code = sanitizeFbDiag(err && err.code ? String(err.code) : "");
       var msg = sanitizeFbDiag(err && err.message ? String(err.message) : err);
-      console.error("[PX Google] Sign-in start failed:", code || "unknown", msg);
+      console.warn("[PX Google] Sign-in start failed:", code || "unknown", msg);
       window.removeEventListener("focus", onFocusBack);
       reset("Could not start Google sign-in" + (code ? " (" + code + ")" : "") + ". Please try again.");
     });
