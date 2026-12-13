@@ -38,6 +38,7 @@ import {
   getLiveTrips,
   getLiveServices,
   getLiveFlights,
+  getLiveTickets,
   findVerifiedRestaurant,
 } from "./bookingsProvider.js";
 import { getLiveDiscoverReal } from "./discoverProvider.js";
@@ -2123,6 +2124,11 @@ async function handle(request, env, url, ctx = null) {
           travelers: sp.get("travelers") || "1",
           cabin: sp.get("cabin") || "ECONOMY",
           refresh: sp.get("refresh") === "1",
+        }));
+      }
+      if (sub === "tickets") {
+        return json(await getLiveTickets(env, {
+          ...common,
         }));
       }
     } catch (err) {

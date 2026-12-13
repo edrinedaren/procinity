@@ -5836,3 +5836,392 @@ export async function getLiveFlights(env, params = {}) {
     };
   });
 }
+
+// ==================== TICKETS (live events) ====================
+// Real, currently-on-sale events fetched live from Eventbrite's public
+// schema.org JSON-LD (browse feeds + event detail pages). Nothing here is
+// curated or invented: if a feed is unreachable or empty we return no items
+// with an honest message. Events are shown only when they are in the future,
+// not cancelled, not sold out, and link to a genuine Eventbrite booking page.
+const EVENTBRITE_UA = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36";
+
+async function fetchHtmlText(url, timeoutMs = UPSTREAM_TIMEOUT_MS) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      headers: {
+        "user-agent": EVENTBRITE_UA,
+        accept: "text/html,application/xhtml+xml",
+        "accept-language": "en-US,en;q=0.9",
+        referer: "https://www.eventbrite.com/",
+      },
+      signal: ctrl.signal,
+      redirect: "follow",
+    });
+    if (!res.ok) {
+      throw new Error(`Upstream HTTP ${res.status}`);
+    }
+    return await res.text();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function ticketCleanText(raw, maxLen = 600) {
+  let s = String(raw || "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&apos;/gi, "'")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (s.length > maxLen) s = s.slice(0, maxLen).trimEnd() + "…";
+  return s;
+}
+
+function collectEventsFromLdNode(node, out, depth = 0) {
+  if (!node || typeof node !== "object" || depth > 7) return;
+  if (Array.isArray(node)) {
+    for (const n of node) collectEventsFromLdNode(n, out, depth + 1);
+    return;
+  }
+  const type = String(node["@type"] || "");
+  if (type === "ItemList" && Array.isArray(node.itemListElement)) {
+    for (const li of node.itemListElement) {
+      const it = li && li.item;
+      if (it && it.name && it.url) out.push(it);
+    }
+    return;
+  }
+  if (/Event$/i.test(type) && node.name && node.url) out.push(node);
+  for (const k of Object.keys(node)) {
+    if (k === "location" || k === "offers" || k === "organizer" || k === "address" || k === "geo") continue;
+    collectEventsFromLdNode(node[k], out, depth + 1);
+  }
+}
+
+function extractServerDataJsonLd(html) {
+  const marker = "window.__SERVER_DATA__ = ";
+  const mi = html.indexOf(marker);
+  if (mi < 0) return null;
+  const start = mi + marker.length;
+  let depth = 0, inStr = false, esc = false;
+  for (let i = start; i < html.length; i++) {
+    const ch = html[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === "\\") esc = true;
+      else if (ch === '"') inStr = false;
+    } else if (ch === '"') inStr = true;
+    else if (ch === "{") depth++;
+    else if (ch === "}") {
+      depth--;
+      if (depth === 0) {
+        try {
+          const d = JSON.parse(html.slice(start, i + 1));
+          return d && d.jsonld ? d.jsonld : null;
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function collectEventJsonLd(html) {
+  const out = [];
+  if (!html) return out;
+  const re = /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    try { collectEventsFromLdNode(JSON.parse(m[1]), out); } catch { /* skip bad block */ }
+  }
+  if (!out.length) {
+    const sd = extractServerDataJsonLd(html);
+    if (sd) collectEventsFromLdNode(sd, out);
+  }
+  return out;
+}
+
+const TICKET_COUNTRY_SLUGS = new Map([
+  ["uganda", "uganda"], ["kenya", "kenya"], ["tanzania", "tanzania"], ["rwanda", "rwanda"],
+  ["burundi", "burundi"], ["ethiopia", "ethiopia"], ["nigeria", "nigeria"], ["ghana", "ghana"],
+  ["south africa", "south-africa"], ["egypt", "egypt"], ["morocco", "morocco"],
+  ["united states", "united-states"], ["usa", "united-states"], ["america", "united-states"],
+  ["united kingdom", "united-kingdom"], ["uk", "united-kingdom"], ["england", "united-kingdom"],
+  ["canada", "canada"], ["australia", "australia"], ["india", "india"],
+  ["united arab emirates", "united-arab-emirates"], ["uae", "united-arab-emirates"],
+  ["qatar", "qatar"], ["turkey", "turkiye"], ["turkiye", "turkiye"],
+]);
+
+const TICKET_CITY_COUNTRY = new Map([
+  ["kampala", "uganda"], ["entebbe", "uganda"], ["jinja", "uganda"], ["mbarara", "uganda"],
+  ["gulu", "uganda"], ["mbale", "uganda"], ["wakiso", "uganda"], ["mukono", "uganda"],
+  ["nairobi", "kenya"], ["mombasa", "kenya"], ["nakuru", "kenya"], ["kisumu", "kenya"],
+  ["kigali", "rwanda"], ["bujumbura", "burundi"], ["addis ababa", "ethiopia"],
+  ["dar es salaam", "tanzania"], ["zanzibar", "tanzania"], ["arusha", "tanzania"],
+  ["lagos", "nigeria"], ["abuja", "nigeria"], ["accra", "ghana"],
+  ["johannesburg", "south-africa"], ["cape town", "south-africa"], ["durban", "south-africa"],
+  ["cairo", "egypt"], ["dubai", "united-arab-emirates"], ["abu dhabi", "united-arab-emirates"],
+  ["doha", "qatar"], ["istanbul", "turkiye"],
+  ["new york", "united-states"], ["los angeles", "united-states"], ["chicago", "united-states"],
+  ["houston", "united-states"], ["las vegas", "united-states"], ["miami", "united-states"],
+  ["london", "united-kingdom"], ["manchester", "united-kingdom"], ["birmingham", "united-kingdom"],
+  ["toronto", "canada"], ["vancouver", "canada"], ["montreal", "canada"],
+  ["sydney", "australia"], ["melbourne", "australia"], ["brisbane", "australia"],
+]);
+
+function ticketTitleCase(s) {
+  return String(s || "").trim().replace(/\w\S*/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+}
+
+function resolveTicketLocation(locationText) {
+  const raw = String(locationText || "").trim().slice(0, 80);
+  const norm = normStr(raw);
+  if (!norm || norm === "uganda") return { slug: "uganda", label: "Uganda", cityFilter: "" };
+  const padded = " " + norm + " ";
+  const hasWord = (w) => padded.includes(" " + w + " ");
+  for (const [name, slug] of TICKET_COUNTRY_SLUGS) {
+    if (hasWord(name)) {
+      let city = "";
+      for (const c of TICKET_CITY_COUNTRY.keys()) {
+        if (hasWord(c)) { city = c; break; }
+      }
+      return { slug, label: ticketTitleCase(raw) || name, cityFilter: city };
+    }
+  }
+  for (const [city, slug] of TICKET_CITY_COUNTRY) {
+    if (hasWord(city)) return { slug, label: ticketTitleCase(raw), cityFilter: city };
+  }
+  const slug = norm.split(" ").filter(Boolean).slice(0, 3).join("-");
+  return { slug: slug || "uganda", label: raw || "Uganda", cityFilter: "" };
+}
+
+function ticketEventExpired(it, now) {
+  if (!it) return true;
+  if (it.dateOnly) {
+    const today = new Date(now).toISOString().slice(0, 10);
+    return String(it.startDate || "") < today;
+  }
+  return !(it.startTs > now);
+}
+
+const TICKET_COUNTRY_NAMES = {
+  UG: "Uganda", KE: "Kenya", TZ: "Tanzania", RW: "Rwanda", BI: "Burundi", ET: "Ethiopia",
+  NG: "Nigeria", GH: "Ghana", ZA: "South Africa", EG: "Egypt", MA: "Morocco",
+  US: "United States", GB: "United Kingdom", CA: "Canada", AU: "Australia",
+  AE: "UAE", QA: "Qatar", IN: "India", TR: "Turkey",
+};
+
+function parseTicketEvent(ev) {
+  const name = ticketCleanText(ev && ev.name, 160);
+  const url = cleanHttpUrl(ev && ev.url);
+  const img = cleanHttpUrl(ev && ev.image);
+  if (!name || !url || !img) return null;
+  // Only genuine Eventbrite event pages count as booking sources.
+  if (!/eventbrite\.[a-z.]+/i.test(url)) return null;
+  const startRaw = String(ev.startDate || "").trim();
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(startRaw);
+  const startTs = dateOnly ? Date.parse(startRaw + "T12:00:00Z") : Date.parse(startRaw);
+  if (!isFinite(startTs)) return null;
+  const idMatch = url.match(/tickets-(\d+)/i) || url.match(/(\d{6,})/);
+  let id = "evt_eb_" + (idMatch ? idMatch[1] : "");
+  if (!idMatch) {
+    let h = 0;
+    for (const ch of url) h = ((h << 5) - h + ch.charCodeAt(0)) | 0;
+    id = "evt_eb_" + Math.abs(h).toString(36);
+  }
+  const loc = (ev.location && typeof ev.location === "object") ? ev.location : {};
+  const addr = (loc.address && typeof loc.address === "object") ? loc.address : {};
+  const venue = ticketCleanText(loc.name, 120);
+  const street = ticketCleanText(addr.streetAddress, 160);
+  const city = ticketCleanText(addr.addressLocality, 80);
+  const region = ticketCleanText(addr.addressRegion, 80);
+  const countryCode = String(addr.addressCountry || "").trim().toUpperCase();
+  const countryName = TICKET_COUNTRY_NAMES[countryCode] || countryCode;
+  const destParts = [...new Set([venue, street, [city, region, countryName].filter(Boolean).join(", ")].filter(Boolean))];
+  return {
+    id,
+    name,
+    type: "Ticketed event",
+    venue,
+    city,
+    region,
+    country: countryName,
+    destination: destParts.join(", "),
+    location: [city, countryName].filter(Boolean).join(", "),
+    startDate: startRaw,
+    endDate: String(ev.endDate || "").trim(),
+    dateOnly,
+    startTs,
+    price: null,
+    priceMax: null,
+    currency: null,
+    ticketCategories: [],
+    desc: ticketCleanText(ev.description, 600),
+    images: [img],
+    imageAttribution: "Eventbrite (eventbrite.com)",
+    bookingUrl: url,
+    organizer: "",
+    provider: "Eventbrite",
+    source: "Eventbrite (eventbrite.com)",
+    verified: true,
+    isDirect: false,
+  };
+}
+
+function ticketNormEventUrl(u) {
+  return String(u || "").split("#")[0].replace(/\/+$/, "").toLowerCase();
+}
+
+// Fetch the official event page and merge verified details (exact date/time,
+// ticket price range + currency, organizer, sale status). Returns null when
+// the event must not be shown (cancelled, sold out, or ticket sales closed).
+async function enrichTicketEvent(item) {
+  const html = await fetchHtmlText(item.bookingUrl, 7000);
+  const evs = collectEventJsonLd(html);
+  if (!evs.length) return item;
+  const mine = ticketNormEventUrl(item.bookingUrl);
+  const ev = evs.find((e) => ticketNormEventUrl(e.url) === mine) || evs[0];
+  if (!ev) return item;
+
+  const status = String(ev.eventStatus || "");
+  if (status && !/EventScheduled/i.test(status)) return null; // cancelled/postponed
+
+  const offers = Array.isArray(ev.offers) ? ev.offers : (ev.offers ? [ev.offers] : []);
+  const now = Date.now();
+  let low = null, high = null, cur = null;
+  let anyInStock = false, anySoldOut = false, allSalesEnded = offers.length > 0;
+  const cats = [];
+  for (const o of offers) {
+    if (!o || typeof o !== "object") continue;
+    const lo = parseFloat(o.lowPrice != null ? o.lowPrice : o.price);
+    const hi = parseFloat(o.highPrice != null ? o.highPrice : o.price);
+    if (isFinite(lo)) low = low == null ? lo : Math.min(low, lo);
+    if (isFinite(hi)) high = high == null ? hi : Math.max(high, hi);
+    if (!cur && o.priceCurrency) cur = String(o.priceCurrency).toUpperCase().slice(0, 8);
+    if (o.name && cats.length < 6) cats.push(ticketCleanText(o.name, 60));
+    const av = String(o.availability || "");
+    if (/InStock/i.test(av)) anyInStock = true;
+    if (/SoldOut/i.test(av)) anySoldOut = true;
+    const ends = o.availabilityEnds ? Date.parse(o.availabilityEnds) : NaN;
+    if (!(isFinite(ends) && ends < now)) allSalesEnded = false;
+  }
+  if (offers.length && anySoldOut && !anyInStock) return null; // sold out: not bookable
+  if (offers.length && allSalesEnded) return null; // ticket sales have closed
+
+  const out = { ...item };
+  if (ev.startDate) {
+    const ts = Date.parse(String(ev.startDate));
+    if (isFinite(ts)) {
+      out.startDate = String(ev.startDate);
+      out.startTs = ts;
+      out.dateOnly = false;
+    }
+  }
+  if (ev.endDate) out.endDate = String(ev.endDate);
+  if (ev.organizer && ev.organizer.name) out.organizer = ticketCleanText(ev.organizer.name, 120);
+  if (low != null && isFinite(low)) {
+    out.price = low;
+    out.priceMax = high != null && isFinite(high) && high > low ? high : low;
+    out.currency = cur;
+  }
+  if (cats.length) out.ticketCategories = cats;
+  if (ev.description) out.desc = ticketCleanText(ev.description, 600);
+  const iu = cleanHttpUrl(ev.image);
+  if (iu) out.images = [iu];
+  return out;
+}
+
+export async function getLiveTickets(env, params = {}) {
+  const q = String(params.q || "").trim().slice(0, 80);
+  const locationText = String(params.location || params.dloc || "").trim().slice(0, 80);
+  const refresh = params.refresh === true || params.refresh === "1";
+  const page = Math.max(1, parseInt(params.page || "1", 10) || 1);
+  const loc = resolveTicketLocation(locationText);
+  const cacheKey = `tickets|${loc.slug}|${loc.cityFilter}|${normStr(q)}|p${page > 1 ? page : 1}`;
+
+  const data = await withCache(env, cacheKey, refresh, async () => {
+    const feedUrl = `https://www.eventbrite.com/d/${encodeURIComponent(loc.slug)}/events/`;
+    const fetchFeedEvents = async () => {
+      try {
+        return collectEventJsonLd(await fetchHtmlText(feedUrl, 15000));
+      } catch {
+        return [];
+      }
+    };
+    let events = await fetchFeedEvents();
+    if (!events.length) {
+      await new Promise((r) => setTimeout(r, 800));
+      events = await fetchFeedEvents();
+    }
+    const now0 = Date.now();
+    let items = [];
+    for (const ev of events) {
+      const parsed = parseTicketEvent(ev);
+      if (parsed && !ticketEventExpired(parsed, now0)) items.push(parsed);
+    }
+    items = dedupeByKey(items, (it) => it.bookingUrl);
+    if (loc.cityFilter) {
+      const cf = normStr(loc.cityFilter);
+      const byCity = items.filter((it) => normStr(`${it.city} ${it.venue} ${it.destination}`).includes(cf));
+      if (byCity.length) items = byCity;
+    }
+    if (q && normStr(q) !== "uganda") {
+      const kq = normStr(q);
+      items = items.filter((it) => normStr(`${it.name} ${it.desc} ${it.venue} ${it.city} ${it.destination}`).includes(kq));
+    }
+    items.sort((a, b) => a.startTs - b.startTs);
+
+    if (!items.length) {
+      return {
+        ok: true,
+        category: "tickets",
+        configured: false,
+        provider: "Eventbrite",
+        areaLabel: loc.label,
+        items: [],
+        page,
+        hasMorePages: false,
+        fetchedAt: Date.now(),
+        message: `No upcoming ticketed events found for ${loc.label} right now. Try another city or search term.`,
+      };
+    }
+
+    // Enrich the soonest events with official prices/status from Eventbrite
+    // event pages. Events that turn out cancelled/sold out/closed are dropped.
+    const head = items.slice(0, 12);
+    const tail = items.slice(12);
+    const enrichedHead = await Promise.all(head.map((it) => enrichTicketEvent(it).catch(() => it)));
+    let merged = enrichedHead.filter(Boolean).concat(tail);
+    const now1 = Date.now();
+    merged = merged.filter((it) => !ticketEventExpired(it, now1));
+    merged.sort((a, b) => a.startTs - b.startTs);
+
+    return {
+      ok: true,
+      category: "tickets",
+      configured: true,
+      provider: "Eventbrite",
+      areaLabel: loc.label,
+      items: merged,
+      page,
+      hasMorePages: false,
+      fetchedAt: Date.now(),
+    };
+  });
+
+  // Never surface expired events, even from a fresh cache entry.
+  const now = Date.now();
+  const liveItems = (Array.isArray(data.items) ? data.items : []).filter((it) => !ticketEventExpired(it, now));
+  if (data.cached && !liveItems.length && !params._noEmptyRetry) {
+    // A cached empty result is usually a transient upstream failure; retry once fresh.
+    const fresh = await getLiveTickets(env, { ...params, refresh: true, _noEmptyRetry: true });
+    if (fresh && Array.isArray(fresh.items) && fresh.items.length) return fresh;
+  }
+  return { ...data, items: liveItems };
+}

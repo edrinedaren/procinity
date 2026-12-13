@@ -2167,6 +2167,10 @@ window.bkBuildQuery = function(bucket) {
     if (ts.start) p.set("start", ts.start);
     if (ts.end) p.set("end", ts.end);
     if (ts.travelers) p.set("travelers", ts.travelers);
+  } else if (bucket === "tickets") {
+    var kts = S.ticketSearch || {};
+    if (kts.q) p.set("q", kts.q);
+    if (kts.location) p.set("location", kts.location);
   } else if (bucket === "services") {
     var srvs = S.srvSearch || {};
     if (srvs.q) p.set("q", srvs.q);
@@ -2788,6 +2792,11 @@ window.bkHasActiveFilter = function(bucket) {
     var tq = (S.tripSearch && S.tripSearch.q) ? S.tripSearch.q.trim() : "";
     return !!(tq && tq.toLowerCase() !== "uganda");
   }
+  if (bucket === "tickets") {
+    var kq = (S.ticketSearch && S.ticketSearch.q) ? S.ticketSearch.q.trim() : "";
+    var kl = (S.ticketSearch && S.ticketSearch.location) ? S.ticketSearch.location.trim() : "";
+    return !!((kq && kq.toLowerCase() !== "uganda") || kl);
+  }
   if (bucket === "services") {
     return !!((S.srvSearch && ((S.srvSearch.q && S.srvSearch.q.trim()) || (S.srvSearch.location && S.srvSearch.location.trim()) || (S.srvSearch.cat && S.srvSearch.cat !== "All"))));
   }
@@ -3255,6 +3264,9 @@ window.bkGetDefaultUgandaItems = function(bucket) {
     });
     return window.bkFilterVerifiedItems(svList);
   }
+  if (bucket === "tickets") {
+    return [];
+  }
   return [];
 };
 
@@ -3278,6 +3290,10 @@ window.bkGetWrapInfo = function(bucket) {
   if (bucket === "services") {
     var svw = document.getElementById("srvCardsWrap");
     return svw ? { wrap: svw, grid: svw.firstElementChild, cardHtml: function(it) { return window.serviceCardHTML(it); } } : null;
+  }
+  if (bucket === "tickets") {
+    var kw = document.getElementById("ticketCardsWrap");
+    return kw ? { wrap: kw, grid: kw.firstElementChild, cardHtml: function(it) { return window.ticketCardHTML(it); } } : null;
   }
   if (bucket === "flights") {
     var fw = document.getElementById("flightSugWrap");
@@ -3371,6 +3387,7 @@ window._bkLoadMoreLabel = function(bucket, shown, total) {
     : bucket === "trips" ? "trips"
     : bucket === "restaurants" ? "restaurants"
     : bucket === "services" ? "services"
+    : bucket === "tickets" ? "events"
     : "listings";
   return "Load more " + noun + " (" + shown + " of " + total + ")";
 };
@@ -3416,6 +3433,8 @@ window.bkRepaintBucket = function(bucket) {
     if (bkc === 3 && window.refreshTripCards) window.refreshTripCards();
   } else if (bucket === "services") {
     if (bkc === 4 && window.refreshServiceCards) window.refreshServiceCards();
+  } else if (bucket === "tickets") {
+    if (bkc === 6 && window.refreshTicketCards) window.refreshTicketCards();
   } else if (bucket === "flights") {
     if (bkc === 0) {
       var flWrap = document.getElementById("flightSugWrap");
@@ -3703,7 +3722,7 @@ window._bkRecordRecentIds = function(bucket, ids) {
 };
 
 window.bkOrderWithHistory = function(bucket, items, opts) {
-  if (!Array.isArray(items) || items.length <= 1 || bucket === "flights") return Array.isArray(items) ? items.slice() : [];
+  if (!Array.isArray(items) || items.length <= 1 || bucket === "flights" || bucket === "tickets") return Array.isArray(items) ? items.slice() : [];
   opts = opts || {};
   var store = window._bkLoadRecentStore();
   store.byBucket = store.byBucket || {};
@@ -5563,6 +5582,133 @@ window.tripSug = function() {
     '</div>';
 };
 
+window.fmtTicketDate = function(t) {
+  var days = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var raw = String((t && t.startDate) || "");
+  var m = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+  if (!m) return "";
+  var y = +m[1], mo = +m[2], d = +m[3];
+  var dt = new Date(Date.UTC(y, mo - 1, d));
+  var label = days[dt.getUTCDay()] + ", " + d + " " + months[mo - 1] + " " + y;
+  if (m[4] !== undefined && !(t && t.dateOnly)) {
+    var parsed = Date.parse(raw);
+    if (isFinite(parsed)) {
+      label += " \u00B7 " + new Date(parsed).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    } else {
+      var hh = +m[4], mm = +m[5];
+      var ampm = hh >= 12 ? "PM" : "AM";
+      var h12 = hh % 12 === 0 ? 12 : hh % 12;
+      label += " \u00B7 " + h12 + ":" + (mm < 10 ? "0" : "") + mm + " " + ampm;
+    }
+  }
+  return label;
+};
+
+window.onTicketImgError = function(img, id) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    if (img) img.style.visibility = "hidden";
+    return;
+  }
+  if (img && img.src && window._bkMarkBrokenImg) window._bkMarkBrokenImg(img.src);
+  if (img && img.closest) {
+    var card = img.closest('.card');
+    if (card && card.parentNode) {
+      var grid = card.parentNode;
+      card.remove();
+      if (!grid.querySelector('.card') && window.refreshTicketCards) window.refreshTicketCards();
+      return;
+    }
+  }
+};
+
+window.ticketCardHTML = function(t) {
+  var priceHtml;
+  if (t.price != null) {
+    if (Number(t.price) === 0) {
+      priceHtml = '<span style="font-weight:700;color:var(--pc);white-space:nowrap">Free</span>';
+    } else {
+      var lo = window.fmtPrice ? fmtPrice(t.price, t.currency || "USD") : ((t.currency || "") + " " + t.price);
+      var hi = (t.priceMax != null && Number(t.priceMax) > Number(t.price)) ? (window.fmtPrice ? fmtPrice(t.priceMax, t.currency || "USD") : "") : "";
+      priceHtml = '<span style="font-weight:700;color:var(--pc);white-space:nowrap">From ' + esc(lo) + (hi ? " \u2013 " + esc(hi) : "") + '</span>';
+    }
+  } else {
+    priceHtml = '<span class="mu" style="font-size:12px;white-space:nowrap">Prices on Eventbrite</span>';
+  }
+  var dateLabel = window.fmtTicketDate ? fmtTicketDate(t) : String(t.startDate || "");
+  var venueLabel = [t.venue, t.city].filter(Boolean).join(", ") || t.destination || t.location || "";
+  var hasImg = Array.isArray(t.images) && t.images.length > 0;
+  var cats = Array.isArray(t.ticketCategories) ? t.ticketCategories.filter(Boolean).slice(0, 4) : [];
+  var mediaHtml = hasImg
+    ? '<div class="ticket-card-media" style="position:relative;aspect-ratio:16/9;background:#141416"><img src="'+esc(t.images[0])+'" alt="'+esc(t.name)+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block" onerror="onTicketImgError(this,\''+esc(t.id)+'\')"></div>'
+    : '<div style="background:var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:16/9;padding:16px;text-align:center;color:var(--mu)"><div style="font-size:28px;margin-bottom:4px">\u{1F39F}\uFE0F</div><div style="font-size:12px;font-weight:600;color:var(--tx)">'+esc(t.provider||"Tickets")+'</div></div>';
+  return '<div class="card" data-bk-id="'+esc(t.id)+'">' +
+    mediaHtml +
+    '<div class="pad">' +
+      '<div class="row" style="gap:8px;align-items:baseline"><span class="name">'+esc(t.name)+'</span>'+priceHtml+'</div>' +
+      (dateLabel ? '<div class="mu" style="display:flex;align-items:flex-start;gap:6px;margin-top:4px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:2px"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>'+esc(dateLabel)+'</span></div>' : '') +
+      (venueLabel ? '<div class="mu" style="display:flex;align-items:flex-start;gap:6px;margin-top:2px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:2px"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>'+esc(venueLabel)+'</span></div>' : '') +
+      (t.desc ? '<div class="mu" style="font-size:12px;margin-top:6px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(t.desc)+'</div>' : '') +
+      (cats.length ? '<div class="mu" style="font-size:12px;margin-top:4px">Tickets: '+esc(cats.join(" \u00B7 "))+'</div>' : '') +
+      (t.organizer ? '<div class="mu" style="font-size:12px;margin-top:2px">Organizer: '+esc(t.organizer)+'</div>' : '') +
+      '<div style="display:flex;gap:8px;margin-top:10px">' +
+        '<a class="pri" href="'+esc(t.bookingUrl)+'" target="_blank" rel="noopener noreferrer" style="flex:1;padding:7px 12px;font-size:13px;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Book tickets</a>' +
+      '</div>' +
+      (t.source ? '<div class="mu" style="font-size:11px;margin-top:6px;text-align:right">via '+esc(t.source)+'</div>' : '') +
+    '</div>' +
+  '</div>';
+};
+
+window.ticketResultsHTML = function() {
+  var ks = (window.S && window.S.ticketSearch) || {};
+  var st = window.bkGetBucketState("tickets");
+  if (window._bkViewState && window._bkViewState.renderedKeyByBucket) {
+    window._bkViewState.renderedKeyByBucket["tickets"] = st.key || "";
+  }
+  var list = window.bkFilterVerifiedItems(Array.isArray(st.items) ? st.items : []);
+  window._bkPageLimits = window._bkPageLimits || {};
+  var limit = window._bkPageLimits["tickets"] || 20;
+  var sliced = list.slice(0, limit);
+  if (list.length > 0) {
+    return '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">' +
+      sliced.map(function(t){ return window.ticketCardHTML(t); }).join('') +
+      '</div>' + (sliced.length < list.length ? '<div style="text-align:center;padding:16px"><button type="button" class="sec" onclick="bkLoadMoreBucket(\'tickets\')">Load more events ('+sliced.length+' of '+list.length+')</button></div>' : '');
+  }
+  if (st.loading) {
+    return window.bkStatusCardHTML({ title: "Loading live events & tickets...", msg: "Pulling upcoming bookable events from Eventbrite." });
+  }
+  if (st.error) {
+    return window.bkStatusCardHTML({
+      title: "Unable to load live events",
+      msg: st.error,
+      btnHtml: '<button type="button" class="sec" onclick="fetchBkCategory(\'tickets\',true)">Try again</button>'
+    });
+  }
+  var emptyMsg = st.message || (ks.q ? ('No upcoming ticketed events match "' + esc(ks.q) + '" yet.') : 'No upcoming ticketed events found right now.');
+  return '<div class="card pad" style="text-align:center;padding:24px"><div class="mu" style="margin-bottom:10px">'+esc(emptyMsg)+'</div><button type="button" class="sec" onclick="clearTicketSearch()">Show all events</button></div>';
+};
+
+window.clearTicketSearch = function() {
+  window.S.ticketSearch = { q: "", location: "" };
+  var a = document.getElementById("tkQ");
+  if (a) a.value = "";
+  var b = document.getElementById("tkLoc");
+  if (b) b.value = "";
+  window.fetchBkCategory("tickets", true);
+};
+
+window.refreshTicketCards = function() {
+  var wrap = document.getElementById("ticketCardsWrap");
+  if (wrap) wrap.innerHTML = window.ticketResultsHTML();
+};
+
+window.ticketSug = function() {
+  return '<div id="ticketSugWrap" style="margin-top:2px">' +
+    '<div style="font-weight:650;font-size:18px;margin:0 2px 10px">Upcoming events</div>' +
+    '<div id="ticketCardsWrap">' + window.ticketResultsHTML() + '</div>' +
+    '</div>';
+};
+
 window.tripDestSug = function() {
   var D = window.TRIP_DESTS || [];
   return '<div id="tripDestSugWrap" style="margin-top:26px">' +
@@ -5951,6 +6097,7 @@ window.bkBucketForCatIndex = function(catIdx) {
   if (catIdx === 3) return "trips";
   if (catIdx === 4) return "services";
   if (catIdx === 5) return "restaurants";
+  if (catIdx === 6) return "tickets";
   return "";
 };
 window._edgeScroll=(function(){
@@ -12305,8 +12452,8 @@ function dirList(){
 }
 window.bkMenu=function(btn){var old=document.getElementById("bkPop");if(old){old.remove();return}var r=btn.getBoundingClientRect(),m=document.createElement("div");m.id="bkPop";m.style.cssText="position:fixed;z-index:40;top:"+(r.bottom+4)+"px;right:14px;min-width:190px;background:#141416;border:1px solid #2b2b2e;border-radius:12px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.6)";m.innerHTML='<div style="padding:14px 16px;font-size:16px;cursor:pointer">'+(S.bko?"Hide my bookings":"My bookings")+'</div>';m.onclick=function(){m.remove();S.bko=!S.bko;render()};document.body.appendChild(m);setTimeout(function(){document.addEventListener("click",function f(){var p=document.getElementById("bkPop");if(p)p.remove();document.removeEventListener("click",f)})},0)};
 window.toggleRentalTab=function(which,btn){var prev=S.rentalTab==="V"?"rentals_V":"rentals_A";var next=which==="V"?"rentals_V":"rentals_A";if(prev!==next&&window.bkFlushDeferred)window.bkFlushDeferred([prev]);if(window._bkResetSeenForBucket)window._bkResetSeenForBucket(next);S.rentalTab=which;var p=btn&&btn.parentNode&&btn.parentNode.children,c=btn&&btn.closest&&btn.closest('.card');if(p&&p.length>=2){p[0].classList.toggle('on',which==='A');p[1].classList.toggle('on',which==='V')}if(c){var ra=c.querySelector('.rA'),rv=c.querySelector('.rV');if(ra)ra.hidden=(which!=='A');if(rv)rv.hidden=(which!=='V')}var rs=document.querySelector('.rSug'),rvs=document.querySelector('.rVSug');if(rs)rs.hidden=(which!=='A');if(rvs)rvs.hidden=(which!=='V');if(window.fetchBkCategory)window.fetchBkCategory(next,{background:true})};
-window.handleBkSearch=function(btn,i){var T=["flights","hotels","rentals","trips","services","restaurants"];var card=btn&&btn.closest&&btn.closest(".card");if(i===0){var fr=document.getElementById("flFrom"),to=document.getElementById("flTo");S.flightSearch=S.flightSearch||{};var fv=fr?fr.value.trim():"",tv=to?to.value.trim():"";var mh=window.matchFlightHub?matchFlightHub(fv):null;S.flightSearch.from=fv;S.flightSearch.to=tv;S.flightSearch.fromHub=mh?mh.code:(fv?"":S.flightSearch.fromHub);S.flightSearch.searched=true;var dates=card?card.querySelectorAll('input[type="date"]'):[];S.flightSearch.depart=dates[0]?dates[0].value:"";S.flightSearch.ret=dates[1]?dates[1].value:"";if(window.fetchBkCategory)window.fetchBkCategory("flights",true);var nFl=document.getElementById("flightSugWrap");if(nFl&&window.flightSug)nFl.outerHTML=window.flightSug();var nFlAfter=document.getElementById("flightSugWrap");if(nFlAfter&&nFlAfter.scrollIntoView)nFlAfter.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===3){var trInp=document.getElementById("trDest");var trDates=card?card.querySelectorAll('input[type="date"]'):[];var trNum=card?card.querySelector('input[type="number"]'):null;S.tripSearch={q:trInp?trInp.value.trim():"",start:trDates[0]?trDates[0].value:"",end:trDates[1]?trDates[1].value:"",travelers:trNum&&trNum.value?trNum.value:"1"};if(window.fetchBkCategory)window.fetchBkCategory("trips",true);var tw=document.getElementById("tripSugWrap");if(tw&&tw.scrollIntoView)tw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===4){var sInputs=card?card.querySelectorAll('input'):[];var sSel=card?card.querySelector('select'):null;S.srvSearch=S.srvSearch||{q:"",location:"",minRating:"Any rating",cat:"All"};if(sInputs[0])S.srvSearch.q=sInputs[0].value.trim();if(sInputs[1])S.srvSearch.location=sInputs[1].value.trim();if(sSel)S.srvSearch.minRating=sSel.value;if(window.fetchBkCategory)window.fetchBkCategory("services",true);var sw=document.getElementById("srvCardsWrap");if(sw&&sw.scrollIntoView)sw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===5){var inputs=card?card.querySelectorAll('input'):[];S.resSearch=S.resSearch||{q:"",location:"",date:"",time:"7:00 PM",guests:"2"};if(inputs[0])S.resSearch.q=inputs[0].value.trim();if(inputs[1])S.resSearch.location=inputs[1].value.trim();if(inputs[2])S.resSearch.date=inputs[2].value;if(inputs[3])S.resSearch.time=inputs[3].value.trim();if(inputs[4])S.resSearch.guests=inputs[4].value;if(window.fetchBkCategory)window.fetchBkCategory("restaurants",true);var rw=document.getElementById("restCardsWrap");if(rw&&rw.scrollIntoView)rw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i!==1&&i!==2){toast("Searching "+T[i]);return}if(!card){toast("Searching "+T[i]);return}if(i===2){var rv=card.querySelector(".rV");if(rv&&!rv.hidden){var vqEl=card.querySelector('input[type="text"]');var vDates=rv.querySelectorAll('input[type="date"]');var vtEl=rv.querySelector('input[type="text"]');S.vehSearch={q:vqEl?vqEl.value.trim():"",pickup:vDates[0]?vDates[0].value:"",ret:vDates[1]?vDates[1].value:"",vtype:vtEl?vtEl.value.trim():""};if(window.fetchBkCategory)window.fetchBkCategory("rentals_V",true);var vw=document.getElementById("vehCardsWrap");if(vw&&vw.scrollIntoView)vw.scrollIntoView({behavior:"smooth",block:"start"});return}}var qEl=card.querySelector('input[type="text"]');var scope=i===2?(card.querySelector(".rA")||card):card;var dates=scope.querySelectorAll('input[type="date"]');var num=scope.querySelector('input[type="number"]');S.staySearch=S.staySearch||{q:"",checkin:"",checkout:"",guests:"2"};if(qEl)S.staySearch.q=qEl.value.trim();if(dates[0])S.staySearch.checkin=dates[0].value;if(dates[1])S.staySearch.checkout=dates[1].value;if(num&&num.value)S.staySearch.guests=num.value;window.S.stayMode=i===2?"rentals":"hotels";if(window.fetchBkCategory)window.fetchBkCategory(i===2?"rentals_A":"hotels",true);var wrap=document.getElementById("stayCardsWrap");if(wrap&&wrap.scrollIntoView)wrap.scrollIntoView({behavior:"smooth",block:"start"})};
-function bkForm(i){if(i===undefined||i<0||i>5)return '';var f=function(l,t,ph,val,id,extra){return '<div style="margin-bottom:10px;position:relative">'+(l?'<div class="mu" style="margin-bottom:4px">'+l+'</div>':'')+'<input'+(id?' id="'+id+'"':'')+' type="'+(t||'text')+'" placeholder="'+(ph||'')+'"'+(val!==undefined?' value="'+esc(String(val))+'"':'')+(extra?' '+extra:'')+'>'+(t==="date"?'<svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>':'')+'</div>'},two=function(a,b){return '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">'+a+b+'</div>'};var ss=S.staySearch||{};var vs=S.vehSearch||{};var fs=S.flightSearch||{};var ts=S.tripSearch||{};var rs=S.resSearch||{};var srvs=S.srvSearch||{};var hub=window.detectFlightOrigin?detectFlightOrigin():{code:"EBB",city:"Entebbe"};var fromVal=fs.from!==undefined&&fs.from!==""?fs.from:(hub.city+" ("+hub.code+")");var isV=S.rentalTab==="V";var fromField='<div style="margin-bottom:10px;position:relative"><input id="flFrom" type="text" placeholder="City or airport" value="'+esc(fromVal)+'" style="padding-right:42px"><button type="button" onclick="ensureFlightLocation(true)" aria-label="Use current location" title="Use current location" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;border-radius:50%;background:none;color:'+(S._userCoords?'var(--ac)':'var(--mu)')+';display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button></div>';var T=["flights","hotels","rentals","trips","services","restaurants"],F=[fromField+f("To","text","City or airport",fs.to||"","flTo")+'<div style="display:flex;gap:8px;margin:15px 0 14px">'+["Round Trip","Multi City","One way"].map(function(b,n){var on=(S.ft||0)===n;return '<button class="chip'+(on?' on':'')+'" style="flex:1;padding:3px 4px;font-size:13px" onclick="S.ft='+n+';render()">'+b+'</button>'}).join("")+'</div>'+((S.ft||0)===2?f("Depart","date","",fs.depart||""):two(f("Depart","date","",fs.depart||""),f("Return","date","",fs.ret||"")))+two(f("Travelers","number","1"),'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Class</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px"><option>Economy</option><option>Premium</option><option>Business</option><option>First class</option></select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>'),f("","text","City or hotel name",ss.q||"")+two(f("Check-in","date","",ss.checkin||""),f("Check-out","date","",ss.checkout||""))+f("Guests","number","2",ss.guests||"2"),f("","text","City or area",(isV?(vs.q||""):(ss.q||"")))+'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px"><button type="button" class="chip'+(isV?'':' on')+'" onclick="toggleRentalTab(\'A\',this)">Accommodation</button><button type="button" class="chip'+(isV?' on':'')+'" onclick="toggleRentalTab(\'V\',this)">Vehicles</button></div><div class="rA"'+(isV?' hidden':'')+'>'+two(f("Check-in","date","",ss.checkin||""),f("Check-out","date","",ss.checkout||""))+two(f("Guests","number","2",ss.guests||"2"),f("Bedrooms","number","1"))+'</div><div class="rV"'+(isV?' hidden':'')+'>'+two(f("Pick-up","date","",vs.pickup||"","","onchange=\"syncVehPeriod(this)\""),f("Return","date","",vs.ret||"","","onchange=\"syncVehPeriod(this)\""))+f("Vehicle type","text","SUV, Prado, van, bus",vs.vtype||"","","oninput=\"syncVehPeriod(this)\"")+'</div>',f("","text","Where to?",ts.q||"","trDest","oninput=\"S.tripSearch=S.tripSearch||{};S.tripSearch.q=this.value.trim();clearTimeout(window._trDeb);window._trDeb=setTimeout(function(){if(window.fetchBkCategory)fetchBkCategory('trips',false)},450)\"")+two(f("Start","date","",ts.start||""),f("End","date","",ts.end||""))+f("Travelers","number","1",ts.travelers||"1"),f("","text","What do you need? (e.g. tattoo, rat exterminator, locksmith, plumber)",srvs.q||"")+f("Location","text","City or area",srvs.location||"")+'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Rating</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px">'+["Any rating","4 ★ minimum","4.5 ★ minimum","5 ★ only"].map(function(opt){return '<option'+((srvs.minRating||"Any rating")===opt?' selected':'')+'>'+opt+'</option>'}).join("")+'</select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>',f("","text","Restaurant or cuisine",rs.q||"")+f("Location","text","City or area",rs.location||"")+two(f("Date","date","",rs.date||""),f("Time","text","7:00 PM",rs.time||"7:00 PM"))+f("Guests","number","2",rs.guests||"2")];return '<div class="card pad" style="margin-top:8px"><div class="row" style="margin-bottom:10px"><span class="mu">'+["From","Destination","Location","Destination","Service","Restaurant"][i]+'</span><span class="name" style="margin-right:4px">Search '+T[i]+'</span></div>'+F[i]+'<button class="pri" style="width:100%" onclick="handleBkSearch(this,'+i+')">Search</button></div>'+(i===3&&window.tripMapHTML?window.tripMapHTML():'')}
+window.handleBkSearch=function(btn,i){var T=["flights","hotels","rentals","trips","services","restaurants","tickets"];var card=btn&&btn.closest&&btn.closest(".card");if(i===0){var fr=document.getElementById("flFrom"),to=document.getElementById("flTo");S.flightSearch=S.flightSearch||{};var fv=fr?fr.value.trim():"",tv=to?to.value.trim():"";var mh=window.matchFlightHub?matchFlightHub(fv):null;S.flightSearch.from=fv;S.flightSearch.to=tv;S.flightSearch.fromHub=mh?mh.code:(fv?"":S.flightSearch.fromHub);S.flightSearch.searched=true;var dates=card?card.querySelectorAll('input[type="date"]'):[];S.flightSearch.depart=dates[0]?dates[0].value:"";S.flightSearch.ret=dates[1]?dates[1].value:"";if(window.fetchBkCategory)window.fetchBkCategory("flights",true);var nFl=document.getElementById("flightSugWrap");if(nFl&&window.flightSug)nFl.outerHTML=window.flightSug();var nFlAfter=document.getElementById("flightSugWrap");if(nFlAfter&&nFlAfter.scrollIntoView)nFlAfter.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===3){var trInp=document.getElementById("trDest");var trDates=card?card.querySelectorAll('input[type="date"]'):[];var trNum=card?card.querySelector('input[type="number"]'):null;S.tripSearch={q:trInp?trInp.value.trim():"",start:trDates[0]?trDates[0].value:"",end:trDates[1]?trDates[1].value:"",travelers:trNum&&trNum.value?trNum.value:"1"};if(window.fetchBkCategory)window.fetchBkCategory("trips",true);var tw=document.getElementById("tripSugWrap");if(tw&&tw.scrollIntoView)tw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===4){var sInputs=card?card.querySelectorAll('input'):[];var sSel=card?card.querySelector('select'):null;S.srvSearch=S.srvSearch||{q:"",location:"",minRating:"Any rating",cat:"All"};if(sInputs[0])S.srvSearch.q=sInputs[0].value.trim();if(sInputs[1])S.srvSearch.location=sInputs[1].value.trim();if(sSel)S.srvSearch.minRating=sSel.value;if(window.fetchBkCategory)window.fetchBkCategory("services",true);var sw=document.getElementById("srvCardsWrap");if(sw&&sw.scrollIntoView)sw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===5){var inputs=card?card.querySelectorAll('input'):[];S.resSearch=S.resSearch||{q:"",location:"",date:"",time:"7:00 PM",guests:"2"};if(inputs[0])S.resSearch.q=inputs[0].value.trim();if(inputs[1])S.resSearch.location=inputs[1].value.trim();if(inputs[2])S.resSearch.date=inputs[2].value;if(inputs[3])S.resSearch.time=inputs[3].value.trim();if(inputs[4])S.resSearch.guests=inputs[4].value;if(window.fetchBkCategory)window.fetchBkCategory("restaurants",true);var rw=document.getElementById("restCardsWrap");if(rw&&rw.scrollIntoView)rw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i===6){var tkQ=document.getElementById("tkQ");var tkLoc=document.getElementById("tkLoc");S.ticketSearch={q:tkQ?tkQ.value.trim():"",location:tkLoc?tkLoc.value.trim():""};if(window.fetchBkCategory)window.fetchBkCategory("tickets",true);var kw=document.getElementById("ticketSugWrap");if(kw&&kw.scrollIntoView)kw.scrollIntoView({behavior:"smooth",block:"start"});return}if(i!==1&&i!==2){toast("Searching "+T[i]);return}if(!card){toast("Searching "+T[i]);return}if(i===2){var rv=card.querySelector(".rV");if(rv&&!rv.hidden){var vqEl=card.querySelector('input[type="text"]');var vDates=rv.querySelectorAll('input[type="date"]');var vtEl=rv.querySelector('input[type="text"]');S.vehSearch={q:vqEl?vqEl.value.trim():"",pickup:vDates[0]?vDates[0].value:"",ret:vDates[1]?vDates[1].value:"",vtype:vtEl?vtEl.value.trim():""};if(window.fetchBkCategory)window.fetchBkCategory("rentals_V",true);var vw=document.getElementById("vehCardsWrap");if(vw&&vw.scrollIntoView)vw.scrollIntoView({behavior:"smooth",block:"start"});return}}var qEl=card.querySelector('input[type="text"]');var scope=i===2?(card.querySelector(".rA")||card):card;var dates=scope.querySelectorAll('input[type="date"]');var num=scope.querySelector('input[type="number"]');S.staySearch=S.staySearch||{q:"",checkin:"",checkout:"",guests:"2"};if(qEl)S.staySearch.q=qEl.value.trim();if(dates[0])S.staySearch.checkin=dates[0].value;if(dates[1])S.staySearch.checkout=dates[1].value;if(num&&num.value)S.staySearch.guests=num.value;window.S.stayMode=i===2?"rentals":"hotels";if(window.fetchBkCategory)window.fetchBkCategory(i===2?"rentals_A":"hotels",true);var wrap=document.getElementById("stayCardsWrap");if(wrap&&wrap.scrollIntoView)wrap.scrollIntoView({behavior:"smooth",block:"start"})};
+function bkForm(i){if(i===undefined||i<0||i>6)return '';var f=function(l,t,ph,val,id,extra){return '<div style="margin-bottom:10px;position:relative">'+(l?'<div class="mu" style="margin-bottom:4px">'+l+'</div>':'')+'<input'+(id?' id="'+id+'"':'')+' type="'+(t||'text')+'" placeholder="'+(ph||'')+'"'+(val!==undefined?' value="'+esc(String(val))+'"':'')+(extra?' '+extra:'')+'>'+(t==="date"?'<svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>':'')+'</div>'},two=function(a,b){return '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">'+a+b+'</div>'};var ss=S.staySearch||{};var vs=S.vehSearch||{};var fs=S.flightSearch||{};var ts=S.tripSearch||{};var rs=S.resSearch||{};var srvs=S.srvSearch||{};var kts=S.ticketSearch||{};var hub=window.detectFlightOrigin?detectFlightOrigin():{code:"EBB",city:"Entebbe"};var fromVal=fs.from!==undefined&&fs.from!==""?fs.from:(hub.city+" ("+hub.code+")");var isV=S.rentalTab==="V";var fromField='<div style="margin-bottom:10px;position:relative"><input id="flFrom" type="text" placeholder="City or airport" value="'+esc(fromVal)+'" style="padding-right:42px"><button type="button" onclick="ensureFlightLocation(true)" aria-label="Use current location" title="Use current location" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;border-radius:50%;background:none;color:'+(S._userCoords?'var(--ac)':'var(--mu)')+';display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button></div>';var T=["flights","hotels","rentals","trips","services","restaurants","tickets"],F=[fromField+f("To","text","City or airport",fs.to||"","flTo")+'<div style="display:flex;gap:8px;margin:15px 0 14px">'+["Round Trip","Multi City","One way"].map(function(b,n){var on=(S.ft||0)===n;return '<button class="chip'+(on?' on':'')+'" style="flex:1;padding:3px 4px;font-size:13px" onclick="S.ft='+n+';render()">'+b+'</button>'}).join("")+'</div>'+((S.ft||0)===2?f("Depart","date","",fs.depart||""):two(f("Depart","date","",fs.depart||""),f("Return","date","",fs.ret||"")))+two(f("Travelers","number","1"),'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Class</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px"><option>Economy</option><option>Premium</option><option>Business</option><option>First class</option></select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>'),f("","text","City or hotel name",ss.q||"")+two(f("Check-in","date","",ss.checkin||""),f("Check-out","date","",ss.checkout||""))+f("Guests","number","2",ss.guests||"2"),f("","text","City or area",(isV?(vs.q||""):(ss.q||"")))+'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px"><button type="button" class="chip'+(isV?'':' on')+'" onclick="toggleRentalTab(\'A\',this)">Accommodation</button><button type="button" class="chip'+(isV?' on':'')+'" onclick="toggleRentalTab(\'V\',this)">Vehicles</button></div><div class="rA"'+(isV?' hidden':'')+'>'+two(f("Check-in","date","",ss.checkin||""),f("Check-out","date","",ss.checkout||""))+two(f("Guests","number","2",ss.guests||"2"),f("Bedrooms","number","1"))+'</div><div class="rV"'+(isV?' hidden':'')+'>'+two(f("Pick-up","date","",vs.pickup||"","","onchange=\"syncVehPeriod(this)\""),f("Return","date","",vs.ret||"","","onchange=\"syncVehPeriod(this)\""))+f("Vehicle type","text","SUV, Prado, van, bus",vs.vtype||"","","oninput=\"syncVehPeriod(this)\"")+'</div>',f("","text","Where to?",ts.q||"","trDest","oninput=\"S.tripSearch=S.tripSearch||{};S.tripSearch.q=this.value.trim();clearTimeout(window._trDeb);window._trDeb=setTimeout(function(){if(window.fetchBkCategory)fetchBkCategory('trips',false)},450)\"")+two(f("Start","date","",ts.start||""),f("End","date","",ts.end||""))+f("Travelers","number","1",ts.travelers||"1"),f("","text","What do you need? (e.g. tattoo, rat exterminator, locksmith, plumber)",srvs.q||"")+f("Location","text","City or area",srvs.location||"")+'<div style="margin-bottom:10px;position:relative"><div class="mu" style="margin-bottom:4px">Rating</div><select onchange="this.blur()" style="appearance:none;-webkit-appearance:none;padding-right:40px">'+["Any rating","4 ★ minimum","4.5 ★ minimum","5 ★ only"].map(function(opt){return '<option'+((srvs.minRating||"Any rating")===opt?' selected':'')+'>'+opt+'</option>'}).join("")+'</select><svg viewBox="0 0 24 24" style="position:absolute;right:15px;bottom:14px;width:15px;height:15px;pointer-events:none" fill="none" stroke="#f1eee7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>',f("","text","Restaurant or cuisine",rs.q||"")+f("Location","text","City or area",rs.location||"")+two(f("Date","date","",rs.date||""),f("Time","text","7:00 PM",rs.time||"7:00 PM"))+f("Guests","number","2",rs.guests||"2"),f("","text","Event, artist, team or city",kts.q||"","tkQ","oninput=\"S.ticketSearch=S.ticketSearch||{};S.ticketSearch.q=this.value.trim();clearTimeout(window._tkDeb);window._tkDeb=setTimeout(function(){if(window.fetchBkCategory)fetchBkCategory('tickets',false)},450)\"")+f("Location","text","City or area (default Uganda)",kts.location||"","tkLoc")];return '<div class="card pad" style="margin-top:8px"><div class="row" style="margin-bottom:10px"><span class="mu">'+["From","Destination","Location","Destination","Service","Restaurant","Event"][i]+'</span><span class="name" style="margin-right:4px">Search '+T[i]+'</span></div>'+F[i]+'<button class="pri" style="width:100%" onclick="handleBkSearch(this,'+i+')">Search</button></div>'+(i===3&&window.tripMapHTML?window.tripMapHTML():'')}
 function flightSug(){
   if(window.ensureFlightLocation)ensureFlightLocation(false);
   var hub=window.detectFlightOrigin?detectFlightOrigin():window.FLIGHT_HUBS[0];
@@ -12356,7 +12503,7 @@ function bookingsView(){
     return [sb.name, sb.subtitle, sb.timeText, sb.status, 0];
   });
   var B=serviceB.concat(tableB);
-  if(S.bkc===undefined||S.bkc===-1)S.bkc=1;var p=S.bkp?1:0,o=S.bko?1:0,filteredB=B.filter(function(b){return b[4]===p});return (o?'':'<div class="chips bkrow" style="margin:-6px -14px 0;padding:0 0 4px 8px">'+[1,5,0,2,3,4].map(function(i){var c=["Flights","Hotels","Rentals","Trips","Services","Restaurants"][i];return '<button class="chip '+(S.bkc===i?'on':'')+'" style="padding:4px 12px;font-size:14px;min-width:76px;border-color:var(--ac)" onclick="bkClick('+i+',this)">'+c+'</button>'}).join("")+'</div>'+bkForm(S.bkc)+(S.bkc===0?flightSug()+destSug():"")+(S.bkc===1?hotSug():'')+(S.bkc===5?resSug():'')+(S.bkc===4?svcSug():'')+(S.bkc===2?accSug()+vehSug():'')+(S.bkc===3?(window.tripSug?tripSug():'')+(window.tripDestSug?tripDestSug():''):''))+(!o?'':'<div style="display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(0,1fr);align-items:stretch;gap:4px;background:#111214;border:1px solid var(--bd);border-radius:12px;padding:4px;margin:10px 0 4px"><button type="button" onclick="S.bkp=0;render()" style="border:0;border-radius:9px;padding:10px 8px;font:inherit;font-size:14.5px;font-weight:650;cursor:pointer;background:'+(p?'transparent':'var(--ac)')+';color:'+(p?'var(--mu)':'#000')+'">Upcoming</button><span aria-hidden="true" style="width:1px;margin:4px 0;background:transparent"></span><button type="button" onclick="S.bkp=1;render()" style="border:0;border-radius:9px;padding:10px 8px;font:inherit;font-size:14.5px;font-weight:650;cursor:pointer;background:'+(p?'var(--ac)':'transparent')+';color:'+(p?'#000':'var(--mu)')+'">History</button></div><div style="display:grid;gap:12px;padding-top:8px">'+(filteredB.length?filteredB.map(function(b){return '<div class="card pad"><div class="row"><div class="name">'+esc(b[0])+'</div><span class="tag">'+esc(b[3])+'</span></div><div class="mu" style="margin-top:4px">'+esc(b[1])+'</div><div style="margin-top:6px;font-size:14px">'+esc(b[2])+'</div></div>'}).join(""):'<div class="card pad" style="text-align:center;padding:32px 14px"><div class="name" style="font-size:18px;margin-bottom:8px">'+(p?'No past bookings yet':'No upcoming bookings yet')+'</div><p class="mu" style="margin:0;font-size:13px">'+(p?'Completed bookings will appear here.':'Your bookings will appear here once you make a reservation.')+'</p></div>')+'</div>')}
+  if(S.bkc===undefined||S.bkc===-1)S.bkc=1;var p=S.bkp?1:0,o=S.bko?1:0,filteredB=B.filter(function(b){return b[4]===p});return (o?'':'<div class="chips bkrow" style="margin:-6px -14px 0;padding:0 0 4px 8px">'+[1,5,0,2,6,4,3].map(function(i){var c=["Flights","Hotels","Rentals","Trips","Services","Restaurants","Tickets"][i];return '<button class="chip '+(S.bkc===i?'on':'')+'" style="padding:4px 12px;font-size:14px;min-width:76px;border-color:var(--ac)" onclick="bkClick('+i+',this)">'+c+'</button>'}).join("")+'</div>'+bkForm(S.bkc)+(S.bkc===0?flightSug()+destSug():"")+(S.bkc===1?hotSug():'')+(S.bkc===5?resSug():'')+(S.bkc===4?svcSug():'')+(S.bkc===2?accSug()+vehSug():'')+(S.bkc===3?(window.tripSug?tripSug():'')+(window.tripDestSug?tripDestSug():''):'')+(S.bkc===6?(window.ticketSug?ticketSug():''):''))+(!o?'':'<div style="display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(0,1fr);align-items:stretch;gap:4px;background:#111214;border:1px solid var(--bd);border-radius:12px;padding:4px;margin:10px 0 4px"><button type="button" onclick="S.bkp=0;render()" style="border:0;border-radius:9px;padding:10px 8px;font:inherit;font-size:14.5px;font-weight:650;cursor:pointer;background:'+(p?'transparent':'var(--ac)')+';color:'+(p?'var(--mu)':'#000')+'">Upcoming</button><span aria-hidden="true" style="width:1px;margin:4px 0;background:transparent"></span><button type="button" onclick="S.bkp=1;render()" style="border:0;border-radius:9px;padding:10px 8px;font:inherit;font-size:14.5px;font-weight:650;cursor:pointer;background:'+(p?'var(--ac)':'transparent')+';color:'+(p?'#000':'var(--mu)')+'">History</button></div><div style="display:grid;gap:12px;padding-top:8px">'+(filteredB.length?filteredB.map(function(b){return '<div class="card pad"><div class="row"><div class="name">'+esc(b[0])+'</div><span class="tag">'+esc(b[3])+'</span></div><div class="mu" style="margin-top:4px">'+esc(b[1])+'</div><div style="margin-top:6px;font-size:14px">'+esc(b[2])+'</div></div>'}).join(""):'<div class="card pad" style="text-align:center;padding:32px 14px"><div class="name" style="font-size:18px;margin-bottom:8px">'+(p?'No past bookings yet':'No upcoming bookings yet')+'</div><p class="mu" style="margin:0;font-size:13px">'+(p?'Completed bookings will appear here.':'Your bookings will appear here once you make a reservation.')+'</p></div>')+'</div>')}
 function notifView(){var N=Array.isArray(S.notifications)?S.notifications:[];if(!N.length){return '<div style="text-align:center;padding:48px 16px"><div style="font-size:18px;font-weight:650;margin-bottom:6px">No notifications yet</div><div class="mu" style="font-size:14.5px;line-height:1.45">Updates about messages, orders, and activity will appear here.</div></div>';}return '<div style="padding-top:8px">'+N.map(function(n){return '<div style="display:flex;gap:12px;align-items:flex-start;padding:16px 2px;border-bottom:1px solid #2b2b2e"><div style="flex:1;font-size:16px">'+esc(n.text||n[0]||"")+'</div><div class="mu" style="font-size:13px">'+esc(n.time||n[1]||"")+'</div></div>'}).join("")+'</div>'}
 function curFilteredList(q){
   var t=(q||"").toLowerCase().trim();
