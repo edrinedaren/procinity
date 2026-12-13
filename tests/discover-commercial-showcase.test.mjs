@@ -48,7 +48,16 @@ test('Discover Commercial Showcase - Owner Upload Validation Rules', (t) => {
 test('Discover Commercial Showcase - Mobile Viewport Layout & Touch Targets (360px, 375px, 390px, 412px)', (t) => {
   const html = fs.readFileSync(path.join(rootDir, 'public/index.html'), 'utf-8');
 
-  // 1. Verify videoCardHTML has responsive widths and touch-friendly controls
+  // 1. Verify videoCardHTML has responsive widths, touch-friendly controls, and NO initial website/source links
+  const vcStart = html.indexOf('function videoCardHTML(v){');
+  const vcEnd = html.indexOf('function bizLogoHTML(', vcStart);
+  assert(vcStart !== -1 && vcEnd !== -1, 'Could not locate videoCardHTML');
+  const vcSnippet = html.slice(vcStart, vcEnd);
+  assert(!vcSnippet.includes('businessUrl'), 'Discover video card must not expose website URL initially');
+  assert(!vcSnippet.includes('sourceUrl'), 'Discover video card must not expose original video source URL initially');
+  assert(!vcSnippet.includes('Visit Website'), 'Discover video card must not show Visit Website link initially');
+  assert(!vcSnippet.includes('Visit Restaurant'), 'Discover video card must not show Visit Restaurant link initially');
+
   assert(html.includes('data-vid-biz='), 'Card must have direct business interaction button');
   assert(html.includes('min-height:44px'), 'Action buttons must satisfy >= 44px mobile touch hitbox');
   assert(html.includes('data-vid-play="1"'), 'Card must have play button');
@@ -56,7 +65,15 @@ test('Discover Commercial Showcase - Mobile Viewport Layout & Touch Targets (360
   assert(html.includes('disc-showcase-badge'), 'Card must include category showcase badge');
   assert(html.includes('Dining Showcase'), 'Restaurant cards must have Dining Showcase badge');
 
-  // 2. Verify modal viewports and back button touch target
+  // 2. Verify modal viewports, back button touch target, and that website/source links ARE revealed inside modal
+  const vmStart = html.indexOf('window.openDiscoverVideoModal=function(');
+  const vmEnd = html.indexOf('window._discBindDiscoverCardHandlers(v);', vmStart);
+  assert(vmStart !== -1 && vmEnd !== -1, 'Could not locate openDiscoverVideoModal');
+  const vmSnippet = html.slice(vmStart, vmEnd);
+  assert(vmSnippet.includes('v.businessUrl'), 'Video modal must reveal business website link on tap');
+  assert(vmSnippet.includes('v.sourceUrl'), 'Video modal must reveal original video source details on tap');
+  assert(html.includes('inVideoModal&&vObj.sourceUrl'), 'Three-dots menu must only show View source inside video modal');
+
   assert(html.includes('id="dpmBack"'), 'Video modal must have back button');
   assert(html.includes('id="dpmVideoEl"'), 'Video modal must have video player element');
   assert(html.includes('id="dpmTimeBadge"'), 'Video modal must have interactive time badge');

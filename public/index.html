@@ -14966,9 +14966,9 @@ function render(){
         var verIcon='<svg viewBox="0 0 24 24" width="13" height="13" fill="var(--act)" style="flex:none;margin-left:4px"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1.2 14.6l-3.8-3.8 1.4-1.4 2.4 2.4 5.4-5.4 1.4 1.4-6.8 6.8z"/></svg>';
         var bizAction=v.procinityBusinessId
           ?'<button type="button" data-vid-biz="'+esc(v.procinityBusinessId)+'" onclick="event.stopPropagation();if(window.openRegisteredBusiness)window.openRegisteredBusiness(\''+esc(v.procinityBusinessId)+'\',{source:\'video\',videoId:\''+esc(v.id)+'\'})" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-top:6px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid rgba(46,255,185,.28);background:rgba(46,255,185,.06);color:var(--tx);font:inherit;font-size:13px;cursor:pointer;text-align:left;box-sizing:border-box"><span style="display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden"><span style="color:var(--act);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.businessName||'Verified Business')+'</span>'+verIcon+'</span><span style="color:var(--act);font-size:12px;font-weight:600;flex:none;white-space:nowrap">'+(v.category==='Restaurants'?'Explore Menu ↗':'Explore Business ↗')+'</span></button>'
-          :(v.businessUrl
-            ?'<a href="'+esc(v.businessUrl)+'" target="_blank" rel="noopener noreferrer" data-vid-bizurl="1" onclick="event.stopPropagation()" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-top:6px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.03);color:var(--tx);font:inherit;font-size:13px;text-decoration:none;box-sizing:border-box"><span style="display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden"><span style="color:var(--act);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.businessName||'Curated Showcase')+'</span>'+verIcon+'</span><span style="color:var(--act);font-size:12px;font-weight:600;flex:none;white-space:nowrap">'+(v.category==='Restaurants'?'Visit Restaurant ↗':'Visit Website ↗')+'</span></a>'
-            :'<div style="display:flex;align-items:center;gap:4px;margin-top:4px"><span style="color:var(--act);font-weight:600;font-size:13px">'+esc(v.businessName||'')+'</span>'+verIcon+'</div>');
+          :(v.businessName
+            ?'<div style="display:flex;align-items:center;gap:4px;margin-top:4px;min-width:0"><span style="color:var(--act);font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.businessName)+'</span>'+verIcon+'</div>'
+            :'');
         return '<div class="card" data-disc-type="video" data-disc-video-id="'+esc(v.id)+'" data-vid-duration="'+esc(v.durationSec||15)+'" data-disc-id="ext_vid_'+esc(v.id)+'" data-disc-cat="'+esc(v.category)+'" style="border:1px solid #2b2b2e;border-radius:0;background:var(--card);margin-bottom:5.6px;cursor:pointer">'+
           '<div class="cover" style="cursor:pointer;height:auto;aspect-ratio:'+ar+';position:relative;overflow:hidden;padding:0;background:#0a0a0c">'+
             catBadge+
@@ -15798,6 +15798,7 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
       Array.prototype.forEach.call(root.querySelectorAll("[data-vid-dm]"),function(b){b.onclick=function(e){
         e.stopPropagation();
         var vidId=b.dataset.vidDm||"";
+        var inVideoModal=!!(b.closest&&b.closest("#discPostModal"));
         var vObj=window._discVideoMgr?window._discVideoMgr.getById(vidId):null;
         var old=document.getElementById("discPop");
         if(old){var same=old.dataset.vidDm===vidId;if(window._closeDiscPop)window._closeDiscPop();else old.remove();if(same)return}
@@ -15809,7 +15810,7 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
         m.innerHTML='<button type="button" data-vdm-act="share" style="'+btnCss+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M14 5l7 6.5-7 6.5v-3.8c-4.5 0-7.7 1.3-10 4.3.9-4.5 3.6-8.4 10-9.7V5z"/></svg>Share</button>'+
           '<button type="button" data-vdm-act="hide" style="'+btnCss+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 2.5l8 3.2v5.8c0 5-3.4 9-8 10.5-4.6-1.5-8-5.5-8-10.5V5.7l8-3.2z"/><path d="M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6"/></svg>Not interested</button>'+
           '<button type="button" data-vdm-act="broken" style="'+btnCss+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>Report unavailable</button>'+
-          '<a href="'+esc(vObj.sourceUrl)+'" target="_blank" rel="noopener noreferrer" data-vdm-act="src" style="'+btnCss+'"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>View source</a>';
+          ((inVideoModal&&vObj.sourceUrl)?'<a href="'+esc(vObj.sourceUrl)+'" target="_blank" rel="noopener noreferrer" data-vdm-act="src" style="'+btnCss+'"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>View source</a>':'');
         m.style.top=(r.bottom+6)+"px";
         document.body.appendChild(m);
         var mr=m.getBoundingClientRect();
@@ -15830,7 +15831,7 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
           if(!act)return;
           var k=act.dataset.vdmAct;
           closeVPop();
-          if(k==="share"){try{if(navigator.share){navigator.share({title:vObj.caption,url:vObj.sourceUrl||location.href}).catch(function(){})}else if(navigator.clipboard){navigator.clipboard.writeText(vObj.sourceUrl||location.href);toast("Link copied")}else toast("Link copied")}catch(x){toast("Link copied")}}
+          if(k==="share"){var shareUrl=(inVideoModal&&vObj.sourceUrl)?vObj.sourceUrl:location.href;try{if(navigator.share){navigator.share({title:vObj.caption,url:shareUrl}).catch(function(){})}else if(navigator.clipboard){navigator.clipboard.writeText(shareUrl);toast("Link copied")}else toast("Link copied")}catch(x){toast("Link copied")}}
           else if(k==="hide"){
             if(window._discVideoMgr)window._discVideoMgr.hideVideo(vidId);
             var nodes=document.querySelectorAll('.card[data-disc-video-id="'+vidId+'"]');
