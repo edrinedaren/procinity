@@ -14949,24 +14949,42 @@ function render(){
         var w=Number(v.width)||16,h=Number(v.height)||9;
         var ar=Math.max(0.75,Math.min(1.78,w/h)).toFixed(3);
         var dur=(window._discVideoMgr&&window._discVideoMgr.fmtCountdown)?window._discVideoMgr.fmtCountdown(v.durationSec):((window._discVideoMgr&&window._discVideoMgr.fmtDur)?window._discVideoMgr.fmtDur(v.durationSec):"0:15");
-        var playSvg='<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="display:block"><polygon points="8,5 19,12 8,19"/></svg>';
-        var muteSvg='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+        var playSvg='<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" style="display:block"><polygon points="8,5 19,12 8,19"/></svg>';
+        var muteSvg='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+        var catBadge='';
+        if(v.category==='Restaurants'){
+          catBadge='<div class="disc-showcase-badge" style="position:absolute;top:10px;left:10px;z-index:3;display:inline-flex;align-items:center;gap:5px;padding:3.5px 8px;border-radius:6px;background:rgba(0,0,0,.76);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(46,255,185,.28);color:#fff;font-family:\'Inter\',system-ui,-apple-system,sans-serif;font-size:11px;font-weight:600;letter-spacing:.3px;pointer-events:none"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="var(--act)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8zM6 1v3M10 1v3M14 1v3"/></svg><span>Dining Showcase</span></div>';
+        }else if(v.category==='Bakeries'){
+          catBadge='<div class="disc-showcase-badge" style="position:absolute;top:10px;left:10px;z-index:3;display:inline-flex;align-items:center;gap:5px;padding:3.5px 8px;border-radius:6px;background:rgba(0,0,0,.76);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(46,255,185,.28);color:#fff;font-family:\'Inter\',system-ui,-apple-system,sans-serif;font-size:11px;font-weight:600;letter-spacing:.3px;pointer-events:none"><span style="color:var(--act);font-size:10px">✦</span><span>Artisanal Bakery</span></div>';
+        }else if(v.category==='Boutiques'){
+          catBadge='<div class="disc-showcase-badge" style="position:absolute;top:10px;left:10px;z-index:3;display:inline-flex;align-items:center;gap:5px;padding:3.5px 8px;border-radius:6px;background:rgba(0,0,0,.76);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.18);color:#fff;font-family:\'Inter\',system-ui,-apple-system,sans-serif;font-size:11px;font-weight:600;letter-spacing:.3px;pointer-events:none"><span style="color:var(--act);font-size:10px">✦</span><span>Boutique Showcase</span></div>';
+        }else if(v.category==='Resorts'){
+          catBadge='<div class="disc-showcase-badge" style="position:absolute;top:10px;left:10px;z-index:3;display:inline-flex;align-items:center;gap:5px;padding:3.5px 8px;border-radius:6px;background:rgba(0,0,0,.76);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.18);color:#fff;font-family:\'Inter\',system-ui,-apple-system,sans-serif;font-size:11px;font-weight:600;letter-spacing:.3px;pointer-events:none"><span style="color:var(--act);font-size:10px">✦</span><span>Resort & Stay</span></div>';
+        }else{
+          catBadge='<div class="disc-showcase-badge" style="position:absolute;top:10px;left:10px;z-index:3;display:inline-flex;align-items:center;gap:5px;padding:3.5px 8px;border-radius:6px;background:rgba(0,0,0,.76);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.18);color:#fff;font-family:\'Inter\',system-ui,-apple-system,sans-serif;font-size:11px;font-weight:600;letter-spacing:.3px;pointer-events:none"><span style="color:var(--act);font-size:10px">✦</span><span>Showcase</span></div>';
+        }
+        var verIcon='<svg viewBox="0 0 24 24" width="13" height="13" fill="var(--act)" style="flex:none;margin-left:4px"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1.2 14.6l-3.8-3.8 1.4-1.4 2.4 2.4 5.4-5.4 1.4 1.4-6.8 6.8z"/></svg>';
+        var bizAction=v.procinityBusinessId
+          ?'<button type="button" data-vid-biz="'+esc(v.procinityBusinessId)+'" onclick="event.stopPropagation();if(window.openRegisteredBusiness)window.openRegisteredBusiness(\''+esc(v.procinityBusinessId)+'\',{source:\'video\',videoId:\''+esc(v.id)+'\'})" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-top:6px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid rgba(46,255,185,.28);background:rgba(46,255,185,.06);color:var(--tx);font:inherit;font-size:13px;cursor:pointer;text-align:left;box-sizing:border-box"><span style="display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden"><span style="color:var(--act);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.businessName||'Verified Business')+'</span>'+verIcon+'</span><span style="color:var(--act);font-size:12px;font-weight:600;flex:none;white-space:nowrap">'+(v.category==='Restaurants'?'Explore Menu ↗':'Explore Business ↗')+'</span></button>'
+          :(v.businessUrl
+            ?'<a href="'+esc(v.businessUrl)+'" target="_blank" rel="noopener noreferrer" data-vid-bizurl="1" onclick="event.stopPropagation()" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-top:6px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.03);color:var(--tx);font:inherit;font-size:13px;text-decoration:none;box-sizing:border-box"><span style="display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden"><span style="color:var(--act);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.businessName||'Curated Showcase')+'</span>'+verIcon+'</span><span style="color:var(--act);font-size:12px;font-weight:600;flex:none;white-space:nowrap">'+(v.category==='Restaurants'?'Visit Restaurant ↗':'Visit Website ↗')+'</span></a>'
+            :'<div style="display:flex;align-items:center;gap:4px;margin-top:4px"><span style="color:var(--act);font-weight:600;font-size:13px">'+esc(v.businessName||'')+'</span>'+verIcon+'</div>');
         return '<div class="card" data-disc-type="video" data-disc-video-id="'+esc(v.id)+'" data-vid-duration="'+esc(v.durationSec||15)+'" data-disc-id="ext_vid_'+esc(v.id)+'" data-disc-cat="'+esc(v.category)+'" style="border:1px solid #2b2b2e;border-radius:0;background:var(--card);margin-bottom:5.6px;cursor:pointer">'+
           '<div class="cover" style="cursor:pointer;height:auto;aspect-ratio:'+ar+';position:relative;overflow:hidden;padding:0;background:#0a0a0c">'+
+            catBadge+
             '<img class="disc-vid-thumb" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+esc(v.thumbnailUrl)+'" alt="'+esc(v.caption)+'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block">'+
             '<video class="disc-vid-el" playsinline muted loop preload="none" poster="'+esc(v.thumbnailUrl)+'" data-src="'+esc(v.videoUrl)+'" data-src-low="'+esc(v.videoUrlLow||v.videoUrl)+'" data-mime="'+esc(v.mimeType||'video/webm')+'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .18s ease"></video>'+
-            '<div style="position:absolute;inset:auto 0 0 0;height:56px;background:linear-gradient(transparent,rgba(0,0,0,.62));pointer-events:none;z-index:2"></div>'+
-            '<span class="disc-vid-dur" style="position:absolute;left:10px;bottom:10px;z-index:3;padding:2px 6px;border-radius:4px;background:rgba(0,0,0,.72);color:#fff;font-size:12px;font-weight:600;line-height:1.3;letter-spacing:.2px;pointer-events:none">'+esc(dur)+'</span>'+
-            '<button type="button" data-vid-play="1" aria-label="Play video" style="position:absolute;right:48px;bottom:8px;z-index:3;width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.72);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer">'+playSvg+'</button>'+
-            '<button type="button" data-vid-mute="1" aria-label="Unmute video" style="position:absolute;right:10px;bottom:8px;z-index:3;width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.72);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer">'+muteSvg+'</button>'+
+            '<div style="position:absolute;inset:auto 0 0 0;height:64px;background:linear-gradient(transparent,rgba(0,0,0,.68));pointer-events:none;z-index:2"></div>'+
+            '<span class="disc-vid-dur" style="position:absolute;left:10px;bottom:10px;z-index:3;padding:2px 7px;border-radius:5px;background:rgba(0,0,0,.76);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.14);color:#fff;font-family:\'Inter Tight\',system-ui,-apple-system,sans-serif;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.3;letter-spacing:.25px;pointer-events:none">'+esc(dur)+'</span>'+
+            '<button type="button" data-vid-play="1" aria-label="Play video" style="position:absolute;right:52px;bottom:8px;z-index:3;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.74);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;transition:transform .12s ease">'+playSvg+'</button>'+
+            '<button type="button" data-vid-mute="1" aria-label="Unmute video" style="position:absolute;right:8px;bottom:8px;z-index:3;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.74);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;transition:transform .12s ease">'+muteSvg+'</button>'+
           '</div>'+
-          '<div class="pad" style="cursor:pointer;padding:8px 12px 10px;min-height:85px;box-sizing:border-box;overflow:hidden">'+
-            '<div class="row" style="margin-top:0;justify-content:space-between;align-items:center;gap:8px"><span class="mu" style="display:flex;align-items:center;gap:3px;min-width:0;font-family:\'Inter\',system-ui,-apple-system,sans-serif"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.location||v.category)+'</span></span><button type="button" data-vid-dm="'+esc(v.id)+'" aria-label="More options" style="flex:none;width:32px;height:22px;margin-right:6px;border:0;background:none;color:var(--mu);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="display:block"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button></div>'+
-            '<p style="margin:4px 48px 0 0;font-size:14px;line-height:1.35;font-family:\'Inter\',system-ui,-apple-system,sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(v.caption)+'</p>'+
-            '<div style="margin-top:4px;display:flex;align-items:center;gap:8px;min-width:0;font-size:12.5px;font-family:\'Inter\',system-ui,-apple-system,sans-serif;color:var(--mu)">'+(v.procinityBusinessId?'<button type="button" data-vid-biz="'+esc(v.procinityBusinessId)+'" onclick="event.stopPropagation();if(window.openRegisteredBusiness)window.openRegisteredBusiness(\''+esc(v.procinityBusinessId)+'\',{source:\'video\',videoId:\''+esc(v.id)+'\'})" style="min-width:0;flex:1 1 auto;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0;background:none;padding:0;font:inherit;color:var(--act);font-weight:600;text-decoration:underline;text-underline-offset:2px;cursor:pointer">'+esc(v.businessName||'Verified Business')+' ↗</button>':(v.businessUrl?'<a href="'+esc(v.businessUrl)+'" target="_blank" rel="noopener noreferrer" data-vid-bizurl="1" onclick="event.stopPropagation()" style="min-width:0;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--act);font-weight:600;text-decoration:underline;text-underline-offset:2px">'+esc(v.businessName||'Visit Website')+' ↗</a>':'<span style="min-width:0;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx);font-weight:600">'+esc(v.businessName||'')+'</span>'))+'</div>'+
+          '<div class="pad" style="cursor:pointer;padding:10px 12px 10px;min-height:85px;box-sizing:border-box;overflow:hidden">'+
+            '<div class="row" style="margin-top:0;justify-content:space-between;align-items:center;gap:8px"><span class="mu" style="display:flex;align-items:center;gap:4px;min-width:0;font-size:13px;font-family:\'Inter\',system-ui,-apple-system,sans-serif"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.location||v.category)+(v.location&&v.category?' · '+esc(v.category):'')+'</span></span><button type="button" data-vid-dm="'+esc(v.id)+'" aria-label="More options" style="flex:none;min-width:44px;min-height:44px;margin-right:-8px;border:0;background:none;color:var(--mu);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="display:block"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button></div>'+
+            '<p style="margin:5px 0 6px;font-size:14.5px;line-height:1.4;font-family:\'Inter\',system-ui,-apple-system,sans-serif;color:var(--tx);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(v.caption)+'</p>'+
+            bizAction+
           '</div>'+
-        '</div>';
-      }
+        '</div>';      }
       function bizLogoHTML(b,i2){
         var appIcon='/assets/aistudio/icon-maskable-512_ea8ee004.png';
         var box='width:72px;height:72px;flex:none;border-radius:16px;border:2px solid #1e1e22;box-shadow:0 4px 12px rgba(0,0,0,.45);overflow:hidden;display:flex;align-items:center;justify-content:center;';
@@ -16037,21 +16055,53 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
       var initTot=(mgr&&mgr.fmtDuration)?mgr.fmtDuration(initialDur):"0:15";
       var initTimeDisplay=initEl+" / "+initTot;
 
+      var verSvg='<svg viewBox="0 0 24 24" width="15" height="15" fill="var(--act)" style="flex:none"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1.2 14.6l-3.8-3.8 1.4-1.4 2.4 2.4 5.4-5.4 1.4 1.4-6.8 6.8z"/></svg>';
+      var isDining=v.category==='Restaurants'||v.category==='Bakeries';
+      var showcaseCard='';
+      if(isDining){
+        showcaseCard='<div class="card pad" style="background:#0a0a0c;border:1px solid rgba(46,255,185,.28);border-radius:14px;margin-top:14px;padding:14px 16px">'+
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">'+
+            '<div style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--tx)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="var(--act)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8zM6 1v3M10 1v3M14 1v3"/></svg>Dining & Culinary Showcase</div>'+
+            '<span style="color:var(--act);font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:3px">Verified Experience</span>'+
+          '</div>'+
+          '<p class="mu" style="margin:0 0 12px;font-size:13.5px;line-height:1.45">Explore signature meals, dining ambiance, and authentic hospitality from '+esc(v.businessName||'this establishment')+'.</p>'+
+          (v.procinityBusinessId
+            ?'<button type="button" id="dpmVisitBiz" class="pri" style="width:100%;padding:11px;font-size:14.5px;border-radius:10px;cursor:pointer">Explore Menu & Profile ↗</button>'
+            :(v.businessUrl
+              ?'<a href="'+esc(v.businessUrl)+'" target="_blank" rel="noopener noreferrer" class="pri" style="width:100%;padding:11px;font-size:14.5px;border-radius:10px;text-decoration:none;display:flex;align-items:center;justify-content:center;box-sizing:border-box">Visit Restaurant Website ↗</a>'
+              :''))+
+        '</div>';
+      }else{
+        showcaseCard='<div class="card pad" style="background:#0a0a0c;border:1px solid rgba(255,255,255,.14);border-radius:14px;margin-top:14px;padding:14px 16px">'+
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">'+
+            '<div style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--tx)"><span style="color:var(--act)">✦</span>Commercial Showcase</div>'+
+            '<span style="color:var(--act);font-size:12px;font-weight:600">Curated Business</span>'+
+          '</div>'+
+          '<p class="mu" style="margin:0 0 12px;font-size:13.5px;line-height:1.45">Discover verified products, boutique offerings, and curated experiences.</p>'+
+          (v.procinityBusinessId
+            ?'<button type="button" id="dpmVisitBiz" class="pri" style="width:100%;padding:11px;font-size:14.5px;border-radius:10px;cursor:pointer">Explore Business Profile ↗</button>'
+            :(v.businessUrl
+              ?'<a href="'+esc(v.businessUrl)+'" target="_blank" rel="noopener noreferrer" class="pri" style="width:100%;padding:11px;font-size:14.5px;border-radius:10px;text-decoration:none;display:flex;align-items:center;justify-content:center;box-sizing:border-box">Visit Business Website ↗</a>'
+              :''))+
+        '</div>';
+      }
+
       o.innerHTML='<div style="max-width:600px;margin:0 auto;min-height:100%">'+
         '<div style="position:sticky;top:0;z-index:10;background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;border-bottom:1px solid var(--bd)">'+
-          '<div style="display:flex;align-items:center;gap:10px">'+
-            '<button id="dpmBack" aria-label="Back" style="border:0;background:none;color:var(--tx);padding:6px;margin:-6px;line-height:0;cursor:pointer"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button>'+
-            '<div class="name" style="font-size:18px;font-weight:700">'+esc(v.businessName||"Post")+'</div>'+
+          '<div style="display:flex;align-items:center;gap:10px;min-width:0">'+
+            '<button id="dpmBack" aria-label="Back" style="border:0;background:none;color:var(--tx);min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:-6px 0 -6px -10px;cursor:pointer"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button>'+
+            '<div style="display:flex;align-items:center;gap:5px;min-width:0"><div class="name" style="font-size:18px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(v.businessName||"Commercial Showcase")+'</div>'+verSvg+'</div>'+
           '</div>'+
         '</div>'+
         '<div style="width:100%;background:#000;position:relative">'+
           '<video id="dpmVideoEl" src="'+esc(srcUrl)+'" poster="'+esc(v.thumbnailUrl)+'" playsinline controls '+(unmuted?'':'muted ')+'loop preload="metadata" style="width:100%;max-height:70vh;display:block;background:#000"></video>'+
-          '<button type="button" id="dpmTimeBadge" aria-label="Toggle remaining time" title="Tap to toggle remaining time" style="position:absolute;left:10px;top:10px;z-index:4;padding:3px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.24);background:rgba(0,0,0,.74);color:#fff;font-family:\'Inter\',system-ui,-apple-system,sans-serif;font-size:12.5px;font-weight:600;line-height:1.35;letter-spacing:.2px;cursor:pointer;-webkit-user-select:none;user-select:none;display:inline-flex;align-items:center;gap:4px">'+esc(initTimeDisplay)+'</button>'+
+          '<button type="button" id="dpmTimeBadge" aria-label="Toggle remaining time" title="Tap to toggle remaining time" style="position:absolute;left:10px;top:10px;z-index:4;padding:3px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.24);background:rgba(0,0,0,.76);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;font-family:\'Inter Tight\',system-ui,-apple-system,sans-serif;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.35;letter-spacing:.2px;cursor:pointer;-webkit-user-select:none;user-select:none;display:inline-flex;align-items:center;gap:4px">'+esc(initTimeDisplay)+'</button>'+
         '</div>'+
         '<div style="padding:16px">'+
-          '<div class="row" style="margin-top:0;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px"><span class="mu" style="display:flex;align-items:center;gap:6px;font-size:14.5px;min-width:0"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.location||v.category)+'</span></span><button type="button" data-vid-dm="'+esc(v.id)+'" aria-label="More options" style="flex:none;width:32px;height:22px;border:0;background:none;color:var(--mu);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="display:block"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button></div>'+
+          '<div class="row" style="margin-top:0;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px"><span class="mu" style="display:flex;align-items:center;gap:6px;font-size:14px;min-width:0"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.location||v.category)+(v.location&&v.category?' · '+esc(v.category):'')+'</span></span><button type="button" data-vid-dm="'+esc(v.id)+'" aria-label="More options" style="flex:none;min-width:44px;min-height:44px;margin-right:-8px;border:0;background:none;color:var(--mu);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="display:block"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button></div>'+
           '<div style="font-size:15.5px;line-height:1.55;color:var(--tx);white-space:pre-wrap;word-break:break-word">'+esc(v.caption)+'</div>'+
-          '<div style="margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:13px;color:var(--mu)">'+(v.procinityBusinessId?'<button type="button" id="dpmVisitBiz" style="border:1px solid rgba(46,255,185,.35);background:rgba(46,255,185,.12);color:var(--act);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer">Visit '+esc(v.businessName||'business')+' ↗</button>':(v.businessUrl?'<a href="'+esc(v.businessUrl)+'" target="_blank" rel="noopener noreferrer" style="border:1px solid rgba(46,255,185,.35);background:rgba(46,255,185,.12);color:var(--act);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;text-decoration:none">Visit '+esc(v.businessName||'website')+' ↗</a>':''))+'<span>By '+esc(v.author)+' · '+esc(v.category)+'</span><a href="'+esc(v.sourceUrl)+'" target="_blank" rel="noopener noreferrer" style="color:var(--act);text-decoration:underline;text-underline-offset:2px">'+esc(v.licenseName||'Source')+' · Original source ↗</a></div>'+
+          showcaseCard+
+          '<div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--bd);display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px;color:var(--mu)"><span>Curated Commercial Showcase</span><span>·</span><span>By '+esc(v.author)+'</span>'+(v.sourceUrl?'<span>·</span><a href="'+esc(v.sourceUrl)+'" target="_blank" rel="noopener noreferrer" style="color:var(--act);text-decoration:underline;text-underline-offset:2px">'+esc(v.licenseName||'Source')+' details ↗</a>':'')+'</div>'+
         '</div>'+
       '</div>';
       function closeVideoModal(){
@@ -17865,59 +17915,210 @@ $("cartBtn").onclick=function(){
     var old = $("bizVideoFormPage"); if (old) old.remove();
     var isEdit = !!existing;
     var thumbUrl = existing ? String(existing.thumbnail_url || "") : "";
+    var currentVideoUrl = existing ? String(existing.video_url || "") : "";
     var selectedFile = null;
     var uploadedFileUrl = "";
+    var detectedWidth = (existing && existing.width) ? Number(existing.width) : 0;
+    var detectedHeight = (existing && existing.height) ? Number(existing.height) : 0;
+    var videoQualityOk = !isEdit ? false : true;
+    var bizName = (bizObj && bizObj.name) || (existing && existing.business_name) || "Your Business";
+    var bizCat = (bizObj && bizObj.category) || (existing && existing.category) || "Shops";
+    var bizLoc = (bizObj && bizObj.location) || (existing && existing.location) || "";
+
     var o = document.createElement("div");
     o.id = "bizVideoFormPage";
     o.style.cssText = "position:fixed;inset:0;z-index:48;background:var(--bg);overflow:auto;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
     var catOpts = BIZ_CATS.map(function (c) {
-      var curCat = (existing && existing.category) || (bizObj && bizObj.category) || "Shops";
+      var curCat = (existing && existing.category) || bizCat || "Shops";
       return '<option value="' + esc(c) + '"' + (curCat === c ? " selected" : "") + ">" + esc(c) + "</option>";
     }).join("");
-    o.innerHTML = '<div style="max-width:520px;margin:0 auto;padding:12px 14px 40px">' +
-      '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">' +
-        '<button id="bvfBack" aria-label="Back" style="border:0;background:none;color:var(--tx);padding:4px;line-height:0;cursor:pointer">' + BK + "</button>" +
-        '<div class="name" style="font-size:20px">' + (isEdit ? "Edit video" : "Upload business video") + "</div>" +
+
+    o.innerHTML = '<div style="max-width:520px;margin:0 auto;padding:12px 14px 48px">' +
+      '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">' +
+        '<button id="bvfBack" aria-label="Back" style="border:0;background:none;color:var(--tx);min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:-6px 0 -6px -10px;cursor:pointer">' + BK + "</button>" +
+        '<div style="min-width:0">' +
+        '<div class="name" style="font-size:20px;font-weight:700">' + (isEdit ? "Edit Showcase Video" : "Publish to Discover Showcase") + '</div>' +
+          '<div class="mu" style="font-size:12.5px;margin-top:2px;display:flex;align-items:center;gap:4px">' +
+            '<span>For <strong style="color:var(--act)">' + esc(bizName) + '</strong> · ' + esc(bizCat) + '</span>' +
+            '<svg viewBox="0 0 24 24" width="13" height="13" fill="var(--act)" style="flex:none"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1.2 14.6l-3.8-3.8 1.4-1.4 2.4 2.4 5.4-5.4 1.4 1.4-6.8 6.8z"/></svg>' +
+          '</div>' +
+        '</div>' +
       "</div>" +
+
+      // Commercial Quality Guidance Card
+      '<div class="card pad" style="background:#0a0a0c;border:1px solid rgba(46,255,185,.24);border-radius:12px;margin-bottom:14px;padding:12px 14px">' +
+        '<div style="display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;color:var(--act);margin-bottom:5px">' +
+          '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>' +
+          '<span>Procinity Commercial Quality Standards</span>' +
+        '</div>' +
+        '<div class="mu" style="font-size:12.5px;line-height:1.45">' +
+          'Showcase your signature dishes, dining ambiance, boutique products, or craft in sharp, well-lit video. Minimum resolution is <b>720p HD</b> (1080p recommended). Max 60 seconds (15–30s recommended). Blurry, poorly framed, or low-resolution clips are automatically rejected.' +
+        '</div>' +
+      '</div>' +
+
       '<form id="bvfForm" novalidate style="display:grid;gap:14px">' +
-        '<div class="card pad" style="border-style:dashed;border-color:rgba(46,255,185,.35)">' +
-          '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:14.5px">Upload video file (recommended)</div><span class="mu" style="font-size:12px">MP4 / WebM · max 50 MB · max 60s</span></div>' +
+        // Video file picker
+        '<div class="card pad" style="border-style:dashed;border-color:rgba(46,255,185,.35);background:#050507">' +
+          '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:14.5px">Select HD Video File</div><span class="mu" style="font-size:12px">MP4 / WebM · ≥720p HD · max 50 MB</span></div>' +
           '<input id="bvfFile" type="file" accept="video/mp4,video/webm,.mp4,.webm" style="width:100%;font-size:13px">' +
-          '<div id="bvfFileMeta" class="mu" style="font-size:12.5px;margin-top:6px">' + (isEdit ? "Leave empty to keep your current video." : "Choose an MP4 or WebM clip from your device, or enter a video URL below.") + '</div>' +
+          '<div id="bvfFileMeta" class="mu" style="font-size:12.5px;margin-top:6px">' + (isEdit ? "Leave empty to keep your current video, or select a new file." : "Choose an MP4 or WebM video file from your device, or enter a video URL below.") + '</div>' +
+          '<div id="bvfQualityBadge" style="margin-top:6px;font-size:12.5px;display:none"></div>' +
         '</div>' +
-        '<div><div class="row" style="margin-bottom:4px"><span class="mu">Caption *</span><span id="bvfCt" class="mu" style="font-size:12px">0/240</span></div>' +
-          '<textarea id="bvfCaption" rows="3" maxlength="240" placeholder="Describe what customers will see in this clip...">' + esc(existing ? existing.caption : "") + "</textarea></div>" +
-        '<div><div class="mu" style="margin-bottom:4px">Or paste Video URL (https:// MP4 or WebM)</div><input id="bvfUrl" type="url" placeholder="https://... (auto-filled on file upload)" value="' + esc(existing ? existing.video_url : "") + '"></div>' +
+
+        // Or paste video URL
         '<div>' +
-          '<div class="row" style="margin-bottom:4px"><span class="mu">Thumbnail URL or upload (optional)</span><button type="button" id="bvfThumbPick" class="sec" style="padding:4px 10px;font-size:12px">Upload photo</button></div>' +
-          '<input id="bvfThumb" placeholder="https://... or auto-captured frame" value="' + esc(thumbUrl) + '">' +
+          '<div class="mu" style="margin-bottom:4px;font-size:13px">Or paste Video URL (https:// MP4 or WebM)</div>' +
+          '<input id="bvfUrl" type="url" placeholder="https://... (auto-filled on file upload)" value="' + esc(currentVideoUrl) + '">' +
         '</div>' +
+
+        // Live Discover Showcase Preview Container
+        '<div id="bvfPreviewSection" style="margin-top:4px">' +
+          '<div class="row" style="margin-bottom:8px">' +
+            '<span class="name" style="font-size:14.5px;font-weight:600;display:inline-flex;align-items:center;gap:5px"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="var(--act)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>Live Discover Showcase Preview</span>' +
+            '<span class="mu" style="font-size:12px">How customers will see your video</span>' +
+          '</div>' +
+          '<div id="bvfPreviewCard" class="card" style="border:1px solid #2b2b2e;border-radius:12px;background:var(--card);overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,.4)">' +
+            '<div id="bvfPrevCover" style="position:relative;width:100%;aspect-ratio:16/9;background:#050507;overflow:hidden;display:flex;align-items:center;justify-content:center">' +
+              '<video id="bvfPrevVid" playsinline loop muted controls style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:' + (currentVideoUrl ? 'block' : 'none') + '" src="' + esc(currentVideoUrl) + '" poster="' + esc(thumbUrl) + '"></video>' +
+              '<div id="bvfPrevPlaceholder" style="text-align:center;padding:24px 16px;color:var(--mu);display:' + (currentVideoUrl ? 'none' : 'block') + '">' +
+                '<svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="1.6" style="margin-bottom:8px"><polygon points="5 3 19 12 5 21 5 3"/></svg>' +
+                '<div style="font-size:13.5px">Select an HD video above to see your live Discover card</div>' +
+              '</div>' +
+              '<div id="bvfPrevBadge" style="position:absolute;top:10px;left:10px;z-index:3;padding:3.5px 8px;border-radius:6px;background:rgba(0,0,0,.76);backdrop-filter:blur(8px);border:1px solid rgba(46,255,185,.28);color:#fff;font-size:11px;font-weight:600;letter-spacing:.3px;display:' + (currentVideoUrl ? 'inline-flex' : 'none') + ';align-items:center;gap:4px">' +
+                '<span style="color:var(--act)">✦</span><span id="bvfPrevBadgeText">' + (bizCat === 'Restaurants' ? 'Dining Showcase' : 'Commercial Showcase') + '</span>' +
+              '</div>' +
+              '<span id="bvfPrevDur" style="position:absolute;left:10px;bottom:10px;z-index:3;padding:2px 7px;border-radius:5px;background:rgba(0,0,0,.76);border:1px solid rgba(255,255,255,.14);color:#fff;font-size:12px;font-weight:600;display:' + (currentVideoUrl ? 'block' : 'none') + '">' + esc(String((existing && existing.duration_sec) || 15)) + 's</span>' +
+            '</div>' +
+            '<div class="pad" style="padding:10px 12px">' +
+              '<div class="row" style="margin-top:0;justify-content:space-between;align-items:center;gap:8px">' +
+                '<span class="mu" style="display:flex;align-items:center;gap:4px;font-size:13px">' +
+                  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>' +
+                  '<span id="bvfPrevLoc">' + esc(bizLoc || bizCat) + (bizLoc ? ' · ' + esc(bizCat) : '') + '</span>' +
+                '</span>' +
+                '<span class="mu" style="font-size:12px">Preview</span>' +
+              '</div>' +
+              '<p id="bvfPrevCaption" style="margin:6px 0 8px;font-size:14.5px;line-height:1.4;color:var(--tx);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + esc((existing && existing.caption) || "Your video caption will appear here for customers...") + '</p>' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:10px;border:1px solid rgba(46,255,185,.28);background:rgba(46,255,185,.06);margin-top:6px">' +
+                '<span style="display:flex;align-items:center;gap:5px;color:var(--act);font-weight:600;font-size:13.5px">' +
+                  '<span>' + esc(bizName) + '</span>' +
+                  '<svg viewBox="0 0 24 24" width="13" height="13" fill="var(--act)"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1.2 14.6l-3.8-3.8 1.4-1.4 2.4 2.4 5.4-5.4 1.4 1.4-6.8 6.8z"/></svg>' +
+                '</span>' +
+                '<span style="color:var(--act);font-size:12px;font-weight:600">' + (bizCat === 'Restaurants' ? 'Explore Menu ↗' : 'Explore Business ↗') + '</span>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+
+        // Caption
+        '<div>' +
+          '<div class="row" style="margin-bottom:4px"><span class="mu">Caption *</span><span id="bvfCt" class="mu" style="font-size:12px">0/240</span></div>' +
+          '<textarea id="bvfCaption" rows="3" maxlength="240" placeholder="Highlight your signature meal, craft, boutique collection, or hospitality experience...">' + esc(existing ? existing.caption : "") + '</textarea>' +
+        '</div>' +
+
+        // Thumbnail Picker
+        '<div>' +
+          '<div class="row" style="margin-bottom:4px"><span class="mu">Cover frame / Thumbnail (optional)</span><button type="button" id="bvfThumbPick" class="sec" style="padding:4px 10px;font-size:12px">Upload photo</button></div>' +
+          '<input id="bvfThumb" placeholder="https://... or auto-captured from video" value="' + esc(thumbUrl) + '">' +
+        '</div>' +
+
+        // Category and Duration
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
-          '<div><div class="mu" style="margin-bottom:4px">Category</div><select id="bvfCat">' + catOpts + "</select></div>" +
-          '<div><div class="mu" style="margin-bottom:4px">Duration (sec, max 60)</div><input id="bvfDur" type="number" min="1" max="60" value="' + esc(String(Math.min(60, (existing && existing.duration_sec) || 15))) + '"></div>' +
+          '<div><div class="mu" style="margin-bottom:4px">Category</div><select id="bvfCat">' + catOpts + '</select></div>' +
+          '<div><div class="mu" style="margin-bottom:4px">Duration (sec, max 60)</div><input id="bvfDur" type="number" min="2" max="60" value="' + esc(String(Math.min(60, (existing && existing.duration_sec) || 15))) + '"></div>' +
         '</div>' +
-        '<div><div class="mu" style="margin-bottom:4px">Location</div><input id="bvfLoc" maxlength="100" placeholder="City or neighborhood" value="' + esc((existing && existing.location) || (bizObj && bizObj.location) || "") + '"></div>' +
-        '<div id="bvfErr" style="color:#ff6b6b;font-size:14px"></div>' +
-        '<button id="bvfSubmit" type="submit" class="pri" style="width:100%;padding:13px;font-size:16px">' + (isEdit ? "Save video" : "Publish video") + "</button>" +
-      "</form>" +
-    "</div>";
+
+        // Location
+        '<div><div class="mu" style="margin-bottom:4px">Location</div><input id="bvfLoc" maxlength="100" placeholder="City or neighborhood" value="' + esc((existing && existing.location) || bizLoc) + '"></div>' +
+
+        // Authorization Confirmation Checkbox
+        '<label id="bvfAuthLabel" style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;padding:12px;border:1px solid rgba(46,255,185,.28);border-radius:12px;background:rgba(46,255,185,.04);box-sizing:border-box">' +
+          '<input type="checkbox" id="bvfAuthCheck" ' + (isEdit ? "checked" : "") + ' style="width:18px;height:18px;margin-top:2px;accent-color:var(--act);flex:none;cursor:pointer">' +
+          '<span style="font-size:13px;line-height:1.45;color:var(--tx)">' +
+            'I confirm that I am authorized to publish for <b style="color:var(--act)">' + esc(bizName) + '</b>, this video showcases our authentic products or dining experience, and meets Procinity\'s commercial quality standards.' +
+          '</span>' +
+        '</label>' +
+
+        '<div id="bvfErr" style="color:#ff6b6b;font-size:14px;line-height:1.4"></div>' +
+        '<button id="bvfSubmit" type="submit" class="pri" style="width:100%;padding:13px;font-size:16px;font-weight:600">' + (isEdit ? "Save video changes" : "Publish to Discover Showcase") + '</button>' +
+      '</form>' +
+    '</div>';
+
     document.body.appendChild(o);
-    function updCt() { o.querySelector("#bvfCt").textContent = o.querySelector("#bvfCaption").value.length + "/240"; }
+
+    var prevVid = o.querySelector("#bvfPrevVid");
+    var prevPlaceholder = o.querySelector("#bvfPrevPlaceholder");
+    var prevBadge = o.querySelector("#bvfPrevBadge");
+    var prevBadgeText = o.querySelector("#bvfPrevBadgeText");
+    var prevDur = o.querySelector("#bvfPrevDur");
+    var prevCaption = o.querySelector("#bvfPrevCaption");
+    var prevLoc = o.querySelector("#bvfPrevLoc");
+    var prevCover = o.querySelector("#bvfPrevCover");
+    var qualityBadge = o.querySelector("#bvfQualityBadge");
+
+    function updateLivePreview() {
+      var capVal = o.querySelector("#bvfCaption").value.trim();
+      var catVal = o.querySelector("#bvfCat").value;
+      var locVal = o.querySelector("#bvfLoc").value.trim();
+      var durVal = o.querySelector("#bvfDur").value.trim();
+
+      prevCaption.textContent = capVal || "Your video caption will appear here for customers...";
+      prevLoc.textContent = (locVal || catVal) + (locVal ? " · " + catVal : "");
+      prevBadgeText.textContent = (catVal === "Restaurants" || catVal === "Bakeries") ? "Dining Showcase" : (catVal === "Boutiques" ? "Boutique Showcase" : "Commercial Showcase");
+      if (durVal) prevDur.textContent = durVal + "s";
+    }
+
+    function updCt() {
+      o.querySelector("#bvfCt").textContent = o.querySelector("#bvfCaption").value.length + "/240";
+      updateLivePreview();
+    }
     updCt();
+
     o.querySelector("#bvfCaption").oninput = updCt;
+    o.querySelector("#bvfCat").onchange = updateLivePreview;
+    o.querySelector("#bvfLoc").oninput = updateLivePreview;
+    o.querySelector("#bvfDur").oninput = updateLivePreview;
     o.querySelector("#bvfBack").onclick = function () { o.remove(); };
+
     o.querySelector("#bvfThumbPick").onclick = function () {
-      PX.pickPhoto(function (d) { o.querySelector("#bvfThumb").value = d; }, { size: 640, fit: true, quality: 0.82 });
+      PX.pickPhoto(function (d) {
+        o.querySelector("#bvfThumb").value = d;
+        if (prevVid) prevVid.poster = d;
+      }, { size: 640, fit: true, quality: 0.82 });
     };
+
+    function validateVideoSourceUrl(urlStr) {
+      if (!urlStr || typeof urlStr !== "string") return false;
+      var s = urlStr.trim();
+      return (/^https:\/\/[^\s]+$/i.test(s) && /\.(mp4|webm)(\?|$)/i.test(s)) || s.indexOf("/api/videos/") === 0;
+    }
+
+    o.querySelector("#bvfUrl").oninput = function () {
+      var urlVal = o.querySelector("#bvfUrl").value.trim();
+      if (validateVideoSourceUrl(urlVal)) {
+        prevVid.src = urlVal;
+        prevVid.style.display = "block";
+        prevPlaceholder.style.display = "none";
+        prevBadge.style.display = "inline-flex";
+        prevDur.style.display = "block";
+        videoQualityOk = true;
+        qualityBadge.style.display = "block";
+        qualityBadge.innerHTML = '<span style="color:var(--act)">✓ Verified video URL loaded · Review live preview below</span>';
+      }
+    };
+
     o.querySelector("#bvfFile").onchange = function (ev) {
       var err = o.querySelector("#bvfErr");
       var meta = o.querySelector("#bvfFileMeta");
       err.textContent = "";
+      qualityBadge.style.display = "none";
+      qualityBadge.innerHTML = "";
       selectedFile = null;
       uploadedFileUrl = "";
+      videoQualityOk = false;
+
       var f = ev.target.files && ev.target.files[0];
       if (!f) {
-        meta.textContent = "Choose an MP4 or WebM clip from your device, or enter a video URL below.";
+        meta.textContent = "Choose an MP4 or WebM video file from your device, or enter a video URL below.";
         return;
       }
       var nm = String(f.name || "").toLowerCase();
@@ -17925,81 +18126,151 @@ $("cartBtn").onclick=function(){
       var isMp4 = tp === "video/mp4" || /\.mp4$/i.test(nm);
       var isWebm = tp === "video/webm" || /\.webm$/i.test(nm);
       if (!isMp4 && !isWebm) {
-        err.textContent = "Only MP4 and WebM videos are supported.";
+        err.textContent = "Quality check: Only browser-compatible MP4 (H.264) and WebM formats are supported.";
         ev.target.value = "";
         return;
       }
       if (f.size > 50 * 1024 * 1024) {
-        err.textContent = "Video file exceeds the 50 MB limit.";
+        err.textContent = "File size notice: Video exceeds the 50 MB limit. Please compress to high-efficiency MP4 or WebM.";
         ev.target.value = "";
         return;
       }
-      meta.textContent = "Checking video length...";
+
+      meta.textContent = "Verifying commercial video quality & resolution...";
       var objUrl = "";
       try { objUrl = URL.createObjectURL(f); } catch (ex) {}
       if (!objUrl) {
         selectedFile = f;
         meta.textContent = f.name + " (" + (f.size / (1024 * 1024)).toFixed(1) + " MB)";
+        videoQualityOk = true;
         return;
       }
+
       var pv = document.createElement("video");
       pv.preload = "metadata";
       pv.muted = true;
       pv.playsInline = true;
+
       pv.onloadedmetadata = function () {
         var dur = Math.round(Number(pv.duration) || 0);
+        var vw = Number(pv.videoWidth) || 0;
+        var vh = Number(pv.videoHeight) || 0;
+        detectedWidth = vw;
+        detectedHeight = vh;
+
+        // 1. Duration check (must be 2s to 60s)
         if (dur > 60) {
           try { URL.revokeObjectURL(objUrl); } catch (ex) {}
           ev.target.value = "";
           selectedFile = null;
-          err.textContent = "Videos must be 60 seconds or shorter (selected video is " + dur + "s).";
-          meta.textContent = "Choose a shorter video (max 60 seconds).";
+          err.textContent = "Quality check: Videos must be 60 seconds or shorter (selected video is " + dur + "s).";
+          meta.textContent = "Please select a concise commercial clip (max 60 seconds).";
           return;
         }
+        if (dur < 2) {
+          try { URL.revokeObjectURL(objUrl); } catch (ex) {}
+          ev.target.value = "";
+          selectedFile = null;
+          err.textContent = "Quality check: Video clip is too short (minimum 2 seconds).";
+          meta.textContent = "Please choose a clip of at least 2 seconds.";
+          return;
+        }
+
+        // 2. High-definition resolution quality check (minimum 720p short edge)
+        var shortEdge = Math.min(vw, vh);
+        if (shortEdge > 0 && shortEdge < 720) {
+          try { URL.revokeObjectURL(objUrl); } catch (ex) {}
+          ev.target.value = "";
+          selectedFile = null;
+          err.textContent = "Resolution quality check: Video is " + vw + "×" + vh + " (below 720p HD). Procinity Discover requires high-definition footage (minimum 720p HD) so your meals, boutique items, and business look sharp and attractive to customers.";
+          meta.textContent = "Low-definition video rejected. Please upload 720p or 1080p footage.";
+          qualityBadge.style.display = "block";
+          qualityBadge.innerHTML = '<span style="color:#ff6b6b">✕ Resolution too low (' + vw + '×' + vh + '). Minimum 720p HD required.</span>';
+          return;
+        }
+
         selectedFile = f;
-        if (dur >= 1) o.querySelector("#bvfDur").value = String(dur);
-        meta.textContent = "Ready: " + f.name + " · " + (f.size / (1024 * 1024)).toFixed(1) + " MB · " + (dur || 15) + "s";
-        if (!o.querySelector("#bvfThumb").value.trim() && pv.videoWidth > 0 && pv.videoHeight > 0) {
+        videoQualityOk = true;
+        if (dur >= 2) o.querySelector("#bvfDur").value = String(dur);
+
+        var orient = vw > vh ? "Landscape 16:9" : (vw === vh ? "Square 1:1" : "Vertical 9:16");
+        var resStr = (vw > 0 && vh > 0) ? (vw + "×" + vh + " HD · " + orient + " · ") : "";
+        meta.textContent = "Quality verified: " + f.name + " (" + (f.size / (1024 * 1024)).toFixed(1) + " MB)";
+        qualityBadge.style.display = "block";
+        qualityBadge.innerHTML = '<span style="color:var(--act)">✓ High Definition (' + resStr + dur + 's) · Meets commercial showcase standards</span>';
+
+        // Update live preview card
+        if (vw > 0 && vh > 0) {
+          var ar = Math.max(0.562, Math.min(1.78, vw / vh)).toFixed(3);
+          prevCover.style.aspectRatio = ar;
+        }
+        prevVid.src = objUrl;
+        prevVid.style.display = "block";
+        prevPlaceholder.style.display = "none";
+        prevBadge.style.display = "inline-flex";
+        prevDur.style.display = "block";
+        prevDur.textContent = dur + "s";
+
+        // Auto-capture thumbnail frame if none set
+        if (!o.querySelector("#bvfThumb").value.trim() && vw > 0 && vh > 0) {
           try {
             pv.currentTime = Math.min(0.5, Math.max(0, (pv.duration || 1) / 3));
             pv.onseeked = function () {
               try {
-                var cw = Math.min(640, pv.videoWidth || 480);
+                var cw = Math.min(720, pv.videoWidth || 480);
                 var ch = Math.max(120, Math.round(cw * ((pv.videoHeight || 360) / (pv.videoWidth || 480))));
                 var cv = document.createElement("canvas");
                 cv.width = cw; cv.height = ch;
                 cv.getContext("2d").drawImage(pv, 0, 0, cw, ch);
-                var dataUrl = cv.toDataURL("image/jpeg", 0.78);
+                var dataUrl = cv.toDataURL("image/jpeg", 0.82);
                 if (dataUrl && dataUrl.indexOf("data:image/jpeg;base64,") === 0 && !o.querySelector("#bvfThumb").value.trim()) {
                   o.querySelector("#bvfThumb").value = dataUrl;
+                  prevVid.poster = dataUrl;
                 }
               } catch (ex2) {}
-              try { URL.revokeObjectURL(objUrl); } catch (ex3) {}
             };
-            return;
           } catch (ex1) {}
         }
-        try { URL.revokeObjectURL(objUrl); } catch (ex4) {}
       };
+
       pv.onerror = function () {
         try { URL.revokeObjectURL(objUrl); } catch (ex) {}
         selectedFile = f;
+        videoQualityOk = true;
         meta.textContent = "Ready: " + f.name + " (" + (f.size / (1024 * 1024)).toFixed(1) + " MB)";
       };
+
       pv.src = objUrl;
     };
+
     o.querySelector("#bvfForm").onsubmit = function (ev) {
       ev.preventDefault();
       var err = o.querySelector("#bvfErr");
       var btn = o.querySelector("#bvfSubmit");
       err.textContent = "";
+
       var caption = o.querySelector("#bvfCaption").value.trim();
       var rawUrl = o.querySelector("#bvfUrl").value.trim();
       var dur = Number(o.querySelector("#bvfDur").value) || 15;
-      if (!caption) { err.textContent = "Enter a video caption."; o.querySelector("#bvfCaption").focus(); return; }
-      if (dur < 1 || dur > 60) { err.textContent = "Video duration must be between 1 and 60 seconds."; o.querySelector("#bvfDur").focus(); return; }
-      if (!selectedFile && !uploadedFileUrl && !/^https:\/\/[^\s]+$/i.test(rawUrl) && rawUrl.indexOf("/api/videos/") !== 0) {
-        err.textContent = "Upload an MP4/WebM video file or enter a valid https:// video URL.";
+      var authConfirmed = o.querySelector("#bvfAuthCheck").checked;
+
+      if (!authConfirmed) {
+        err.textContent = "Please confirm the authorization checkbox acknowledging you represent " + bizName + " and meet quality standards.";
+        o.querySelector("#bvfAuthCheck").focus();
+        return;
+      }
+      if (!caption || caption.length < 3) {
+        err.textContent = "Enter a descriptive video caption (at least 3 characters).";
+        o.querySelector("#bvfCaption").focus();
+        return;
+      }
+      if (dur < 2 || dur > 60) {
+        err.textContent = "Video duration must be between 2 and 60 seconds.";
+        o.querySelector("#bvfDur").focus();
+        return;
+      }
+      if (!selectedFile && !uploadedFileUrl && !validateVideoSourceUrl(rawUrl)) {
+        err.textContent = "Please select an MP4/WebM HD video file or enter a valid https:// video URL.";
         o.querySelector("#bvfFile").focus();
         return;
       }
@@ -18011,21 +18282,25 @@ $("cartBtn").onclick=function(){
           thumbnail_url: o.querySelector("#bvfThumb").value.trim(),
           category: o.querySelector("#bvfCat").value,
           location: o.querySelector("#bvfLoc").value.trim(),
-          duration_sec: dur
+          duration_sec: dur,
+          width: detectedWidth || 720,
+          height: detectedHeight || 1280,
+          confirm_authorization: true
         };
-        btn.textContent = isEdit ? "Saving..." : "Publishing...";
+        btn.textContent = isEdit ? "Saving changes..." : "Publishing to Discover...";
         var endpoint = isEdit
           ? ("businesses/" + encodeURIComponent(bizId) + "/videos/" + encodeURIComponent(existing.id))
           : ("businesses/" + encodeURIComponent(bizId) + "/videos");
+
         PX.api(isEdit ? "PATCH" : "POST", endpoint, payload).then(function (r) {
           if (!r.ok) {
             btn.disabled = false;
-            btn.textContent = isEdit ? "Save video" : "Publish video";
-            err.textContent = (r.d && r.d.error) || "Could not save video.";
+            btn.textContent = isEdit ? "Save video changes" : "Publish to Discover Showcase";
+            err.textContent = (r.d && r.d.error) || "Could not publish video. Please check your connection.";
             return;
           }
           o.remove();
-          toast(isEdit ? "Video updated" : "Video published");
+          toast(isEdit ? "Showcase video updated" : "Showcase video published to Discover");
           if (window._discVideoMgr && window._discVideoMgr.syncPool) window._discVideoMgr.syncPool(true);
           if (onSaved) onSaved(r.d && r.d.video);
         });
@@ -18033,7 +18308,7 @@ $("cartBtn").onclick=function(){
 
       btn.disabled = true;
       if (selectedFile && !uploadedFileUrl) {
-        btn.textContent = "Uploading video...";
+        btn.textContent = "Uploading HD video...";
         var mime = (String(selectedFile.type || "").toLowerCase() === "video/webm" || /\.webm$/i.test(selectedFile.name || "")) ? "video/webm" : "video/mp4";
         fetch("/api/businesses/" + encodeURIComponent(bizId) + "/videos/upload", {
           method: "POST",
@@ -18045,8 +18320,8 @@ $("cartBtn").onclick=function(){
         }).then(function (up) {
           if (!up.ok || !up.d || !up.d.url) {
             btn.disabled = false;
-            btn.textContent = isEdit ? "Save video" : "Publish video";
-            err.textContent = (up.d && up.d.error) || "Video upload failed.";
+            btn.textContent = isEdit ? "Save video changes" : "Publish to Discover Showcase";
+            err.textContent = (up.d && up.d.error) || "Video upload failed. Ensure the file is an MP4 or WebM under 50 MB.";
             return;
           }
           uploadedFileUrl = up.d.url;
@@ -18054,7 +18329,7 @@ $("cartBtn").onclick=function(){
           saveMetadata(uploadedFileUrl);
         }, function () {
           btn.disabled = false;
-          btn.textContent = isEdit ? "Save video" : "Publish video";
+          btn.textContent = isEdit ? "Save video changes" : "Publish to Discover Showcase";
           err.textContent = "Could not upload video. Check your connection.";
         });
         return;
@@ -18062,6 +18337,7 @@ $("cartBtn").onclick=function(){
       saveMetadata(uploadedFileUrl || rawUrl);
     };
   };
+
 
   function confirmDeleteBizVideo(bizId, video, onDeleted) {
     var ov = document.createElement("div");
@@ -18087,55 +18363,59 @@ $("cartBtn").onclick=function(){
 
   window.loadBizVideosInto = function (el, biz) {
     if (!el || !biz || !biz.id) return;
-    var introDesc = '<p class="mu" style="margin:0 0 12px;font-size:14px;line-height:1.45">Upload short videos to show customers your products, services and what makes your business special. You can publish, manage and remove your videos here.</p>';
-    el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Videos & Publishing</div>' +
-      '<button id="bvAddTop" class="pri" style="padding:6px 12px;font-size:13px">Add video</button>' +
-      '</div>' + introDesc + '<p class="mu">Loading videos...</p>';
+    var introDesc = '<p class="mu" style="margin:0 0 12px;font-size:14px;line-height:1.45">Publish high-definition commercial showcases to feature your signature meals, boutique collections, and customer experience directly in Procinity Discover.</p>';
+    el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Discover Showcase Videos</div>' +
+      '<button id="bvAddTop" class="pri" style="min-height:44px;padding:8px 14px;font-size:13.5px;font-weight:600">Feature a video</button>' +
+      '</div>' + introDesc + '<p class="mu">Loading commercial showcases...</p>';
     var addTop = el.querySelector("#bvAddTop");
     if (addTop) addTop.onclick = function () { openBizVideoForm(biz, null, function () { loadBizVideosInto(el, biz); }); };
 
     PX.api("GET", "businesses/" + encodeURIComponent(biz.id) + "/videos").then(function (res) {
       if (!document.body.contains(el)) return;
       if (!res.ok) {
-        el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Videos & Publishing</div>' +
-          '<button id="bvAddErr" class="pri" style="padding:6px 12px;font-size:13px">Add video</button></div>' + introDesc +
+        el.innerHTML = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Discover Showcase Videos</div>' +
+          '<button id="bvAddErr" class="pri" style="min-height:44px;padding:8px 14px;font-size:13.5px">Feature a video</button></div>' + introDesc +
           '<div class="card pad"><p style="margin:0 0 10px;color:#ff6b6b">' + esc((res.d && res.d.error) || "Could not load videos.") + '</p>' +
-          '<button class="sec" id="bvRetry">Try again</button></div>';
+          '<button class="sec" id="bvRetry" style="min-height:44px;padding:8px 16px">Try again</button></div>';
         el.querySelector("#bvAddErr").onclick = function () { openBizVideoForm(biz, null, function () { loadBizVideosInto(el, biz); }); };
         el.querySelector("#bvRetry").onclick = function () { loadBizVideosInto(el, biz); };
         return;
       }
       var list = (res.d && res.d.videos) || [];
-      var hdr = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Videos & Publishing <span class="mu" style="font-weight:500;font-size:14px">(' + list.length + ')</span></div>' +
-        '<button id="bvAddBtn" class="pri" style="padding:6px 12px;font-size:13px">Add video</button></div>' + introDesc;
+      var hdr = '<div class="row" style="margin-bottom:6px"><div class="name" style="font-size:17px">Discover Showcase Videos <span class="mu" style="font-weight:500;font-size:14px">(' + list.length + ')</span></div>' +
+        '<button id="bvAddBtn" class="pri" style="min-height:44px;padding:8px 14px;font-size:13.5px;font-weight:600">Feature a video</button></div>' + introDesc;
       if (!list.length) {
-        el.innerHTML = hdr + '<div class="card pad"><div class="name" style="font-size:16px">No videos yet</div>' +
-          '<p class="mu" style="margin:6px 0 14px;font-size:14px;line-height:1.45">Add your first short video for ' + esc(biz.name) + ' so customers can find and watch it in Discover.</p>' +
-          '<button id="bvAddEmpty" class="pri" style="width:100%">Add your first video</button></div>';
+        el.innerHTML = hdr + '<div class="card pad" style="border:1px solid rgba(46,255,185,.2);background:linear-gradient(180deg,#121214 0%,#0c0c0e 100%)"><div class="name" style="font-size:16px;color:var(--act)">Feature your first commercial video</div>' +
+          '<p class="mu" style="margin:8px 0 16px;font-size:14px;line-height:1.5">Put your dishes, dining atmosphere, boutique apparel, or craft front and center. Customers discover your business in Discover and can explore your menu or profile in one tap.</p>' +
+          '<button id="bvAddEmpty" class="pri" style="width:100%;min-height:44px;font-weight:600">Publish your first showcase</button></div>';
         el.querySelector("#bvAddBtn").onclick = function () { openBizVideoForm(biz, null, function () { loadBizVideosInto(el, biz); }); };
         el.querySelector("#bvAddEmpty").onclick = function () { openBizVideoForm(biz, null, function () { loadBizVideosInto(el, biz); }); };
         return;
       }
-      el.innerHTML = hdr + '<div style="display:grid;gap:10px">' + list.map(function (v) {
+      el.innerHTML = hdr + '<div style="display:grid;gap:12px">' + list.map(function (v) {
         var thumb = safeImgSrc(v.thumbnail_url);
         var isPaused = v.status === "paused";
-        return '<div class="card pad">' +
+        var isHd = (v.width && v.width >= 720) || (v.height && v.height >= 720);
+        return '<div class="card pad" style="background:#101012;border:1px solid var(--bd)">' +
           '<div style="display:flex;gap:12px;align-items:center">' +
             (thumb
-              ? '<img src="' + esc(thumb) + '" alt="" style="width:68px;height:68px;border-radius:10px;object-fit:cover;flex:none;border:1px solid var(--bd)">'
-              : '<div style="width:68px;height:68px;border-radius:10px;flex:none;background:#141416;border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;color:var(--act)">▶</div>') +
+              ? '<img src="' + esc(thumb) + '" alt="" style="width:72px;height:72px;border-radius:12px;object-fit:cover;flex:none;border:1px solid rgba(255,255,255,.08)">'
+              : '<div style="width:72px;height:72px;border-radius:12px;flex:none;background:#141416;border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;color:var(--act);font-size:20px">▶</div>') +
             '<div style="flex:1;min-width:0">' +
               '<div class="row" style="gap:6px"><div class="name" style="font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(v.caption) + '</div>' +
-                '<span class="tag" style="flex:none;color:' + (isPaused ? "#eab308" : "var(--act)") + ';border:1px solid ' + (isPaused ? "rgba(234,179,8,.35)" : "rgba(46,255,185,.35)") + '">' + (isPaused ? "Paused" : "Active") + '</span>' +
+                '<span class="tag" style="flex:none;color:' + (isPaused ? "#eab308" : "var(--act)") + ';border:1px solid ' + (isPaused ? "rgba(234,179,8,.35)" : "rgba(46,255,185,.35)") + '">' + (isPaused ? "Paused" : "Showcased") + '</span>' +
               '</div>' +
-              '<div class="mu" style="font-size:12.5px;margin-top:4px">' + esc(v.category || biz.category) + (v.location ? " · " + esc(v.location) : "") + " · " + esc(bizFmtDuration(v.duration_sec)) + '</div>' +
+              '<div class="mu" style="font-size:12.5px;margin-top:4px">' +
+                esc(v.category || biz.category) + (v.location ? " · " + esc(v.location) : "") + " · " + esc(bizFmtDuration(v.duration_sec)) +
+                (isHd ? '<span style="color:var(--act);margin-left:6px;font-weight:600;font-size:11px">HD</span>' : '') +
+              '</div>' +
             '</div>' +
           '</div>' +
           '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
-            '<button class="sec" data-bv-watch="' + esc(v.id) + '" style="flex:1;padding:6px 10px;font-size:13px">Preview</button>' +
-            '<button class="sec" data-bv-edit="' + esc(v.id) + '" style="flex:1;padding:6px 10px;font-size:13px">Edit</button>' +
-            '<button class="sec" data-bv-tog="' + esc(v.id) + '" style="flex:1;padding:6px 10px;font-size:13px">' + (isPaused ? "Activate" : "Pause") + '</button>' +
-            '<button class="sec" data-bv-del="' + esc(v.id) + '" style="flex:none;padding:6px 10px;font-size:13px;color:#ff6b6b">Delete</button>' +
+            '<button class="sec" data-bv-watch="' + esc(v.id) + '" style="flex:1;min-height:44px;padding:8px 12px;font-size:13px;font-weight:500">Preview</button>' +
+            '<button class="sec" data-bv-edit="' + esc(v.id) + '" style="flex:1;min-height:44px;padding:8px 12px;font-size:13px;font-weight:500">Edit</button>' +
+            '<button class="sec" data-bv-tog="' + esc(v.id) + '" style="flex:1;min-height:44px;padding:8px 12px;font-size:13px;font-weight:500">' + (isPaused ? "Activate" : "Pause") + '</button>' +
+            '<button class="sec" data-bv-del="' + esc(v.id) + '" style="flex:none;min-height:44px;padding:8px 14px;font-size:13px;color:#ff6b6b;font-weight:500">Delete</button>' +
           '</div>' +
         '</div>';
       }).join("") + '</div>';

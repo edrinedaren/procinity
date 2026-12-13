@@ -3324,8 +3324,11 @@ async function handle(request, env, url, ctx = null) {
 
     await limit(env, "biz_vid:" + user.id, 40, 3600);
     const b = await body();
+    if (b.confirm_authorization === false || b.authorized === false) {
+      throw bad("You must confirm authorization to publish commercial showcase videos for this business.", 400);
+    }
     const caption = cleanText(b.caption, 240, "Caption");
-    if (!caption) throw bad("Enter a video caption.");
+    if (!caption || caption.length < 3) throw bad("Enter a descriptive video caption (at least 3 characters).");
     const videoUrl = cleanVideoSourceUrl(b.video_url, bizId);
     const rawDur = b.duration_sec != null && b.duration_sec !== "" ? Number(b.duration_sec) : 15;
     if (!Number.isFinite(rawDur) || rawDur <= 0) throw bad("Enter a valid video duration in seconds.");
@@ -3333,6 +3336,14 @@ async function handle(request, env, url, ctx = null) {
       throw bad(`Business videos must be ${VIDEO_MAX_DURATION_SEC} seconds or shorter.`, 400);
     }
     const durationSec = Math.max(1, Math.round(rawDur));
+
+    const rawW = Number(b.width);
+    const rawH = Number(b.height);
+    const width = Number.isFinite(rawW) && rawW > 0 ? Math.round(rawW) : 720;
+    const height = Number.isFinite(rawH) && rawH > 0 ? Math.round(rawH) : 1280;
+    if (rawW > 0 && rawH > 0 && Math.min(rawW, rawH) < 720) {
+      throw bad("Video resolution is below the 720p HD commercial standard. Please provide sharp, high-definition footage.", 400);
+    }
 
     let thumbUrl = "";
     if (b.thumbnail_url) {
@@ -3366,8 +3377,8 @@ async function handle(request, env, url, ctx = null) {
       videoUrl,
       videoUrl,
       mimeType,
-      720,
-      1280,
+      width,
+      height,
       durationSec,
       biz.name || "Procinity Business",
       "Business Video",
@@ -3449,6 +3460,16 @@ async function handle(request, env, url, ctx = null) {
         throw bad(`Business videos must be ${VIDEO_MAX_DURATION_SEC} seconds or shorter.`, 400);
       }
       f.duration_sec = Math.max(1, Math.round(rawDur));
+    }
+    if ("width" in b || "height" in b) {
+      const rw = Number(b.width), rh = Number(b.height);
+      if (rw > 0 && rh > 0) {
+        if (Math.min(rw, rh) < 720) {
+          throw bad("Video resolution is below the 720p HD commercial standard.", 400);
+        }
+        f.width = Math.round(rw);
+        f.height = Math.round(rh);
+      }
     }
     if ("status" in b) {
       const st = String(b.status || "").trim().toLowerCase();
