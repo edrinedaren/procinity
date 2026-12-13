@@ -250,6 +250,7 @@ const env = {
   RELIEFWEB_APPNAME: process.env.RELIEFWEB_APPNAME || '',
   ADZUNA_APP_ID: process.env.ADZUNA_APP_ID || '',
   ADZUNA_APP_KEY: process.env.ADZUNA_APP_KEY || '',
+  STAYAPI_KEY: process.env.STAYAPI_KEY || '',
   AMADEUS_CLIENT_ID: process.env.AMADEUS_CLIENT_ID || '',
   AMADEUS_CLIENT_SECRET: process.env.AMADEUS_CLIENT_SECRET || '',
   AMADEUS_BASE_URL: process.env.AMADEUS_BASE_URL || 'https://test.api.amadeus.com',
