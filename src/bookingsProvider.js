@@ -647,6 +647,7 @@ export const VERIFIED_UGANDA_HOTELS = [
     images: ["https://image-tc.galaxy.tf/wijpeg-emu7mgfn0p3zbfq2rell7p6gm/swimming-pool-aerial-kshu.jpg?width=2560"],
     imageAttribution: "Official Website (serenahotels.com)",
     bookingUrl: "https://www.serenahotels.com/kampala",
+    amadeusHotelId: "17007",
     isDirect: true,
     verified: true,
     source: "Official Property Website (serenahotels.com)"
@@ -1231,7 +1232,7 @@ export const VERIFIED_UGANDA_ACCOMMODATION_RENTALS = [
   {
     id: "acc_malakai",
     name: "Malakai Eco Lodge",
-    type: "Lodge",
+    type: "Guest House",
     destination: "Kitende, Entebbe Road, Uganda",
     desc: "Eco-friendly boutique lodge and cottages surrounded by botanical gardens, koi ponds, and swimming pool near Kampala.",
     amenities: ["Eco Cottages", "Botanical Gardens", "Swimming Pool", "Restaurant"],
@@ -1287,7 +1288,7 @@ export const VERIFIED_UGANDA_ACCOMMODATION_RENTALS = [
   {
     id: "acc_nilevillage",
     name: "Nile Village Hotel & Spa",
-    type: "Resort",
+    type: "Guest House",
     destination: "50-54 Kiira Road, Jinja, Uganda",
     desc: "Spacious Jinja suites, cottages, and apartments featuring tropical gardens, swimming pool, and River Nile proximity.",
     amenities: ["Cottages & Suites", "Swimming Pool", "Spa", "Near Source of the Nile"],
@@ -1301,7 +1302,7 @@ export const VERIFIED_UGANDA_ACCOMMODATION_RENTALS = [
   {
     id: "acc_naturelodges",
     name: "Nature Lodges Uganda (Bush Lodge)",
-    type: "Lodge",
+    type: "Guest House",
     destination: "Kazinga Channel, Queen Elizabeth NP, Uganda",
     desc: "Eco-friendly bandas and tented stays bordering Queen Elizabeth National Park along the Kazinga Channel.",
     amenities: ["Eco Bandas", "Safari Park Access", "Restaurant", "Bush Views"],
@@ -3646,14 +3647,28 @@ function inferServiceCategory(text) {
   if (/\b(spa|massage|wellness)\b/.test(hay)) return "Massage & Spa";
   if (/\b(hair|barber|salon|saloon|beauty)\b/.test(hay)) return "Beauty, Hair & Barber";
   if (/\b(dentist|dental)\b/.test(hay)) return "Dental & Home Lab";
-  if (/\b(clinic|hospital|medical|health|physio|pharmacy|doctor)\b/.test(hay)) return "Physio & Home Nurse";
+  // Only genuinely physio/home-nurse wording maps to this chip. Generic
+  // hospital/clinic/health rows (e.g. Wikidata hospitals, Wikipedia
+  // hospital categories, "Healthcare & Service Hub" labels) must NOT be
+  // dumped here - they fall through to "" (shown under All only).
+  if (/\b(physio|physiotherapy|physiotherapist|home nurse|nursing care|rehabilitation nurse)\b/.test(hay)) return "Physio & Home Nurse";
   if (/\b(fitness|gym|training)\b/.test(hay)) return "Personal Training";
   if (/\b(driving school|motoring)\b/.test(hay)) return "Driving Schools";
   if (/\b(photo|video|studio)\b/.test(hay)) return "Photography & Video";
   if (/\b(lawyer|notary|legal|advocate)\b/.test(hay)) return "Mobile Notary & Legal";
   if (/\b(music|tutor|school|academy|university)\b/.test(hay)) return "Tutoring & Music";
   if (/\b(security|guard)\b/.test(hay)) return "Bodyguards & Security";
-  return "Physio & Home Nurse";
+  if (/\b(chef|catering)\b/.test(hay)) return "Private Chefs & Catering";
+  if (/\b(paint|pool)\b/.test(hay)) return "Painting & Pool Care";
+  if (/\b(gardener|landscap|tree)\b/.test(hay)) return "Landscaping & Tree Care";
+  if (/\b(septic|drain)\b/.test(hay)) return "Septic & Drain";
+  if (/\b(childcare|kindergarten|nursery|nanny|elder)\b/.test(hay)) return "Childcare & Elder Care";
+  if (/\b(dj|sound|decor)\b/.test(hay)) return "DJs, Sound & Decor";
+  if (/\b(courier|delivery|logistics|moving)\b/.test(hay)) return "Courier & Delivery";
+  if (/\b(appliance|hvac|air.?condition|fridge)\b/.test(hay)) return "Appliance & AC Repair";
+  // Never dump unclassifiable rows into Physio & Home Nurse (261 generic
+  // hospitals/malls were mislabelled). "" = unknown: matches only "All".
+  return "";
 }
 
 function wikidataImageToHttps(rawUrl) {
@@ -4040,12 +4055,15 @@ export async function warmBookingsDirectory(env, { force = false } = {}) {
           };
         }
         if (kind === "service") {
-          const srvCat = inferServiceCategory(name + " " + (subTypeLabel || ""));
+          // Classify on the entity name only: feeding the generic
+          // "Healthcare & Service Hub" label into inference dumped every
+          // mall/hospital into Physio & Home Nurse previously.
+          const srvCat = inferServiceCategory(name);
           return {
             id: `wd_srv_${idx}_${normStr(name).replace(/\s+/g, "_").slice(0, 24)}`,
             name,
             provider: name,
-            type: subTypeLabel || srvCat,
+            type: srvCat || subTypeLabel || "Service",
             category: srvCat,
             destination: country,
             price: null,
@@ -4053,7 +4071,7 @@ export async function warmBookingsDirectory(env, { force = false } = {}) {
             reviews: null,
             icon: "🛠️",
             desc: `${name} service facility serving ${country}.`,
-            amenities: [subTypeLabel || srvCat, country, "Wikidata Verified"],
+            amenities: [srvCat || subTypeLabel || "Service", country, "Wikidata Verified"],
             images: [img],
             imageAttribution: "Wikimedia Commons (Wikidata)",
             bookingUrl: site || wdUrl,
@@ -4213,7 +4231,9 @@ export async function warmBookingsDirectory(env, { force = false } = {}) {
       const wpSrvVerified = (wpSrvRaw || [])
         .filter((p) => p && p.img && !isDisallowedBookingImageUrl(p.img))
         .map((p) => {
-          const srvCat = inferServiceCategory(p.title + " " + p.tag + " " + p.extract);
+          // Name only: the source tag ("Healthcare & Clinic" /
+          // "Retail & Services Hub") previously forced a Physio match.
+          const srvCat = inferServiceCategory(p.title);
           return {
             id: `wp_srv_${p.pageid}`,
             name: p.title,
@@ -4301,11 +4321,11 @@ function filterPoolForQuery(poolItems, { q = "", explicitLocation = "", category
     if (!isDefaultUgLoc && locNorm && !hay.includes(locNorm)) return false;
     if (!isUgandaOrDefault && !locNorm && !qNorm) return true;
     if (kind === "restaurant" && category && category !== "All") {
-      if (it.category !== category && !matchesRestaurantCategory(it, category)) return false;
+      if (!matchesRestaurantCategory(it, category)) return false;
     }
     if (kind === "service" && category && category !== "All") {
-      const matchCat = it.category === category || normStr((it.type || "") + " " + (it.category || "")).includes(normStr(category));
-      if (!matchCat) return false;
+      // Strict category equality (empty/unknown category matches only All).
+      if (it.category !== category) return false;
     }
     return true;
   });
@@ -4324,7 +4344,8 @@ export async function getLiveHotels(env, params = {}) {
 
   const page = Math.max(1, parseInt(params.page || "1", 10) || 1);
   const area = await resolveArea({ q, lat, lng, dloc, singleQueryBox: true });
-  const cacheKey = `hotels|${normStr(area.label)}|${normStr(area.keywordQuery)}|${Math.round(area.lat * 100)}|${Math.round(area.lng * 100)}|p${page > 1 ? page : 1}`;
+  const priceKey = `${checkin}|${checkout}|${guests}`;
+  const cacheKey = `hotels|${normStr(area.label)}|${normStr(area.keywordQuery)}|${Math.round(area.lat * 100)}|${Math.round(area.lng * 100)}|p${page > 1 ? page : 1}`; + `|pr${priceKey}`;
 
   const data = await withCache(env, cacheKey, refresh, async () => {
     const dir = await readDirectoryPool(env, "hotels");
@@ -4437,11 +4458,31 @@ export async function getLiveHotels(env, params = {}) {
     recent: params.recent,
     seed: params.seed,
   });
-  const enrichedItems = rotated.map((it) => {
-    if (!it.isDirect && String(it.bookingUrl || "").includes("booking.com")) {
-      return { ...it, bookingUrl: bookingComSearchUrl(it.name, it.destination, { checkin, checkout, guests }) };
+  // Genuine live pricing: only when the user supplied stay dates and
+  // Amadeus credentials exist. Prices are matched by amadeusHotelId;
+  // listings without provider pricing keep price:null (no placeholder).
+  let priceByHotelId = new Map();
+  const hasAmadeusCreds = Boolean(env && env.AMADEUS_CLIENT_ID && env.AMADEUS_CLIENT_SECRET);
+  const hasStayDates = /^\d{4}-\d{2}-\d{2}$/.test(checkin) && /^\d{4}-\d{2}-\d{2}$/.test(checkout);
+  if (hasAmadeusCreds && hasStayDates) {
+    const ids = rotated.map((it) => { const x = withKnownAmadeusHotelId(it); return x && x.amadeusHotelId; }).filter(Boolean);
+    if (ids.length) {
+      try { priceByHotelId = await fetchAmadeusHotelPrices(env, ids, { checkin, checkout, guests }); }
+      catch { priceByHotelId = new Map(); }
     }
-    return it;
+  }
+  const enrichedItems = rotated.map((it) => {
+    const _w = withKnownAmadeusHotelId(it);
+    let out = _w;
+    const hid = _w && _w.amadeusHotelId ? String(_w.amadeusHotelId) : "";
+    const priced = hid ? priceByHotelId.get(hid) : null;
+    if (priced && (it.price == null)) {
+      out = { ...out, price: priced.price, currency: priced.currency, pricePeriod: priced.pricePeriod };
+    }
+    if (!out.isDirect && String(out.bookingUrl || "").includes("booking.com")) {
+      out = { ...out, bookingUrl: bookingComSearchUrl(out.name, out.destination, { checkin, checkout, guests }) };
+    }
+    return out;
   });
 
   return { ...data, items: enrichedItems };
@@ -4637,23 +4678,18 @@ const REST_CATEGORY_MAP = {
 
 function matchesRestaurantCategory(item, cat) {
   if (!cat || cat === "All") return true;
+  // Strict: an item's own category must match exactly. Keyword clues are
+  // only a fallback for items with no usable category of their own
+  // (OSM/Wikidata rows) - never reclassify a categorised item into a
+  // different chip (previously e.g. "African & Local" returned cafes).
+  if (item.category) return item.category === cat;
   const hay = normStr([item.name, item.cuisine, item.type, item.desc].filter(Boolean).join(" "));
-  if (cat === "Cafes & Casual") {
-    return item.category === "Cafes & Casual" || /\b(cafe|coffee|bakery|bistro|roast|latte|tea|casual|burger|pizza)\b/.test(hay);
-  }
-  if (cat === "Asian & Sushi") {
-    return item.category === "Asian & Sushi" || /\b(asian|sushi|japanese|chinese|indian|thai|korean|ramen|izakaya|noodle|wok|biryani|tandoor|curry)\b/.test(hay);
-  }
-  if (cat === "African & Local") {
-    return item.category === "African & Local" || /\b(african|ugandan|ethiopian|kenyan|rwandan|local|luwombo|nyama|choma|tilapia|matooke|rolex|swahili|regional)\b/.test(hay);
-  }
-  if (cat === "Continental & Grill") {
-    return item.category === "Continental & Grill" || /\b(steak|grill|bbq|continental|italian|french|mediterranean|burger|european|american|brasserie)\b/.test(hay);
-  }
-  if (cat === "Fine Dining") {
-    return item.category === "Fine Dining" || /\b(fine|bistro|lounge|wine|gourmet|chateau|terrace|steakhouse|tasting)\b/.test(hay);
-  }
-  return true;
+  if (cat === "Cafes & Casual") return /\b(cafe|coffee|bakery|bistro|roast|latte|tea|casual|burger|pizza)\b/.test(hay);
+  if (cat === "Asian & Sushi") return /\b(asian|sushi|japanese|chinese|indian|thai|korean|ramen|izakaya|noodle|wok|biryani|tandoor|curry)\b/.test(hay);
+  if (cat === "African & Local") return /\b(african|ugandan|ethiopian|kenyan|rwandan|local|luwombo|nyama|choma|tilapia|matooke|rolex|swahili|regional)\b/.test(hay);
+  if (cat === "Continental & Grill") return /\b(steak|grill|bbq|continental|italian|french|mediterranean|burger|european|american|brasserie)\b/.test(hay);
+  if (cat === "Fine Dining") return /\b(fine|bistro|lounge|wine|gourmet|chateau|terrace|steakhouse|tasting)\b/.test(hay);
+  return false;
 }
 
 export async function getLiveRestaurants(env, params = {}) {
@@ -4925,8 +4961,7 @@ export async function getLiveServices(env, params = {}) {
     if (isUg) {
       for (const s of VERIFIED_UGANDA_SERVICES) {
         if (category && category !== "All") {
-          const matchCat = s.category === category || normStr(s.type + " " + s.category).includes(normStr(category));
-          if (!matchCat) continue;
+          if (s.category !== category) continue;
         }
         if (qLower) {
           const hay = normStr(`${s.name} ${s.provider} ${s.type} ${s.destination} ${s.desc} ${(s.amenities || []).join(" ")}`);
@@ -4945,7 +4980,8 @@ export async function getLiveServices(env, params = {}) {
         name: b.name,
         provider: b.name,
         type: b.category || "Service",
-        category: category !== "All" ? category : (b.category || "Services"),
+        // Keep the business's own category (never force the requested chip).
+        category: b.category || "Services",
         destination: b.location,
         price: null,
         rating: null,
@@ -5004,7 +5040,9 @@ export async function getLiveServices(env, params = {}) {
         idPrefix: "srv_osm",
         kind: "service",
         fallbackLabel: area.label,
-        classifyCategory: (txt) => (category !== "All" ? category : inferServiceCategory(txt)),
+        // Classify each OSM row on its own merits; the requested chip is
+        // applied as a strict filter afterwards, not stamped onto items.
+        classifyCategory: (txt) => inferServiceCategory(txt),
       });
       items.push(...resolvedOsm);
     }
@@ -5079,6 +5117,93 @@ async function getAmadeusToken(env) {
     baseUrl,
   };
   return { token: amadeusTokenCache.token, baseUrl };
+}
+
+
+// ==================== HOTEL LIVE PRICING (Amadeus) ====================
+// Genuine per-night prices come only from the Amadeus Hotel Search API,
+// which requires check-in/check-out dates and (optionally) guests/adults.
+// It is the same credential set already used for Amadeus Flight Offers.
+// When credentials are absent we return nothing (listings keep price:null)
+// rather than inventing amounts. Matching is by Amadeus hotelId only --
+// we never map a price onto a different property.
+export function amadeusHotelSearchUrl(baseUrl, { hotelIds, checkin, checkout, guests, currency }) {
+  const qs = new URLSearchParams({ hotelIds: hotelIds.join(",") });
+  if (checkin) qs.set("checkInDate", checkin);
+  if (checkout) qs.set("checkOutDate", checkout);
+  const adults = Math.max(1, Math.min(9, parseInt(guests, 10) || 2));
+  qs.set("adults", String(adults));
+  if (currency) qs.set("currency", currency);
+  return `${baseUrl}/v2/shopping/hotel-offers?${qs.toString()}`;
+}
+
+export function extractAmadeusHotelNightlyPrice(offer, nights) {
+  // Offer shape: { hotel:{hotelId}, offers:[{price:{total, currency,
+//   variations:{average:{base}}}}, ...] }. We take the cheapest offer's
+  // total for the stay and its per-night average when Amadeus provides it;
+  // otherwise nightly = total / nights. Null when no usable price exists.
+  const list = offer && Array.isArray(offer.offers) ? offer.offers : [];
+  let best = null;
+  for (const o of list) {
+    const pr = o && o.price;
+    if (!pr) continue;
+    const total = pr.total != null ? Number(pr.total) : NaN;
+    const curr = String(pr.currency || "").trim().toUpperCase();
+    if (!Number.isFinite(total) || total <= 0 || !curr) continue;
+    const avgBase = pr.variations && pr.variations.average && pr.variations.average.base != null
+      ? Number(pr.variations.average.base) : NaN;
+    const item = { total, curr, avgBase };
+    if (!best || item.total < best.total) best = item;
+  }
+  if (!best) return null;
+  const n = Math.max(1, parseInt(nights, 10) || 1);
+  const nightly = Number.isFinite(best.avgBase) && best.avgBase > 0 ? best.avgBase : best.total / n;
+  return { price: Math.round(nightly), currency: best.curr, pricePeriod: "night" };
+}
+
+async function fetchAmadeusHotelPrices(env, hotelIds, { checkin = "", checkout = "", guests = "", currency = "" } = {}) {
+  const out = new Map();
+  const ids = [...new Set((hotelIds || []).map((x) => String(x || "").trim()).filter(Boolean))];
+  if (!ids.length) return out;
+  const { token, baseUrl } = await getAmadeusToken(env);
+  const nights = nightsBetween(checkin, checkout);
+  // Amadeus caps hotelIds per request; chunk to stay well under limits.
+  const CHUNK = 25;
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const chunk = ids.slice(i, i + CHUNK);
+    const url = amadeusHotelSearchUrl(baseUrl, { hotelIds: chunk, checkin, checkout, guests, currency });
+    let data = null;
+    try { data = await fetchJson(url, { headers: { authorization: `Bearer ${token}` } }); } catch { data = null; }
+    const offers = Array.isArray(data && data.data) ? data.data : [];
+    for (const offer of offers) {
+      const hid = offer && offer.hotel && String(offer.hotel.hotelId || "");
+      if (!hid) continue;
+      const priced = extractAmadeusHotelNightlyPrice(offer, nights);
+      if (priced) out.set(hid, priced);
+    }
+  }
+  return out;
+}
+
+// Directory pools are cached DB rows written before amadeusHotelId existed,
+// so a stored Serena copy lacks the field. Known-id backfill is keyed by
+// stable listing id/name only -- never guess an id for another property.
+const KNOWN_AMADEUS_HOTEL_IDS = [
+  { match: (it) => it && (it.id === "stay_1" || normStr(it.name) === normStr("Kampala Serena Hotel")), amadeusHotelId: "17007" },
+];
+function withKnownAmadeusHotelId(it) {
+  if (!it || it.amadeusHotelId) return it;
+  for (const k of KNOWN_AMADEUS_HOTEL_IDS) {
+    if (k.match(it)) return { ...it, amadeusHotelId: k.amadeusHotelId };
+  }
+  return it;
+}
+
+function nightsBetween(checkin, checkout) {
+  const a = Date.parse(String(checkin || ""));
+  const b = Date.parse(String(checkout || ""));
+  if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) return 1;
+  return Math.max(1, Math.round((b - a) / 86400000));
 }
 
 export async function getLiveFlights(env, params = {}) {
