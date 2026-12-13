@@ -36,9 +36,9 @@ import {
   getLiveRentals,
   getLiveRestaurants,
   getLiveTrips,
+  getLiveTickets,
   getLiveServices,
   getLiveFlights,
-  getLiveTickets,
   findVerifiedRestaurant,
 } from "./bookingsProvider.js";
 import { getLiveDiscoverReal } from "./discoverProvider.js";
@@ -2108,6 +2108,14 @@ async function handle(request, env, url, ctx = null) {
           ...common,
         }));
       }
+      if (sub === "tickets") {
+        return json(await getLiveTickets(env, {
+          ...common,
+          location: sp.get("location") || "",
+          date: sp.get("date") || "",
+          category: sp.get("category") || "All",
+        }));
+      }
       if (sub === "services") {
         return json(await getLiveServices(env, {
           ...common,
@@ -2124,11 +2132,6 @@ async function handle(request, env, url, ctx = null) {
           travelers: sp.get("travelers") || "1",
           cabin: sp.get("cabin") || "ECONOMY",
           refresh: sp.get("refresh") === "1",
-        }));
-      }
-      if (sub === "tickets") {
-        return json(await getLiveTickets(env, {
-          ...common,
         }));
       }
     } catch (err) {
