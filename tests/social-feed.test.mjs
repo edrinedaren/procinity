@@ -239,7 +239,7 @@ assert(!renderedBsky.includes(">Bluesky<") && !renderedBsky.includes("Bluesky:")
 assert(!renderedBsky.includes('href="https://'), "Initial feed card must not display external source links");
 assert(renderedBsky.includes('onclick="openSocialPost('), "Tapping initial post card must open full-page post detail view");
 assert(renderedBsky.includes("data-share-title="), "Must use safe data-* share attribute");
-assert(renderedBsky.includes("42 likes · 5 comments"), "Initial feed card must show clean likes and comments figures");
+assert(renderedBsky.includes("42 likes · 5 comments") || (renderedBsky.includes(">42</b> likes") && renderedBsky.includes(">5</b> comments")), "Initial feed card must show clean likes and comments figures");
 
 const renderedRssNoEng = sandbox.externalPostCard({
   id: "soc_rss_1",
@@ -317,7 +317,7 @@ assert(renderedComm.includes("Small Business Community"), "Must display communit
 assert(renderedComm.includes("Jane Merchant"), "Must display post author");
 assert(renderedComm.includes("Tips for managing inventory during holiday rush."), "Must display post content");
 assert(renderedComm.includes("img2.jpg"), "Must display original post image when available");
-assert(renderedComm.includes("18 likes · 3 comments"), "Community post must show unified engagement figures");
+assert(renderedComm.includes("18 likes · 3 comments") || (renderedComm.includes(">18</b> likes") && renderedComm.includes(">3</b> comments")), "Community post must show unified engagement figures");
 assert(!renderedComm.includes("Bluesky:") && !renderedComm.includes("Open on Bluesky"), "Community post initial card must hide Bluesky platform labels and links");
 assert(!renderedComm.includes('href="https://'), "Community post initial card must not render external links");
 assert(!renderedComm.includes("Procinity:"), "Community post must not display separate Procinity metrics row");
@@ -678,7 +678,7 @@ sandbox.openSocialCommunity("lemmy_tech");
 await new Promise((r) => setTimeout(r, 20));
 const commOverlay = domById.get("socCommPage");
 assert(commOverlay && commOverlay.isConnected, "openSocialCommunity must mount #socCommPage full-page view");
-assert(commOverlay.innerHTML.includes("91.1k members") && commOverlay.innerHTML.includes("9.8k active this week"), "Full-page community view must display verified member and weekly activity counts");
+assert((commOverlay.innerHTML.includes("91.1k members") || commOverlay.innerHTML.includes(">91.1k</b> members")) && (commOverlay.innerHTML.includes("9.8k active this week") || commOverlay.innerHTML.includes(">9.8k</b> active this week")), "Full-page community view must display verified member and weekly activity counts");
 assert(commOverlay.innerHTML.includes("Open on Lemmy"), "Full-page community view must include Open on Lemmy link");
 assert(commOverlay.innerHTML.includes("Open hardware benchmark."), "Full-page community view must display retrieved community posts");
 commOverlay._navClose();

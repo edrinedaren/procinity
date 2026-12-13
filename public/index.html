@@ -102,6 +102,8 @@ html[data-font="system"] *,html[data-font="system"] body{font-family:system-ui,-
 #mzMap .mz-tiles-dark .leaflet-tile-pane{filter:invert(96%) hue-rotate(165deg) brightness(.82) contrast(1.15) saturate(.65)}
 #mzMap .mz-tiles-sat .leaflet-tile-pane{filter:brightness(.74) contrast(1.14) saturate(1.22) sepia(.3) hue-rotate(42deg)}
 #mzMap .mz-map-3d .leaflet-map-pane{transform-origin:50% 60%}
+.soc-num{font-family:'Inter Tight',system-ui,-apple-system,sans-serif;font-weight:600;color:#fff;font-size:14px}
+.soc-metrics{font-family:'Inter Tight',system-ui,-apple-system,sans-serif;font-size:13.5px;line-height:1.35;color:var(--mu)}
 .soc-act-btn{flex:1 1 0;min-width:0;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 6px;border:0;background:none;font:inherit;font-size:13.5px;font-weight:500;color:var(--mu);cursor:pointer;text-decoration:none;transition:color .16s ease,transform .12s ease}
 .soc-act-btn:hover{color:var(--tx)}
 .soc-act-btn:active{transform:scale(.96);color:var(--act)}
@@ -12778,10 +12780,10 @@ function postLike(i){
 }
 function postCmt(id){
   var comments = getPostComments(id);
-  var countTxt = comments.length ? (comments.length === 1 ? "1 comment" : comments.length + " comments") : "No comments yet";
+  var countTxt = comments.length ? (comments.length === 1 ? '<b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">1</b> comment' : '<b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">' + comments.length + '</b> comments') : "No comments yet";
   openModal(
     '<div class="name" style="font-size:18px;margin-bottom:4px">Comments & replies</div>' +
-    '<p class="mu" style="margin:0 0 16px;font-size:13px">' + countTxt + '</p>' +
+    '<p class="mu soc-metrics" style="margin:0 0 16px;font-family:\'Inter Tight\',sans-serif;font-size:13.5px;color:var(--mu)">' + countTxt + '</p>' +
     '<div style="max-height:300px;overflow-y:auto;display:grid;gap:12px;margin-bottom:16px">' +
       (comments.length ? comments.map(function(c) {
         return '<div style="background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:12px">' +
@@ -12881,7 +12883,7 @@ function postCard(o,i){
   return '<div class="card" style="border-color:#2b2b2e;margin-bottom:12px"><div '+bizAttr+'style="'+((o.bi!=null||o.bizId)?'cursor:pointer;':'')+'display:flex;align-items:center;gap:10px;padding:12px 14px 0"><div style="width:46px;height:46px;flex:none;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;background:'+(o.av?'#fff':(o.avBg||'#18181b'))+';color:'+(o.av?'#111':'var(--act)')+'">'+(o.av?'<img src="'+esc(o.av)+'" alt="" style="width:100%;height:100%;object-fit:cover;object-position:'+(o.avp||'50% 22%')+';display:block">':(o.em||''))+'</div><div style="min-width:0;flex:1"><div style="display:flex;align-items:center;gap:6px;min-width:0"><span class="name" style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(o.name)+'</span>'+(o.badge?'<span style="flex:none;font-size:11px;font-weight:600;color:var(--act);border:1px solid rgba(46,255,185,0.35);padding:1px 6px;border-radius:6px">'+esc(o.badge)+'</span>':'')+'</div><div class="mu" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(o.role)+'</div>'+(o.loc?'<div class="mu" style="font-size:12px;display:flex;align-items:center;gap:3px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>'+esc(o.loc)+'</div>':'')+'</div><span class="mu" style="margin-left:auto;align-self:flex-start;flex:none;font-size:13px">'+esc(o.ago)+'</span></div>'+
   '<p style="margin:12px 14px;line-height:1.5;font-size:15px">'+esc(o.t)+'</p>'+
   (o.img?'<div style="aspect-ratio:16/9;position:relative;overflow:hidden"><img src="'+esc(o.img)+'" alt="" decoding="async" onerror="this.parentNode.style.display=\'none\'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></div>':o.e?'<div style="aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;font-size:72px;background:'+COLORS[(typeof i==="number"?i:0)%6]+'">'+o.e+'</div>':'')+
-  '<div class="mu" data-pid="'+esc(pidStr)+'" onclick="postCmt(this.dataset.pid)" style="padding:10px 14px;font-size:13px;cursor:pointer">'+(o.l+(lk?1:0))+' likes \u00b7 '+cc+' '+(cc===1?'comment':'comments')+'</div>'+
+  '<div class="mu soc-metrics" data-pid="'+esc(pidStr)+'" onclick="postCmt(this.dataset.pid)" style="padding:10px 14px;font-family:\'Inter Tight\',sans-serif;font-size:13.5px;color:var(--mu);display:flex;align-items:center;gap:14px;cursor:pointer"><span><b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">'+(o.l+(lk?1:0))+'</b> likes</span><span><b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">'+cc+'</b> '+(cc===1?'comment':'comments')+'</span></div>'+
   '<div style="display:flex;border-top:1px solid #2b2b2e"><button type="button" class="soc-act-btn'+(lk?' on':'')+'" data-pid="'+esc(pidStr)+'" onclick="postLike(this.dataset.pid)">'+socIcLike(lk)+(lk?'Liked':'Like')+'</button><button type="button" class="soc-act-btn" data-pid="'+esc(pidStr)+'" onclick="socFlashBtn(this);postCmt(this.dataset.pid)">'+socIcComment(false)+'Comment</button><button type="button" class="soc-act-btn" data-share-url="'+esc(o.shareUrl||"")+'" data-share-title="'+esc(o.name||"Procinity")+'" onclick="socFlashBtn(this);postShare(this.dataset.shareUrl,this.dataset.shareTitle)">'+socIcShare(false)+'Share</button></div></div>'}
 
 window._soc={
@@ -12942,22 +12944,22 @@ function socUnifiedEngagement(x){
   var parts=[];
   var totalLikes=(hasOrigL?x.orig_likes:0)+procLikes;
   if(hasOrigL||procLikes>0){
-    parts.push(fmtSocCount(totalLikes)+' '+(totalLikes===1?'like':'likes'));
+    parts.push('<span class="soc-metric-item"><b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">'+esc(fmtSocCount(totalLikes))+'</b> '+(totalLikes===1?'like':'likes')+'</span>');
   }
 
   var totalCmts=(hasOrigC?x.orig_comments:0)+procCmts;
   if(hasOrigC||procCmts>0){
-    parts.push(fmtSocCount(totalCmts)+' '+(totalCmts===1?'comment':'comments'));
+    parts.push('<span class="soc-metric-item"><b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">'+esc(fmtSocCount(totalCmts))+'</b> '+(totalCmts===1?'comment':'comments')+'</span>');
   }
 
   if(typeof x.orig_reposts==="number"&&isFinite(x.orig_reposts)&&x.orig_reposts>0){
-    parts.push(fmtSocCount(x.orig_reposts)+' '+(x.orig_reposts===1?'repost':'reposts'));
+    parts.push('<span class="soc-metric-item"><b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">'+esc(fmtSocCount(x.orig_reposts))+'</b> '+(x.orig_reposts===1?'repost':'reposts')+'</span>');
   }
 
   if(!hasOrigL&&!hasOrigC&&parts.length===0){
-    return '<span class="mu" style="opacity:.82">Engagement unavailable</span>';
+    return '<span class="mu" style="opacity:.82;font-size:13px">Engagement unavailable</span>';
   }
-  return '<span data-unified-eng="1">'+esc(parts.join(" · "))+'</span>';
+  return '<span data-unified-eng="1" style="display:inline-flex;align-items:center;gap:14px;flex-wrap:wrap">'+parts.join(" ")+'</span>';
 }
 function externalPostCard(x){
   var origUrl=socSafeUrl(x.original_url);
@@ -13001,7 +13003,7 @@ function externalPostCard(x){
     +(bodyStr?'<p style="margin:'+(titleStr?'0':'12px')+' 14px 12px;line-height:1.5;font-size:15px;color:'+(titleStr?'var(--mu)':'var(--tx)')+'">'+esc(bodyStr)+'</p>':'')
     +((isBsky||isLemmy)&&extUrl&&x.external_link_title?'<div style="display:block;margin:0 14px 12px;padding:10px 12px;border-radius:10px;border:1px solid #2b2b2e;background:#111113"><div style="font-size:14px;font-weight:600;color:var(--tx);line-height:1.35">'+esc(x.external_link_title)+'</div></div>':'')
     +(imgUrl?'<div style="display:block;aspect-ratio:16/9;position:relative;overflow:hidden;background:#111113"><img loading="lazy" referrerpolicy="no-referrer" src="'+esc(imgUrl)+'" alt="" decoding="async" onerror="this.parentNode.style.display=\'none\'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block"></div>':'')
-    +'<div class="mu" style="padding:9px 14px;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;cursor:pointer" onclick="event.stopPropagation();openSocialPost(\''+esc(postId)+'\',{focusComments:true})">'
+    +'<div class="mu soc-metrics" style="padding:10px 14px;font-family:\'Inter Tight\',sans-serif;font-size:13.5px;color:var(--mu);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;cursor:pointer" onclick="event.stopPropagation();openSocialPost(\''+esc(postId)+'\',{focusComments:true})">'
       +'<span>'+socUnifiedEngagement(x)+'</span>'
     +'</div>'
     +'<div style="display:flex;border-top:1px solid #2b2b2e">'
@@ -13423,7 +13425,7 @@ window.toggleCommJoin=function(i){var wg=!(window.PX&&PX.u);authRun("Sign in to 
 function commPost(o){var cj=readCJ(),pl=S.pl||{},c=o.c,ci=o.p.c,j=cj[ci],id=400+o.k,lk=!!pl[id],cc=getPostComments(id).length;
 return '<div class="card" style="border-color:#2b2b2e;margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;padding:12px 14px 0"><div onclick="openSocialCommunity('+ci+')" style="cursor:pointer;display:flex;align-items:center;gap:10px;min-width:0;flex:1"><div class="av" style="width:46px;height:46px;font-size:24px;background:'+COLORS[ci%6]+'">'+c.e+'</div><div style="min-width:0;flex:1"><div class="name" style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(c.n)+'</div><div class="mu" style="font-size:12px">'+c.m+' members</div></div></div><button class="'+(j?'sec':'pri')+'" style="padding:4px 16px;font-size:14px;flex:none;border-radius:9px" onclick="event.stopPropagation();toggleCommJoin('+ci+')">'+(j?'Joined':'Join')+'</button></div>'+
 '<p style="margin:12px 14px;line-height:1.5;font-size:15px">'+esc(o.p.t)+'</p>'+
-'<div class="mu" style="padding:0 14px 10px;font-size:13px;display:flex;justify-content:space-between"><span onclick="postCmt('+id+')" style="cursor:pointer">'+(o.p.l+(lk?1:0))+' likes \u00b7 '+cc+' '+(cc===1?'comment':'comments')+'</span><span>'+o.p.ago+'</span></div>'+
+'<div class="mu soc-metrics" style="padding:0 14px 10px;font-family:\'Inter Tight\',sans-serif;font-size:13.5px;color:var(--mu);display:flex;justify-content:space-between;align-items:center"><span onclick="postCmt('+id+')" style="cursor:pointer;display:inline-flex;align-items:center;gap:14px"><span><b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">'+(o.p.l+(lk?1:0))+'</b> likes</span><span><b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">'+cc+'</b> '+(cc===1?'comment':'comments')+'</span></span><span style="font-size:13px">'+o.p.ago+'</span></div>'+
 '<div style="display:flex;border-top:1px solid #2b2b2e"><button type="button" class="soc-act-btn'+(lk?' on':'')+'" onclick="postLike('+id+')">'+socIcLike(lk)+(lk?'Liked':'Like')+'</button><button type="button" class="soc-act-btn" onclick="socFlashBtn(this);postCmt('+id+')">'+socIcComment(false)+'Comment</button><button type="button" class="soc-act-btn" onclick="socFlashBtn(this);postShare()">'+socIcShare(false)+'Share</button></div></div>'}
 function buildPlaceholderCommList(){var cj=readCJ();var sn=S.cjs=S.cjs||Object.assign({},cj);var q=(S.cq||"").toLowerCase();
 return CPOSTS.map(function(p,k){return {p:p,k:k,c:COMM[p.c]}}).filter(function(o){return !(S.cs===1&&!sn[o.p.c])&&(!q||(o.c.n+" "+o.p.t).toLowerCase().indexOf(q)>-1)}).sort(function(a,b){if(S.cs===1)return a.k-b.k;var ja=sn[a.p.c]?1:0,jb=sn[b.p.c]?1:0;return ja-jb||b.p.l-a.p.l||a.k-b.k}).map(commPost).join("")||(S.cs===1&&!S.cq?'<div style="min-height:42vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px 16px"><div class="mu" style="max-width:280px;font-size:15px;line-height:1.45">Posts from communities you follow will appear here</div></div>':'<div class="mu">No posts found.</div>')}
@@ -13438,7 +13440,7 @@ function socialCommunityCard(c,idx){
   var avUrl=socSafeUrl(c.avatar||"");
   var topic=String(c.topic||"").trim();
   var members=String(c.members||c.m||"").trim();
-  var subLine=members?(members+" members"):topic;
+  var subHTML=members?('<b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">'+esc(members)+'</b> members'):(topic?esc(topic):'');
   var bgColor=typeof idx==="number"&&!avUrl?COLORS[idx%6]:"#18181b";
   var avHTML=avUrl
     ?'<img src="'+esc(avUrl)+'" alt="" data-em="'+esc(emoji)+'" referrerpolicy="no-referrer" decoding="async" onerror="var p=this.parentNode,t=this.dataset.em||\'👥\';this.remove();if(p){p.textContent=t;}" style="width:100%;height:100%;object-fit:cover;display:block">'
@@ -13448,7 +13450,7 @@ function socialCommunityCard(c,idx){
       +'<div class="av" style="width:46px;height:46px;font-size:22px;background:'+bgColor+';border:1px solid #2b2b2e;border-radius:12px;overflow:hidden;flex:none">'+avHTML+'</div>'
       +'<div style="flex:1;min-width:0">'
         +'<div class="name" style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(name)+'</div>'
-        +(subLine?'<div class="mu" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(subLine)+'</div>':'')
+        +(subHTML?'<div class="mu soc-metrics" style="font-family:\'Inter Tight\',sans-serif;font-size:13.5px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+subHTML+'</div>':'')
       +'</div>'
       +'<button type="button" class="'+(j?'sec':'pri')+'" style="padding:5px 14px;font-size:13px;border-radius:10px;flex:none" onclick="event.stopPropagation();toggleCommJoin(\''+esc(cId)+'\')">'+(j?'Joined':'Join')+'</button>'
     +'</div>'
@@ -13932,13 +13934,13 @@ window.openSocialPost=function(postId,opts){
       +'</div>'
       +'<div style="margin-top:6px;font-size:14px;line-height:1.48;color:var(--tx);white-space:pre-line;word-break:break-word">'+esc(c.text||"")+'</div>'
       +'<div style="margin-top:7px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">'
-        +'<button type="button" data-cmt-like="'+esc(cid)+'" aria-label="'+(isLiked?'Unlike comment':'Like comment')+'" style="border:0;background:none;padding:2px 0;font:inherit;font-size:12px;font-weight:600;color:'+(isLiked?'var(--act)':'var(--mu)')+';display:inline-flex;align-items:center;gap:5px;cursor:pointer">'
-          +heartSvg+'<span>'+(isLiked?'Liked':'Like')+(totalLk>0?' · '+fmtSocCount(totalLk):'')+'</span>'
+        +'<button type="button" data-cmt-like="'+esc(cid)+'" aria-label="'+(isLiked?'Unlike comment':'Like comment')+'" style="border:0;background:none;padding:2px 0;font:inherit;font-family:\'Inter Tight\',sans-serif;font-size:13px;font-weight:600;color:'+(isLiked?'var(--act)':'var(--mu)')+';display:inline-flex;align-items:center;gap:5px;cursor:pointer">'
+          +heartSvg+'<span>'+(isLiked?'Liked':'Like')+(totalLk>0?' <b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">'+fmtSocCount(totalLk)+'</b>':'')+'</span>'
         +'</button>'
-        +'<button type="button" data-cmt-reply="'+esc(cid)+'" data-cmt-src="'+(isExt?'external':'procinity')+'" data-cmt-author="'+esc(authorName)+'" style="border:0;background:none;padding:2px 0;font:inherit;font-size:12px;font-weight:600;color:var(--mu);display:inline-flex;align-items:center;gap:5px;cursor:pointer">'
+        +'<button type="button" data-cmt-reply="'+esc(cid)+'" data-cmt-src="'+(isExt?'external':'procinity')+'" data-cmt-author="'+esc(authorName)+'" style="border:0;background:none;padding:2px 0;font:inherit;font-family:\'Inter Tight\',sans-serif;font-size:13px;font-weight:600;color:var(--mu);display:inline-flex;align-items:center;gap:5px;cursor:pointer">'
           +replySvg+'<span>Reply</span>'
         +'</button>'
-        +(replyCnt>0?'<button type="button" data-toggle-replies="'+esc(cid)+'" style="border:0;background:none;padding:2px 0;font:inherit;font-size:12px;font-weight:600;color:var(--act);cursor:pointer">'+(isCollapsed?('View '+replyCnt+' '+(replyCnt===1?'reply':'replies')):('Hide '+replyCnt+' '+(replyCnt===1?'reply':'replies')))+'</button>':'')
+        +(replyCnt>0?'<button type="button" data-toggle-replies="'+esc(cid)+'" style="border:0;background:none;padding:2px 0;font:inherit;font-family:\'Inter Tight\',sans-serif;font-size:13px;font-weight:600;color:var(--act);cursor:pointer">'+(isCollapsed?('View <b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">'+replyCnt+'</b> '+(replyCnt===1?'reply':'replies')):('Hide <b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">'+replyCnt+'</b> '+(replyCnt===1?'reply':'replies')))+'</button>':'')
       +'</div>';
 
     if(isReplying){
@@ -14031,23 +14033,23 @@ window.openSocialPost=function(postId,opts){
     var metricParts=[];
     if(hasOrigLikes){
       var totLikes=p.orig_likes+procLikes;
-      metricParts.push('<span data-combined-likes="1"><b style="color:var(--tx);font-weight:600">'+esc(fmtSocCount(totLikes))+'</b> '+(totLikes===1?'like':'likes')+'</span>');
+      metricParts.push('<span data-combined-likes="1"><b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:15px">'+esc(fmtSocCount(totLikes))+'</b> '+(totLikes===1?'like':'likes')+'</span>');
     }else if(procLikes>0){
-      metricParts.push('<span data-combined-likes="1"><b style="color:var(--tx);font-weight:600">'+esc(fmtSocCount(procLikes))+'</b> '+(procLikes===1?'like':'likes')+'</span>');
+      metricParts.push('<span data-combined-likes="1"><b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:15px">'+esc(fmtSocCount(procLikes))+'</b> '+(procLikes===1?'like':'likes')+'</span>');
     }
     if(hasOrigCmts){
       var totCmts=p.orig_comments+procCmtCount;
-      metricParts.push('<span data-combined-comments="1"><b style="color:var(--tx);font-weight:600">'+esc(fmtSocCount(totCmts))+'</b> '+(totCmts===1?'comment':'comments')+'</span>');
+      metricParts.push('<span data-combined-comments="1"><b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:15px">'+esc(fmtSocCount(totCmts))+'</b> '+(totCmts===1?'comment':'comments')+'</span>');
     }else if(procCmtCount>0){
-      metricParts.push('<span data-combined-comments="1"><b style="color:var(--tx);font-weight:600">'+esc(fmtSocCount(procCmtCount))+'</b> '+(procCmtCount===1?'comment':'comments')+'</span>');
+      metricParts.push('<span data-combined-comments="1"><b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:15px">'+esc(fmtSocCount(procCmtCount))+'</b> '+(procCmtCount===1?'comment':'comments')+'</span>');
     }
     if(typeof p.orig_reposts==="number"&&isFinite(p.orig_reposts)&&p.orig_reposts>0){
-      metricParts.push('<span data-combined-reposts="1"><b style="color:var(--tx);font-weight:600">'+esc(fmtSocCount(p.orig_reposts))+'</b> '+(p.orig_reposts===1?'repost':'reposts')+'</span>');
+      metricParts.push('<span data-combined-reposts="1"><b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:15px">'+esc(fmtSocCount(p.orig_reposts))+'</b> '+(p.orig_reposts===1?'repost':'reposts')+'</span>');
     }
     if(!hasOrigLikes||!hasOrigCmts){
       metricParts.push('<span data-metrics-unavailable="1">'+(metricParts.length?'Source metrics unavailable':'Source engagement metrics unavailable')+'</span>');
     }
-    var combinedMetricsHTML=metricParts.join('<span aria-hidden="true">·</span>');
+    var combinedMetricsHTML=metricParts.join(" ");
 
     var commentRoots=buildCommentTrees();
     var unifiedCommentsHTML="";
@@ -14101,7 +14103,7 @@ window.openSocialPost=function(postId,opts){
           +'<div style="display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;min-width:0">'+metaLeftHTML+'</div>'
           +(origUrl?'<a href="'+esc(origUrl)+'" target="_blank" rel="noopener noreferrer" data-open-original="1" style="color:var(--act);font-weight:500;text-decoration:none;white-space:nowrap">'+esc(openBtnLabel)+' ↗</a>':'')
         +'</div>'
-        +'<div data-post-metrics-line="1" style="margin-top:12px;padding:11px 0;border-top:1px solid #222226;border-bottom:1px solid #222226;font-size:14px;color:var(--mu);display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap">'
+        +'<div data-post-metrics-line="1" class="soc-metrics" style="margin-top:12px;padding:12px 0;border-top:1px solid #222226;border-bottom:1px solid #222226;font-family:\'Inter Tight\',sans-serif;font-size:14.5px;color:var(--mu);display:flex;align-items:center;gap:16px;flex-wrap:wrap">'
           +combinedMetricsHTML
         +'</div>'
         +'<div style="display:flex;border-bottom:1px solid #222226">'
@@ -14312,19 +14314,19 @@ window.openSocialCommunity=function(commId){
       ?'<img src="'+esc(avUrl)+'" alt="" data-init="'+esc(initStr)+'" referrerpolicy="no-referrer" decoding="async" onerror="var p=this.parentNode,t=this.dataset.init||\'C\';this.remove();if(p){p.textContent=t;}" style="width:100%;height:100%;object-fit:cover;display:block">'
       :esc(initStr);
     var statsParts=[];
-    if(c.isPlaceholder&&c.members)statsParts.push(c.members+" members");
+    if(c.isPlaceholder&&c.members)statsParts.push('<b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff">'+esc(c.members)+'</b> members');
     else{
       if(typeof c.members_count==="number"&&isFinite(c.members_count)&&c.members_count>=0){
-        statsParts.push(fmtSocCount(c.members_count)+" "+(c.members_label==="followers"?"followers":"members"));
+        statsParts.push('<b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff">'+esc(fmtSocCount(c.members_count))+'</b> '+(c.members_label==="followers"?"followers":"members"));
       }
       if(typeof c.active_week==="number"&&isFinite(c.active_week)&&c.active_week>0){
-        statsParts.push(fmtSocCount(c.active_week)+" active this week");
+        statsParts.push('<b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff">'+esc(fmtSocCount(c.active_week))+'</b> active this week');
       }
       if(!statsParts.length&&typeof c.like_count==="number"&&c.like_count>0){
-        statsParts.push(fmtSocCount(c.like_count)+" likes");
+        statsParts.push('<b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff">'+esc(fmtSocCount(c.like_count))+'</b> likes');
       }
     }
-    if(c.topic)statsParts.push(String(c.topic));
+    if(c.topic)statsParts.push(esc(String(c.topic)));
     var commUrl=socSafeUrl(c.community_url||"");
     var platName=c.source_platform||"";
 
@@ -14333,7 +14335,7 @@ window.openSocialCommunity=function(commId){
         +'<div class="av" style="width:58px;height:58px;font-size:24px;font-weight:700;background:#18181b;border:1px solid #2b2b2e;border-radius:14px;color:var(--act);overflow:hidden;flex:none">'+avHTML+'</div>'
         +'<div style="flex:1;min-width:0">'
           +'<div class="name" style="font-size:19px;font-weight:700;line-height:1.25">'+esc(c.name||"Community")+'</div>'
-          +(statsParts.length?'<div class="mu" style="font-size:13px;margin-top:3px;line-height:1.35">'+esc(statsParts.join(" · "))+'</div>':'')
+          +(statsParts.length?'<div class="mu soc-metrics" style="font-family:\'Inter Tight\',sans-serif;font-size:13.5px;color:var(--mu);margin-top:4px;line-height:1.35;display:flex;align-items:center;gap:14px;flex-wrap:wrap">'+statsParts.map(function(s){return '<span>'+s+'</span>'}).join(" ")+'</div>':'')
         +'</div>'
       +'</div>'
       +(c.desc?'<p style="margin:12px 0 0;font-size:14px;line-height:1.5;color:var(--tx)">'+esc(c.desc)+'</p>':'')
