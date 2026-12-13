@@ -102,6 +102,12 @@ html[data-font="system"] *,html[data-font="system"] body{font-family:system-ui,-
 #mzMap .mz-tiles-dark .leaflet-tile-pane{filter:invert(96%) hue-rotate(165deg) brightness(.82) contrast(1.15) saturate(.65)}
 #mzMap .mz-tiles-sat .leaflet-tile-pane{filter:brightness(.74) contrast(1.14) saturate(1.22) sepia(.3) hue-rotate(42deg)}
 #mzMap .mz-map-3d .leaflet-map-pane{transform-origin:50% 60%}
+.soc-act-btn{flex:1 1 0;min-width:0;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 6px;border:0;background:none;font:inherit;font-size:13.5px;font-weight:500;color:var(--mu);cursor:pointer;text-decoration:none;transition:color .16s ease,transform .12s ease}
+.soc-act-btn:hover{color:var(--tx)}
+.soc-act-btn:active{transform:scale(.96);color:var(--act)}
+.soc-act-btn.on,.soc-act-btn.flash{color:var(--act);font-weight:600}
+.soc-act-btn svg{flex:none;display:block}
+.soc-act-btn.on svg{animation:hpop .26s cubic-bezier(.16,1,.3,1)}
 </style><meta name="theme-color" content="#000000"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Procinity"><script>
 window.PRO_STAYS = [
   {
@@ -12838,9 +12844,36 @@ function postTab(n){
   }
   render();
 }
-function postIc(d){return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>'}
+function postIc(d){return '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>'}
+function socIcLike(active,sz){
+  var w=sz||19;
+  return '<svg viewBox="0 0 24 24" width="'+w+'" height="'+w+'" fill="'+(active?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    +'<path d="M12 20.5C8.4 16.8 3.8 12.6 3.8 8.55A4.35 4.35 0 0 1 12 6.53A4.35 4.35 0 0 1 20.2 8.55C20.2 12.6 15.6 16.8 12 20.5Z"/>'
+  +'</svg>';
+}
+function socIcComment(active,sz){
+  var w=sz||19;
+  return '<svg viewBox="0 0 24 24" width="'+w+'" height="'+w+'" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    +'<path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"'+(active?' fill="currentColor" fill-opacity="0.18"':'')+'/>'
+  +'</svg>';
+}
+function socIcShare(active,sz){
+  var w=sz||19;
+  return '<svg viewBox="0 0 24 24" width="'+w+'" height="'+w+'" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    +'<circle cx="6" cy="12" r="2.6"'+(active?' fill="currentColor" fill-opacity="0.22"':'')+'/>'
+    +'<circle cx="17.6" cy="6.2" r="2.6"'+(active?' fill="currentColor" fill-opacity="0.22"':'')+'/>'
+    +'<circle cx="17.6" cy="17.8" r="2.6"'+(active?' fill="currentColor" fill-opacity="0.22"':'')+'/>'
+    +'<path d="M8.32 10.84L15.28 7.36M8.32 13.16L15.28 16.64"/>'
+  +'</svg>';
+}
+function socFlashBtn(btn){
+  if(!btn||!btn.classList||typeof btn.classList.add!=="function")return;
+  btn.classList.add('flash');
+  clearTimeout(btn._socFt);
+  btn._socFt=setTimeout(function(){if(btn.classList&&typeof btn.classList.remove==="function")btn.classList.remove('flash')},850);
+}
 function postCard(o,i){
-  var pl=S.pl||{},lk=pl[i],cc=getPostComments(i).length,ab='flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 0;border:0;background:none;font:inherit;font-size:14px;cursor:pointer;';
+  var pl=S.pl||{},lk=!!pl[i],cc=getPostComments(i).length;
   var pidStr=String(i);
   var bizAttr=o.bi!=null
     ?'onclick="openProfile('+Number(o.bi)+')" '
@@ -12849,7 +12882,7 @@ function postCard(o,i){
   '<p style="margin:12px 14px;line-height:1.5;font-size:15px">'+esc(o.t)+'</p>'+
   (o.img?'<div style="aspect-ratio:16/9;position:relative;overflow:hidden"><img src="'+esc(o.img)+'" alt="" decoding="async" onerror="this.parentNode.style.display=\'none\'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></div>':o.e?'<div style="aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;font-size:72px;background:'+COLORS[(typeof i==="number"?i:0)%6]+'">'+o.e+'</div>':'')+
   '<div class="mu" data-pid="'+esc(pidStr)+'" onclick="postCmt(this.dataset.pid)" style="padding:10px 14px;font-size:13px;cursor:pointer">'+(o.l+(lk?1:0))+' likes \u00b7 '+cc+' '+(cc===1?'comment':'comments')+'</div>'+
-  '<div style="display:flex;border-top:1px solid #2b2b2e"><button data-pid="'+esc(pidStr)+'" onclick="postLike(this.dataset.pid)" style="'+ab+'color:var(--mu)">'+postIc('<path d="M7 11v9H4v-9h3zM7 11l4-7c1.5 0 2.5 1 2.2 2.5L12.8 9H19a2 2 0 0 1 2 2.3l-1.3 7A2 2 0 0 1 17.7 20H7"/>').replace('<svg ','<svg style="color:'+(lk?'var(--act)':'var(--mu)')+'" ')+'Like</button><button data-pid="'+esc(pidStr)+'" onclick="postCmt(this.dataset.pid)" style="'+ab+'color:var(--mu)">'+postIc('<path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>')+'Comment</button><button data-share-url="'+esc(o.shareUrl||"")+'" data-share-title="'+esc(o.name||"Procinity")+'" onclick="postShare(this.dataset.shareUrl,this.dataset.shareTitle)" style="'+ab+'color:var(--mu)">'+postIc('<path d="M4 12v7h16v-7M12 3v12M8 7l4-4 4 4"/>')+'Share</button></div></div>'}
+  '<div style="display:flex;border-top:1px solid #2b2b2e"><button type="button" class="soc-act-btn'+(lk?' on':'')+'" data-pid="'+esc(pidStr)+'" onclick="postLike(this.dataset.pid)">'+socIcLike(lk)+(lk?'Liked':'Like')+'</button><button type="button" class="soc-act-btn" data-pid="'+esc(pidStr)+'" onclick="socFlashBtn(this);postCmt(this.dataset.pid)">'+socIcComment(false)+'Comment</button><button type="button" class="soc-act-btn" data-share-url="'+esc(o.shareUrl||"")+'" data-share-title="'+esc(o.name||"Procinity")+'" onclick="socFlashBtn(this);postShare(this.dataset.shareUrl,this.dataset.shareTitle)">'+socIcShare(false)+'Share</button></div></div>'}
 
 window._soc={
   loading:false,loadingMore:false,loaded:false,err:"",mode:"external",fallbackPlaceholder:false,
@@ -12972,9 +13005,9 @@ function externalPostCard(x){
       +'<span>'+socUnifiedEngagement(x)+'</span>'
     +'</div>'
     +'<div style="display:flex;border-top:1px solid #2b2b2e">'
-      +'<button type="button" data-pid="'+esc(pidStr)+'" onclick="event.stopPropagation();postLike(this.dataset.pid)" style="'+ab+'color:var(--mu)">'+postIc('<path d="M7 11v9H4v-9h3zM7 11l4-7c1.5 0 2.5 1 2.2 2.5L12.8 9H19a2 2 0 0 1 2 2.3l-1.3 7A2 2 0 0 1 17.7 20H7"/>').replace('<svg ','<svg style="color:'+(lk?'var(--act)':'var(--mu)')+'" ')+'Like</button>'
-      +'<button type="button" data-post-id="'+esc(postId)+'" onclick="event.stopPropagation();openSocialPost(this.dataset.postId,{focusComments:true})" style="'+ab+'color:var(--mu)">'+postIc('<path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>')+'Comment</button>'
-      +'<button type="button" data-share-url="'+esc(origUrl)+'" data-share-title="'+esc(titleStr||displayName)+'" onclick="event.stopPropagation();postShare(this.dataset.shareUrl,this.dataset.shareTitle)" style="'+ab+'color:var(--mu)">'+postIc('<path d="M4 12v7h16v-7M12 3v12M8 7l4-4 4 4"/>')+'Share</button>'
+      +'<button type="button" class="soc-act-btn'+(lk?' on':'')+'" data-pid="'+esc(pidStr)+'" onclick="event.stopPropagation();postLike(this.dataset.pid)">'+socIcLike(lk)+(lk?'Liked':'Like')+'</button>'
+      +'<button type="button" class="soc-act-btn" data-post-id="'+esc(postId)+'" onclick="event.stopPropagation();socFlashBtn(this);openSocialPost(this.dataset.postId,{focusComments:true})">'+socIcComment(false)+'Comment</button>'
+      +'<button type="button" class="soc-act-btn" data-share-url="'+esc(origUrl)+'" data-share-title="'+esc(titleStr||displayName)+'" onclick="event.stopPropagation();socFlashBtn(this);postShare(this.dataset.shareUrl,this.dataset.shareTitle)">'+socIcShare(false)+'Share</button>'
     +'</div>'
   +'</div>';
 }
@@ -13019,7 +13052,7 @@ function externalPersonnelCard(x){
     +'<div class="mu" style="padding:9px 14px;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:8px"><span>Verified Professional · '+(handleStr?esc(handleStr):esc(displayName))+'</span><span style="white-space:nowrap">Bluesky</span></div>'
     +'<div style="display:flex;border-top:1px solid #2b2b2e">'
       +'<a href="'+esc(origUrl)+'" target="_blank" rel="noopener noreferrer" style="'+ab+'color:var(--act);font-weight:600">Open on Bluesky ↗</a>'
-      +'<button type="button" data-share-url="'+esc(origUrl)+'" data-share-title="'+esc(displayName)+'" onclick="postShare(this.dataset.shareUrl,this.dataset.shareTitle)" style="'+ab+'color:var(--mu)">'+postIc('<path d="M4 12v7h16v-7M12 3v12M8 7l4-4 4 4"/>')+'Share</button>'
+      +'<button type="button" class="soc-act-btn" data-share-url="'+esc(origUrl)+'" data-share-title="'+esc(displayName)+'" onclick="socFlashBtn(this);postShare(this.dataset.shareUrl,this.dataset.shareTitle)">'+socIcShare(false)+'Share</button>'
     +'</div>'
   +'</div>';
 }
@@ -13069,9 +13102,9 @@ function externalCommPost(x){
       +'<span>'+socUnifiedEngagement(x)+'</span>'
     +'</div>'
     +'<div style="display:flex;border-top:1px solid #2b2b2e">'
-      +'<button type="button" data-pid="'+esc(pidStr)+'" onclick="event.stopPropagation();postLike(this.dataset.pid)" style="'+ab+'color:var(--mu)">'+postIc('<path d="M7 11v9H4v-9h3zM7 11l4-7c1.5 0 2.5 1 2.2 2.5L12.8 9H19a2 2 0 0 1 2 2.3l-1.3 7A2 2 0 0 1 17.7 20H7"/>').replace('<svg ','<svg style="color:'+(lk?'var(--act)':'var(--mu)')+'" ')+'Like</button>'
-      +'<button type="button" data-post-id="'+esc(postId)+'" onclick="event.stopPropagation();openSocialPost(this.dataset.postId,{focusComments:true})" style="'+ab+'color:var(--mu)">'+postIc('<path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>')+'Comment</button>'
-      +'<button type="button" data-share-url="'+esc(origUrl)+'" data-share-title="'+esc(cName||authorName)+'" onclick="event.stopPropagation();postShare(this.dataset.shareUrl,this.dataset.shareTitle)" style="'+ab+'color:var(--mu)">'+postIc('<path d="M4 12v7h16v-7M12 3v12M8 7l4-4 4 4"/>')+'Share</button>'
+      +'<button type="button" class="soc-act-btn'+(lk?' on':'')+'" data-pid="'+esc(pidStr)+'" onclick="event.stopPropagation();postLike(this.dataset.pid)">'+socIcLike(lk)+(lk?'Liked':'Like')+'</button>'
+      +'<button type="button" class="soc-act-btn" data-post-id="'+esc(postId)+'" onclick="event.stopPropagation();socFlashBtn(this);openSocialPost(this.dataset.postId,{focusComments:true})">'+socIcComment(false)+'Comment</button>'
+      +'<button type="button" class="soc-act-btn" data-share-url="'+esc(origUrl)+'" data-share-title="'+esc(cName||authorName)+'" onclick="event.stopPropagation();socFlashBtn(this);postShare(this.dataset.shareUrl,this.dataset.shareTitle)">'+socIcShare(false)+'Share</button>'
     +'</div>'
   +'</div>';
 }
@@ -13387,11 +13420,11 @@ var CPOSTS=[
 {c:1,ago:"2d",l:29,m:2,t:"Beef prices are up this week. What are you all paying per kilo at the wholesale market?"}];
 function readCJ(){return (S.cj&&typeof S.cj==="object")?S.cj:((window.PX&&PX.u)?(S.cj={ug_visit:true,smallbiz:true,design:true,bsky_devto:true,0:true,2:true,6:true}):{})}
 window.toggleCommJoin=function(i){var wg=!(window.PX&&PX.u);authRun("Sign in to join communities.",function(){S.cj=(S.cj&&typeof S.cj==="object")?S.cj:{ug_visit:true,smallbiz:true,design:true,bsky_devto:true,0:true,2:true,6:true};S.cj[i]=wg?true:!S.cj[i];var sy=window.scrollY||window.pageYOffset||0;render();try{window.scrollTo(0,sy)}catch(e){}if(window._socCommRedraw)window._socCommRedraw()})};
-function commPost(o){var cj=readCJ(),pl=S.pl||{},c=o.c,ci=o.p.c,j=cj[ci],id=400+o.k,lk=pl[id],cc=getPostComments(id).length,ab='flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 0;border:0;background:none;font:inherit;font-size:14px;cursor:pointer;';
+function commPost(o){var cj=readCJ(),pl=S.pl||{},c=o.c,ci=o.p.c,j=cj[ci],id=400+o.k,lk=!!pl[id],cc=getPostComments(id).length;
 return '<div class="card" style="border-color:#2b2b2e;margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;padding:12px 14px 0"><div onclick="openSocialCommunity('+ci+')" style="cursor:pointer;display:flex;align-items:center;gap:10px;min-width:0;flex:1"><div class="av" style="width:46px;height:46px;font-size:24px;background:'+COLORS[ci%6]+'">'+c.e+'</div><div style="min-width:0;flex:1"><div class="name" style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(c.n)+'</div><div class="mu" style="font-size:12px">'+c.m+' members</div></div></div><button class="'+(j?'sec':'pri')+'" style="padding:4px 16px;font-size:14px;flex:none;border-radius:9px" onclick="event.stopPropagation();toggleCommJoin('+ci+')">'+(j?'Joined':'Join')+'</button></div>'+
 '<p style="margin:12px 14px;line-height:1.5;font-size:15px">'+esc(o.p.t)+'</p>'+
 '<div class="mu" style="padding:0 14px 10px;font-size:13px;display:flex;justify-content:space-between"><span onclick="postCmt('+id+')" style="cursor:pointer">'+(o.p.l+(lk?1:0))+' likes \u00b7 '+cc+' '+(cc===1?'comment':'comments')+'</span><span>'+o.p.ago+'</span></div>'+
-'<div style="display:flex;border-top:1px solid #2b2b2e"><button onclick="postLike('+id+')" style="'+ab+'color:var(--mu)">'+postIc('<path d="M7 11v9H4v-9h3zM7 11l4-7c1.5 0 2.5 1 2.2 2.5L12.8 9H19a2 2 0 0 1 2 2.3l-1.3 7A2 2 0 0 1 17.7 20H7"/>').replace('<svg ','<svg style="color:'+(lk?'var(--act)':'var(--mu)')+'" ')+'Like</button><button onclick="postCmt('+id+')" style="'+ab+'color:var(--mu)">'+postIc('<path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>')+'Comment</button><button onclick="postShare()" style="'+ab+'color:var(--mu)">'+postIc('<path d="M4 12v7h16v-7M12 3v12M8 7l4-4 4 4"/>')+'Share</button></div></div>'}
+'<div style="display:flex;border-top:1px solid #2b2b2e"><button type="button" class="soc-act-btn'+(lk?' on':'')+'" onclick="postLike('+id+')">'+socIcLike(lk)+(lk?'Liked':'Like')+'</button><button type="button" class="soc-act-btn" onclick="socFlashBtn(this);postCmt('+id+')">'+socIcComment(false)+'Comment</button><button type="button" class="soc-act-btn" onclick="socFlashBtn(this);postShare()">'+socIcShare(false)+'Share</button></div></div>'}
 function buildPlaceholderCommList(){var cj=readCJ();var sn=S.cjs=S.cjs||Object.assign({},cj);var q=(S.cq||"").toLowerCase();
 return CPOSTS.map(function(p,k){return {p:p,k:k,c:COMM[p.c]}}).filter(function(o){return !(S.cs===1&&!sn[o.p.c])&&(!q||(o.c.n+" "+o.p.t).toLowerCase().indexOf(q)>-1)}).sort(function(a,b){if(S.cs===1)return a.k-b.k;var ja=sn[a.p.c]?1:0,jb=sn[b.p.c]?1:0;return ja-jb||b.p.l-a.p.l||a.k-b.k}).map(commPost).join("")||(S.cs===1&&!S.cq?'<div style="min-height:42vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px 16px"><div class="mu" style="max-width:280px;font-size:15px;line-height:1.45">Posts from communities you follow will appear here</div></div>':'<div class="mu">No posts found.</div>')}
 function socialCommunityCard(c,idx){
@@ -13883,8 +13916,8 @@ window.openSocialPost=function(postId,opts){
     var isReplying=st.replyTarget&&st.replyTarget.id===cid;
     var itemAttr=isExt?'data-orig-cmt-item="1"':'data-procinity-cmt-item="1"';
 
-    var heartSvg='<svg viewBox="0 0 24 24" width="15" height="15" fill="'+(isLiked?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 20.5s-7-4.5-9-9.1A5.2 5.2 0 0 1 12 6.8a5.2 5.2 0 0 1 9 4.6c-2 4.6-9 9.1-9 9.1z"/></svg>';
-    var replySvg='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M9 17l-5-5 5-5"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>';
+    var heartSvg=socIcLike(isLiked,15);
+    var replySvg='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M9 17l-5-5 5-5"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>';
 
     var html='<div '+itemAttr+' data-cmt-id="'+esc(cid)+'" data-cmt-depth="'+depth+'" style="padding:11px 0'+(depth>0?';padding-left:10px;margin-left:'+indentPx+'px;border-left:2px solid rgba(46,255,185,0.28)':'')+';border-bottom:'+(depth>0?'0':'1px solid #1e1e22')+'">'
       +'<div style="display:flex;align-items:center;gap:10px;min-width:0">'
@@ -14072,9 +14105,9 @@ window.openSocialPost=function(postId,opts){
           +combinedMetricsHTML
         +'</div>'
         +'<div style="display:flex;border-bottom:1px solid #222226">'
-          +'<button type="button" id="socPostLikeBtn" style="'+ab+'color:'+(lk?'var(--act)':'var(--mu)')+'">'+postIc('<path d="M7 11v9H4v-9h3zM7 11l4-7c1.5 0 2.5 1 2.2 2.5L12.8 9H19a2 2 0 0 1 2 2.3l-1.3 7A2 2 0 0 1 17.7 20H7"/>').replace('<svg ','<svg style="color:'+(lk?'var(--act)':'var(--mu)')+'" ')+(lk?'Liked':'Like')+'</button>'
-          +'<button type="button" id="socPostCmtFocusBtn" style="'+ab+'color:var(--mu)">'+postIc('<path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>')+'Comment</button>'
-          +'<button type="button" id="socPostShareBtn" style="'+ab+'color:var(--mu)">'+postIc('<path d="M4 12v7h16v-7M12 3v12M8 7l4-4 4 4"/>')+'Share</button>'
+          +'<button type="button" id="socPostLikeBtn" class="soc-act-btn'+(lk?' on':'')+'">'+socIcLike(lk)+(lk?'Liked':'Like')+'</button>'
+          +'<button type="button" id="socPostCmtFocusBtn" class="soc-act-btn">'+socIcComment(false)+'Comment</button>'
+          +'<button type="button" id="socPostShareBtn" class="soc-act-btn">'+socIcShare(false)+'Share</button>'
         +'</div>'
         +'<div id="socOrigCommentsSec" style="margin-top:16px">'
           +'<div style="font-size:16px;font-weight:700;color:var(--tx);margin-bottom:10px">Comments</div>'
@@ -14088,12 +14121,12 @@ window.openSocialPost=function(postId,opts){
       +'</div>';
 
     var bBtn=o.querySelector("#socPostBack");if(bBtn)bBtn.onclick=doBack;
-    var sBot=o.querySelector("#socPostShareBtn");if(sBot)sBot.onclick=function(){postShare(origUrl,shareTitle)};
+    var sBot=o.querySelector("#socPostShareBtn");if(sBot)sBot.onclick=function(){socFlashBtn(sBot);postShare(origUrl,shareTitle)};
     var cPill=o.querySelector("#socPostCommPill");if(cPill)cPill.onclick=function(){var curComm=$("socCommPage");if(curComm&&curComm.dataset.commId===cId){doBack();return}close();openSocialCommunity(cId)};
     var lBtn=o.querySelector("#socPostLikeBtn");
     if(lBtn)lBtn.onclick=function(){st.dirty=true;postLike(pidStr)};
     var cfBtn=o.querySelector("#socPostCmtFocusBtn");
-    if(cfBtn)cfBtn.onclick=function(){var inp=o.querySelector("#socProcCmtIn");if(inp){inp.scrollIntoView({behavior:"smooth",block:"center"});inp.focus()}};
+    if(cfBtn)cfBtn.onclick=function(){socFlashBtn(cfBtn);var inp=o.querySelector("#socProcCmtIn");if(inp){inp.scrollIntoView({behavior:"smooth",block:"center"});inp.focus()}};
     var lmBtn=o.querySelector("#socLoadMoreCmts");
     if(lmBtn)lmBtn.onclick=function(){loadDetail(st.nextOffset,true)};
     var pBtn=o.querySelector("#socProcCmtBtn");
