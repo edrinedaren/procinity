@@ -40,6 +40,7 @@ import {
   getLiveServices,
   getLiveFlights,
   findVerifiedRestaurant,
+  warmBookingsDirectory,
 } from "./bookingsProvider.js";
 import { getLiveDiscoverReal } from "./discoverProvider.js";
 import {
@@ -2117,7 +2118,7 @@ async function handle(request, env, url, ctx = null) {
           checkin: sp.get("checkin") || "",
           checkout: sp.get("checkout") || "",
           guests: sp.get("guests") || "",
-        }));
+        }, ctx));
       }
       if (sub === "rentals") {
         return json(await getLiveRentals(env, {
@@ -2127,18 +2128,18 @@ async function handle(request, env, url, ctx = null) {
           checkin: sp.get("checkin") || "",
           checkout: sp.get("checkout") || "",
           guests: sp.get("guests") || "",
-        }));
+        }, ctx));
       }
       if (sub === "restaurants") {
         return json(await getLiveRestaurants(env, {
           ...common,
           category: sp.get("category") || "All",
-        }));
+        }, ctx));
       }
       if (sub === "trips") {
         return json(await getLiveTrips(env, {
           ...common,
-        }));
+        }, ctx));
       }
       if (sub === "tickets") {
         return json(await getLiveTickets(env, {
@@ -2153,7 +2154,7 @@ async function handle(request, env, url, ctx = null) {
           ...common,
           category: sp.get("category") || "All",
           minRating: sp.get("minRating") || "Any rating",
-        }));
+        }, ctx));
       }
       if (sub === "flights") {
         return json(await getLiveFlights(env, {
@@ -5597,6 +5598,7 @@ export default {
     const runAll = Promise.allSettled([
       syncJobs(env, { force: true, verify: false }),
       syncSocialFeed(env, { force: true, maxSources: 10, maxSubrequests: 15 }),
+      warmBookingsDirectory(env, { force: false, maxBuckets: 2 }),
     ]);
     if (ctx && typeof ctx.waitUntil === "function") {
       ctx.waitUntil(runAll);

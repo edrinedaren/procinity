@@ -28,15 +28,48 @@ const CITY_PRESETS = {
   manchester: { slug: "manchester", country: "United Kingdom", lat: 53.4808, lng: -2.2426, label: "Manchester, United Kingdom", isUg: false, skiddleCity: "Manchester" },
   birmingham: { slug: "birmingham", country: "United Kingdom", lat: 52.4862, lng: -1.8904, label: "Birmingham, United Kingdom", isUg: false, skiddleCity: "Birmingham" },
   edinburgh: { slug: "edinburgh", country: "United Kingdom", lat: 55.9533, lng: -3.1883, label: "Edinburgh, United Kingdom", isUg: false, skiddleCity: "Edinburgh" },
-  dubai: { slug: "dubai", country: "United Arab Emirates", lat: 25.2048, lng: 55.2708, label: "Dubai, UAE", isUg: false },
+  dubai: { slug: "dubai", country: "United Arab Emirates", lat: 25.2048, lng: 55.2708, label: "Dubai, United Arab Emirates", isUg: false },
+  uae: { slug: "dubai", country: "United Arab Emirates", lat: 25.2048, lng: 55.2708, label: "Dubai, United Arab Emirates", isUg: false },
   "new york": { slug: "new-york", country: "United States", lat: 40.7128, lng: -74.006, label: "New York, United States", isUg: false, meetupLoc: "us--ny--New_York" },
+  nyc: { slug: "new-york", country: "United States", lat: 40.7128, lng: -74.006, label: "New York, United States", isUg: false, meetupLoc: "us--ny--New_York" },
   usa: { slug: "new-york", country: "United States", lat: 40.7128, lng: -74.006, label: "New York, United States", isUg: false },
-  paris: { slug: "paris", country: "France", lat: 48.8566, lng: 2.3522, label: "Paris, France", isUg: false },
+  "united states": { slug: "new-york", country: "United States", lat: 40.7128, lng: -74.006, label: "New York, United States", isUg: false },
+  "los angeles": { slug: "los-angeles", country: "United States", lat: 34.0522, lng: -118.2437, label: "Los Angeles, United States", isUg: false, meetupLoc: "us--ca--Los_Angeles" },
+  "san francisco": { slug: "san-francisco", country: "United States", lat: 37.7749, lng: -122.4194, label: "San Francisco, United States", isUg: false, meetupLoc: "us--ca--San_Francisco" },
+  chicago: { slug: "chicago", country: "United States", lat: 41.8781, lng: -87.6298, label: "Chicago, United States", isUg: false },
+  miami: { slug: "miami", country: "United States", lat: 25.7617, lng: -80.1918, label: "Miami, United States", isUg: false },
+  austin: { slug: "austin", country: "United States", lat: 30.2672, lng: -97.7431, label: "Austin, United States", isUg: false },
+  toronto: { slug: "toronto", country: "Canada", lat: 43.6532, lng: -79.3832, label: "Toronto, Canada", isUg: false, meetupLoc: "ca--on--Toronto" },
+  canada: { slug: "toronto", country: "Canada", lat: 43.6532, lng: -79.3832, label: "Toronto, Canada", isUg: false },
+  vancouver: { slug: "vancouver", country: "Canada", lat: 49.2827, lng: -123.1207, label: "Vancouver, Canada", isUg: false },
+  paris: { slug: "paris", country: "France", lat: 48.8566, lng: 2.3522, label: "Paris, France", isUg: false, meetupLoc: "fr--Paris" },
+  france: { slug: "paris", country: "France", lat: 48.8566, lng: 2.3522, label: "Paris, France", isUg: false },
+  berlin: { slug: "berlin", country: "Germany", lat: 52.5200, lng: 13.4050, label: "Berlin, Germany", isUg: false, meetupLoc: "de--Berlin" },
+  germany: { slug: "berlin", country: "Germany", lat: 52.5200, lng: 13.4050, label: "Berlin, Germany", isUg: false },
+  madrid: { slug: "madrid", country: "Spain", lat: 40.4168, lng: -3.7038, label: "Madrid, Spain", isUg: false },
+  barcelona: { slug: "barcelona", country: "Spain", lat: 41.3874, lng: 2.1686, label: "Barcelona, Spain", isUg: false },
+  spain: { slug: "madrid", country: "Spain", lat: 40.4168, lng: -3.7038, label: "Madrid, Spain", isUg: false },
+  rome: { slug: "rome", country: "Italy", lat: 41.9028, lng: 12.4964, label: "Rome, Italy", isUg: false },
+  italy: { slug: "rome", country: "Italy", lat: 41.9028, lng: 12.4964, label: "Rome, Italy", isUg: false },
+  amsterdam: { slug: "amsterdam", country: "Netherlands", lat: 52.3676, lng: 4.9041, label: "Amsterdam, Netherlands", isUg: false },
+  lisbon: { slug: "lisbon", country: "Portugal", lat: 38.7223, lng: -9.1393, label: "Lisbon, Portugal", isUg: false },
+  dublin: { slug: "dublin", country: "Ireland", lat: 53.3498, lng: -6.2603, label: "Dublin, Ireland", isUg: false },
+  tokyo: { slug: "tokyo", country: "Japan", lat: 35.6762, lng: 139.6503, label: "Tokyo, Japan", isUg: false, meetupLoc: "jp--Tokyo" },
+  japan: { slug: "tokyo", country: "Japan", lat: 35.6762, lng: 139.6503, label: "Tokyo, Japan", isUg: false },
+  singapore: { slug: "singapore", country: "Singapore", lat: 1.3521, lng: 103.8198, label: "Singapore", isUg: false, meetupLoc: "sg--Singapore" },
+  bangkok: { slug: "bangkok", country: "Thailand", lat: 13.7563, lng: 100.5018, label: "Bangkok, Thailand", isUg: false },
+  seoul: { slug: "seoul", country: "South Korea", lat: 37.5665, lng: 126.9780, label: "Seoul, South Korea", isUg: false },
+  mumbai: { slug: "mumbai", country: "India", lat: 19.0760, lng: 72.8777, label: "Mumbai, India", isUg: false },
+  bangalore: { slug: "bangalore", country: "India", lat: 12.9716, lng: 77.5946, label: "Bangalore, India", isUg: false },
+  sydney: { slug: "sydney", country: "Australia", lat: -33.8688, lng: 151.2093, label: "Sydney, Australia", isUg: false, meetupLoc: "au--Sydney" },
+  australia: { slug: "sydney", country: "Australia", lat: -33.8688, lng: 151.2093, label: "Sydney, Australia", isUg: false },
+  melbourne: { slug: "melbourne", country: "Australia", lat: -37.8136, lng: 144.9631, label: "Melbourne, Australia", isUg: false },
   "south africa": { slug: "cape-town", country: "South Africa", lat: -33.9249, lng: 18.4241, label: "Cape Town, South Africa", isUg: false },
   "cape town": { slug: "cape-town", country: "South Africa", lat: -33.9249, lng: 18.4241, label: "Cape Town, South Africa", isUg: false },
   johannesburg: { slug: "johannesburg", country: "South Africa", lat: -26.2041, lng: 28.0473, label: "Johannesburg, South Africa", isUg: false },
   accra: { slug: "accra", country: "Ghana", lat: 5.6037, lng: -0.1870, label: "Accra, Ghana", isUg: false },
   lagos: { slug: "lagos", country: "Nigeria", lat: 6.5244, lng: 3.3792, label: "Lagos, Nigeria", isUg: false },
+  cairo: { slug: "cairo", country: "Egypt", lat: 30.0444, lng: 31.2357, label: "Cairo, Egypt", isUg: false },
 };
 
 const CLUB_TICKET_URLS = {
@@ -215,12 +248,24 @@ function regionScoreForEvent(ev) {
 }
 
 function isStrictUgandaLocation(ev) {
+  const loc = normStr(ev.location || "");
+  if (/\b(maryland|california|texas|new york|florida|virginia|ohio|illinois|michigan|georgia|pennsylvania|high school|united states|usa|united kingdom|london|manchester|canada|australia|india|germany|france|nigeria|lagos|kenya|nairobi|ghana|accra|south africa)\b/.test(loc)) {
+    return false;
+  }
   const hay = normStr(`${ev.location || ""} ${ev.country || ""}`);
   return /\b(uganda|kampala|entebbe|jinja|mbarara|gulu|mbale|fort portal|wakiso|kiyunga|lugogo|kololo|nakasero)\b/.test(hay);
 }
 
-function sortEventsUgandaFirst(items) {
+function sortEventsByLocationPriority(items, preferredLabel = "") {
+  const prefToks = normStr(preferredLabel).split(" ").filter((w) => w.length >= 3);
   return (items || []).slice().sort((a, b) => {
+    if (prefToks.length) {
+      const hayA = normStr(`${a.location || ""} ${a.country || ""} ${a.name || ""}`);
+      const hayB = normStr(`${b.location || ""} ${b.country || ""} ${b.name || ""}`);
+      const mA = prefToks.some((t) => hayA.includes(t)) ? 1 : 0;
+      const mB = prefToks.some((t) => hayB.includes(t)) ? 1 : 0;
+      if (mA !== mB) return mB - mA;
+    }
     const rDiff = regionScoreForEvent(b) - regionScoreForEvent(a);
     if (rDiff !== 0) return rDiff;
     const tA = parseEventTimestamp(a.startIso || a.date) || Number.MAX_SAFE_INTEGER;
@@ -323,7 +368,7 @@ async function ensureTicketsCacheTable(env) {
       ")"
     ).run();
     try {
-      await env.DB.prepare("DELETE FROM bookings_cache WHERE cache_key LIKE 'tickets_prov_v2|%'").run();
+      await env.DB.prepare("DELETE FROM bookings_cache WHERE cache_key LIKE 'tickets_prov_v2|%' OR cache_key LIKE 'tickets_prov_v3|%'").run();
     } catch {}
     ticketsCacheTableReady = true;
   } catch {
@@ -404,7 +449,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 4000) {
 }
 
 async function runProviderWithCache(env, { id, name, method, scopeKey, timeoutMs = 4000, refresh = false, fetcher }) {
-  const cacheKey = `tickets_prov_v3|${id}|${scopeKey}`;
+  const cacheKey = `tickets_prov_v4|${id}|${scopeKey}`;
   const t0 = Date.now();
   const cached = await readProviderCache(env, cacheKey);
 
@@ -654,7 +699,7 @@ async function fetchTicketsasaEvents(timeoutMs = 4500) {
 async function fetchAlleventsCity(citySlug, countryHint = "Uganda", timeoutMs = 4000) {
   const res = await fetchWithTimeout(`https://allevents.in/${encodeURIComponent(citySlug)}/all`, { headers: { accept: "text/html" } }, timeoutMs);
   const html = await res.text();
-  const blocks = html.split(/<li\s+class="event-card[^"]*"/gi).slice(1, 36);
+  const blocks = html.split(/<li\s+class="event-card[^"]*"/gi).slice(1, 55);
   const out = [];
 
   for (const blk of blocks) {
@@ -695,11 +740,14 @@ async function fetchAlleventsCity(citySlug, countryHint = "Uganda", timeoutMs = 
       }
     }
 
+    const isForeignLoc = /\b(united states|usa|maryland|california|texas|new york|florida|high school|united kingdom|london|canada|australia|india|germany|france)\b/i.test(locStr);
+    const resolvedCountry = isForeignLoc ? "" : countryHint;
+
     out.push({
       id: `tck_ae_${eid || normStr(title).replace(/\s+/g, "_").slice(0, 24)}`,
       name: title,
       location,
-      country: countryHint,
+      country: resolvedCountry,
       date: dateStr || "Upcoming",
       startIso: startTs ? new Date(startTs).toISOString() : "",
       price,
@@ -722,7 +770,7 @@ async function fetchAlleventsCity(citySlug, countryHint = "Uganda", timeoutMs = 
 
 // ==================== PROVIDER 4: LUMA OFFICIAL EVENTS API ====================
 async function fetchLumaNearby(lat, lng, fallbackCountry = "", timeoutMs = 4000) {
-  const url = `https://api.lu.ma/discover/get-paginated-events?latitude=${encodeURIComponent(String(lat))}&longitude=${encodeURIComponent(String(lng))}&pagination_limit=25`;
+  const url = `https://api.lu.ma/discover/get-paginated-events?latitude=${encodeURIComponent(String(lat))}&longitude=${encodeURIComponent(String(lng))}&pagination_limit=50`;
   const res = await fetchWithTimeout(url, { headers: { accept: "application/json" } }, timeoutMs);
   const data = await res.json();
   const entries = Array.isArray(data && data.entries) ? data.entries : [];
@@ -1020,29 +1068,107 @@ async function fetchSportsFixtures(timeoutMs = 4000) {
   return out;
 }
 
-function resolveTargetLocation(q = "", location = "", dloc = "", lat = null, lng = null) {
+const geoTicketMemCache = new Map();
+const EVENT_NON_CITY_WORDS = /\b(concert|festival|comedy|sports|football|soccer|basketball|conference|summit|expo|show|party|dj|tickets|match|league|workshop|meetup|theatre|theater|live|jazz|gala|tech|ai|music|art|exhibition|marathon|club|rave)\b/i;
+
+async function geocodeTicketCity(place) {
+  const key = normStr(place);
+  if (!key) return null;
+  if (geoTicketMemCache.has(key)) return geoTicketMemCache.get(key);
+  try {
+    const res = await fetchWithTimeout(
+      `https://photon.komoot.io/api/?q=${encodeURIComponent(place)}&limit=3`,
+      { headers: { accept: "application/json" } },
+      2600
+    );
+    const data = await res.json();
+    const feats = Array.isArray(data && data.features) ? data.features : [];
+    const pick = feats.find((f) => {
+      const p = f && f.properties;
+      return p && ["city", "town", "village", "country", "state", "administrative", "borough", "district"].includes(String(p.type || p.osm_value || "").toLowerCase());
+    }) || feats[0];
+    if (pick && pick.geometry && Array.isArray(pick.geometry.coordinates)) {
+      const [lng, lat] = pick.geometry.coordinates;
+      const p = pick.properties || {};
+      const city = p.city || p.name || String(place).split(",")[0].trim();
+      const country = p.country || "";
+      const slug = normStr(city).replace(/\s+/g, "-");
+      const out = {
+        slug,
+        country,
+        lat: Number(lat),
+        lng: Number(lng),
+        label: [city, country].filter(Boolean).join(", ") || String(place).trim(),
+        isUg: /\buganda\b/i.test(country) || /\bkampala|entebbe|jinja|uganda\b/i.test(key),
+        propType: String(p.type || p.osm_value || "").toLowerCase(),
+        propName: String(p.name || city || ""),
+      };
+      geoTicketMemCache.set(key, out);
+      if (geoTicketMemCache.size > 120) {
+        const first = geoTicketMemCache.keys().next().value;
+        if (first) geoTicketMemCache.delete(first);
+      }
+      return out;
+    }
+  } catch {
+    // ignore geocoding failures
+  }
+  geoTicketMemCache.set(key, null);
+  return null;
+}
+
+async function resolveTargetLocationAsync(q = "", location = "", dloc = "", lat = null, lng = null) {
   const locNorm = normStr(location);
   const qNorm = normStr(q);
   const dlocNorm = normStr(dloc);
 
-  if (locNorm && CITY_PRESETS[locNorm]) return CITY_PRESETS[locNorm];
+  if (locNorm && CITY_PRESETS[locNorm]) return { ...CITY_PRESETS[locNorm], isDefaultBrowse: false };
   for (const [k, preset] of Object.entries(CITY_PRESETS)) {
-    if (locNorm && locNorm.includes(k)) return preset;
+    if (locNorm && locNorm.includes(k)) return { ...preset, isDefaultBrowse: false };
   }
+  if (locNorm && locNorm.length >= 2) {
+    const geo = await geocodeTicketCity(location);
+    if (geo) return { ...geo, isDefaultBrowse: false };
+  }
+
   if (!locNorm && qNorm) {
-    if (CITY_PRESETS[qNorm]) return CITY_PRESETS[qNorm];
+    if (CITY_PRESETS[qNorm]) return { ...CITY_PRESETS[qNorm], isDefaultBrowse: false, resolvedFromQCity: true };
     for (const [k, preset] of Object.entries(CITY_PRESETS)) {
-      if (qNorm.includes(k)) return preset;
+      if (qNorm.includes(k)) return { ...preset, isDefaultBrowse: false };
+    }
+    if (qNorm.length >= 3 && qNorm.split(" ").length <= 3 && !EVENT_NON_CITY_WORDS.test(qNorm)) {
+      const geo = await geocodeTicketCity(q);
+      if (
+        geo &&
+        ["city", "town", "country", "state", "administrative", "borough"].includes(geo.propType) &&
+        (normStr(geo.propName) === qNorm || normStr(geo.country) === qNorm)
+      ) {
+        return { ...geo, isDefaultBrowse: false, resolvedFromQCity: true };
+      }
     }
   }
-  if (dlocNorm && CITY_PRESETS[dlocNorm]) return CITY_PRESETS[dlocNorm];
+
+  if (dlocNorm && CITY_PRESETS[dlocNorm]) return { ...CITY_PRESETS[dlocNorm], isDefaultBrowse: true };
   if (Number.isFinite(lat) && Number.isFinite(lng)) {
     const nearUg = lat >= -1.8 && lat <= 4.3 && lng >= 29.4 && lng <= 35.1;
-    if (nearUg) return CITY_PRESETS.uganda;
-    return { slug: "", country: "", lat, lng, label: "", isUg: false };
+    if (nearUg) return { ...CITY_PRESETS.uganda, isDefaultBrowse: true };
+    return { slug: "", country: "", lat, lng, label: "", isUg: false, isDefaultBrowse: false };
   }
-  return CITY_PRESETS.uganda;
+  return { ...CITY_PRESETS.uganda, isDefaultBrowse: true };
 }
+
+const WORLDWIDE_LUMA_HUBS = [
+  { id: "kampala", name: "Kampala, Uganda", lat: 0.3136, lng: 32.5811, country: "Uganda" },
+  { id: "nairobi", name: "Nairobi, Kenya", lat: -1.2864, lng: 36.8172, country: "Kenya" },
+  { id: "london", name: "London, UK", lat: 51.5074, lng: -0.1278, country: "United Kingdom" },
+  { id: "new_york", name: "New York, USA", lat: 40.7128, lng: -74.006, country: "United States" },
+  { id: "san_francisco", name: "San Francisco, USA", lat: 37.7749, lng: -122.4194, country: "United States" },
+  { id: "paris", name: "Paris, France", lat: 48.8566, lng: 2.3522, country: "France" },
+  { id: "tokyo", name: "Tokyo, Japan", lat: 35.6762, lng: 139.6503, country: "Japan" },
+  { id: "singapore", name: "Singapore", lat: 1.3521, lng: 103.8198, country: "Singapore" },
+  { id: "dubai", name: "Dubai, UAE", lat: 25.2048, lng: 55.2708, country: "United Arab Emirates" },
+  { id: "lagos", name: "Lagos, Nigeria", lat: 6.5244, lng: 3.3792, country: "Nigeria" },
+];
 
 export async function getLiveTickets(env, params = {}) {
   const startedAt = Date.now();
@@ -1055,48 +1181,52 @@ export async function getLiveTickets(env, params = {}) {
   const lng = params.lng != null && params.lng !== "" ? Number(params.lng) : null;
   const refresh = params.refresh === true || params.refresh === "1";
 
-  const preset = resolveTargetLocation(q, location, dloc, lat, lng);
+  const preset = await resolveTargetLocationAsync(q, location, dloc, lat, lng);
   const explicitLocEntered = Boolean(location.trim());
   const strictUgandaOnly = explicitLocEntered && preset.isUg;
+  const qNorm = normStr(q);
+  const qIsPureCity = Boolean((qNorm && CITY_PRESETS[qNorm] && !explicitLocEntered) || (preset && preset.resolvedFromQCity && !explicitLocEntered));
+  const includeWorldwideHubs = !strictUgandaOnly && !explicitLocEntered && !qIsPureCity;
 
-  // Build parallel provider tasks (each cached separately & guarded with independent timeouts)
   const providerTasks = [];
+  const includeEastAfrica = preset.isUg || includeWorldwideHubs || /\b(uganda|kampala|entebbe|jinja|kenya|nairobi|mombasa|rwanda|kigali|tanzania|dar es salaam)\b/i.test(`${location} ${q}`);
 
-  // 1. Mookh (East Africa & Uganda Ticketing)
-  providerTasks.push(runProviderWithCache(env, {
-    id: "mookh",
-    name: "Mookh Ticketing",
-    method: "SSR Catalog (mookh.com)",
-    scopeKey: "ea",
-    timeoutMs: 4200,
-    refresh,
-    fetcher: fetchMookhEvents,
-  }));
+  // 1. Mookh & 2. Ticketsasa (East Africa & Uganda Ticketing)
+  if (includeEastAfrica) {
+    providerTasks.push(runProviderWithCache(env, {
+      id: "mookh",
+      name: "Mookh Ticketing",
+      method: "SSR Catalog (mookh.com)",
+      scopeKey: "ea",
+      timeoutMs: 4200,
+      refresh,
+      fetcher: fetchMookhEvents,
+    }));
+    providerTasks.push(runProviderWithCache(env, {
+      id: "ticketsasa",
+      name: "Ticketsasa",
+      method: "Nuxt Event Catalog (ticketsasa.com)",
+      scopeKey: "ea",
+      timeoutMs: 4200,
+      refresh,
+      fetcher: fetchTicketsasaEvents,
+    }));
+  }
 
-  // 2. Ticketsasa (East Africa Ticketing)
-  providerTasks.push(runProviderWithCache(env, {
-    id: "ticketsasa",
-    name: "Ticketsasa",
-    method: "Nuxt Event Catalog (ticketsasa.com)",
-    scopeKey: "ea",
-    timeoutMs: 4200,
-    refresh,
-    fetcher: fetchTicketsasaEvents,
-  }));
-
-  // 3. Allevents City Feeds (Kampala + Jinja prioritized for Uganda, plus regional/searched cities)
+  // 3. Allevents City Feeds (Target city + Worldwide hubs)
   const aeCities = new Map();
   if (preset.slug) aeCities.set(preset.slug, preset.country || "Local");
   if (preset.isUg) {
     aeCities.set("kampala", "Uganda");
     aeCities.set("jinja", "Uganda");
-    if (!strictUgandaOnly) {
-      aeCities.set("nairobi", "Kenya");
-      aeCities.set("kigali", "Rwanda");
-    }
-  } else if (!explicitLocEntered) {
+  }
+  if (includeWorldwideHubs) {
     aeCities.set("kampala", "Uganda");
+    aeCities.set("jinja", "Uganda");
     aeCities.set("nairobi", "Kenya");
+    aeCities.set("kigali", "Rwanda");
+    aeCities.set("london", "United Kingdom");
+    aeCities.set("new-york", "United States");
   }
   for (const [slug, cName] of aeCities.entries()) {
     providerTasks.push(runProviderWithCache(env, {
@@ -1110,44 +1240,55 @@ export async function getLiveTickets(env, params = {}) {
     }));
   }
 
-  // 4. Luma Official Events API (Kampala coordinates + searched area)
-  providerTasks.push(runProviderWithCache(env, {
-    id: `luma_${preset.slug || "coords"}`,
-    name: `Luma (${preset.label})`,
-    method: "REST JSON API (api.lu.ma)",
-    scopeKey: `${Math.round(preset.lat * 10)}_${Math.round(preset.lng * 10)}`,
-    timeoutMs: 3800,
-    refresh,
-    fetcher: (ms) => fetchLumaNearby(preset.lat, preset.lng, preset.country, ms),
-  }));
-  if (!strictUgandaOnly && !explicitLocEntered) {
+  // 4. Luma Official Events API (Target coords + 10 global hubs on worldwide browse)
+  const seenLumaScopes = new Set();
+  const addLumaHub = (id, name, hLat, hLng, country) => {
+    if (!Number.isFinite(hLat) || !Number.isFinite(hLng)) return;
+    const scopeKey = `${Math.round(hLat * 10)}_${Math.round(hLng * 10)}`;
+    if (seenLumaScopes.has(scopeKey)) return;
+    seenLumaScopes.add(scopeKey);
     providerTasks.push(runProviderWithCache(env, {
-      id: "luma_london",
-      name: "Luma (International)",
+      id: `luma_${id}`,
+      name: `Luma (${name})`,
       method: "REST JSON API (api.lu.ma)",
-      scopeKey: "515_-1",
-      timeoutMs: 3500,
+      scopeKey,
+      timeoutMs: 3800,
       refresh,
-      fetcher: (ms) => fetchLumaNearby(51.5074, -0.1278, "United Kingdom", ms),
+      fetcher: (ms) => fetchLumaNearby(hLat, hLng, country, ms),
     }));
+  };
+  addLumaHub(preset.slug || "coords", preset.label || "Target", preset.lat, preset.lng, preset.country);
+  if (includeWorldwideHubs) {
+    for (const hub of WORLDWIDE_LUMA_HUBS) {
+      addLumaHub(hub.id, hub.name, hub.lat, hub.lng, hub.country);
+    }
   }
 
-  // 5. Meetup Community & Conferences (Kampala or queried city)
-  if (preset.meetupLoc || preset.isUg) {
-    const muLoc = preset.meetupLoc || "ug--Kampala";
+  // 5. Meetup Community & Conferences (Kampala/queried city + global tech hub)
+  const seenMeetupLocs = new Set();
+  const addMeetup = (muLoc, countryLabel) => {
+    if (!muLoc || seenMeetupLocs.has(muLoc)) return;
+    seenMeetupLocs.add(muLoc);
     providerTasks.push(runProviderWithCache(env, {
       id: `meetup_${muLoc}`,
-      name: `Meetup (${preset.country || "Kampala"})`,
+      name: `Meetup (${countryLabel})`,
       method: "Schema.org JSON-LD (meetup.com)",
       scopeKey: muLoc,
       timeoutMs: 3800,
       refresh,
-      fetcher: (ms) => fetchMeetupCity(muLoc, preset.country || "Uganda", ms),
+      fetcher: (ms) => fetchMeetupCity(muLoc, countryLabel, ms),
     }));
+  };
+  if (preset.meetupLoc || preset.isUg) {
+    addMeetup(preset.meetupLoc || "ug--Kampala", preset.country || "Uganda");
+  }
+  if (includeWorldwideHubs) {
+    addMeetup("ug--Kampala", "Uganda");
+    addMeetup("gb--London", "United Kingdom");
   }
 
-  // 6. Official Sports Fixtures (TheSportsDB + ESPN) — when global/default or non-strictly-Uganda sports search
-  if (!strictUgandaOnly || normStr(category) === "sports" || /\b(arsenal|football|soccer|chelsea|liverpool|man|nba|match|league)\b/i.test(q)) {
+  // 6. Official Sports Fixtures (TheSportsDB + ESPN)
+  if (!strictUgandaOnly || normStr(category) === "sports" || /\b(arsenal|football|soccer|chelsea|liverpool|man|nba|match|league|sports)\b/i.test(q)) {
     providerTasks.push(runProviderWithCache(env, {
       id: "sports_fixtures",
       name: "TheSportsDB & ESPN Fixtures",
@@ -1159,9 +1300,14 @@ export async function getLiveTickets(env, params = {}) {
     }));
   }
 
-  // 7. Skiddle UK Concerts/Theatre/Comedy — included in international mix or when searching UK cities
-  const skCity = preset.skiddleCity || (!strictUgandaOnly && !explicitLocEntered ? "London" : "");
-  if (skCity) {
+  // 7. Skiddle UK Concerts/Theatre/Comedy
+  const skCities = new Set();
+  if (preset.skiddleCity) skCities.add(preset.skiddleCity);
+  if (includeWorldwideHubs) {
+    skCities.add("London");
+    skCities.add("Manchester");
+  }
+  for (const skCity of skCities) {
     providerTasks.push(runProviderWithCache(env, {
       id: `skiddle_${skCity.toLowerCase()}`,
       name: `Skiddle (${skCity})`,
@@ -1202,8 +1348,6 @@ export async function getLiveTickets(env, params = {}) {
   let items = dedupeVerifiedEvents(rawCollected);
 
   // Strict location/query/date/category filters
-  const qNorm = normStr(q);
-  const qIsPureCity = Boolean(qNorm && CITY_PRESETS[qNorm] && !explicitLocEntered);
   const locNorm = normStr(location);
   const catNorm = normStr(category);
 
@@ -1216,7 +1360,8 @@ export async function getLiveTickets(env, params = {}) {
       if (locToks.length && !locToks.some((t) => evLocHay.includes(t))) return false;
     } else if (qIsPureCity) {
       const evLocHay = normStr(`${ev.location || ""} ${ev.country || ""} ${ev.name || ""}`);
-      if (!evLocHay.includes(qNorm) && !evLocHay.includes(normStr(preset.country))) return false;
+      const cNorm = normStr(preset.country || "");
+      if (!evLocHay.includes(qNorm) && (!cNorm || !evLocHay.includes(cNorm))) return false;
     } else if (qNorm) {
       const hay = normStr(`${ev.name} ${ev.location} ${ev.country || ""} ${ev.desc || ""} ${ev.category || ""} ${ev.organizer || ""} ${ev.source || ""}`);
       const toks = qNorm.split(" ").filter(Boolean);
@@ -1237,7 +1382,7 @@ export async function getLiveTickets(env, params = {}) {
     return true;
   });
 
-  items = sortEventsUgandaFirst(items);
+  items = sortEventsByLocationPriority(items, explicitLocEntered || qIsPureCity ? preset.label : "");
 
   const succeededCount = sources.filter((x) => x.ok).length;
   const allSourcesSucceeded = sources.length > 0 && failedSources.length === 0;
@@ -1248,7 +1393,7 @@ export async function getLiveTickets(env, params = {}) {
     ok: !allSourcesFailed,
     category: "tickets",
     provider: "Mookh + Ticketsasa + Allevents + Luma + Meetup + Skiddle + Official Sports",
-    areaLabel: preset.label,
+    areaLabel: includeWorldwideHubs && !explicitLocEntered ? "Worldwide & Uganda" : (preset.label || "Worldwide"),
     items,
     sources,
     allSourcesSucceeded,
