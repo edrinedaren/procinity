@@ -12462,6 +12462,10 @@ window.loadAdminPayments = function(){
 };
 
 window.submitAirtelRef = function(){
+  if(!window.PX || !PX.u){
+    authRun("Sign in to submit Procinity Premium payment.", function(){ submitAirtelRef(); });
+    return;
+  }
   if(window._premSubmitting) return;
   var inp = document.getElementById("airtelRefVal");
   var errEl = document.getElementById("airtelErr");
@@ -12519,10 +12523,13 @@ window.adminVerifyPayment = function(id, action){
 
 
 function payView(){
+  var isPrem = (S.mt === "Premium");
   if(!window.PX || !PX.u){
-    return '<div class="card pad" style="margin-top:8px;padding:16px"><div class="name" style="font-size:20px">Sign in to manage payments & Premium</div><p class="mu" style="margin:8px 0 18px;font-size:16px;line-height:1.45">Sign in to upgrade to <span style="color:var(--act);font-weight:600">Procinity</span> <span class="prem-word" style="color:#d4af37;background:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:inline-block;font-weight:700">Premium</span> or manage payment options.</p><button class="pri" onclick="authRun(\'Sign in to access payments and Premium.\',function(){render()})" style="width:100%;font-size:16px;padding:12px">Sign in</button></div>';
+    if(!isPrem){
+      return '<div class="card pad" style="margin-top:8px;padding:16px"><div class="name" style="font-size:20px">Sign in to manage payments & Premium</div><p class="mu" style="margin:8px 0 18px;font-size:16px;line-height:1.45">Sign in to upgrade to <span style="color:var(--act);font-weight:600">Procinity</span> <span class="prem-word" style="color:#d4af37;background:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:inline-block;font-weight:700">Premium</span> or manage payment options.</p><button class="pri" onclick="authRun(\'Sign in to access payments and Premium.\',function(){render()})" style="width:100%;font-size:16px;padding:12px">Sign in</button></div>';
+    }
   }
-  var uid = PX.u.id ? String(PX.u.id) : "";
+  var uid = (window.PX && PX.u && PX.u.id) ? String(PX.u.id) : "";
   if(window._premUid !== uid){
     window._premUid = uid;
     window._premInfo = null;
@@ -12532,14 +12539,14 @@ function payView(){
     window._premLoading = false;
     window._adminPayLoading = false;
   }
-  if(!window._premInfo && !window._premLoading && !window._premErr){
+  if(!window._premInfo && !window._premLoading && !window._premErr && (window.PX && PX.u)){
     setTimeout(function(){
       if(!window._premInfo && !window._premLoading && !window._premErr){
         loadPremInfo({ fromRender: true });
       }
     }, 0);
   }
-  var pInfo = window._premInfo || { merchant_code: "7333117", price: 5000, currency: "UGX", is_premium: PX.u.is_premium, is_admin: PX.u.is_admin };
+  var pInfo = window._premInfo || { merchant_code: "7333117", price: 5000, currency: "UGX", is_premium: (window.PX && PX.u ? PX.u.is_premium : false), is_admin: (window.PX && PX.u ? PX.u.is_admin : false) };
   var latest = pInfo.latest_payment;
   var statusBadge = "";
   if(latest){
@@ -12576,7 +12583,10 @@ function payView(){
     +'</div>';
   }
 
+  var guestBanner = (!window.PX || !PX.u ? '<div class="card pad" style="margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px"><div style="min-width:0"><div class="name" style="font-size:15px">Browsing as guest</div><div class="mu" style="font-size:13px">Sign in to subscribe to Procinity Premium</div></div><button class="pri" onclick="authRun(\'Sign in to subscribe to Procinity Premium.\',function(){render()})" style="flex:none;padding:8px 14px">Sign in</button></div>' : '');
+
   return '<div style="padding-top:8px">'
+    + guestBanner
     +'<div class="card pad" style="margin-bottom:18px;padding:16px;background:linear-gradient(135deg, #18181b 0%, #111113 100%);border:1px solid rgba(46,255,185,0.25)">'
       +'<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">'
         +'<div>'
@@ -17683,7 +17693,7 @@ window.openShopPage=function(name){
   if((name==="Orders"||name==="Wishlist")&&window.PX&&!PX.u){authRun("Sign in to view your "+name.toLowerCase()+".",function(){openShopPage(name)});return}
   var oldShop=$("shopPage");if(oldShop)oldShop.remove();
   var o=document.createElement("div");o.id="shopPage";
-  if(name==="Coupons")o.dataset.prem="1";
+  if(name==="Coupons"||name==="Special deals")o.dataset.prem="1";
   o.style.cssText="position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
   var serverOrders=null,ordersLoading=(name==="Orders"&&!!(window.PX&&PX.u&&window.pxApi));
   function payBadge(st){
@@ -17700,13 +17710,13 @@ window.openShopPage=function(name){
   }
   function drawShopBody(){
     var body="",pageTitle=name;
-    if(name==="Coupons"){
+    if(name==="Coupons" || name==="Special deals"){
       var isSignedIn=!!(window.PX&&PX.u);
       var isPremium=!!(isSignedIn&&((PX.u&&PX.u.is_premium)||(window._premInfo&&window._premInfo.is_premium)||(window._biz&&window._biz.isPremium)));
       pageTitle=isPremium?"Procinity Premium":"Subscribe to Premium";
-      var premIntro='<div class="mu" style="font-size:15px;line-height:1.45;margin-bottom:10px">Coupons are available with <span style="color:var(--act);font-weight:600">Procinity</span> <span class="prem-word" style="color:#d4af37;background:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:inline-block;font-weight:700">Premium</span>. Subscribe below to unlock exclusive coupons and member perks.</div>';
+      var premIntro='<div class="mu" style="font-size:15px;line-height:1.45;margin-bottom:10px">Special deals are available with <span style="color:var(--act);font-weight:600">Procinity</span> <span class="prem-word" style="color:#d4af37;background:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:inline-block;font-weight:700">Premium</span>. Subscribe below to unlock exclusive special deals and member perks.</div>';
       if(isSignedIn){
-        body=(!isPremium?premIntro:"")+payView()+(isPremium?'<div class="card pad mu" style="margin-top:12px;font-size:14.5px">No coupons are currently active.</div>':"");
+        body=(!isPremium?premIntro:"")+payView()+(isPremium?'<div class="card pad mu" style="margin-top:12px;font-size:14.5px">No special deals are currently active.</div>':"");
       }else{
         body=premIntro
           +'<div style="padding-top:8px">'
@@ -17732,7 +17742,6 @@ window.openShopPage=function(name){
           +'</div>';
       }
     }
-    else if(name==="Special deals"){body=[["Weekend sale","Up to 30% off apparel"],["Buy 2, get 1 free","Selected accessories"],["Free delivery","On all resale items"],["Clearance","Tech items from "+fmtPrice(20)]].map(function(c){return '<div class="card pad" style="margin-bottom:10px;padding:14px 16px"><div style="font-size:18px;font-weight:700;color:var(--act)">'+c[0]+'</div><div>'+c[1]+'</div></div>'}).join("")}
     else if(name==="Wishlist"){body=(S.wish||[]).map(function(x,idx){var th=x.img?'<img src="'+esc(x.img)+'" alt="" style="width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none">':x.im!=null?'<img src="'+PICS[x.im]+'" alt="" style="width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none">':x.id?'<div style="width:64px;height:64px;border-radius:10px;flex:none;background:#141416;border:1px solid var(--bd)"></div>':'<div style="width:64px;height:64px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;font-size:30px;background:var(--bd)">'+(x.e||"")+'</div>';var pt=window._prodFmt?window._prodFmt(x.p,x.cur||"USD"):('$'+fm(x.p));var attr=x.id?'data-wr="'+esc(x.id)+'"':'data-wi="'+ITEMS.indexOf(x)+'"';return '<div class="card pad" '+attr+' style="display:flex;gap:12px;align-items:center;margin-bottom:10px;cursor:pointer">'+th+'<div style="flex:1;min-width:0"><div class="name" style="font-size:16px">'+esc(x.n)+'</div><div class="mu">'+esc(x.by)+' \u00b7 '+esc(x.s)+'</div></div><b class="price">'+esc(pt)+'</b></div>'}).join("")||'<p class="mu">Items you may want to buy in the future are kept here. Tap the heart on a picture to save it to wishlist.</p>'}
     else{
       var seenIds={};
