@@ -1165,6 +1165,38 @@ async function ensureBusinessTransactionsTable(env) {
   _bizTxReadyDbs.add(env.DB);
 }
 
+const _tableBookingsReadyDbs = new WeakSet();
+async function ensureTableBookingsTable(env) {
+  if (!env || !env.DB || _tableBookingsReadyDbs.has(env.DB)) return;
+  await env.DB.batch([
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS table_bookings (" +
+        "id TEXT PRIMARY KEY," +
+        "reference TEXT NOT NULL UNIQUE," +
+        "viewer_key TEXT NOT NULL DEFAULT ''," +
+        "user_id TEXT NOT NULL DEFAULT ''," +
+        "restaurant_id TEXT NOT NULL," +
+        "restaurant_name TEXT NOT NULL," +
+        "restaurant_location TEXT NOT NULL DEFAULT ''," +
+        "booking_url TEXT NOT NULL DEFAULT ''," +
+        "booking_date TEXT NOT NULL," +
+        "booking_time TEXT NOT NULL," +
+        "guests INTEGER NOT NULL DEFAULT 2," +
+        "notes TEXT NOT NULL DEFAULT ''," +
+        "guest_name TEXT NOT NULL," +
+        "guest_phone TEXT NOT NULL," +
+        "guest_email TEXT NOT NULL DEFAULT ''," +
+        "status TEXT NOT NULL DEFAULT 'Confirmed'," +
+        "created_at INTEGER NOT NULL," +
+        "updated_at INTEGER NOT NULL" +
+      ")"
+    ),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_table_bookings_viewer ON table_bookings(viewer_key, created_at DESC)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_table_bookings_user ON table_bookings(user_id, created_at DESC)"),
+  ]);
+  _tableBookingsReadyDbs.add(env.DB);
+}
+
 function cleanHttpUrl(v, label = "URL", required = false) {
   const s = String(v || "").trim();
   if (!s) {
@@ -2138,6 +2170,113 @@ async function handle(request, env, url, ctx = null) {
       console.error("[Bookings Provider Error]", sub, err && err.message ? err.message : err);
       return json({ ok: false, category: sub, error: "Could not load live listings right now. Please try again." }, 502);
     }
+  }
+
+  // --- restaurant table bookings (persisted confirmation flow) ---
+  if (path === "bookings/tables" && method === "GET") {
+    await ensureTableBookingsTable(env);
+    const viewer = await currentUser(env, request);
+    const rawClientKey = String(url.searchParams.get("viewerKey") || request.headers.get("x-viewer-key") || "")
+      .replace(/[^a-zA-Z0-9_-]/g, "")
+      .slice(0, 64);
+    const viewerKey = viewer ? ("u_" + viewer.id) : (rawClientKey ? (rawClientKey.startsWith("g_") ? rawClientKey : "g_" + rawClientKey) : "");
+    if (!viewer && !viewerKey) return json({ ok: true, bookings: [] });
+    const rows = viewer
+      ? await env.DB.prepare(
+          "SELECT * FROM table_bookings WHERE user_id=? OR viewer_key=? ORDER BY created_at DESC LIMIT 50"
+        ).bind(viewer.id, viewerKey).all()
+      : await env.DB.prepare(
+          "SELECT * FROM table_bookings WHERE viewer_key=? ORDER BY created_at DESC LIMIT 50"
+        ).bind(viewerKey).all();
+    return json({ ok: true, bookings: rows.results || [] });
+  }
+
+  if (path === "bookings/tables" && method === "POST") {
+    await ensureTableBookingsTable(env);
+    const viewer = await currentUser(env, request);
+    const b = await body();
+    const rawClientKey = String((b && b.viewer_key) || request.headers.get("x-viewer-key") || "")
+      .replace(/[^a-zA-Z0-9_-]/g, "")
+      .slice(0, 64);
+    const viewerKey = viewer ? ("u_" + viewer.id) : (rawClientKey ? (rawClientKey.startsWith("g_") ? rawClientKey : "g_" + rawClientKey) : ("ip_" + ip));
+    await limit(env, "table_bookings:" + viewerKey, 30, 3600);
+
+    const restaurantId = cleanText(b && b.restaurant_id, 120, "Restaurant") || "restaurant";
+    const restaurantName = cleanText(b && b.restaurant_name, 160, "Restaurant name");
+    if (!restaurantName) throw bad("Restaurant name is required.");
+    const restaurantLocation = cleanText((b && b.restaurant_location) || "", 240, "Restaurant location");
+    const bookingUrl = cleanText((b && b.booking_url) || "", 500, "Booking URL");
+    const bookingDate = cleanText(b && b.booking_date, 30, "Date");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(bookingDate)) throw bad("Please select a valid reservation date.");
+    const bookingTime = cleanText(b && b.booking_time, 40, "Time");
+    if (!bookingTime) throw bad("Please enter a reservation time.");
+    const guestsRaw = Number((b && b.guests) || 2);
+    if (!Number.isInteger(guestsRaw) || guestsRaw < 1 || guestsRaw > 20) {
+      throw bad("Number of guests must be between 1 and 20.");
+    }
+    const notes = cleanText((b && b.notes) || "", 300, "Table note");
+    const guestName = cleanText(b && b.guest_name, 120, "Full name");
+    if (!guestName) throw bad("Please enter your full name.");
+    const guestPhone = cleanText(b && b.guest_phone, 40, "Phone number");
+    if (!guestPhone || guestPhone.length < 5) throw bad("Please enter a valid phone number.");
+    const guestEmail = cleanText((b && b.guest_email) || "", 160, "Email");
+
+    const now = Date.now();
+    const id = "tb_" + crypto.randomUUID();
+    const reference = "TBL-" + id.slice(3, 11).toUpperCase();
+    const userId = viewer ? viewer.id : "";
+
+    await env.DB.prepare(
+      "INSERT INTO table_bookings(id, reference, viewer_key, user_id, restaurant_id, restaurant_name, restaurant_location, booking_url, booking_date, booking_time, guests, notes, guest_name, guest_phone, guest_email, status, created_at, updated_at) " +
+      "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    ).bind(
+      id, reference, viewerKey, userId, restaurantId, restaurantName, restaurantLocation,
+      bookingUrl, bookingDate, bookingTime, guestsRaw, notes, guestName, guestPhone, guestEmail,
+      "Confirmed", now, now
+    ).run();
+
+    return json({
+      ok: true,
+      booking: {
+        id,
+        reference,
+        viewer_key: viewerKey,
+        user_id: userId,
+        restaurant_id: restaurantId,
+        restaurant_name: restaurantName,
+        restaurant_location: restaurantLocation,
+        booking_url: bookingUrl,
+        booking_date: bookingDate,
+        booking_time: bookingTime,
+        guests: guestsRaw,
+        notes,
+        guest_name: guestName,
+        guest_phone: guestPhone,
+        guest_email: guestEmail,
+        status: "Confirmed",
+        created_at: now,
+        updated_at: now,
+      }
+    }, 201);
+  }
+
+  const cancelTableMatch = path.match(/^bookings\/tables\/([^/]+)\/cancel$/);
+  if (cancelTableMatch && method === "POST") {
+    await ensureTableBookingsTable(env);
+    const tbId = decodeURIComponent(cancelTableMatch[1]);
+    const viewer = await currentUser(env, request);
+    const b = await body();
+    const rawClientKey = String((b && b.viewer_key) || request.headers.get("x-viewer-key") || "")
+      .replace(/[^a-zA-Z0-9_-]/g, "")
+      .slice(0, 64);
+    const viewerKey = viewer ? ("u_" + viewer.id) : (rawClientKey ? (rawClientKey.startsWith("g_") ? rawClientKey : "g_" + rawClientKey) : "");
+    const row = await env.DB.prepare("SELECT * FROM table_bookings WHERE id=?").bind(tbId).first();
+    if (!row) throw bad("Table reservation not found.", 404);
+    const owns = (viewer && row.user_id && row.user_id === viewer.id) || (viewerKey && row.viewer_key === viewerKey);
+    if (!owns) throw bad("Not allowed to modify this reservation.", 403);
+    const now = Date.now();
+    await env.DB.prepare("UPDATE table_bookings SET status='Cancelled', updated_at=? WHERE id=?").bind(now, tbId).run();
+    return json({ ok: true, id: tbId, status: "Cancelled", updated_at: now });
   }
 
   if (path === "discover/real" && method === "GET") {

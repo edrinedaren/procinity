@@ -482,4 +482,25 @@ CREATE INDEX IF NOT EXISTS idx_biz_tx_biz_created ON business_transactions(busin
 CREATE INDEX IF NOT EXISTS idx_biz_tx_buyer_created ON business_transactions(buyer_user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_biz_tx_status ON business_transactions(business_id, payment_status, order_status);
 
-
+CREATE TABLE IF NOT EXISTS table_bookings (
+  id TEXT PRIMARY KEY,
+  reference TEXT NOT NULL UNIQUE,
+  viewer_key TEXT NOT NULL DEFAULT '',
+  user_id TEXT NOT NULL DEFAULT '',
+  restaurant_id TEXT NOT NULL,
+  restaurant_name TEXT NOT NULL,
+  restaurant_location TEXT NOT NULL DEFAULT '',
+  booking_url TEXT NOT NULL DEFAULT '',
+  booking_date TEXT NOT NULL,
+  booking_time TEXT NOT NULL,
+  guests INTEGER NOT NULL DEFAULT 2,
+  notes TEXT NOT NULL DEFAULT '',
+  guest_name TEXT NOT NULL,
+  guest_phone TEXT NOT NULL,
+  guest_email TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'Confirmed',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_table_bookings_viewer ON table_bookings(viewer_key, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_table_bookings_user ON table_bookings(user_id, created_at DESC);
