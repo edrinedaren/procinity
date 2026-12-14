@@ -71,7 +71,7 @@ button.sec{background:#000;border:1px solid #4a4a4f}
 input{background:#000!important;border:1px solid #2b2b2e!important}
 body[data-tab="market"] input{border-color:#2b2b2e!important}
 body[data-tab="market"] .chips .chip:not(.on){border-color:#2b2b2e}
-body[data-tab="market"] #app,body[data-tab="market"] #app *,body[data-tab="market"] header input::placeholder,body[data-tab="market"] #modal,body[data-tab="market"] #modal *,#searchPage,#searchPage *,#shopPage,#shopPage *,#itemPage,#itemPage *,#checkoutPage,#checkoutPage *,#cartPage,#cartPage *,#shopMenu,#shopMenu *,body[data-tab="profile"] #app,body[data-tab="profile"] #app *,#menuPage,#menuPage *,#restaurantPage,#restaurantPage *,#tableConfirmPage,#tableConfirmPage *,#vehiclePage,#vehiclePage *,.rSug,.rSug *{font-family:'Inter Tight',system-ui,-apple-system,Segoe UI,sans-serif}
+body[data-tab="market"] #app,body[data-tab="market"] #app *,body[data-tab="market"] header input::placeholder,body[data-tab="market"] #modal,body[data-tab="market"] #modal *,#searchPage,#searchPage *,#shopPage,#shopPage *,#itemPage,#itemPage *,#checkoutPage,#checkoutPage *,#cartPage,#cartPage *,#shopMenu,#shopMenu *,body[data-tab="profile"] #app,body[data-tab="profile"] #app *,body[data-tab="me"][data-mt="Bookings"] .card,body[data-tab="me"][data-mt="Bookings"] .card *,.hSug,.hSug *,.rVSug,.rVSug *,#ticketSugWrap,#ticketSugWrap *,#tripSugWrap,#tripSugWrap *,#tripDestSugWrap,#tripDestSugWrap *,#flightSugWrap,#flightSugWrap *,#destSugWrap,#destSugWrap *,#menuPage,#menuPage *,#restaurantPage,#restaurantPage *,#tableConfirmPage,#tableConfirmPage *,#vehiclePage,#vehiclePage *,.rSug,.rSug *{font-family:'Inter Tight',system-ui,-apple-system,Segoe UI,sans-serif}
 .hSug a.pri,.hSug button.pri,.hSug a.sec,.hSug button.sec,#stayPage a.pri,#stayPage button.pri,#stayPage a.sec,#stayPage button.sec,#ticketSugWrap a.pri,#ticketSugWrap button.pri,#ticketSugWrap a.sec,#ticketSugWrap button.sec,#ticketPage a.pri,#ticketPage button.pri,#ticketPage a.sec,#ticketPage button.sec,#tripSugWrap a.pri,#tripSugWrap button.pri,#tripSugWrap a.sec,#tripSugWrap button.sec,#tripPage a.pri,#tripPage button.pri,#tripPage a.sec,#tripPage button.sec,#servicePage a.pri,#servicePage button.pri,#servicePage a.sec,#servicePage button.sec,.rVSug a.pri,.rVSug button.pri,.rVSug a.sec,.rVSug button.sec,#flightSugWrap a.pri,#flightSugWrap button.pri,#flightPage a.pri,#flightPage button.pri{font-family:'Inter Tight',system-ui,-apple-system,Segoe UI,sans-serif;font-weight:600}
 body[data-tab="market"] #logo,body[data-tab="market"] #logo.brand{letter-spacing:-.2px;font-weight:600}
 #itemPage,#itemPage p{font-weight:300}
@@ -3666,7 +3666,7 @@ window.stayCardHTML = function(s, ss) {
     '<div class="pad">' +
       '<div class="row" style="gap:8px;align-items:baseline"><span class="name">'+esc(s.name)+'</span>'+priceHtml+'</div>' +
       window._bkLocRowHTML(esc(s.destination), 'margin-top:4px') +
-      '<div class="mu" style="font-size:12px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(s.desc || s.source || "")+'</div>' +
+      '<div class="mu" style="font-size:13px;line-height:1.4;margin-top:4px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(s.desc || s.source || "")+'</div>' +
       '<div style="display:flex;gap:8px;margin-top:10px">' +
         btnsHtml +
       '</div>' +
@@ -4248,7 +4248,7 @@ window.vehCardHTML = function(v) {
   var priceWidget = v.price != null
     ? ('<div style="flex:1.15;display:flex;flex-direction:column;justify-content:center"><div class="price" style="font-size:17px;font-weight:700;line-height:1.2">'+esc(priceStr)+'<span class="mu" style="font-weight:400;font-size:13px;font-family:inherit"> /day</span></div>'+(days > 0 ? '<div class="mu" style="font-size:11px;margin-top:2px">'+days+'d · '+esc(totalStr)+' total</div>' : '')+'</div>')
     : ('<div style="flex:1.15;display:flex;align-items:center"><span class="mu" style="font-size:13px">'+(days > 0 ? days+' '+(days===1?'day':'days') : (v.rentalTerms || 'Live agency rates'))+'</span></div>');
-  var periodLine = v.rentalTerms ? '<div class="mu" style="font-size:14px;margin-top:4px">'+esc(v.rentalTerms)+'</div>' : '';
+  var periodLine = v.rentalTerms ? '<div class="mu" style="font-size:13px;margin-top:4px">'+esc(v.rentalTerms)+'</div>' : '';
   var hasImg = Array.isArray(v.images) && v.images.length > 0;
   var mediaHtml = hasImg
     ? '<div class="veh-card-media" style="position:relative;aspect-ratio:16/9;background:#141416">' +
@@ -4262,10 +4262,10 @@ window.vehCardHTML = function(v) {
   return '<div class="card" data-bk-id="'+esc(v.id)+'" style="cursor:pointer" onclick="if(!event.target.closest(\'a,button\'))openVehicleDetail(\''+esc(v.id)+'\')">' +
     mediaHtml +
     '<div class="pad">' +
-      '<div class="row" style="gap:8px;align-items:flex-start"><span class="name" style="font-size:18px;font-weight:700">'+esc(v.name)+'</span></div>' +
-      window._bkLocRowHTML(window.fmtVehLocation(v.location), 'margin-top:4px;font-size:14px') +
+      '<div class="row" style="gap:8px;align-items:flex-start"><span class="name">'+esc(v.name)+'</span></div>' +
+      window._bkLocRowHTML(window.fmtVehLocation(v.location), 'margin-top:4px;font-size:13px') +
       periodLine +
-      '<div class="mu" style="font-size:14px;margin-top:4px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(v.desc||v.source||"")+'</div>' +
+      '<div class="mu" style="font-size:13px;margin-top:4px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(v.desc||v.source||"")+'</div>' +
       '<div style="display:flex;gap:12px;margin-top:10px;align-items:center">' +
         priceWidget +
         '<a class="pri" href="'+esc(v.bookingUrl)+'" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="flex:0.85;padding:10px 12px;font-size:13px;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Rent Vehicle</a>' +
@@ -4842,7 +4842,7 @@ window.openTripDetail = function(id) {
 
 window.tripCardHTML = function(t) {
   var priceStr = t.price != null ? (window.fmtPrice ? fmtPrice(t.price) : ('$' + t.price)) : '';
-  var priceHtml = priceStr ? ('<span style="font-weight:700;color:var(--pc);white-space:nowrap">'+esc(priceStr)+'<span class="mu" style="font-weight:400;font-size:12px"> /person</span></span>') : (t.duration ? ('<span class="mu" style="font-size:12px;white-space:nowrap">'+esc(t.duration)+'</span>') : '');
+  var priceHtml = priceStr ? ('<span style="font-weight:700;color:var(--pc);white-space:nowrap">'+esc(priceStr)+'<span class="mu" style="font-weight:400;font-size:12px"> /person</span></span>') : (t.duration ? ('<span class="mu" style="font-size:13px;white-space:nowrap">'+esc(t.duration)+'</span>') : '');
   var hasImg = Array.isArray(t.images) && t.images.length > 0;
   var mediaHtml = hasImg
     ? '<div class="trip-card-media" style="position:relative;aspect-ratio:16/9;background:#141416">' +
@@ -4860,7 +4860,7 @@ window.tripCardHTML = function(t) {
     '<div class="pad">' +
       '<div class="row" style="gap:8px;align-items:baseline"><span class="name">'+esc(t.name)+'</span>'+priceHtml+'</div>' +
       window._bkLocRowHTML(esc(t.location), 'margin-top:4px') +
-      '<div class="mu" style="font-size:12px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(t.desc||t.source||"")+'</div>' +
+      '<div class="mu" style="font-size:13px;line-height:1.4;margin-top:4px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(t.desc||t.source||"")+'</div>' +
       '<div style="display:flex;gap:8px;margin-top:10px">' +
         '<a class="pri" href="'+esc(t.bookingUrl)+'" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="flex:1;padding:6px 12px;font-size:13px;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">'+btnText+'</a>' +
         '<button type="button" class="sec" style="padding:6px 12px;font-size:13px" onclick="event.stopPropagation();openTripDetail(\''+esc(t.id)+'\')">Details</button>' +
@@ -5011,7 +5011,7 @@ window.ticketCardHTML = function(t) {
   var mediaHtml = hasImg
     ? '<div class="ticket-card-media" style="position:relative;aspect-ratio:16/9;background:#141416">' +
         '<img src="'+esc(t.images[0])+'" alt="'+esc(t.name)+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block" onerror="onTicketImgError(this,\''+esc(t.id)+'\',false)">' +
-        '<div style="position:absolute;top:10px;left:10px;background:rgba(0,0,0,0.78);color:#2effb9;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:600">'+esc(t.category || "Event")+'</div>' +
+        '<div style="position:absolute;top:10px;left:10px;background:rgba(0,0,0,0.78);color:#2effb9;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:600">'+esc(t.category || "Event")+'</div>' +
       '</div>'
     : '<div style="background:linear-gradient(135deg,#131817 0%,#0b0d0e 100%);border-bottom:1px solid var(--bd);padding:11px 14px;display:flex;align-items:center;justify-content:space-between">' +
         '<span style="font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--pc)">'+esc(t.category || "Event")+'</span>' +
@@ -5021,9 +5021,9 @@ window.ticketCardHTML = function(t) {
     mediaHtml +
     '<div class="pad">' +
       '<div class="row" style="gap:8px;align-items:baseline"><span class="name" style="flex:1;min-width:0">'+esc(t.name)+'</span>'+priceHtml+'</div>' +
-      '<div class="mu" style="margin-top:4px;font-size:12.5px;color:var(--tx)"><b>'+esc(t.date || "Upcoming Date")+'</b></div>' +
+      '<div class="mu" style="margin-top:4px;font-size:13px;color:var(--tx)"><b>'+esc(t.date || "Upcoming Date")+'</b></div>' +
       window._bkLocRowHTML(esc(t.location), 'margin-top:4px') +
-      (t.organizer ? '<div class="mu" style="font-size:11.5px;margin-top:4px">'+esc(t.organizer)+'</div>' : '') +
+      (t.organizer ? '<div class="mu" style="font-size:13px;line-height:1.4;margin-top:4px">'+esc(t.organizer)+'</div>' : '') +
       '<div style="display:flex;gap:8px;margin-top:10px">' +
         '<a class="pri" href="'+esc(t.bookingUrl)+'" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="flex:1;padding:6px 12px;font-size:13px;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Get Tickets ↗</a>' +
         '<button type="button" class="sec" style="padding:6px 12px;font-size:13px" onclick="event.stopPropagation();openTicketDetail(\''+esc(t.id)+'\')">Details</button>' +
@@ -7952,7 +7952,7 @@ window.serviceCardHTML = function(s) {
         '<div class="name">'+esc(s.type)+'</div>' +
         '<div class="mu" style="font-size:13px;color:var(--ac);margin-top:4px">Provider: '+esc(s.provider)+'</div>' +
         window._bkLocRowHTML(esc(s.destination), 'margin-top:4px') +
-        '<div style="font-size:15px;font-weight:600;color:#fff;margin-top:5px">'+esc(s.name)+'</div>' +
+        '<div style="font-size:16px;font-weight:600;color:#fff;margin-top:5px">'+esc(s.name)+'</div>' +
         '<div class="mu" style="font-size:13px;line-height:1.4;margin-top:5px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(s.desc||s.source||"")+'</div>' +
       '</div>' +
       '<div style="display:flex;gap:8px;margin-top:10px">' +
@@ -12252,7 +12252,7 @@ function flightSug(){
   if(st.items&&st.items.length){
     bodyHtml='<div id="flightCardsGrid" style="display:grid;gap:12px">'+st.items.map(function(f){
       var fUrl=f.url||gfUrl;
-      return '<a class="card" href="'+esc(fUrl)+'" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 14px;text-decoration:none;color:inherit"><div><div style="font-size:28px;font-weight:700;line-height:1.1">'+esc(f.fromCode)+'</div><div class="mu" style="margin-top:4px">'+esc((f.departAt||"").slice(11,16)||hub.city)+'</div></div><div style="text-align:center;color:var(--mu)"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" style="display:block;margin:0 auto 6px"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg><span style="font-size:14px;display:block">'+esc((f.duration||"")+(f.stops?" · "+f.stops:""))+'</span><span style="font-size:12px;color:var(--pc);display:block;margin-top:2px">'+esc(f.airline)+(f.priceTotal!=null?(" · "+esc(f.currency)+" "+f.priceTotal):"")+'</span></div><div style="text-align:right"><div style="font-size:28px;font-weight:700;line-height:1.1">'+esc(f.toCode)+'</div><div class="mu" style="margin-top:4px">'+esc((f.arriveAt||"").slice(11,16)||fs.to||"")+'</div></div></a>';
+      return '<a class="card" href="'+esc(fUrl)+'" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 14px;text-decoration:none;color:inherit"><div><div style="font-size:28px;font-weight:700;line-height:1.1">'+esc(f.fromCode)+'</div><div class="mu" style="margin-top:4px">'+esc((f.departAt||"").slice(11,16)||hub.city)+'</div></div><div style="text-align:center;color:var(--mu)"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" style="display:block;margin:0 auto 6px"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg><span style="font-size:13px;display:block">'+esc((f.duration||"")+(f.stops?" · "+f.stops:""))+'</span><span style="font-size:13px;color:var(--pc);display:block;margin-top:2px">'+esc(f.airline)+(f.priceTotal!=null?(" · "+esc(f.currency)+" "+f.priceTotal):"")+'</span></div><div style="text-align:right"><div style="font-size:28px;font-weight:700;line-height:1.1">'+esc(f.toCode)+'</div><div class="mu" style="margin-top:4px">'+esc((f.arriveAt||"").slice(11,16)||fs.to||"")+'</div></div></a>';
     }).join("")+'</div>';
   }else{
     var routes=(hub.routes&&hub.routes.length)?hub.routes:(window.FLIGHT_HUBS[0].routes||[]);
@@ -12266,7 +12266,7 @@ function flightSug(){
     }
     bodyHtml='<div id="flightCardsGrid" style="display:grid;gap:12px">'+routes.map(function(r){
       var rUrl=r.url||("https://www.google.com/travel/flights?q="+encodeURIComponent("Flights to "+r.toCode+" from "+hub.code));
-      return '<a class="card" href="'+esc(rUrl)+'" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 14px;text-decoration:none;color:inherit"><div><div style="font-size:28px;font-weight:700;line-height:1.1">'+esc(hub.code)+'</div><div class="mu" style="margin-top:4px">'+esc(hub.city)+'</div></div><div style="text-align:center;color:var(--mu)"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" style="display:block;margin:0 auto 6px"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg><span style="font-size:14px;display:block">'+esc(r.info||"Direct route")+'</span><span style="font-size:12px;color:var(--pc);display:block;margin-top:2px">'+esc(r.airline)+'</span></div><div style="text-align:right"><div style="font-size:28px;font-weight:700;line-height:1.1">'+esc(r.toCode)+'</div><div class="mu" style="margin-top:4px">'+esc(r.toCity)+'</div></div></a>';
+      return '<a class="card" href="'+esc(rUrl)+'" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 14px;text-decoration:none;color:inherit"><div><div style="font-size:28px;font-weight:700;line-height:1.1">'+esc(hub.code)+'</div><div class="mu" style="margin-top:4px">'+esc(hub.city)+'</div></div><div style="text-align:center;color:var(--mu)"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" style="display:block;margin:0 auto 6px"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg><span style="font-size:13px;display:block">'+esc(r.info||"Direct route")+'</span><span style="font-size:13px;color:var(--pc);display:block;margin-top:2px">'+esc(r.airline)+'</span></div><div style="text-align:right"><div style="font-size:28px;font-weight:700;line-height:1.1">'+esc(r.toCode)+'</div><div class="mu" style="margin-top:4px">'+esc(r.toCity)+'</div></div></a>';
     }).join("")+'</div>';
   }
   return '<div id="flightSugWrap"><div class="name" style="font-size:18px;margin:22px 0 12px">Popular flights from '+esc(hub.city)+'</div>'+bodyHtml+'</div>';
@@ -15618,6 +15618,7 @@ function match(t){return !S.q||t.toLowerCase().indexOf(S.q.toLowerCase())>-1}
 function render(){
   if(window._nav&&_nav.onRender)_nav.onRender();
   document.body.setAttribute("data-tab",S.tab);
+  document.body.setAttribute("data-mt",S.tab==="me"?(S.mt||""):"");
   var v=$("view"),h="";
   v.style.padding=S.tab==="market"?"12px 0 0":S.tab==="discover"?"12px 0":"";
   $("app").style.maxWidth=(S.tab==="discover"||S.tab==="market")?"720px":"";
