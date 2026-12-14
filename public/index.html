@@ -110,7 +110,7 @@ html[data-font="system"] *,html[data-font="system"] body{font-family:system-ui,-
 .soc-act-btn:hover{color:var(--tx)}
 .soc-act-btn:active{transform:scale(.96);color:var(--act)}
 .soc-act-btn.on,.soc-act-btn.flash{color:var(--act);font-weight:600}
-.soc-act-btn svg{flex:none;display:block}
+.soc-act-btn svg{flex:none;display:block;margin-left:-16px}
 .soc-act-btn.on svg{animation:hpop .26s cubic-bezier(.16,1,.3,1)}
 </style><meta name="theme-color" content="#000000"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Procinity"><script>
 window.PRO_STAYS = [
@@ -13220,6 +13220,15 @@ function socIcShare(active,sz){
     +'<path d="M8.32 10.84L15.28 7.36M8.32 13.16L15.28 16.64"/>'
   +'</svg>';
 }
+function socIcRepost(active,sz){
+  var w=sz||19;
+  return '<svg viewBox="0 0 24 24" width="'+w+'" height="'+w+'" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    +'<polyline points="17 3 20.5 6.5 17 10"/>'
+    +'<path d="M3.5 11.5V9.5a3 3 0 0 1 3-3h14"/>'
+    +'<polyline points="7 21 3.5 17.5 7 14"/>'
+    +'<path d="M20.5 12.5v2a3 3 0 0 1-3 3h-14"/>'
+  +'</svg>';
+}
 function socFlashBtn(btn){
   if(!btn||!btn.classList||typeof btn.classList.add!=="function")return;
   btn.classList.add('flash');
@@ -13236,7 +13245,7 @@ function postCard(o,i){
   '<p style="margin:12px 14px;line-height:1.5;font-size:15px">'+esc(o.t)+'</p>'+
   (o.img?'<div style="aspect-ratio:16/9;position:relative;overflow:hidden"><img src="'+esc(o.img)+'" alt="" decoding="async" onerror="this.parentNode.style.display=\'none\'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></div>':o.e?'<div style="aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;font-size:72px;background:'+COLORS[(typeof i==="number"?i:0)%6]+'">'+o.e+'</div>':'')+
   '<div class="mu soc-metrics" data-pid="'+esc(pidStr)+'" onclick="postCmt(this.dataset.pid)" style="padding:10px 14px;font-family:\'Inter Tight\',sans-serif;font-size:13.5px;color:var(--mu);display:flex;align-items:center;gap:14px;cursor:pointer"><span><b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">'+(o.l+(lk?1:0))+'</b> likes</span><span><b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">'+cc+'</b> '+(cc===1?'comment':'comments')+'</span></div>'+
-  '<div style="display:flex;border-top:1px solid #2b2b2e"><button type="button" class="soc-act-btn'+(lk?' on':'')+'" data-pid="'+esc(pidStr)+'" onclick="postLike(this.dataset.pid)">'+socIcLike(lk)+(lk?'Liked':'Like')+'</button><button type="button" class="soc-act-btn" data-pid="'+esc(pidStr)+'" onclick="socFlashBtn(this);postCmt(this.dataset.pid)">'+socIcComment(false)+'Comment</button><button type="button" class="soc-act-btn" data-share-url="'+esc(o.shareUrl||"")+'" data-share-title="'+esc(o.name||"Procinity")+'" onclick="socFlashBtn(this);postShare(this.dataset.shareUrl,this.dataset.shareTitle)">'+socIcShare(false)+'Share</button></div></div>'}
+  '<div style="display:flex;border-top:1px solid #2b2b2e"><button type="button" class="soc-act-btn'+(lk?' on':'')+'" data-pid="'+esc(pidStr)+'" onclick="postLike(this.dataset.pid)">'+socIcLike(lk)+(lk?'Liked':'Like')+'</button><button type="button" class="soc-act-btn" data-pid="'+esc(pidStr)+'" onclick="socFlashBtn(this);postCmt(this.dataset.pid)">'+socIcComment(false)+'Comment</button><button type="button" class="soc-act-btn" data-share-url="'+esc(o.shareUrl||"")+'" data-share-title="'+esc(o.name||"Procinity")+'" onclick="socFlashBtn(this);postShare(this.dataset.shareUrl,this.dataset.shareTitle)">'+socIcRepost(false)+'Repost</button></div></div>'}
 
 window._soc={
   loading:false,loadingMore:false,loaded:false,err:"",mode:"external",fallbackPlaceholder:false,
@@ -13361,7 +13370,7 @@ function externalPostCard(x){
     +'<div style="display:flex;border-top:1px solid #2b2b2e">'
       +'<button type="button" class="soc-act-btn'+(lk?' on':'')+'" data-pid="'+esc(pidStr)+'" onclick="event.stopPropagation();postLike(this.dataset.pid)">'+socIcLike(lk)+(lk?'Liked':'Like')+'</button>'
       +'<button type="button" class="soc-act-btn" data-post-id="'+esc(postId)+'" onclick="event.stopPropagation();socFlashBtn(this);openSocialPost(this.dataset.postId,{focusComments:true})">'+socIcComment(false)+'Comment</button>'
-      +'<button type="button" class="soc-act-btn" data-share-url="'+esc(origUrl)+'" data-share-title="'+esc(titleStr||displayName)+'" onclick="event.stopPropagation();socFlashBtn(this);postShare(this.dataset.shareUrl,this.dataset.shareTitle)">'+socIcShare(false)+'Share</button>'
+      +'<button type="button" class="soc-act-btn" data-share-url="'+esc(origUrl)+'" data-share-title="'+esc(titleStr||displayName)+'" onclick="event.stopPropagation();socFlashBtn(this);postShare(this.dataset.shareUrl,this.dataset.shareTitle)">'+socIcRepost(false)+'Repost</button>'
     +'</div>'
   +'</div>';
 }
@@ -13406,7 +13415,7 @@ function externalPersonnelCard(x){
     +'<div class="mu" style="padding:9px 14px;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:8px"><span>Verified Professional · '+(handleStr?esc(handleStr):esc(displayName))+'</span><span style="white-space:nowrap">Bluesky</span></div>'
     +'<div style="display:flex;border-top:1px solid #2b2b2e">'
       +'<a href="'+esc(origUrl)+'" target="_blank" rel="noopener noreferrer" style="'+ab+'color:var(--act);font-weight:600">Open on Bluesky ↗</a>'
-      +'<button type="button" class="soc-act-btn" data-share-url="'+esc(origUrl)+'" data-share-title="'+esc(displayName)+'" onclick="socFlashBtn(this);postShare(this.dataset.shareUrl,this.dataset.shareTitle)">'+socIcShare(false)+'Share</button>'
+      +'<button type="button" class="soc-act-btn" data-share-url="'+esc(origUrl)+'" data-share-title="'+esc(displayName)+'" onclick="socFlashBtn(this);postShare(this.dataset.shareUrl,this.dataset.shareTitle)">'+socIcRepost(false)+'Repost</button>'
     +'</div>'
   +'</div>';
 }
@@ -13458,7 +13467,7 @@ function externalCommPost(x){
     +'<div style="display:flex;border-top:1px solid #2b2b2e">'
       +'<button type="button" class="soc-act-btn'+(lk?' on':'')+'" data-pid="'+esc(pidStr)+'" onclick="event.stopPropagation();postLike(this.dataset.pid)">'+socIcLike(lk)+(lk?'Liked':'Like')+'</button>'
       +'<button type="button" class="soc-act-btn" data-post-id="'+esc(postId)+'" onclick="event.stopPropagation();socFlashBtn(this);openSocialPost(this.dataset.postId,{focusComments:true})">'+socIcComment(false)+'Comment</button>'
-      +'<button type="button" class="soc-act-btn" data-share-url="'+esc(origUrl)+'" data-share-title="'+esc(cName||authorName)+'" onclick="event.stopPropagation();socFlashBtn(this);postShare(this.dataset.shareUrl,this.dataset.shareTitle)">'+socIcShare(false)+'Share</button>'
+      +'<button type="button" class="soc-act-btn" data-share-url="'+esc(origUrl)+'" data-share-title="'+esc(cName||authorName)+'" onclick="event.stopPropagation();socFlashBtn(this);postShare(this.dataset.shareUrl,this.dataset.shareTitle)">'+socIcRepost(false)+'Repost</button>'
     +'</div>'
   +'</div>';
 }
@@ -13778,7 +13787,7 @@ function commPost(o){var cj=readCJ(),pl=S.pl||{},c=o.c,ci=o.p.c,j=cj[ci],id=400+
 return '<div class="card" style="border-color:#2b2b2e;margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;padding:12px 14px 0"><div onclick="openSocialCommunity('+ci+')" style="cursor:pointer;display:flex;align-items:center;gap:10px;min-width:0;flex:1"><div class="av" style="width:46px;height:46px;font-size:24px;background:'+COLORS[ci%6]+'">'+c.e+'</div><div style="min-width:0;flex:1"><div class="name" style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(c.n)+'</div><div class="mu" style="font-size:12px">'+c.m+' members</div></div></div><button class="'+(j?'sec':'pri')+'" style="padding:4px 16px;font-size:14px;flex:none;border-radius:9px" onclick="event.stopPropagation();toggleCommJoin('+ci+')">'+(j?'Joined':'Join')+'</button></div>'+
 '<p style="margin:12px 14px;line-height:1.5;font-size:15px">'+esc(o.p.t)+'</p>'+
 '<div class="mu soc-metrics" style="padding:0 14px 10px;font-family:\'Inter Tight\',sans-serif;font-size:13.5px;color:var(--mu);display:flex;justify-content:space-between;align-items:center"><span onclick="postCmt('+id+')" style="cursor:pointer;display:inline-flex;align-items:center;gap:14px"><span><b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">'+(o.p.l+(lk?1:0))+'</b> likes</span><span><b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">'+cc+'</b> '+(cc===1?'comment':'comments')+'</span></span><span style="font-size:13px">'+o.p.ago+'</span></div>'+
-'<div style="display:flex;border-top:1px solid #2b2b2e"><button type="button" class="soc-act-btn'+(lk?' on':'')+'" onclick="postLike('+id+')">'+socIcLike(lk)+(lk?'Liked':'Like')+'</button><button type="button" class="soc-act-btn" onclick="socFlashBtn(this);postCmt('+id+')">'+socIcComment(false)+'Comment</button><button type="button" class="soc-act-btn" onclick="socFlashBtn(this);postShare()">'+socIcShare(false)+'Share</button></div></div>'}
+'<div style="display:flex;border-top:1px solid #2b2b2e"><button type="button" class="soc-act-btn'+(lk?' on':'')+'" onclick="postLike('+id+')">'+socIcLike(lk)+(lk?'Liked':'Like')+'</button><button type="button" class="soc-act-btn" onclick="socFlashBtn(this);postCmt('+id+')">'+socIcComment(false)+'Comment</button><button type="button" class="soc-act-btn" onclick="socFlashBtn(this);postShare()">'+socIcRepost(false)+'Repost</button></div></div>'}
 function buildPlaceholderCommList(){var cj=readCJ();var sn=S.cjs=S.cjs||Object.assign({},cj);var q=(S.cq||"").toLowerCase();
 return CPOSTS.map(function(p,k){return {p:p,k:k,c:COMM[p.c]}}).filter(function(o){return !(S.cs===1&&!sn[o.p.c])&&(!q||(o.c.n+" "+o.p.t).toLowerCase().indexOf(q)>-1)}).sort(function(a,b){if(S.cs===1)return a.k-b.k;var ja=sn[a.p.c]?1:0,jb=sn[b.p.c]?1:0;return ja-jb||b.p.l-a.p.l||a.k-b.k}).map(commPost).join("")||(S.cs===1&&!S.cq?'<div style="min-height:42vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px 16px"><div class="mu" style="max-width:280px;font-size:15px;line-height:1.45">Posts from communities you follow will appear here</div></div>':'<div class="mu">No posts found.</div>')}
 function socialCommunityCard(c,idx){
@@ -14461,7 +14470,7 @@ window.openSocialPost=function(postId,opts){
         +'<div style="display:flex;border-bottom:1px solid #222226">'
           +'<button type="button" id="socPostLikeBtn" class="soc-act-btn'+(lk?' on':'')+'">'+socIcLike(lk)+(lk?'Liked':'Like')+'</button>'
           +'<button type="button" id="socPostCmtFocusBtn" class="soc-act-btn">'+socIcComment(false)+'Comment</button>'
-          +'<button type="button" id="socPostShareBtn" class="soc-act-btn">'+socIcShare(false)+'Share</button>'
+          +'<button type="button" id="socPostShareBtn" class="soc-act-btn">'+socIcRepost(false)+'Repost</button>'
         +'</div>'
         +'<div id="socOrigCommentsSec" style="margin-top:16px">'
           +'<div style="font-size:16px;font-weight:700;color:var(--tx);margin-bottom:10px">Comments</div>'

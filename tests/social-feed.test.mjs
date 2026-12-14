@@ -321,7 +321,7 @@ assert(renderedComm.includes("18 likes · 3 comments") || (renderedComm.includes
 assert(!renderedComm.includes("Bluesky:") && !renderedComm.includes("Open on Bluesky"), "Community post initial card must hide Bluesky platform labels and links");
 assert(!renderedComm.includes('href="https://'), "Community post initial card must not render external links");
 assert(!renderedComm.includes("Procinity:"), "Community post must not display separate Procinity metrics row");
-assert(renderedComm.includes("Like") && renderedComm.includes("Comment") && renderedComm.includes("Share"), "Must include normal post interactions");
+assert(renderedComm.includes("Like") && renderedComm.includes("Comment") && renderedComm.includes("Repost"), "Must include normal post interactions");
 assert(!renderedComm.includes(">Join<") && !renderedComm.includes(">Joined<") && !renderedComm.includes("View Community"), "Community post cards must not display Join or View Community buttons");
 
 // Personnel view rendering tests in live mode (honest pool, pagination, shuffle, no placeholder inflation)
