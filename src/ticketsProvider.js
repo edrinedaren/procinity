@@ -230,11 +230,23 @@ function sortEventsUgandaFirst(items) {
   });
 }
 
+function normalizeEventTitleKey(title) {
+  return normStr(title)
+    .replace(/\b(mon|tue|wed|thu|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/g, "")
+    .replace(/\b\d{1,2}(st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(\s+\d{2,4})?\b/g, "")
+    .replace(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(st|nd|rd|th)?(\s+\d{2,4})?\b/g, "")
+    .replace(/\b(edition|session|episode)\s+\d+\b/g, "")
+    .replace(/\b\d{1,2}:\d{2}\s*(am|pm)?\b/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function dedupeVerifiedEvents(items) {
   const seenUrls = new Set();
   const seenIds = new Set();
   const seenSig = new Set();
   const seenImages = new Set();
+  const seenRuns = [];
   const out = [];
 
   // Higher rank sources keep precedence if identical event appears in multiple feeds
@@ -255,6 +267,22 @@ function dedupeVerifiedEvents(items) {
     if (idKey && seenIds.has(idKey)) continue;
     if (seenSig.has(sigKey)) continue;
 
+    // Deduplicate recurring runs of the same show / event at the same venue within 7 days
+    const titleKey = normalizeEventTitleKey(ev.name);
+    const locKey = normStr(ev.location || "").slice(0, 25);
+    if (titleKey && titleKey.length >= 4) {
+      const isRunDuplicate = seenRuns.some((r) => {
+        if (r.titleKey !== titleKey) return false;
+        if (r.locKey && locKey && r.locKey !== locKey && !r.locKey.includes(locKey) && !locKey.includes(r.locKey)) return false;
+        if (ts && r.ts) {
+          const diffDays = Math.abs(ts - r.ts) / (24 * 3600 * 1000);
+          return diffDays <= 7;
+        }
+        return true;
+      });
+      if (isRunDuplicate) continue;
+    }
+
     // Validate image if present (never allow disallowed or duplicated cross-event stock photos)
     let cleanImages = [];
     if (Array.isArray(ev.images) && ev.images.length) {
@@ -271,6 +299,9 @@ function dedupeVerifiedEvents(items) {
     seenUrls.add(canonical);
     if (idKey) seenIds.add(idKey);
     seenSig.add(sigKey);
+    if (titleKey && titleKey.length >= 4) {
+      seenRuns.push({ titleKey, locKey, ts });
+    }
 
     const { _sourceRank, ...publicEv } = ev;
     out.push({
@@ -291,6 +322,9 @@ async function ensureTicketsCacheTable(env) {
         "fetched_at INTEGER NOT NULL" +
       ")"
     ).run();
+    try {
+      await env.DB.prepare("DELETE FROM bookings_cache WHERE cache_key LIKE 'tickets_prov_v2|%'").run();
+    } catch {}
     ticketsCacheTableReady = true;
   } catch {
     // ignore
@@ -315,7 +349,8 @@ async function readProviderCache(env, cacheKey) {
         const age = now - fetchedAt;
         if (age < PROVIDER_STALE_MAX_MS) {
           const parsed = JSON.parse(row.payload);
-          const items = Array.isArray(parsed && parsed.items) ? parsed.items : [];
+          const rawItems = Array.isArray(parsed && parsed.items) ? parsed.items : [];
+          const items = dedupeVerifiedEvents(rawItems);
           provMemCache.set(cacheKey, { items, fetchedAt });
           return { items, fetchedAt, fresh: age < PROVIDER_FRESH_TTL_MS };
         }
@@ -369,7 +404,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 4000) {
 }
 
 async function runProviderWithCache(env, { id, name, method, scopeKey, timeoutMs = 4000, refresh = false, fetcher }) {
-  const cacheKey = `tickets_prov_v2|${id}|${scopeKey}`;
+  const cacheKey = `tickets_prov_v3|${id}|${scopeKey}`;
   const t0 = Date.now();
   const cached = await readProviderCache(env, cacheKey);
 

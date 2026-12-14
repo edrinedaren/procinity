@@ -16,12 +16,14 @@ function rotateBookingsItems(items, opts = {}) {
     if (!recentRank.has(id)) recentRank.set(id, idx);
   });
 
+  const page = Math.max(1, parseInt(opts && opts.page, 10) || 1);
   const seedNum = Number(opts && opts.seed) || 0;
   const windowStep = Math.floor(Date.now() / (20 * 60 * 1000));
   const blockSize = Math.min(20, Math.max(1, Math.floor(items.length / 4)));
-  const shiftCount = (recentRank.size > 0 || seedNum > 0)
+  // Only shift items on the initial page; pagination requests (page > 1) remain stably ordered to eliminate duplicate cards
+  const shiftCount = page > 1 ? 0 : ((recentRank.size > 0 || seedNum > 0)
     ? ((seedNum + windowStep) * blockSize) % items.length
-    : (windowStep * blockSize) % items.length;
+    : (windowStep * blockSize) % items.length);
 
   let ordered = items.slice();
   if (shiftCount > 0 && ordered.length > 20) {
@@ -1373,7 +1375,7 @@ export const VERIFIED_UGANDA_VEHICLE_RENTALS = [
     specs: ["4WD Land Cruiser", "Automatic", "5–7 Seats", "Comprehensive Insurance"],
     images: ["https://www.carrentaluganda.com/wp-content/uploads/2023/11/Land-cruiser-TZ.jpg"],
     imageAttribution: "Official Fleet Photo (carrentaluganda.com)",
-    bookingUrl: "https://www.carrentaluganda.com/car/toyota-land-cruiser-tx/",
+    bookingUrl: "https://www.carrentaluganda.com/car/toyota-land-cruiser-tz/",
     isDirect: true,
     verified: true,
     source: "Car Rental Uganda (carrentaluganda.com)"
@@ -2413,32 +2415,43 @@ async function ensureCacheTable(env) {
         "fetched_at INTEGER NOT NULL" +
       ")"
     ).run();
+    // Invalidate stale v2 directory and cache entries so previously cached duplicates don't recur
+    try {
+      await env.DB.prepare("DELETE FROM bookings_directory WHERE bucket LIKE 'v2:%'").run();
+      await env.DB.prepare("DELETE FROM bookings_cache WHERE cache_key LIKE 'v2:%'").run();
+    } catch {}
     cacheTableReady = true;
   } catch (err) {
     console.warn("[bookingsProvider] cache table init warning:", err && err.message ? err.message : err);
   }
 }
 
-const DIR_BUCKET_VER = "v2:";
-const BOOKINGS_CACHE_VER = "v2:";
+const DIR_BUCKET_VER = "v3:";
+const BOOKINGS_CACHE_VER = "v3:";
 
 async function readDirectoryPool(env, bucket) {
   const now = Date.now();
   const dbBucket = DIR_BUCKET_VER + bucket;
   const mem = dirMemCache.get(dbBucket);
-  if (mem && Array.isArray(mem.items) && mem.items.length && now - mem.fetchedAt < DIRECTORY_TTL_MS) {
-    return { items: mem.items, fetchedAt: mem.fetchedAt, stale: false };
+  if (mem && Array.isArray(mem.items) && mem.items.length) {
+    return { items: mem.items, fetchedAt: mem.fetchedAt || now, stale: now - (mem.fetchedAt || 0) >= DIRECTORY_TTL_MS };
   }
   await ensureCacheTable(env);
   if (env && env.DB) {
     try {
-      const row = await env.DB.prepare("SELECT items, fetched_at FROM bookings_directory WHERE bucket=?").bind(dbBucket).first();
+      let row = await env.DB.prepare("SELECT items, fetched_at FROM bookings_directory WHERE bucket=?").bind(dbBucket).first();
+      if (!row || !row.items) {
+        // Fall back to v2 bucket if v3 bucket is not populated yet
+        row = await env.DB.prepare("SELECT items, fetched_at FROM bookings_directory WHERE bucket=?").bind("v2:" + bucket).first();
+      }
       if (row && row.items) {
         const parsed = JSON.parse(row.items);
         if (Array.isArray(parsed) && parsed.length) {
           const fetchedAt = Number(row.fetched_at || 0);
-          dirMemCache.set(dbBucket, { items: parsed, fetchedAt });
-          return { items: parsed, fetchedAt, stale: now - fetchedAt >= DIRECTORY_TTL_MS };
+          const kind = bucket.includes("hotels") ? "hotel" : bucket.includes("rentals_A") ? "rental_acc" : bucket.includes("rentals_V") ? "rental_veh" : bucket.includes("restaurants") ? "restaurant" : bucket.includes("trips") ? "trip" : "service";
+          const cleanItems = dedupeVerifiedBookingItems(parsed, kind);
+          dirMemCache.set(dbBucket, { items: cleanItems, fetchedAt });
+          return { items: cleanItems, fetchedAt, stale: now - fetchedAt >= DIRECTORY_TTL_MS };
         }
       }
     } catch {
@@ -2451,7 +2464,8 @@ async function readDirectoryPool(env, bucket) {
 async function writeDirectoryPool(env, bucket, items) {
   const now = Date.now();
   const dbBucket = DIR_BUCKET_VER + bucket;
-  const clean = dedupeVerifiedBookingItems(items || []);
+  const kind = bucket.includes("hotels") ? "hotel" : bucket.includes("rentals_A") ? "rental_acc" : bucket.includes("rentals_V") ? "rental_veh" : bucket.includes("restaurants") ? "restaurant" : bucket.includes("trips") ? "trip" : "service";
+  const clean = dedupeVerifiedBookingItems(items || [], kind);
   dirMemCache.set(dbBucket, { items: clean, fetchedAt: now });
   await ensureCacheTable(env);
   if (env && env.DB) {
@@ -2485,6 +2499,10 @@ async function readCache(env, key) {
       const row = await env.DB.prepare("SELECT payload, fetched_at FROM bookings_cache WHERE cache_key=?").bind(dbKey).first();
       if (row && row.payload && now - Number(row.fetched_at || 0) < CACHE_TTL_MS) {
         const parsed = JSON.parse(row.payload);
+        if (parsed && Array.isArray(parsed.items)) {
+          const kind = key.includes("hotels") ? "hotel" : key.includes("rentals_A") ? "rental_acc" : key.includes("rentals_V") ? "rental_veh" : key.includes("restaurants") ? "restaurant" : key.includes("trips") ? "trip" : "service";
+          parsed.items = dedupeVerifiedBookingItems(parsed.items, kind);
+        }
         memCache.set(key, { payload: parsed, fetchedAt: Number(row.fetched_at) });
         return { ...parsed, cached: true };
       }
@@ -2859,16 +2877,90 @@ const CATEGORY_STOP_WORDS = new Set([
   "restaurant", "cafe", "bistro", "grill", "bar", "kitchen", "lounge",
   "car", "rental", "rentals", "hire", "safari", "safaris", "tours", "tour",
   "services", "service", "ltd", "limited", "clinic", "hospital", "spa", "salon",
+  "national", "park", "tracking", "expedition", "sanctuary", "holiday", "guided",
 ]);
 
-function entityKeyTokens(name) {
-  return String(name || "")
+const KNOWN_COUNTRIES = [
+  "uganda", "kenya", "tanzania", "rwanda", "united kingdom", "uk",
+  "great britain", "england", "scotland", "wales", "united states",
+  "usa", "us", "germany", "france", "italy", "turkey", "turkiye",
+  "egypt", "morocco", "japan", "south africa", "ghana", "nigeria",
+  "singapore", "united arab emirates", "uae", "spain", "canada", "australia",
+];
+
+function extractCountry(str) {
+  const s = normStr(str);
+  for (const c of KNOWN_COUNTRIES) {
+    if (new RegExp(`\\b${c}\\b`).test(s)) {
+      if (c === "uk" || c === "great britain" || c === "england" || c === "scotland" || c === "wales") return "united kingdom";
+      if (c === "usa" || c === "us") return "united states";
+      if (c === "turkiye") return "turkey";
+      if (c === "uae") return "united arab emirates";
+      return c;
+    }
+  }
+  return "";
+}
+
+function extractCityOrTown(locStr) {
+  if (!locStr) return "";
+  const knownCities = [
+    "kampala", "entebbe", "jinja", "mbarara", "gulu", "mbale", "fort portal",
+    "kasese", "masaka", "hoima", "kabale", "kisoro", "tororo", "lira", "arua",
+    "nairobi", "mombasa", "kigali", "dar es salaam", "arusha", "zanzibar",
+    "london", "manchester", "birmingham", "edinburgh", "hamburg", "paris",
+    "rome", "florence", "venice", "tokyo", "cairo", "marrakech", "fes",
+    "cimarron", "westleton", "ludgershall", "river valley", "singapore",
+    "new york", "los angeles", "chicago", "miami", "san francisco",
+    "south kensington", "roedingsmarkt"
+  ];
+  const fullNorm = normStr(locStr);
+  for (const kc of knownCities) {
+    if (new RegExp(`\\b${kc}\\b`).test(fullNorm)) return kc;
+  }
+  const parts = String(locStr)
+    .split(/[,·|•-]/)
+    .map((p) => normStr(p).replace(/\b(district|region|province|county|state|near|off|road|street|ave|avenue)\b/g, "").trim())
+    .filter(Boolean);
+  for (const p of parts) {
+    if (p && !KNOWN_COUNTRIES.includes(p)) return p;
+  }
+  return parts[0] || "";
+}
+
+function locationsCompatible(locA, locB) {
+  if (!locA || !locB) return true;
+  const cA = extractCountry(locA);
+  const cB = extractCountry(locB);
+  if (cA && cB && cA !== cB) return false;
+
+  const tA = extractCityOrTown(locA);
+  const tB = extractCityOrTown(locB);
+  if (tA && tB && tA !== tB) {
+    if (!tA.includes(tB) && !tB.includes(tA)) return false;
+  }
+  return true;
+}
+
+function extractCoreEntityName(rawName, kind = "") {
+  let s = String(rawName || "")
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .split(/\s+/)
-    .filter((w) => w.length >= 3 && !CATEGORY_STOP_WORDS.has(w));
+    .trim();
+  if (kind !== "rental_veh") {
+    s = s.replace(/\([^)]*\)/g, " ");
+  }
+  s = normStr(s);
+  s = s.replace(/^(the|a|an|le|la|les|l|au)\s+/, "");
+  if (kind !== "rental_veh") {
+    s = s.replace(/\b(hotel|hotels|resort|resorts|apartments|apartment|inn|suites|suite|lodge|restaurant|cafe|bistro|grill|safari|safaris|tour|tours|national park|park|trekking|expedition|sanctuary|holiday|guided)\b/g, " ");
+    const tokens = s.split(/\s+/).filter(Boolean);
+    if (tokens.length > 1 && (tokens[tokens.length - 1] === "kampala" || tokens[tokens.length - 1] === "uganda")) {
+      tokens.pop();
+      s = tokens.join(" ");
+    }
+  }
+  return normStr(s);
 }
 
 function isDisallowedBookingImageUrl(u) {
@@ -2887,21 +2979,59 @@ function normalizeBookingImageUrl(u) {
   if (typeof u !== "string") return "";
   const s = u.trim();
   if (!/^https?:\/\//i.test(s)) return "";
-  return s.split("#")[0].split("?")[0].toLowerCase();
+  const clean = s.split("#")[0].split("?")[0].toLowerCase();
+  const wikiThumbMatch = clean.match(/\/wikipedia\/commons\/thumb\/[^/]+\/[^/]+\/([^/]+)/);
+  if (wikiThumbMatch) {
+    return "wiki:" + decodeURIComponent(wikiThumbMatch[1]);
+  }
+  const wikiFileMatch = clean.match(/\/wikipedia\/commons\/[^/]+\/[^/]+\/([^/]+)/);
+  if (wikiFileMatch) {
+    return "wiki:" + decodeURIComponent(wikiFileMatch[1]);
+  }
+  const wikiPathMatch = clean.match(/\/special:filepath\/([^/]+)/);
+  if (wikiPathMatch) {
+    return "wiki:" + decodeURIComponent(wikiPathMatch[1]);
+  }
+  return clean;
 }
 
-function dedupeVerifiedBookingItems(items) {
+function canonicalBookingUrl(raw) {
+  if (!raw || typeof raw !== "string") return "";
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+    const dropParams = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "fbclid", "gclid", "ref", "checkin", "checkout", "group_adults"];
+    for (const p of dropParams) u.searchParams.delete(p);
+    const host = u.hostname.replace(/^www\./, "").toLowerCase();
+    const pathname = u.pathname.replace(/\/+$/, "") || "/";
+    return `${host}${pathname}${u.search ? u.search : ""}`;
+  } catch {
+    return "";
+  }
+}
+
+function isGenericBookingUrl(canon) {
+  if (!canon) return true;
+  return /booking\.com|wikipedia\.org|wikidata\.org|openstreetmap\.org|wikivoyage\.org|tripadvisor\.com|google\.com|simon\.com\/mall|imperialhotels\.co\.ug\/?$/i.test(canon);
+}
+
+function dedupeVerifiedBookingItems(items, kind = "") {
   if (!Array.isArray(items)) return [];
   const seenIds = new Set();
   const seenImages = new Set();
+  const seenUrls = new Set();
+  const seenEntities = [];
   const out = [];
 
   for (const it of items) {
     if (!it) continue;
     const idKey = it.id ? String(it.id).toLowerCase() : "";
-    const nameKey = it.name ? normStr(it.name) : "";
     if (idKey && seenIds.has("id:" + idKey)) continue;
-    if (nameKey && seenIds.has("name:" + nameKey)) continue;
+
+    const canonUrl = canonicalBookingUrl(it.bookingUrl);
+    if (canonUrl && !isGenericBookingUrl(canonUrl)) {
+      if (seenUrls.has(canonUrl)) continue;
+    }
 
     const imgs = Array.isArray(it.images) ? it.images : [];
     if (!imgs.length) continue;
@@ -2912,9 +3042,19 @@ function dedupeVerifiedBookingItems(items) {
     const normImg = normalizeBookingImageUrl(primaryImg);
     if (!normImg || seenImages.has(normImg)) continue;
 
+    const itemLoc = it.destination || it.location || it.address || "";
+    const coreName = extractCoreEntityName(it.name, kind);
+    if (coreName && coreName.length >= 3) {
+      const match = seenEntities.find((e) => e.core === coreName && locationsCompatible(e.loc, itemLoc));
+      if (match) continue;
+    }
+
     if (idKey) seenIds.add("id:" + idKey);
-    if (nameKey) seenIds.add("name:" + nameKey);
+    if (canonUrl && !isGenericBookingUrl(canonUrl)) seenUrls.add(canonUrl);
     seenImages.add(normImg);
+    if (coreName && coreName.length >= 3) {
+      seenEntities.push({ core: coreName, loc: itemLoc });
+    }
     out.push(it);
   }
   return out;
@@ -3327,17 +3467,10 @@ const EXTRA_CURATED_TRIPS = [
   { id: "tr_10", name: "Best of France Tour", location: "Paris, Loire Valley & Provence, France", country: "France", duration: "9 Days", price: null, desc: "Discover Parisian landmarks, Loire châteaux, Burgundy vineyards, and Mediterranean Riviera villages.", highlights: ["9 Days", "Paris & Louvre", "Loire Châteaux", "Provence"], images: ["https://www.gadventures.com/media-server/dynamic/blogs/posts/g-adventures/2023/02/paris-eiffel-seine.jpg"], imageAttribution: "G Adventures (gadventures.com)", bookingUrl: "https://www.gadventures.com/destinations/europe/france/", verified: true, source: "G Adventures (gadventures.com)" },
   { id: "tr_11", name: "Splendours of Japan", location: "Tokyo, Hakone & Kyoto, Japan", country: "Japan", duration: "11 Days", price: null, desc: "Shinkansen bullet-train adventure connecting Tokyo neon districts, Mount Fuji views, and Kyoto bamboo shrines.", highlights: ["11 Days", "Shinkansen Rail", "Mount Fuji", "Kyoto Temples"], images: ["https://www.insidejapantours.com/wp-content/uploads/2022/04/kyoto-fushimi-inari.jpg"], imageAttribution: "InsideJapan Tours (insidejapantours.com)", bookingUrl: "https://www.insidejapantours.com/", verified: true, source: "InsideJapan Tours (insidejapantours.com)" },
   { id: "tr_12", name: "Elegance of Great Britain", location: "London, Edinburgh & Scottish Highlands, UK", country: "United Kingdom", duration: "10 Days", price: null, desc: "Grand tour of London palaces, Stonehenge, Bath, York Minster, and the dramatic lochs of the Scottish Highlands.", highlights: ["10 Days", "London & Bath", "Edinburgh Castle", "Scottish Highlands"], images: ["https://www.trafalgar.com/media/13890/edinburgh-scotland-uk.jpg"], imageAttribution: "Trafalgar (trafalgar.com)", bookingUrl: "https://www.trafalgar.com/en-us/destinations/europe/britain-and-ireland", verified: true, source: "Trafalgar (trafalgar.com)" },
-  { id: "tr_nkuringo_albertine", name: "Nkuringo Primate & Albertine Rift Safari", location: "Kibale, Queen Elizabeth & Bwindi, Uganda", country: "Uganda", duration: "10 Days", price: null, desc: "Multi-park private safari linking Kibale forest chimpanzees, savannah drives in Queen Elizabeth, and Bwindi gorilla tracking.", highlights: ["10 Days", "Kibale Chimps", "Kazinga Channel", "Gorilla Habituation"], images: ["https://www.nkuringosafaris.com/wp-content/uploads/2021/08/kidepo-valley-animals.jpg"], imageAttribution: "Official Photo (nkuringosafaris.com)", bookingUrl: "https://www.nkuringosafaris.com/", verified: true, source: "Nkuringo Safaris (nkuringosafaris.com)" },
-  { id: "tr_ug_wildlife_murchison", name: "Murchison Falls National Park Safari", location: "Murchison Falls, Masindi, Uganda", country: "Uganda", duration: "3–4 Days", price: null, desc: "Uganda's largest national park featuring the thunderous Nile River gorge explosion, riverboat cruises to the falls base, and Big 5 savannah safaris.", highlights: ["Murchison Falls", "Nile River Cruise", "Rothschild Giraffes", "Game Drives"], images: ["https://www.murchisonfallsnationalpark.com/wp-content/themes/murchfalls/assets/images/hero.jpg"], imageAttribution: "Official Photo (murchisonfallsnationalpark.com)", bookingUrl: "https://www.murchisonfallsnationalpark.com/", verified: true, source: "Murchison Falls National Park (murchisonfallsnationalpark.com)" },
-  { id: "tr_ug_wildlife_bwindi", name: "Bwindi Mountain Gorilla Tracking", location: "Bwindi Impenetrable National Park, Kanungu, Uganda", country: "Uganda", duration: "3–5 Days", price: null, desc: "UNESCO World Heritage ancient Afro-montane rainforest sheltering nearly half of the world's endangered mountain gorillas.", highlights: ["Mountain Gorillas", "UNESCO Heritage", "Forest Trekking", "Misty Ridges"], images: ["https://www.nkuringosafaris.com/wp-content/uploads/2024/04/african_primates-adventure_gorilla.jpg"], imageAttribution: "Official Photo (nkuringosafaris.com)", bookingUrl: "https://www.bwindiforestnationalpark.com/", verified: true, source: "Bwindi Forest National Park (bwindiforestnationalpark.com)" },
-  { id: "tr_ug_wildlife_rwenzori", name: "Rwenzori Mountains Trekking Expedition", location: "Rwenzori Mountains National Park, Kasese, Uganda", country: "Uganda", duration: "4–8 Days", price: null, desc: "Legendary 'Mountains of the Moon' featuring glacial lakes, alpine moorlands, giant heather, and Margherita Peak treks.", highlights: ["Mountains of the Moon", "Glacial Peaks", "Alpine Flora", "Guided Trekking"], images: ["https://upload.wikimedia.org/wikipedia/commons/5/50/1172_ruwenzori.jpg"], imageAttribution: "Photo via Wikimedia Commons", bookingUrl: "https://www.rwenzorimountaineeringsafaris.com/", verified: true, source: "Rwenzori Mountaineering Safaris (rwenzorimountaineeringsafaris.com)" },
   { id: "tr_ziwa_rhinos", name: "Ziwa Rhino Sanctuary Tracking", location: "Ziwa Rhino Sanctuary, Nakasongola, Uganda", country: "Uganda", duration: "Day Trip or Overnight", price: null, desc: "The only place in Uganda where wild white rhinos thrive in their natural habitat, offering guided walking rhino tracking and canoe shoebill trips.", highlights: ["White Rhino Tracking", "On-Foot Guided Trek", "Shoebill Canoe Tours", "Overnight Chalets"], images: ["https://upload.wikimedia.org/wikipedia/commons/b/ba/Ziwa_Rhino_Sanctuary.jpg"], imageAttribution: "Photo via Wikimedia Commons", bookingUrl: "https://ziwarhinosanctuary.com/", verified: true, source: "Ziwa Rhino Sanctuary (ziwarhinosanctuary.com)" },
-  { id: "tr_queenelizabeth", name: "Queen Elizabeth National Park Safari", location: "Kasese & Rubirizi, Western Uganda", country: "Uganda", duration: "3–4 Day Classic Safaris", price: null, desc: "Diverse savannah and crater-lake park famous for Kazinga Channel hippo cruises, Ishasha tree-climbing lions, and Kyambura Gorge chimps.", highlights: ["Kazinga Channel Boat", "Tree-Climbing Lions", "Crater Lakes", "Game Drives"], images: ["https://www.queenelizabethnationalpark.com/wp-content/uploads/2020/07/queen-eliz.jpg"], imageAttribution: "Official Photo (queenelizabethnationalpark.com)", bookingUrl: "https://www.queenelizabethnationalpark.com/", verified: true, source: "Queen Elizabeth Park Guide (queenelizabethnationalpark.com)" },
 ];
 
-const EXTRA_CURATED_RESTAURANTS = [
-  { id: "res_15", name: "Cafesserie Kampala", cuisine: "French Bakery, Cafe & Italian Bistro", category: "Cafes & Casual", destination: "Acacia Mall, Kololo, Kampala, Uganda", hours: "Daily 7:30 AM – 10:30 PM", price: null, priceTier: "", rating: null, reviews: null, icon: "☕", desc: "Popular Kampala French-inspired bakery cafe and bistro known for freshly baked croissants, brunch plates, wood-fired pizzas, gourmet sandwiches, and espresso.", dishes: ["Artisan Croissants", "Shakshuka Breakfast", "Wood-Fired Pizzas", "Gourmet Sandwiches", "Espresso & Iced Lattes"], images: ["https://www.cafesserie.com/assets/media/DSC_1293-scaled-v1.webp"], imageAttribution: "Official Restaurant Photograph (cafesserie.com)", bookingUrl: "https://www.cafesserie.com/", verified: true, source: "Official Restaurant Website (cafesserie.com)" },
-];
+const EXTRA_CURATED_RESTAURANTS = [];
 
 function classifyRegionPriority(text) {
   const hay = normStr(text || "");
@@ -4394,8 +4527,20 @@ function filterPoolForQuery(poolItems, { q = "", explicitLocation = "", category
       if (!matchesRestaurantCategory(it, category)) return false;
     }
     if (kind === "service" && category && category !== "All") {
-      // Strict category equality (empty/unknown category matches only All).
-      if (it.category !== category) return false;
+      const catNorm = normStr(category);
+      const itCatNorm = normStr(it.category || "");
+      const itTypeNorm = normStr(it.type || "");
+      const itHay = normStr([it.name, it.desc, it.provider, ...(Array.isArray(it.amenities) ? it.amenities : [])].join(" "));
+      if (
+        itCatNorm !== catNorm &&
+        !itCatNorm.includes(catNorm) &&
+        !catNorm.includes(itCatNorm) &&
+        itTypeNorm !== catNorm &&
+        !itTypeNorm.includes(catNorm) &&
+        !itHay.includes(catNorm)
+      ) {
+        return false;
+      }
     }
     return true;
   });
@@ -4415,7 +4560,7 @@ export async function getLiveHotels(env, params = {}) {
   const page = Math.max(1, parseInt(params.page || "1", 10) || 1);
   const area = await resolveArea({ q, lat, lng, dloc, singleQueryBox: true });
   const priceKey = `${checkin}|${checkout}|${guests}`;
-  const cacheKey = `hotels|${normStr(area.label)}|${normStr(area.keywordQuery)}|${Math.round(area.lat * 100)}|${Math.round(area.lng * 100)}|p${page > 1 ? page : 1}`; + `|pr${priceKey}`;
+  const cacheKey = `hotels|${normStr(area.label)}|${normStr(area.keywordQuery)}|${Math.round(area.lat * 100)}|${Math.round(area.lng * 100)}|p${page > 1 ? page : 1}|pr${priceKey}`;
 
   const data = await withCache(env, cacheKey, refresh, async () => {
     const dir = await readDirectoryPool(env, "hotels");
@@ -4510,7 +4655,7 @@ export async function getLiveHotels(env, params = {}) {
       items.push(...resolvedOsm);
     }
 
-    const verifiedItems = dedupeVerifiedBookingItems(sortByRegionPriority(items));
+    const verifiedItems = dedupeVerifiedBookingItems(sortByRegionPriority(items), "hotel");
 
     return {
       ok: true,
@@ -4524,9 +4669,10 @@ export async function getLiveHotels(env, params = {}) {
     };
   });
 
-  const rotated = rotateBookingsItems(dedupeVerifiedBookingItems(data.items || []), {
+  const rotated = rotateBookingsItems(dedupeVerifiedBookingItems(data.items || [], "hotel"), {
     recent: params.recent,
     seed: params.seed,
+    page,
   });
   // Genuine live pricing: only when the user supplied stay dates and
   // Amadeus credentials exist. Prices are matched by amadeusHotelId;
@@ -4640,7 +4786,7 @@ export async function getLiveRentals(env, params = {}) {
         tab: "V",
         provider: "OpenStreetMap + Wikivoyage + Verified Uganda Fleets",
         areaLabel: area.label,
-        items: dedupeVerifiedBookingItems(sortByRegionPriority(items)),
+        items: dedupeVerifiedBookingItems(sortByRegionPriority(items), "rental_veh"),
         page,
         hasMorePages: page === 1 && Boolean(area.keywordQuery || area.explicitLocation),
         fetchedAt: Date.now(),
@@ -4713,16 +4859,17 @@ export async function getLiveRentals(env, params = {}) {
       tab: "A",
       provider: "OpenStreetMap + Wikivoyage + Verified Rentals",
       areaLabel: area.label,
-      items: dedupeVerifiedBookingItems(sortByRegionPriority(items)),
+      items: dedupeVerifiedBookingItems(sortByRegionPriority(items), "rental_acc"),
       page,
       hasMorePages: page === 1 && Boolean(area.keywordQuery || area.explicitLocation),
       fetchedAt: Date.now(),
     };
   });
 
-  const rotated = rotateBookingsItems(dedupeVerifiedBookingItems(data.items || []), {
+  const rotated = rotateBookingsItems(dedupeVerifiedBookingItems(data.items || [], tab === "V" ? "rental_veh" : "rental_acc"), {
     recent: params.recent,
     seed: params.seed,
+    page,
   });
   if (tab === "A") {
     const items = rotated.map((it) => {
@@ -4850,7 +4997,7 @@ export async function getLiveRestaurants(env, params = {}) {
       items.push(...resolvedOsm);
     }
 
-    const verifiedItems = dedupeVerifiedBookingItems(sortByRegionPriority(items));
+    const verifiedItems = dedupeVerifiedBookingItems(sortByRegionPriority(items), "restaurant");
 
     return {
       ok: true,
@@ -4866,9 +5013,10 @@ export async function getLiveRestaurants(env, params = {}) {
 
   return {
     ...data,
-    items: rotateBookingsItems(dedupeVerifiedBookingItems(data.items || []), {
+    items: rotateBookingsItems(dedupeVerifiedBookingItems(data.items || [], "restaurant"), {
       recent: params.recent,
       seed: params.seed,
+      page,
     }),
   };
 }
@@ -4931,7 +5079,7 @@ export async function getLiveTrips(env, params = {}) {
       items.push(...resolvedOsm);
     }
 
-    const verifiedItems = dedupeVerifiedBookingItems(sortByRegionPriority(items));
+    const verifiedItems = dedupeVerifiedBookingItems(sortByRegionPriority(items), "trip");
 
     return {
       ok: true,
@@ -4947,9 +5095,10 @@ export async function getLiveTrips(env, params = {}) {
 
   return {
     ...data,
-    items: rotateBookingsItems(dedupeVerifiedBookingItems(data.items || []), {
+    items: rotateBookingsItems(dedupeVerifiedBookingItems(data.items || [], "trip"), {
       recent: params.recent,
       seed: params.seed,
+      page,
     }),
   };
 }
@@ -5117,7 +5266,7 @@ export async function getLiveServices(env, params = {}) {
       items.push(...resolvedOsm);
     }
 
-    const verifiedItems = dedupeVerifiedBookingItems(sortByRegionPriority(items));
+    const verifiedItems = dedupeVerifiedBookingItems(sortByRegionPriority(items), "service");
 
     return {
       ok: true,
@@ -5133,9 +5282,10 @@ export async function getLiveServices(env, params = {}) {
 
   const rotatedData = {
     ...data,
-    items: rotateBookingsItems(dedupeVerifiedBookingItems(data.items || []), {
+    items: rotateBookingsItems(dedupeVerifiedBookingItems(data.items || [], "service"), {
       recent: params.recent,
       seed: params.seed,
+      page,
     }),
   };
 
