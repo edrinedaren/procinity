@@ -369,7 +369,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 4000) {
 }
 
 async function runProviderWithCache(env, { id, name, method, scopeKey, timeoutMs = 4000, refresh = false, fetcher }) {
-  const cacheKey = `tickets_prov|${id}|${scopeKey}`;
+  const cacheKey = `tickets_prov_v2|${id}|${scopeKey}`;
   const t0 = Date.now();
   const cached = await readProviderCache(env, cacheKey);
 
@@ -477,13 +477,15 @@ async function fetchMookhEvents(timeoutMs = 4500) {
 
       const startIso = o.startDate && o.startDate !== "$undefined" ? String(o.startDate) : "";
       const endIso = o.endDate && o.endDate !== "$undefined" ? String(o.endDate) : "";
+      const currency = o.currency && o.currency !== "$undefined" ? String(o.currency).toUpperCase() : "UGX";
+      const currencyCountry = ({ UGX: "Uganda", KES: "Kenya", RWF: "Rwanda", TZS: "Tanzania" })[currency] || "";
       const venueParts = [o.venueName, o.venueAddress].filter((v) => v && v !== "$undefined").map((s) => cleanEventText(s)).filter(Boolean);
-      const country = o.venueCountry && o.venueCountry !== "$undefined" ? cleanEventText(String(o.venueCountry)) : "";
+      const country = (o.venueCountry && o.venueCountry !== "$undefined" ? cleanEventText(String(o.venueCountry)) : "") || currencyCountry;
       if (country && !venueParts.some((p) => p.toLowerCase().includes(country.toLowerCase()))) {
         venueParts.push(country);
       }
-      const location = [...new Set(venueParts)].join(", ") || country || "East Africa";
-      const currency = o.currency && o.currency !== "$undefined" ? String(o.currency).toUpperCase() : "UGX";
+      const location = [...new Set(venueParts)].join(", ") || country;
+      if (!location) continue;
       const lowest = Number(o.lowestPaidPrice);
       const isFree = o.isFreeEvent === true || o.hasFreeTickets === true;
       const price = isFree ? 0 : (Number.isFinite(lowest) && lowest > 0 ? lowest : null);
@@ -501,7 +503,7 @@ async function fetchMookhEvents(timeoutMs = 4500) {
         id: `tck_mookh_${o.id}`,
         name: title,
         location,
-        country: country || "East Africa",
+        country,
         date: formatEventDateLabel(startIso),
         startIso,
         endIso,
@@ -516,7 +518,7 @@ async function fetchMookhEvents(timeoutMs = 4500) {
         verified: true,
         source: "Mookh Ticketing (mookh.com)",
         availability,
-        highlights: [cat, country || "East Africa", availability].filter(Boolean),
+        highlights: [cat, country, availability].filter(Boolean),
         _sourceRank: 10,
       });
     } catch {}
@@ -555,8 +557,19 @@ async function fetchTicketsasaEvents(timeoutMs = 4500) {
     if (!ev || !ev.name || !ev.slug_name) continue;
 
     const title = cleanEventText(ev.name);
-    const loc = cleanEventText(ev.loc || "East Africa");
+    const rawLoc = cleanEventText(ev.loc || "");
     const currency = String(ev.currency || "KES").toUpperCase();
+    const country = /uganda|kampala|entebbe|jinja/i.test(rawLoc)
+      ? "Uganda"
+      : (/kenya|nairobi|mombasa|kilifi|diani|karen|ngong|nakuru|kisumu|eldoret/i.test(rawLoc)
+        ? "Kenya"
+        : (/tanzania|dar es salaam|arusha|zanzibar/i.test(rawLoc)
+          ? "Tanzania"
+          : (/rwanda|kigali/i.test(rawLoc)
+            ? "Rwanda"
+            : (({ KES: "Kenya", UGX: "Uganda", TZS: "Tanzania", RWF: "Rwanda" })[currency] || ""))));
+    const loc = rawLoc || country;
+    if (!loc) continue;
     const isFree = ev.is_free === 1 || ev.is_free === true;
     const tTypes = Array.isArray(ev.ticket_types) ? ev.ticket_types : [];
     const activeTypes = tTypes.filter((t) => t && !t.sold_out && (t.is_available === 1 || t.is_available === true || t.status === 1));
@@ -581,7 +594,7 @@ async function fetchTicketsasaEvents(timeoutMs = 4500) {
       id: `tck_tsasa_${ev.id || ev.slug_name}`,
       name: title,
       location: loc,
-      country: /uganda|kampala|entebbe|jinja/i.test(loc) ? "Uganda" : (/kenya|nairobi|mombasa|kilifi|diani|karen|ngong/i.test(loc) ? "Kenya" : "East Africa"),
+      country,
       date: formatEventDateLabel(startRaw, startRaw),
       startIso: parseEventTimestamp(startRaw) ? new Date(parseEventTimestamp(startRaw)).toISOString() : startRaw,
       price: minPrice,
@@ -690,7 +703,10 @@ async function fetchLumaNearby(lat, lng, fallbackCountry = "", timeoutMs = 4000)
     const cityState = cleanEventText(geo.city_state || geo.city || "");
     const country = cleanEventText(geo.country || fallbackCountry || "");
     const venue = cleanEventText(geo.address || "");
-    const location = [venue, cityState, country].filter(Boolean).filter((v, idx, arr) => arr.indexOf(v) === idx).join(", ") || "Live / Virtual Event";
+    const isOnline = e.location_type === "online" || e.virtual === true;
+    const physicalLoc = [venue, cityState, country].filter(Boolean).filter((v, idx, arr) => arr.indexOf(v) === idx).join(", ");
+    const location = physicalLoc || (isOnline ? "Online Event" : "");
+    if (!location) continue;
     const startIso = e.start_at || "";
     const endIso = e.end_at || "";
     const title = cleanEventText(e.name);
@@ -718,7 +734,7 @@ async function fetchLumaNearby(lat, lng, fallbackCountry = "", timeoutMs = 4000)
       id: `tck_luma_${e.api_id || e.url}`,
       name: title,
       location,
-      country: country || fallbackCountry || "International",
+      country: country || fallbackCountry || (isOnline ? "Online" : ""),
       date: formatEventDateLabel(startIso),
       startIso,
       endIso,
@@ -901,13 +917,15 @@ async function fetchSportsFixtures(timeoutMs = 4000) {
         const statusDesc = (ev.status && ev.status.type && ev.status.type.description) || "";
         if (!ev.name || /full time|final|cancelled|postponed/i.test(statusDesc)) continue;
         const venueObj = comp && comp.venue;
-        const venue = [venueObj && venueObj.fullName, venueObj && venueObj.address && venueObj.address.city, venueObj && venueObj.address && venueObj.address.country].filter(Boolean).join(", ");
+        const country = (venueObj && venueObj.address && venueObj.address.country) || "";
+        const venue = [venueObj && venueObj.fullName, venueObj && venueObj.address && venueObj.address.city, country].filter(Boolean).join(", ");
+        if (!venue && !country) continue;
         const espnLink = (Array.isArray(ev.links) && ev.links[0] && ev.links[0].href) || "https://www.espn.com/soccer/";
         out.push({
           id: `tck_espn_${ev.id}`,
           name: cleanEventText(`${ev.name} (${res.value.label})`),
-          location: venue || "Africa · Official Stadium",
-          country: (venueObj && venueObj.address && venueObj.address.country) || "Africa",
+          location: venue || country,
+          country,
           date: formatEventDateLabel(ev.date),
           startIso: ev.date || "",
           price: null,
@@ -933,7 +951,9 @@ async function fetchSportsFixtures(timeoutMs = 4000) {
       const st = String(ev.strStatus || "");
       if (/match finished|postponed|cancelled|abandoned/i.test(st)) continue;
       const iso = `${ev.dateEvent}T${(ev.strTime || "15:00:00").slice(0, 8)}Z`;
-      const venue = [ev.strVenue, ev.strCity, ev.strCountry].filter(Boolean).join(", ") || ev.strCountry || "Official Stadium";
+      const leagueCountry = ev.strCountry || ({ "Premier League": "United Kingdom", "La Liga": "Spain", "NBA Basketball": "United States" })[ev._lgLabel] || "";
+      const venue = [ev.strVenue, ev.strCity, leagueCountry].filter(Boolean).join(", ");
+      if (!venue) continue;
       const img = (ev.strThumb || ev.strPoster || "").trim();
       const validImg = img && !isDisallowedEventImage(img) ? img : "";
       const fallbackUrl = `https://www.thesportsdb.com/event/${encodeURIComponent(String(ev.idEvent))}`;
@@ -943,7 +963,7 @@ async function fetchSportsFixtures(timeoutMs = 4000) {
         id: `tck_sdb_${ev.idEvent}`,
         name: cleanEventText(`${ev.strEvent} · ${ev.strLeague || ev._lgLabel}`),
         location: venue,
-        country: ev.strCountry || "International",
+        country: leagueCountry,
         date: formatEventDateLabel(iso),
         startIso: iso,
         price: null,
@@ -984,7 +1004,7 @@ function resolveTargetLocation(q = "", location = "", dloc = "", lat = null, lng
   if (Number.isFinite(lat) && Number.isFinite(lng)) {
     const nearUg = lat >= -1.8 && lat <= 4.3 && lng >= 29.4 && lng <= 35.1;
     if (nearUg) return CITY_PRESETS.uganda;
-    return { slug: "", country: "", lat, lng, label: "Nearby", isUg: false };
+    return { slug: "", country: "", lat, lng, label: "", isUg: false };
   }
   return CITY_PRESETS.uganda;
 }
