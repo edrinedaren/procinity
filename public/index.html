@@ -3593,7 +3593,7 @@ window.openStayDetail = function(id) {
   '</div>';
 
   var ss = (window.S && window.S.staySearch) || {};
-  var bookBtnText = s.isDirect ? 'Book on Official Site ↗' : 'Book on Booking.com ↗';
+  var bookBtnText = 'Make a Reservation ↗';
   var bUrl = window.getStaysBookingUrl(s, ss);
   var rateBlock = s.price != null
     ? '<div class="row" style="background:var(--bd);padding:12px;border-radius:10px;margin-bottom:16px"><div><div class="mu">Estimated Rate per night</div><div style="font-size:17px;font-weight:700;color:var(--pc)">$' + s.price + ' <span class="mu" style="font-weight:400;font-size:12px">/night</span></div></div><div class="mu" style="text-align:right;max-width:55%;font-size:11px">'+esc(s.source||"")+'</div></div>'
@@ -3627,7 +3627,7 @@ window.openStayDetail = function(id) {
 
 window.stayCardHTML = function(s, ss) {
   var bUrl = window.getStaysBookingUrl(s, ss);
-  var bookBtnText = s.isDirect ? 'Book on Official Site' : 'Book on Booking.com';
+  var bookBtnText = 'Make a Reservation';
   var hasRating = s.rating != null && s.reviews != null;
   var hasImg = Array.isArray(s.images) && s.images.length > 0;
   var topRightBadge = hasRating
