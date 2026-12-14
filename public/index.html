@@ -3653,8 +3653,8 @@ window.stayCardHTML = function(s, ss) {
   var isHotel = (ss && ss._bkMode) ? (ss._bkMode === "hotels") : (window.S && window.S.bkc === 1);
   var btnsHtml = isHotel
     ? (
-        (s.bookingUrl || bUrl ? '<a class="sec" href="'+esc(s.bookingUrl || bUrl)+'" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="flex:1;padding:6px 12px;font-size:13px;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap">Official Site</a>' : '') +
-        '<a class="pri" href="'+esc(bUrl)+'" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="flex:1;padding:6px 12px;font-size:13px;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap">'+bookBtnText+'</a>'
+        (s.bookingUrl || bUrl ? '<a class="sec" href="'+esc(s.bookingUrl || bUrl)+'" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="flex:1 1 0;padding:6px 12px;font-size:13px;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap">Official Site</a>' : '') +
+        '<a class="pri" href="'+esc(bUrl)+'" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="flex:1.25 1 0;padding:6px 12px;font-size:13px;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap">'+bookBtnText+'</a>'
       )
     : (
         '<a class="pri" href="'+esc(bUrl)+'" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="flex:1;padding:6px 12px;font-size:13px;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">'+bookBtnText+'</a>' +
