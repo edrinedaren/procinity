@@ -1,0 +1,484 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const rootDir = path.join(__dirname, '..');
+
+const html = fs.readFileSync(path.join(rootDir, 'public/index.html'), 'utf-8');
+
+console.log('--- Testing Procinity Video Post Navigation & Detailed View Playback ---');
+
+// Mock DOM environment
+class MockNode {
+  constructor(tagName = 'div') {
+    this.tagName = tagName.toUpperCase();
+    this.children = [];
+    this.parentNode = null;
+    this.dataset = {};
+    this.attributes = {};
+    this.classList = new Set();
+    this.style = {};
+    this.onclick = null;
+    this._listeners = {};
+    this._innerHTML = '';
+    this.paused = true;
+    this.muted = true;
+    this.currentTime = 0;
+    this.duration = 15;
+    this.readyState = 4;
+  }
+  addEventListener(event, fn) {
+    if (!this._listeners[event]) this._listeners[event] = [];
+    this._listeners[event].push(fn);
+  }
+  removeEventListener(event, fn) {
+    if (!this._listeners[event]) return;
+    this._listeners[event] = this._listeners[event].filter(cb => cb !== fn);
+  }
+  dispatchEvent(event) {
+    if (typeof this['on' + event] === 'function') this['on' + event]({ target: this, type: event });
+    const list = this._listeners[event] || [];
+    for (const fn of list) fn({ target: this, type: event });
+  }
+  play() {
+    if (this._playReject) {
+      return Promise.reject(new Error('NotAllowedError: play() failed because the user didn\'t interact with the document first'));
+    }
+    this.paused = false;
+    this.dispatchEvent('play');
+    this.dispatchEvent('playing');
+    return Promise.resolve();
+  }
+  pause() {
+    this.paused = true;
+    this.dispatchEvent('pause');
+  }
+  load() {
+    this.dispatchEvent('loadstart');
+  }
+  get src() { return this.getAttribute('src') || ''; }
+  set src(val) { this.setAttribute('src', val); }
+  getAttribute(name) {
+    return this.attributes[name] ?? (name.startsWith('data-') ? this.dataset[name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] : null);
+  }
+  setAttribute(name, val) {
+    this.attributes[name] = String(val);
+    if (name.startsWith('data-')) {
+      const prop = name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+      this.dataset[prop] = String(val);
+    }
+    if (name === 'id') this.id = String(val);
+  }
+  hasAttribute(name) { return name in this.attributes; }
+  removeAttribute(name) {
+    delete this.attributes[name];
+    if (name.startsWith('data-')) {
+      const prop = name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+      delete this.dataset[prop];
+    }
+  }
+  appendChild(child) {
+    child.parentNode = this;
+    this.children.push(child);
+    return child;
+  }
+  remove() {
+    if (this.parentNode) {
+      const idx = this.parentNode.children.indexOf(this);
+      if (idx !== -1) this.parentNode.children.splice(idx, 1);
+      this.parentNode = null;
+    }
+  }
+  closest(selector) {
+    let curr = this;
+    while (curr) {
+      if (curr.matches && curr.matches(selector)) return curr;
+      curr = curr.parentNode;
+    }
+    return null;
+  }
+  matches(selector) {
+    const parts = selector.split(',').map(s => s.trim());
+    for (const part of parts) {
+      if (part.startsWith('#') && (this.id === part.slice(1) || this.getAttribute('id') === part.slice(1))) return true;
+      if (part.startsWith('.') && this.classList.has(part.slice(1))) return true;
+      if (part.startsWith('[')) {
+        const inside = part.slice(1, -1);
+        if (inside.includes('=')) {
+          const eqIdx = inside.indexOf('=');
+          const k = inside.slice(0, eqIdx).trim();
+          const v = inside.slice(eqIdx + 1).replace(/^["']|["']$/g, '');
+          if (this.getAttribute(k) === v) return true;
+        } else if (this.hasAttribute(inside)) return true;
+      }
+      if (this.tagName.toLowerCase() === part.toLowerCase()) return true;
+    }
+    return false;
+  }
+  querySelectorAll(selector) {
+    const res = [];
+    function walk(node) {
+      for (const ch of node.children) {
+        if (ch.matches(selector)) res.push(ch);
+        walk(ch);
+      }
+    }
+    walk(this);
+    return res;
+  }
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] || null;
+  }
+  set innerHTML(val) {
+    this._innerHTML = String(val);
+    this.children = [];
+    const tagRegex = /<([a-z0-9]+)([^>]*)>(?:([\s\S]*?)<\/\1>)?/gi;
+    let match;
+    while ((match = tagRegex.exec(val)) !== null) {
+      const tag = match[1];
+      const attrStr = match[2];
+      const inner = match[3] || '';
+      const child = new MockNode(tag);
+      child.parentNode = this;
+      const attrRegex = /([a-z0-9_-]+)(?:=["']([^"']*)["'])?/gi;
+      let attrMatch;
+      while ((attrMatch = attrRegex.exec(attrStr)) !== null) {
+        const attrName = attrMatch[1];
+        const attrVal = attrMatch[2] !== undefined ? attrMatch[2] : '';
+        child.setAttribute(attrName, attrVal);
+        if (attrName === 'id') child.id = attrVal;
+        if (attrName === 'class') {
+          attrVal.split(/\s+/).filter(Boolean).forEach(c => child.classList.add(c));
+        }
+      }
+      if (inner && inner.includes('<')) child.innerHTML = inner;
+      this.children.push(child);
+    }
+  }
+  get innerHTML() {
+    return this._innerHTML;
+  }
+  get textContent() {
+    return this._textContent || this._innerHTML.replace(/<[^>]*>/g, '');
+  }
+  set textContent(txt) {
+    this._textContent = String(txt);
+  }
+}
+
+// Extract the required functions from index.html
+function extractBlock(startMarker, endMarker) {
+  const sIdx = html.indexOf(startMarker);
+  assert(sIdx !== -1, `Could not find start: ${startMarker}`);
+  const eIdx = html.indexOf(endMarker, sIdx);
+  assert(eIdx !== -1, `Could not find end: ${endMarker}`);
+  return html.slice(sIdx, eIdx + endMarker.length);
+}
+
+const mockDoc = {
+  createElement: (t) => new MockNode(t),
+  getElementById: (id) => {
+    function find(n) {
+      if (n.id === id) return n;
+      for (const ch of n.children) {
+        const found = find(ch);
+        if (found) return found;
+      }
+      return null;
+    }
+    return find(mockDoc.body);
+  },
+  body: new MockNode('body'),
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  documentElement: { clientHeight: 800, scrollHeight: 0 }
+};
+
+const sandbox = {
+  window: null,
+  document: mockDoc,
+  navigator: { onLine: true },
+  esc: (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])),
+  fmtCountdown: (s) => `${Math.floor(s/60)}:${('0'+(s%60)).slice(-2)}`,
+  fmtElapsed: (s) => `00:${('0'+s).slice(-2)}`,
+  fmtDuration: (s) => `0:${('0'+s).slice(-2)}`,
+  Math, Number, String, Array, Object, RegExp, isFinite, Promise, console
+};
+sandbox.window = sandbox;
+
+// Run openDiscoverVideoModal
+const modalCode = extractBlock('if(!window.openDiscoverVideoModal){', 'window._discBindDiscoverCardHandlers(v);');
+vm.runInNewContext(modalCode.replace('window._discBindDiscoverCardHandlers(v);', ''), sandbox);
+
+assert(typeof sandbox.openDiscoverVideoModal === 'function', 'openDiscoverVideoModal must be defined');
+
+// Scenario 1 & 2: Test entire video post clickable (video, thumbnail, caption, location)
+console.log('Testing Scenario 1 & 2: Clickable video card targets...');
+
+const sampleVideo1 = {
+  id: 'vid_test_1',
+  caption: 'Handcrafted leather boots and accessories at Kampala Leather Works',
+  businessName: 'Kampala Leather Works',
+  category: 'Boutiques',
+  location: 'Kampala Road, Plot 14',
+  videoUrl: 'https://example.com/video1.mp4',
+  videoUrlLow: 'https://example.com/video1_low.mp4',
+  thumbnailUrl: 'https://example.com/thumb1.jpg',
+  durationSec: 25,
+  author: 'Kampala Leather Works',
+  sourceUrl: 'https://example.com/src1'
+};
+
+const sampleVideo2 = {
+  id: 'vid_test_2',
+  caption: 'Artisan sourdough pastries and fresh coffee at Cafe Roma',
+  businessName: 'Cafe Roma',
+  category: 'Restaurants',
+  location: 'Kololo Hill Road',
+  videoUrl: 'https://example.com/video2.mp4',
+  videoUrlLow: 'https://example.com/video2_low.mp4',
+  thumbnailUrl: 'https://example.com/thumb2.jpg',
+  durationSec: 18,
+  author: 'Cafe Roma',
+  sourceUrl: 'https://example.com/src2'
+};
+
+sandbox._discVideoMgr = {
+  getById: (id) => (id === sampleVideo1.id ? sampleVideo1 : (id === sampleVideo2.id ? sampleVideo2 : null)),
+  isDataSaver: () => false,
+  fmtCountdown: sandbox.fmtCountdown,
+  fmtElapsed: sandbox.fmtElapsed,
+  fmtDuration: sandbox.fmtDuration
+};
+
+sandbox._discVideoPlayback = {
+  setModalOpen: (flag) => { sandbox._discVideoPlayback.modalOpen = flag; },
+  modalOpen: false
+};
+
+// Simulate card DOM element for video 1
+function createMockCard(v) {
+  const card = new MockNode('div');
+  card.className = 'card';
+  card.setAttribute('data-disc-type', 'video');
+  card.setAttribute('data-disc-video-id', v.id);
+  card.setAttribute('data-vid-duration', v.durationSec);
+
+  const cover = new MockNode('div');
+  cover.className = 'cover';
+  cover.parentNode = card;
+  card.children.push(cover);
+
+  const thumb = new MockNode('img');
+  thumb.className = 'disc-vid-thumb';
+  thumb.parentNode = cover;
+  cover.children.push(thumb);
+
+  const vEl = new MockNode('video');
+  vEl.className = 'disc-vid-el';
+  vEl.parentNode = cover;
+  cover.children.push(vEl);
+
+  const muteBtn = new MockNode('button');
+  muteBtn.setAttribute('data-vid-mute', '1');
+  muteBtn.parentNode = cover;
+  cover.children.push(muteBtn);
+  muteBtn.onclick = (e) => { e.stopPropagation(); card.dataset.userUnmuted = card.dataset.userUnmuted === '1' ? '0' : '1'; };
+
+  const pad = new MockNode('div');
+  pad.className = 'pad';
+  pad.parentNode = card;
+  card.children.push(pad);
+
+  const captionP = new MockNode('p');
+  captionP.textContent = v.caption;
+  captionP.parentNode = pad;
+  pad.children.push(captionP);
+
+  const dmBtn = new MockNode('button');
+  dmBtn.setAttribute('data-vid-dm', v.id);
+  dmBtn.parentNode = pad;
+  pad.children.push(dmBtn);
+
+  // Wire card.onclick as in index.html
+  card.onclick = function(e) {
+    if (e.target.closest && e.target.closest('[data-vid-dm], [data-vid-mute], [data-vid-biz], [data-vid-src], a')) return;
+    const vidId = card.getAttribute('data-disc-video-id') || '';
+    const vObj = sandbox._discVideoMgr ? sandbox._discVideoMgr.getById(vidId) : null;
+    if (vObj && sandbox.openDiscoverVideoModal) {
+      sandbox.openDiscoverVideoModal(vObj, card.dataset.userUnmuted === '1', 0);
+    }
+  };
+
+  return { card, cover, thumb, vEl, muteBtn, captionP, dmBtn };
+}
+
+let c1 = createMockCard(sampleVideo1);
+
+// Test 1: Tap the video image / thumbnail
+let fakeEvtThumb = { target: c1.thumb, stopPropagation: () => {} };
+c1.card.onclick(fakeEvtThumb);
+let modal1 = mockDoc.getElementById('discPostModal');
+assert(modal1, 'Detailed view must open when tapping the video thumbnail');
+assert.equal(modal1.getAttribute('data-disc-video-id'), sampleVideo1.id, 'Modal must match video 1 ID');
+assert(modal1.innerHTML.includes(sampleVideo1.caption), 'Modal must display video 1 caption');
+
+// Test 2: Tap the video title / caption
+modal1.remove(); // close
+assert(!mockDoc.getElementById('discPostModal'), 'Modal removed');
+
+let fakeEvtCaption = { target: c1.captionP, stopPropagation: () => {} };
+c1.card.onclick(fakeEvtCaption);
+let modalAfterCaption = mockDoc.getElementById('discPostModal');
+assert(modalAfterCaption, 'Detailed view must open when tapping the post caption');
+assert.equal(modalAfterCaption.getAttribute('data-disc-video-id'), sampleVideo1.id);
+modalAfterCaption.remove();
+
+// Test dedicated controls don't trigger modal
+let fakeEvtMute = { target: c1.muteBtn, stopPropagation: () => {} };
+c1.card.onclick(fakeEvtMute);
+assert(!mockDoc.getElementById('discPostModal'), 'Tapping mute button must not open modal');
+
+let fakeEvtDm = { target: c1.dmBtn, stopPropagation: () => {} };
+c1.card.onclick(fakeEvtDm);
+assert(!mockDoc.getElementById('discPostModal'), 'Tapping three dots more button must not open modal');
+
+console.log('PASS: Scenario 1 & 2 - Video image, thumbnail, and caption all open the modal; dedicated controls do not trigger navigation.');
+
+// Scenario 3: Open different videos: each displays the correct video
+console.log('Testing Scenario 3: Open different videos...');
+let c2 = createMockCard(sampleVideo2);
+let fakeEvt2 = { target: c2.thumb, stopPropagation: () => {} };
+c2.card.onclick(fakeEvt2);
+let modal2 = mockDoc.getElementById('discPostModal');
+assert(modal2, 'Modal must open for video 2');
+assert.equal(modal2.getAttribute('data-disc-video-id'), sampleVideo2.id);
+assert(modal2.innerHTML.includes('Cafe Roma'), 'Modal must feature Cafe Roma');
+assert(modal2.innerHTML.includes('Dining & Culinary Showcase'), 'Modal must show Dining showcase for restaurant video');
+modal2.remove();
+console.log('PASS: Scenario 3 - Each video displays its distinct data and showcase type.');
+
+// Scenario 4: Confirm selected video actually plays in detailed view
+console.log('Testing Scenario 4: Autoplay and playback in detailed view...');
+sandbox.openDiscoverVideoModal(sampleVideo1, false, 0);
+let m = mockDoc.getElementById('discPostModal');
+assert(m, 'Modal opened');
+let vidEl = m.querySelector('#dpmVideoEl');
+assert(vidEl, '#dpmVideoEl exists');
+assert.equal(vidEl.getAttribute('src'), sampleVideo1.videoUrl, 'Video element must have correct video URL');
+assert.equal(vidEl.paused, false, 'Video must be playing in detailed view');
+assert.equal(vidEl.muted, true, 'Video starts muted per mobile policy');
+
+// Verify Tap for sound notice is removed
+assert(!m.querySelector('#dpmSoundNotice'), '#dpmSoundNotice prompt must be removed');
+
+// Verify bottom play/pause button is removed
+assert(!m.querySelector('#dpmPlayBtn'), '#dpmPlayBtn must be removed');
+
+// Verify time badge is placed below in controls bar
+let timeBadge = m.querySelector('#dpmTimeBadge');
+assert(timeBadge, '#dpmTimeBadge exists');
+let controlsBar = m.querySelector('#dpmControlsBar');
+assert(controlsBar && controlsBar.querySelector('#dpmTimeBadge'), '#dpmTimeBadge must be in bottom controls bar');
+
+// Scenario 5: Test pause, resume, center play button, mute/unmute
+console.log('Testing Scenario 5: Tapping video pauses/resumes, center play button appears when paused...');
+let centerPlayBtn = m.querySelector('#dpmCenterPlayBtn');
+let muteBtn = m.querySelector('#dpmMuteBtn');
+let wrapEl = m.querySelector('#dpmVideoWrap');
+assert(centerPlayBtn, 'Center play button must exist');
+assert.equal(centerPlayBtn.style.display, 'none', 'Center play button must be hidden while playing');
+
+// Test tapping video pauses playback and reveals center play button
+wrapEl.onclick({ target: wrapEl, stopPropagation: () => {} });
+assert.equal(vidEl.paused, true, 'Video must pause when tapped');
+assert.equal(centerPlayBtn.style.display, 'flex', 'Play button must appear in the middle of the screen when paused');
+
+// Test tapping center play button resumes playback and hides center play button
+centerPlayBtn.onclick({ stopPropagation: () => {} });
+assert.equal(vidEl.paused, false, 'Video must resume playback when center play button tapped');
+assert.equal(centerPlayBtn.style.display, 'none', 'Center play button must hide when playing');
+
+// Test tapping video again pauses
+wrapEl.onclick({ target: wrapEl, stopPropagation: () => {} });
+assert.equal(vidEl.paused, true, 'Video pauses on tap');
+assert.equal(centerPlayBtn.style.display, 'flex', 'Center play button visible when paused');
+
+// Test mute toggle
+muteBtn.onclick({ stopPropagation: () => {} });
+assert.equal(vidEl.muted, false, 'Video unmutes when mute button tapped');
+muteBtn.onclick({ stopPropagation: () => {} });
+assert.equal(vidEl.muted, true, 'Video mutes when mute button tapped again');
+
+console.log('PASS: Scenario 4 & 5 - Video taps toggle play/pause, center play button shows only when paused, and time is below.');
+
+// Scenario 6: Navigate back to feed and open another video
+console.log('Testing Scenario 6: Back navigation and modal teardown...');
+let backBtn = m.querySelector('#dpmBack');
+assert(backBtn, 'Back button exists');
+backBtn.onclick();
+assert(!mockDoc.getElementById('discPostModal'), 'Modal must be removed on back tap');
+assert.equal(sandbox._discVideoPlayback.modalOpen, false, 'Modal state resets');
+
+// Now open video 2
+sandbox.openDiscoverVideoModal(sampleVideo2, true, 5);
+let m2 = mockDoc.getElementById('discPostModal');
+assert(m2, 'Second video opens cleanly');
+let vidEl2 = m2.querySelector('#dpmVideoEl');
+assert.equal(vidEl2.getAttribute('src'), sampleVideo2.videoUrl);
+assert.equal(vidEl2.currentTime, 5, 'Resumes from specified startTime');
+m2.remove();
+console.log('PASS: Scenario 6 - Clean modal teardown and sequential opening of multiple videos.');
+
+// Scenario 7: Test slow connections, autoplay blocking, and playback failures
+console.log('Testing Scenario 7: Autoplay restriction fallback and error retry...');
+
+// 7a: Autoplay unmuted restriction test
+// When mobile browser rejects unmuted autoplay, attemptPlay must fall back to muted autoplay
+const restrictedVideo = new MockNode('video');
+restrictedVideo.id = 'dpmVideoEl';
+// Mock play failure when unmuted
+let originalPlay = MockNode.prototype.play;
+MockNode.prototype.play = function() {
+  if (!this.muted) {
+    return Promise.reject(new Error('NotAllowedError'));
+  }
+  this.paused = false;
+  this.dispatchEvent('playing');
+  return Promise.resolve();
+};
+
+sandbox.openDiscoverVideoModal(sampleVideo1, true, 0); // Requested unmuted
+let mRestricted = mockDoc.getElementById('discPostModal');
+let vRestricted = mRestricted.querySelector('#dpmVideoEl');
+// After unmuted rejection was caught, it should have fallen back to muted=true and played
+await new Promise(r => setTimeout(r, 50));
+assert.equal(vRestricted.muted, true, 'Must fall back to muted=true when unmuted autoplay is rejected');
+assert.equal(vRestricted.paused, false, 'Video must still play smoothly in muted fallback mode');
+
+// 7b: Error handling & Retry option
+let errorOverlay = mRestricted.querySelector('#dpmErrorOverlay');
+let retryBtn = mRestricted.querySelector('#dpmRetryBtn');
+assert(errorOverlay && retryBtn, 'Error overlay and retry button must be available');
+
+// Trigger video error (e.g. network timeout or buffer failure)
+vRestricted.dispatchEvent('error');
+assert.equal(errorOverlay.style.display, 'flex', 'Error overlay must display on media error');
+assert(mockDoc.getElementById('discPostModal'), 'Modal must NOT be closed on error (allows retry)');
+
+// Tap Retry button
+retryBtn.onclick({ stopPropagation: () => {} });
+assert.equal(errorOverlay.style.display, 'none', 'Error overlay hides on retry');
+assert.equal(vRestricted.getAttribute('src'), sampleVideo1.videoUrlLow, 'Switched to low-quality URL on retry for resilient loading');
+
+// Restore original play
+MockNode.prototype.play = originalPlay;
+mRestricted.remove();
+
+console.log('PASS: Scenario 7 - Handled mobile autoplay restrictions gracefully and provided error retry without crashing.');
+
+console.log('\nALL 7 VERIFICATION SCENARIOS PASSED SUCCESSFULLY!');
