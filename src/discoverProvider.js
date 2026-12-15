@@ -1952,7 +1952,11 @@ export async function getLiveDiscoverReal(env, params = {}) {
     if (!nk || seen.has(nk) || !isVerifiedOfficialCoverUrl(item.img) || nk === "bold_in_africa" || ik === "disc_bold_in_africa") continue;
     seen.add(nk);
 
-    if (categoryFilter && categoryFilter !== "All" && categoryFilter !== "Browse" && item.c !== categoryFilter) {
+    const isCatMatch = !categoryFilter || categoryFilter === "All" || categoryFilter === "Browse" ||
+      ((categoryFilter === "Hotels" || categoryFilter === "Resorts")
+        ? (item.c === "Hotels" || item.c === "Resorts")
+        : (item.c === categoryFilter));
+    if (!isCatMatch) {
       continue;
     }
 
