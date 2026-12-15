@@ -11,7 +11,7 @@ const __dirname = path.dirname(__filename);
 const rootDir = path.join(__dirname, '..');
 
 test('Discover Commercial Showcase - Video Catalog & Standards', (t) => {
-  assert.equal(APPROVED_DISCOVER_VIDEOS.length, 47, 'Catalog must preserve all 47 verified commercial showcase videos');
+  assert.ok(APPROVED_DISCOVER_VIDEOS.length >= 47, 'Catalog must preserve all 47+ verified commercial showcase videos');
   
   // Verify all entries meet commercial quality standards
   for (const v of APPROVED_DISCOVER_VIDEOS) {

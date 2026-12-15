@@ -2362,7 +2362,10 @@ async function handle(request, env, url, ctx = null) {
         const bg = Promise.resolve().then(() => verifyAndSyncDiscoverVideos(env)).catch(() => {});
         if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(bg);
       } catch {}
-      return json(payload);
+      return json(payload, 200, {
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+        Pragma: "no-cache",
+      });
     } catch (err) {
       console.error("[Discover Videos Error]", err && err.message ? err.message : err);
       return json({ ok: false, error: "Could not load Discover videos right now." }, 502);
