@@ -13276,6 +13276,13 @@ function socIcRepost(active,sz){
     +'<path d="M20.5 12.5v2a3 3 0 0 1-3 3h-14"/>'
   +'</svg>';
 }
+function socIcFlag(sz){
+  var w=sz||17;
+  return '<svg viewBox="0 0 24 24" width="'+w+'" height="'+w+'" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    +'<path d="M4 21V4"/>'
+    +'<path d="M4 5h13l-2.2 4.5L17 14H4"/>'
+  +'</svg>';
+}
 function socFlashBtn(btn){
   if(!btn||!btn.classList||typeof btn.classList.add!=="function")return;
   btn.classList.add('flash');
@@ -13292,7 +13299,7 @@ function postCard(o,i){
   '<p style="margin:12px 14px;line-height:1.5;font-size:15px">'+esc(o.t)+'</p>'+
   (o.img?'<div style="aspect-ratio:16/9;position:relative;overflow:hidden"><img src="'+esc(o.img)+'" alt="" decoding="async" onerror="this.parentNode.style.display=\'none\'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></div>':o.e?'<div style="aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;font-size:72px;background:'+COLORS[(typeof i==="number"?i:0)%6]+'">'+o.e+'</div>':'')+
   '<div class="mu soc-metrics" data-pid="'+esc(pidStr)+'" onclick="postCmt(this.dataset.pid)" style="padding:10px 14px;font-family:\'Inter Tight\',sans-serif;font-size:13.5px;color:var(--mu);display:flex;align-items:center;gap:14px;cursor:pointer"><span><b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">'+(o.l+(lk?1:0))+'</b> likes</span><span><b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">'+cc+'</b> '+(cc===1?'comment':'comments')+'</span></div>'+
-  '<div style="display:flex;border-top:1px solid #2b2b2e"><button type="button" class="soc-act-btn'+(lk?' on':'')+'" data-pid="'+esc(pidStr)+'" onclick="postLike(this.dataset.pid)">'+socIcLike(lk)+(lk?'Liked':'Like')+'</button><button type="button" class="soc-act-btn" data-pid="'+esc(pidStr)+'" onclick="socFlashBtn(this);postCmt(this.dataset.pid)">'+socIcComment(false)+'Comment</button><button type="button" class="soc-act-btn" data-share-url="'+esc(o.shareUrl||"")+'" data-share-title="'+esc(o.name||"Procinity")+'" onclick="socFlashBtn(this);postShare(this.dataset.shareUrl,this.dataset.shareTitle)">'+socIcRepost(false)+'Repost</button></div></div>'}
+  '<div style="display:flex;border-top:1px solid #2b2b2e"><button type="button" class="soc-act-btn'+(lk?' on':'')+'" data-pid="'+esc(pidStr)+'" onclick="postLike(this.dataset.pid)">'+socIcLike(lk)+(lk?'Liked':'Like')+'</button><button type="button" class="soc-act-btn" data-pid="'+esc(pidStr)+'" onclick="socFlashBtn(this);postCmt(this.dataset.pid)">'+socIcComment(false)+'Comment</button><button type="button" class="soc-act-btn" data-share-url="'+esc(o.shareUrl||"")+'" data-share-title="'+esc(o.name||"Procinity")+'" onclick="socFlashBtn(this);postShare(this.dataset.shareUrl,this.dataset.shareTitle)">'+socIcRepost(false)+'Repost</button>'+(o.bpId?'<button type="button" class="soc-act-btn" data-bp-report="'+esc(String(o.bpId))+'" onclick="event.stopPropagation();if(window.openSocialReportModal)openSocialReportModal({targetType:\'business_post\',targetId:this.dataset.bpReport,label:\'post\'})">'+socIcFlag(17)+'Report</button>':'')+'</div></div>'}
 
 window._soc={
   loading:false,loadingMore:false,loaded:false,err:"",mode:"external",fallbackPlaceholder:false,
@@ -14115,6 +14122,90 @@ function commDiscover(){
 function commProfiles(){var cj=readCJ();var q=(S.cq||"").toLowerCase();
 return COMM.map(function(c,i){var j=cj[i];if((S.cs===1&&!j)||(q&&(c.n+" "+c.d).toLowerCase().indexOf(q)<0))return "";
 return '<div class="card pad" data-comm-id="'+i+'" onclick="openSocialCommunity('+i+')" style="border-color:#2b2b2e;margin-bottom:12px;cursor:pointer"><div style="display:flex;align-items:center;gap:12px"><div class="av" style="background:'+COLORS[i%6]+'">'+c.e+'</div><div style="flex:1;min-width:0"><div class="name" style="font-size:16px">'+esc(c.n)+'</div><div class="mu">'+c.m+' members</div></div><button class="'+(j?'sec':'pri')+'" onclick="event.stopPropagation();toggleCommJoin('+i+')">'+(j?'Joined':'Join')+'</button></div><div class="mu" style="margin-top:10px;font-size:14px">'+esc(c.d)+'</div></div>'}).join("")||'<div class="mu">'+(S.cs===1&&!S.cq?'No joined communities yet.':'No communities found.')+'</div>'}
+window.openSocialReportModal=function(opts){
+  opts=opts||{};
+  var targetType=String(opts.targetType||"post").trim();
+  var targetId=String(opts.targetId||"").trim();
+  if(!targetId)return;
+  var label=String(opts.label||"content").trim();
+  authRun("Sign in to report content.",function(){
+    var old=$("socReportModal");if(old)old.remove();
+    var ov=document.createElement("div");
+    ov.id="socReportModal";
+    ov.style.cssText="position:fixed;inset:0;z-index:75;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:20px";
+    ov.innerHTML='<div role="dialog" aria-modal="true" style="width:100%;max-width:380px;background:var(--bg);border:1px solid var(--bd);border-radius:16px;padding:18px">'
+      +'<div class="name" style="font-size:18px">Report '+esc(label)+'</div>'
+      +'<p class="mu" style="margin:6px 0 12px;font-size:13.5px;line-height:1.45">Report nudity, sexually explicit imagery, solicitation, or unsafe adult links. Confirmed violations are hidden immediately.</p>'
+      +'<div class="mu" style="margin-bottom:4px;font-size:13px">Reason *</div>'
+      +'<select id="srpReason" style="margin-bottom:10px">'
+        +'<option value="nudity">Nudity or intimate imagery</option>'
+        +'<option value="sexual_content">Sexually explicit or pornographic content</option>'
+        +'<option value="sexual_solicitation">Sexual solicitation or adult services</option>'
+        +'<option value="adult_links">Adult website links or redirects</option>'
+        +'<option value="other">Other safety violation</option>'
+      +'</select>'
+      +'<div class="mu" style="margin-bottom:4px;font-size:13px">Details (optional)</div>'
+      +'<textarea id="srpDetails" rows="3" maxlength="500" placeholder="Add brief context for safety review..."></textarea>'
+      +'<div id="srpErr" style="color:#ff6b6b;font-size:13px;margin-top:8px"></div>'
+      +'<div style="display:flex;gap:10px;margin-top:14px">'
+        +'<button type="button" class="sec" id="srpCancel" style="flex:1">Cancel</button>'
+        +'<button type="button" class="pri" id="srpSubmit" style="flex:1">Submit report</button>'
+      +'</div>'
+    +'</div>';
+    document.body.appendChild(ov);
+    ov.onclick=function(e){if(e.target===ov)ov.remove()};
+    var cBtn=ov.querySelector("#srpCancel");if(cBtn)cBtn.onclick=function(){ov.remove()};
+    var sBtn=ov.querySelector("#srpSubmit");
+    if(sBtn)sBtn.onclick=function(){
+      var reasonEl=ov.querySelector("#srpReason");
+      var detEl=ov.querySelector("#srpDetails");
+      var errEl=ov.querySelector("#srpErr");
+      if(errEl)errEl.textContent="";
+      sBtn.disabled=true;sBtn.textContent="Reviewing...";
+      var payload={
+        target_type:targetType,
+        target_id:targetId,
+        reason:(reasonEl&&reasonEl.value)||"nudity",
+        details:(detEl&&detEl.value?detEl.value.trim():"")
+      };
+      fetch("/api/social/report",{
+        method:"POST",
+        credentials:"same-origin",
+        headers:{"content-type":"application/json"},
+        body:JSON.stringify(payload)
+      }).then(function(r){
+        return r.json().catch(function(){return {}}).then(function(d){return{ok:r.ok,d:d}});
+      }).then(function(res){
+        if(!res.ok||!res.d||!res.d.ok){
+          sBtn.disabled=false;sBtn.textContent="Submit report";
+          if(errEl)errEl.textContent=(res.d&&res.d.error)||"Could not submit report.";
+          return;
+        }
+        ov.remove();
+        if(res.d.hidden&&window._soc){
+          if(targetType==="post"){
+            _soc.items=(_soc.items||[]).filter(function(x){return !x||String(x.id)!==targetId});
+            _soc.folItems=(_soc.folItems||[]).filter(function(x){return !x||String(x.id)!==targetId});
+            _soc.commItems=(_soc.commItems||[]).filter(function(x){return !x||String(x.id)!==targetId});
+            if(window._socPostMap)delete window._socPostMap[targetId];
+          }else if(targetType==="business_post"){
+            _soc.userPosts=(_soc.userPosts||[]).filter(function(x){return !x||String(x.id)!==targetId});
+            _soc.folUserPosts=(_soc.folUserPosts||[]).filter(function(x){return !x||String(x.id)!==targetId});
+          }else if(targetType==="profile"){
+            _soc.persProfiles=(_soc.persProfiles||[]).filter(function(x){return !x||String(x.id)!==targetId});
+          }
+          try{render()}catch(e){}
+        }
+        toast(res.d.message||(res.d.hidden?"Content hidden after safety review.":"Report submitted."));
+        if(typeof opts.onReported==="function")opts.onReported(res.d);
+        if(res.d.hidden&&typeof opts.onHidden==="function")opts.onHidden(res.d);
+      }).catch(function(){
+        sBtn.disabled=false;sBtn.textContent="Submit report";
+        if(errEl)errEl.textContent="Could not submit report.";
+      });
+    };
+  });
+};
 window.openSocialPost=function(postId,opts){
   opts=opts||{};
   var idStr=String(postId||"").trim();
@@ -14361,6 +14452,7 @@ window.openSocialPost=function(postId,opts){
           +replySvg+'<span>Reply</span>'
         +'</button>'
         +(replyCnt>0?'<button type="button" data-toggle-replies="'+esc(cid)+'" style="border:0;background:none;padding:2px 0;font:inherit;font-family:\'Inter Tight\',sans-serif;font-size:13px;font-weight:600;color:var(--act);cursor:pointer">'+(isCollapsed?('View <b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">'+replyCnt+'</b> '+(replyCnt===1?'reply':'replies')):('Hide <b class="soc-num" style="font-family:\'Inter Tight\',sans-serif;font-weight:600;color:#fff;font-size:14px">'+replyCnt+'</b> '+(replyCnt===1?'reply':'replies')))+'</button>':'')
+        +(!isExt?'<button type="button" data-cmt-report="'+esc(cid)+'" aria-label="Report comment" style="border:0;background:none;padding:2px 0;margin-left:auto;font:inherit;font-family:\'Inter Tight\',sans-serif;font-size:12.5px;font-weight:500;color:var(--mu);display:inline-flex;align-items:center;gap:4px;cursor:pointer">'+socIcFlag(13)+'<span>Report</span></button>':'')
       +'</div>';
 
     if(isReplying){
@@ -14533,6 +14625,7 @@ window.openSocialPost=function(postId,opts){
           +'<button type="button" id="socPostLikeBtn" class="soc-act-btn'+(lk?' on':'')+'">'+socIcLike(lk)+(lk?'Liked':'Like')+'</button>'
           +'<button type="button" id="socPostCmtFocusBtn" class="soc-act-btn">'+socIcComment(false)+'Comment</button>'
           +'<button type="button" id="socPostShareBtn" class="soc-act-btn">'+socIcRepost(false)+'Repost</button>'
+          +'<button type="button" id="socPostReportBtn" data-soc-report="post" class="soc-act-btn">'+socIcFlag(18)+'Report</button>'
         +'</div>'
         +'<div id="socOrigCommentsSec" style="margin-top:16px">'
           +'<div style="font-size:16px;font-weight:700;color:var(--tx);margin-bottom:10px">Comments</div>'
@@ -14547,6 +14640,7 @@ window.openSocialPost=function(postId,opts){
 
     var bBtn=o.querySelector("#socPostBack");if(bBtn)bBtn.onclick=doBack;
     var sBot=o.querySelector("#socPostShareBtn");if(sBot)sBot.onclick=function(){socFlashBtn(sBot);postShare(origUrl,shareTitle)};
+    var repPostBtn=o.querySelector("#socPostReportBtn");if(repPostBtn)repPostBtn.onclick=function(){openSocialReportModal({targetType:"post",targetId:idStr,label:"post",onHidden:function(){doBack()}})};
     var cPill=o.querySelector("#socPostCommPill");if(cPill)cPill.onclick=function(){var curComm=$("socCommPage");if(curComm&&curComm.dataset.commId===cId){doBack();return}close();openSocialCommunity(cId)};
     var lBtn=o.querySelector("#socPostLikeBtn");
     if(lBtn)lBtn.onclick=function(){st.dirty=true;postLike(pidStr)};
@@ -14597,6 +14691,23 @@ window.openSocialPost=function(postId,opts){
           var tCid=togBtn.getAttribute("data-toggle-replies");
           st.collapsedReplies[tCid]=!st.collapsedReplies[tCid];
           draw();
+          return;
+        }
+        var repCmtBtn=t&&t.closest?t.closest("[data-cmt-report]"):null;
+        if(repCmtBtn){
+          ev.stopPropagation();
+          var rcId=repCmtBtn.getAttribute("data-cmt-report");
+          openSocialReportModal({
+            targetType:"comment",
+            targetId:rcId,
+            label:"comment",
+            onHidden:function(){
+              st.procComments=(st.procComments||[]).filter(function(cm){return !cm||String(cm.id)!==String(rcId)});
+              st.dirty=true;
+              syncPostStatsOnFeed();
+              draw();
+            }
+          });
         }
       };
     }
@@ -14965,6 +15076,7 @@ function mapProcinityBusinessPost(u){
   var bLogo=(typeof u.business_logo==="string"&&u.business_logo.indexOf("/api/images/")===0)?u.business_logo:"";
   var bImg=(typeof u.image==="string"&&u.image.indexOf("/api/images/")===0)?u.image:"";
   return postCard({
+    bpId:String(u.id||""),
     name:u.business_name||"Procinity Business",
     badge:"Procinity",
     role:u.business_category||"Business",
@@ -21968,7 +22080,9 @@ $("cartBtn").onclick=function(){
             ? '<div style="display:flex;align-items:center;justify-content:flex-end;margin-top:10px">' +
                 '<button type="button" data-bpdel="' + esc(p.id) + '" style="border:0;background:none;padding:2px 0;font:inherit;font-size:13px;color:#ff6b6b;cursor:pointer">Delete</button>' +
               "</div>"
-            : "";
+            : '<div style="display:flex;align-items:center;justify-content:flex-end;margin-top:10px">' +
+                '<button type="button" data-bprep="' + esc(p.id) + '" style="border:0;background:none;padding:2px 0;font:inherit;font-size:13px;color:var(--mu);cursor:pointer">Report</button>' +
+              "</div>";
           return '<div class="card pad">' + renderPostBodyHTML(biz, p) + footer + "</div>";
         }).join("") + "</div>" + outsideViewAllPosts;
 
@@ -21990,6 +22104,21 @@ $("cartBtn").onclick=function(){
             var p = byId[btn.getAttribute("data-bpdel")];
             if (!p) return;
             confirmDeleteBizPost(p, function () { if (onMutated) onMutated(); render(); });
+          };
+        });
+        Array.prototype.forEach.call(el.querySelectorAll("[data-bprep]"), function (btn) {
+          btn.onclick = function () {
+            var p = byId[btn.getAttribute("data-bprep")];
+            if (!p || !window.openSocialReportModal) return;
+            window.openSocialReportModal({
+              targetType: "business_post",
+              targetId: p.id,
+              label: "post",
+              onHidden: function () {
+                list = list.filter(function (x) { return x.id !== p.id; });
+                drawPosts(list);
+              }
+            });
           };
         });
       }

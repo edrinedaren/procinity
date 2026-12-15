@@ -6,6 +6,16 @@ import {
   SOCIAL_PLACEHOLDERS_BACKUP,
   SOCIAL_PLACEHOLDER_COUNTS,
 } from "./socialPlaceholdersBackup.js";
+import {
+  MODERATION_RULE_VERSION,
+  hasAiClassifierConfigured,
+  ensureModerationTables,
+  extractPlatformSafetySignals,
+  deterministicTextCheck,
+  normalizeAndInspectUrls,
+  moderateExternalSocialItem,
+  recheckStaleExternalPosts,
+} from "./contentModeration.js";
 
 export const SOCIAL_SYNC_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
 const MAX_ACTIVE_POSTS_KEPT = 320;
@@ -739,6 +749,8 @@ export async function ensureSocialTables(env) {
     }
   }
 
+  await ensureModerationTables(env);
+
   const now = Date.now();
   try {
     await env.DB.prepare(
@@ -1038,7 +1050,7 @@ function hashString(str) {
   return (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
 }
 
-function parseBlueskyFeedResponse(data, source) {
+export function parseBlueskyFeedResponse(data, source) {
   const feed = Array.isArray(data && data.feed) ? data.feed : [];
   const posts = [];
   for (const item of feed) {
@@ -1049,6 +1061,10 @@ function parseBlueskyFeedResponse(data, source) {
     const p = item.post;
     const rec = p.record || {};
     if (source.method === "author" && rec.reply) continue;
+
+    // Platform safety labels (author, post, embed, quoted record)
+    const sig = extractPlatformSafetySignals(p);
+    if (sig.blocked) continue;
 
     const rawText = cleanPlainText(rec.text || "", 1500);
     if (!rawText) continue;
@@ -1074,13 +1090,23 @@ function parseBlueskyFeedResponse(data, source) {
     const images = [];
     let extUrl = "";
     let extTitle = "";
+    const altTexts = [];
+    let quoteText = "";
     const embed = p.embed || {};
     if (Array.isArray(embed.images) && embed.images.length) {
       for (const im of embed.images.slice(0, 4)) {
         const u = safeHttpsUrl((im && (im.fullsize || im.thumb)) || "");
         if (u) images.push(u);
+        if (im && im.alt) altTexts.push(cleanPlainText(im.alt, 200));
       }
       imageUrl = images[0] || "";
+    } else if (embed.video) {
+      const vt = safeHttpsUrl(embed.video.thumbnail || "");
+      if (vt) {
+        imageUrl = vt;
+        images.push(vt);
+      }
+      if (embed.video.alt) altTexts.push(cleanPlainText(embed.video.alt, 200));
     } else if (embed.external) {
       imageUrl = safeHttpsUrl(embed.external.thumb || "");
       if (imageUrl) images.push(imageUrl);
@@ -1091,14 +1117,27 @@ function parseBlueskyFeedResponse(data, source) {
         for (const im of embed.media.images.slice(0, 4)) {
           const u = safeHttpsUrl((im && (im.fullsize || im.thumb)) || "");
           if (u) images.push(u);
+          if (im && im.alt) altTexts.push(cleanPlainText(im.alt, 200));
         }
         imageUrl = images[0] || "";
+      } else if (embed.media.video) {
+        const vt = safeHttpsUrl(embed.media.video.thumbnail || "");
+        if (vt) {
+          imageUrl = vt;
+          images.push(vt);
+        }
+        if (embed.media.video.alt) altTexts.push(cleanPlainText(embed.media.video.alt, 200));
       } else if (embed.media.external) {
         imageUrl = safeHttpsUrl(embed.media.external.thumb || "");
         if (imageUrl) images.push(imageUrl);
         extUrl = safeHttpsUrl(embed.media.external.uri || "");
         extTitle = cleanPlainText(embed.media.external.title || "", 200);
       }
+    }
+    if (embed.record && embed.record.value && embed.record.value.text) {
+      quoteText = cleanPlainText(embed.record.value.text, 500);
+    } else if (embed.record && embed.record.record && embed.record.record.value && embed.record.record.value.text) {
+      quoteText = cleanPlainText(embed.record.record.value.text, 500);
     }
 
     const origLikes = Number.isInteger(p.likeCount) && p.likeCount >= 0 ? p.likeCount : null;
@@ -1116,6 +1155,8 @@ function parseBlueskyFeedResponse(data, source) {
       community_members: source.community_members || "",
       topic: source.topic || "",
       images: images.length > 1 ? images : undefined,
+      alt_text: altTexts.length ? altTexts.join(" ") : undefined,
+      quote_text: quoteText || undefined,
       orig_likes: origLikes,
       orig_comments: origComments,
       orig_reposts: origReposts,
@@ -1127,6 +1168,11 @@ function parseBlueskyFeedResponse(data, source) {
       : (source.section === "personnel" && source.role)
         ? `Professional · ${source.profession || "Business"}`
         : (source.method === "feed" ? `Bluesky · ${source.name}` : "Bluesky");
+
+    const platformLabels = [];
+    if (Array.isArray(p.labels)) platformLabels.push(...p.labels);
+    if (Array.isArray(author.labels)) platformLabels.push(...author.labels);
+    if (Array.isArray(embed.labels)) platformLabels.push(...embed.labels);
 
     posts.push({
       id: "soc_" + hashString(dedupeKey),
@@ -1152,6 +1198,7 @@ function parseBlueskyFeedResponse(data, source) {
       orig_likes: origLikes,
       orig_comments: origComments,
       orig_reposts: origReposts,
+      _platformLabels: platformLabels,
     });
   }
   return posts;
@@ -1387,8 +1434,8 @@ export async function syncSocialFeed(env, {
     const upsertSql =
       "INSERT INTO external_social_posts(" +
         "id,dedupe_key,source_kind,source_id,source_name,author_name,author_handle,author_avatar,author_url," +
-        "title,content,original_url,image_url,external_link_url,external_link_title,published_at,published_ts,topic,feed_section,extra_json,orig_likes,orig_comments,orig_reposts,status,fetched_at,updated_at" +
-      ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?) " +
+        "title,content,original_url,image_url,external_link_url,external_link_title,published_at,published_ts,topic,feed_section,extra_json,orig_likes,orig_comments,orig_reposts,status,moderation_status,moderation_version,moderation_reason,content_hash,fetched_at,updated_at" +
+      ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
       "ON CONFLICT(dedupe_key) DO UPDATE SET " +
         "source_name=excluded.source_name," +
         "author_name=CASE WHEN excluded.author_name<>'' THEN excluded.author_name ELSE external_social_posts.author_name END," +
@@ -1407,7 +1454,11 @@ export async function syncSocialFeed(env, {
         "orig_likes=excluded.orig_likes," +
         "orig_comments=excluded.orig_comments," +
         "orig_reposts=excluded.orig_reposts," +
-        "status='active'," +
+        "status=CASE WHEN external_social_posts.status='moderation_blocked' THEN 'moderation_blocked' ELSE excluded.status END," +
+        "moderation_status=CASE WHEN external_social_posts.status='moderation_blocked' THEN external_social_posts.moderation_status ELSE excluded.moderation_status END," +
+        "moderation_version=excluded.moderation_version," +
+        "moderation_reason=CASE WHEN external_social_posts.status='moderation_blocked' THEN external_social_posts.moderation_reason ELSE excluded.moderation_reason END," +
+        "content_hash=excluded.content_hash," +
         "updated_at=excluded.updated_at";
 
     const stateSql =
@@ -1428,6 +1479,7 @@ export async function syncSocialFeed(env, {
     let connectedSources = 0;
     let attemptedSources = 0;
     const failedErrors = [];
+    const checkImagesOnSync = hasAiClassifierConfigured(env);
 
     for (let i = 0; i < selectedSources.length; i++) {
       const src = selectedSources[i];
@@ -1458,9 +1510,16 @@ export async function syncSocialFeed(env, {
           at: now,
         });
       }
-      totalFetched += uniquePosts.length;
 
+      let safePostsCount = 0;
       for (const p of uniquePosts) {
+        const mod = await moderateExternalSocialItem(env, p, {
+          targetType: "external_social_post",
+          checkImages: !!(checkImagesOnSync && p.image_url),
+          actorType: "sync",
+        });
+        const rowStatus = mod.allowed ? "active" : (mod.failClosed ? "moderation_quarantined" : "moderation_blocked");
+        if (mod.allowed) safePostsCount++;
         batchStmts.push(
           env.DB.prepare(upsertSql).bind(
             p.id,
@@ -1486,11 +1545,17 @@ export async function syncSocialFeed(env, {
             p.orig_likes != null ? p.orig_likes : null,
             p.orig_comments != null ? p.orig_comments : null,
             p.orig_reposts != null ? p.orig_reposts : null,
+            rowStatus,
+            mod.status || (mod.allowed ? "approved" : "rejected"),
+            MODERATION_RULE_VERSION,
+            String(mod.reason || "").slice(0, 240),
+            mod.contentHash || "",
             now,
             now
           )
         );
       }
+      totalFetched += safePostsCount;
 
       batchStmts.push(
         env.DB.prepare(stateSql).bind(
@@ -1500,7 +1565,7 @@ export async function syncSocialFeed(env, {
           src.feedUrl,
           outcome.ok ? "connected" : "unavailable",
           outcome.detail || "",
-          uniquePosts.length,
+          safePostsCount,
           now
         )
       );
@@ -1511,26 +1576,27 @@ export async function syncSocialFeed(env, {
       await env.DB.batch(batchStmts.slice(j, j + 40));
     }
 
-    // Keep previously retrieved genuine posts intact per section so Explore articles never evict Communities posts
+    // Keep previously retrieved genuine posts intact per section (preserving blocked tombstones)
     if (totalFetched > 0) {
       await env.DB.prepare(
-        "DELETE FROM external_social_posts WHERE feed_section IN ('explore','personnel') AND id NOT IN (" +
+        "DELETE FROM external_social_posts WHERE status='active' AND feed_section IN ('explore','personnel') AND id NOT IN (" +
           "SELECT id FROM external_social_posts WHERE status='active' AND feed_section IN ('explore','personnel') ORDER BY published_ts DESC LIMIT ?" +
         ")"
       )
         .bind(MAX_ACTIVE_POSTS_KEPT)
         .run();
       await env.DB.prepare(
-        "DELETE FROM external_social_posts WHERE feed_section='community' AND id NOT IN (" +
+        "DELETE FROM external_social_posts WHERE status='active' AND feed_section='community' AND id NOT IN (" +
           "SELECT id FROM external_social_posts WHERE status='active' AND feed_section='community' ORDER BY published_ts DESC LIMIT 280" +
         ")"
       ).run();
       await env.DB.prepare(
-        "DELETE FROM external_social_posts WHERE feed_section='community_detail' AND id NOT IN (" +
+        "DELETE FROM external_social_posts WHERE status='active' AND feed_section='community_detail' AND id NOT IN (" +
           "SELECT id FROM external_social_posts WHERE status='active' AND feed_section='community_detail' ORDER BY updated_at DESC LIMIT 200" +
         ")"
       ).run();
     }
+    await recheckStaleExternalPosts(env, { limit: 20, checkImages: checkImagesOnSync }).catch(() => {});
 
     const nextCursor = fullSync ? 0 : ((startCursor + attemptedSources) % allSources.length);
     const completedCycle = fullSync || (attemptedSources > 0 && startCursor + attemptedSources >= allSources.length);
@@ -1680,14 +1746,33 @@ export async function syncSocialProfiles(env) {
     const seenHandles = new Set();
     const upsertSql =
       "INSERT INTO external_social_profiles(" +
-        "id,source_id,actor,did,name,handle,avatar,profession,role,location,profile_url,status,updated_at" +
-      ") VALUES(?,?,?,?,?,?,?,?,?,?,?,'active',?) " +
+        "id,source_id,actor,did,name,handle,avatar,profession,role,location,profile_url,status,moderation_status,moderation_version,moderation_reason,updated_at" +
+      ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
       "ON CONFLICT(source_id) DO UPDATE SET " +
         "actor=excluded.actor,did=excluded.did,name=excluded.name,handle=excluded.handle," +
         "avatar=excluded.avatar,profession=excluded.profession,role=excluded.role," +
-        "location=excluded.location,profile_url=excluded.profile_url,status='active',updated_at=excluded.updated_at";
+        "location=excluded.location,profile_url=excluded.profile_url," +
+        "status=CASE WHEN external_social_profiles.status='moderation_blocked' THEN 'moderation_blocked' ELSE excluded.status END," +
+        "moderation_status=CASE WHEN external_social_profiles.status='moderation_blocked' THEN external_social_profiles.moderation_status ELSE excluded.moderation_status END," +
+        "moderation_version=excluded.moderation_version," +
+        "moderation_reason=CASE WHEN external_social_profiles.status='moderation_blocked' THEN external_social_profiles.moderation_reason ELSE excluded.moderation_reason END," +
+        "updated_at=excluded.updated_at";
 
-    const pushRow = (row) => {
+    const pushRow = async (row, bioDesc = "", labels = []) => {
+      const mod = await moderateExternalSocialItem(env, {
+        id: row.id,
+        name: row.name,
+        role: row.role,
+        description: bioDesc,
+        profile_url: row.profile_url,
+        author_avatar: row.avatar,
+        _platformLabels: labels,
+      }, {
+        targetType: "external_social_profile",
+        checkImages: false,
+        actorType: "sync",
+      });
+      const rowStatus = mod.allowed ? "active" : "moderation_blocked";
       stmts.push(
         env.DB.prepare(upsertSql).bind(
           row.id,
@@ -1701,22 +1786,27 @@ export async function syncSocialProfiles(env) {
           row.role,
           row.location,
           row.profile_url,
+          rowStatus,
+          mod.status || (mod.allowed ? "approved" : "rejected"),
+          MODERATION_RULE_VERSION,
+          String(mod.reason || "").slice(0, 240),
           now
         )
       );
-      synced.push(row);
+      if (mod.allowed) synced.push(row);
     };
 
     for (const src of BSKY_PROFESSIONAL_SOURCES) {
       const p = byHandle.get(src.actor.toLowerCase());
       if (!p) continue;
+      if (extractPlatformSafetySignals(p).blocked) continue;
       const handle = cleanPlainText(p.handle || src.actor, 120).replace(/^@/, "");
       const name = cleanPlainText(p.displayName || src.name, 100);
       const avatar = safeHttpsUrl(p.avatar || "");
       const profileUrl = safeHttpsUrl(`https://bsky.app/profile/${encodeURIComponent(handle || src.actor)}`);
       if (!name || !profileUrl) continue;
       seenHandles.add(handle.toLowerCase());
-      pushRow({
+      await pushRow({
         id: "prof_" + src.id,
         source_id: src.id,
         actor: src.actor,
@@ -1728,18 +1818,17 @@ export async function syncSocialProfiles(env) {
         role: src.role || "",
         location: "",
         profile_url: profileUrl,
-      });
+      }, p.description || "", p.labels || []);
     }
 
     const badBioRx = /\b(nsfw|onlyfans|porn|erotic|nude|18\+|minors dni|parody|fan account|vtuber|pngtuber|roleplay|cosplay|shipper|crypto giveaway)\b/i;
-    const adultLabelSet = new Set(["porn", "sexual", "nudity", "graphic-media"]);
 
     for (const sr of searchResults) {
       if (sr.status !== "fulfilled" || !sr.value) continue;
       const { dq, actors } = sr.value;
       for (const p of actors) {
         if (!p || !p.handle || !p.displayName || !p.avatar || !p.description) continue;
-        if (Array.isArray(p.labels) && p.labels.some((l) => l && adultLabelSet.has(String(l.val || "").toLowerCase()))) continue;
+        if (extractPlatformSafetySignals(p).blocked) continue;
         const handle = cleanPlainText(p.handle, 120).replace(/^@/, "");
         const hLower = handle.toLowerCase();
         if (!handle || seenHandles.has(hLower)) continue;
@@ -1756,7 +1845,7 @@ export async function syncSocialProfiles(env) {
         if (!role) continue;
         seenHandles.add(hLower);
         const hKey = hashString(hLower);
-        pushRow({
+        await pushRow({
           id: "prof_bsky_" + hKey,
           source_id: "bsky_actor_" + hKey,
           actor: handle,
@@ -1768,7 +1857,7 @@ export async function syncSocialProfiles(env) {
           role,
           location: "",
           profile_url: profileUrl,
-        });
+        }, p.description || "", p.labels || []);
       }
     }
 
@@ -1972,25 +2061,52 @@ export async function syncSocialCommunities(env) {
       });
     }
 
+    // Filter communities through platform labels & text/link moderation
+    const moderatedSynced = [];
+    for (const row of synced) {
+      const cMod = await moderateExternalSocialItem(env, {
+        id: row.id,
+        name: row.name,
+        description: row.desc,
+        community_url: row.community_url,
+        author_avatar: row.avatar,
+      }, {
+        targetType: "external_social_community",
+        checkImages: false,
+        actorType: "sync",
+      });
+      moderatedSynced.push({
+        ...row,
+        _status: cMod.allowed ? "active" : "moderation_blocked",
+        _mod_status: cMod.status || (cMod.allowed ? "approved" : "rejected"),
+        _mod_reason: String(cMod.reason || "").slice(0, 240),
+      });
+    }
+
     const upsertSql =
       "INSERT INTO external_social_communities(" +
-        "id,source_id,feed_uri,name,emoji,avatar,topic,description,like_count,members_count,active_week,members_label,source_platform,is_uganda,community_url,status,updated_at" +
-      ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?) " +
+        "id,source_id,feed_uri,name,emoji,avatar,topic,description,like_count,members_count,active_week,members_label,source_platform,is_uganda,community_url,status,moderation_status,moderation_version,moderation_reason,updated_at" +
+      ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
       "ON CONFLICT(id) DO UPDATE SET " +
         "source_id=excluded.source_id,feed_uri=excluded.feed_uri,name=excluded.name,emoji=excluded.emoji," +
         "avatar=excluded.avatar,topic=excluded.topic,description=excluded.description," +
         "like_count=excluded.like_count,members_count=excluded.members_count,active_week=excluded.active_week," +
         "members_label=excluded.members_label,source_platform=excluded.source_platform,is_uganda=excluded.is_uganda," +
-        "community_url=excluded.community_url,status='active',updated_at=excluded.updated_at";
+        "community_url=excluded.community_url," +
+        "status=CASE WHEN external_social_communities.status='moderation_blocked' THEN 'moderation_blocked' ELSE excluded.status END," +
+        "moderation_status=CASE WHEN external_social_communities.status='moderation_blocked' THEN external_social_communities.moderation_status ELSE excluded.moderation_status END," +
+        "moderation_version=excluded.moderation_version," +
+        "moderation_reason=CASE WHEN external_social_communities.status='moderation_blocked' THEN external_social_communities.moderation_reason ELSE excluded.moderation_reason END," +
+        "updated_at=excluded.updated_at";
 
     const stmts = [];
-    if (synced.length) {
-      const keepIds = synced.map((r) => r.id);
+    if (moderatedSynced.length) {
+      const keepIds = moderatedSynced.map((r) => r.id);
       const placeholders = keepIds.map(() => "?").join(",");
       stmts.push(
-        env.DB.prepare(`UPDATE external_social_communities SET status='inactive', updated_at=? WHERE id NOT IN (${placeholders})`).bind(now, ...keepIds)
+        env.DB.prepare(`UPDATE external_social_communities SET status='inactive', updated_at=? WHERE status='active' AND id NOT IN (${placeholders})`).bind(now, ...keepIds)
       );
-      for (const row of synced) {
+      for (const row of moderatedSynced) {
         stmts.push(
           env.DB.prepare(upsertSql).bind(
             row.id,
@@ -2008,6 +2124,10 @@ export async function syncSocialCommunities(env) {
             row.source_platform,
             row.is_uganda,
             row.community_url,
+            row._status,
+            row._mod_status,
+            MODERATION_RULE_VERSION,
+            row._mod_reason,
             now
           )
         );
@@ -2216,6 +2336,7 @@ function stripInternalPostFields(posts) {
     if (p && typeof p === "object") {
       if ("_latest_proc_like_ts" in p) delete p._latest_proc_like_ts;
       if ("_latest_proc_cmt_ts" in p) delete p._latest_proc_cmt_ts;
+      if ("_platformLabels" in p) delete p._platformLabels;
     }
   }
   return posts;
@@ -2673,7 +2794,7 @@ export async function getPublicSocialFeed(env, {
           matchParts.push(`bp.user_id IN (${followedUserIds.map(() => "?").join(",")})`);
           bpBinds.push(...followedUserIds);
         }
-        const bpWhere = ["(" + matchParts.join(" OR ") + ")"];
+        const bpWhere = ["(" + matchParts.join(" OR ") + ")", "COALESCE(bp.moderation_status,'active')='active'", "COALESCE(ums.is_banned,0)=0"];
         if (cleanQ) {
           const pat = "%" + cleanQ.replace(/[!%_]/g, "!$&") + "%";
           bpWhere.push("(LOWER(bp.content) LIKE ? ESCAPE '!' OR LOWER(b.name) LIKE ? ESCAPE '!' OR LOWER(b.category) LIKE ? ESCAPE '!' OR LOWER(b.location) LIKE ? ESCAPE '!')");
@@ -2685,6 +2806,7 @@ export async function getPublicSocialFeed(env, {
           "u.state AS owner_state " +
           "FROM business_posts bp INNER JOIN businesses b ON b.id=bp.business_id " +
           "LEFT JOIN users u ON u.id=bp.user_id " +
+          "LEFT JOIN user_moderation_status ums ON ums.user_id=bp.user_id " +
           "WHERE " + bpWhere.join(" AND ") + " ORDER BY bp.created_at DESC LIMIT 40";
         const bpRes = await env.DB.prepare(bpSql).bind(...bpBinds).all();
         for (const row of bpRes.results || []) {
@@ -2834,11 +2956,14 @@ export async function getPublicSocialFeed(env, {
       profRows = [];
     }
 
-    // Include eligible genuine registered Procinity users (excluding automated test accounts, private accounts, blocked users, and self)
+    // Include eligible genuine registered Procinity users (excluding automated test accounts, private accounts, blocked/moderated users, and self)
     let regUsers = [];
     try {
       const uRes = await env.DB.prepare(
-        "SELECT id, name, handle, headline, bio, location, avatar, state FROM users WHERE TRIM(COALESCE(name,'')) <> '' AND LOWER(COALESCE(email,'')) NOT LIKE '%@example.com' AND id <> ? ORDER BY created_at DESC LIMIT 200"
+        "SELECT u.id, u.name, u.handle, u.headline, u.bio, u.location, u.avatar, u.state " +
+        "FROM users u LEFT JOIN user_moderation_status ums ON ums.user_id=u.id " +
+        "WHERE TRIM(COALESCE(u.name,'')) <> '' AND LOWER(COALESCE(u.email,'')) NOT LIKE '%@example.com' " +
+        "AND COALESCE(ums.is_banned,0)=0 AND u.id <> ? ORDER BY u.created_at DESC LIMIT 200"
       )
         .bind(cleanViewerId || "")
         .all();
@@ -2849,6 +2974,10 @@ export async function getPublicSocialFeed(env, {
         const headline = cleanPlainText(u.headline || "", 90);
         const bioSummary = summarizeProfileRole(u.bio || "", "");
         const roleText = headline || bioSummary || "Procinity Member";
+        const rawCombined = `${u.name || ""}\n${u.headline || ""}\n${u.bio || ""}\n${u.location || ""}`;
+        if (deterministicTextCheck(rawCombined).blocked) continue;
+        const urlChk = await normalizeAndInspectUrls([rawCombined], { resolveRedirects: false });
+        if (urlChk.blocked) continue;
         const prof = inferProfessionFromText(`${headline} ${u.bio || ""}`);
         regUsers.push({
           id: "usr_" + uid,
@@ -3071,7 +3200,7 @@ export async function getPublicSocialFeed(env, {
       } catch {}
     }
     try {
-      const bpWhere = [];
+      const bpWhere = ["COALESCE(bp.moderation_status,'active')='active'", "COALESCE(ums.is_banned,0)=0"];
       const bpBinds = [];
       if (cleanQ) {
         const pat = "%" + cleanQ.replace(/[!%_]/g, "!$&") + "%";
@@ -3084,7 +3213,8 @@ export async function getPublicSocialFeed(env, {
         "u.state AS owner_state " +
         "FROM business_posts bp INNER JOIN businesses b ON b.id=bp.business_id " +
         "LEFT JOIN users u ON u.id=bp.user_id " +
-        (bpWhere.length ? "WHERE " + bpWhere.join(" AND ") + " " : "") +
+        "LEFT JOIN user_moderation_status ums ON ums.user_id=bp.user_id " +
+        "WHERE " + bpWhere.join(" AND ") + " " +
         "ORDER BY bp.created_at DESC LIMIT 20";
       const bpRes = await env.DB.prepare(bpSql).bind(...bpBinds).all();
       for (const row of bpRes.results || []) {
@@ -3130,8 +3260,8 @@ export async function getPublicSocialFeed(env, {
 const POST_UPSERT_SQL =
   "INSERT INTO external_social_posts(" +
     "id,dedupe_key,source_kind,source_id,source_name,author_name,author_handle,author_avatar,author_url," +
-    "title,content,original_url,image_url,external_link_url,external_link_title,published_at,published_ts,topic,feed_section,extra_json,orig_likes,orig_comments,orig_reposts,status,fetched_at,updated_at" +
-  ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?) " +
+    "title,content,original_url,image_url,external_link_url,external_link_title,published_at,published_ts,topic,feed_section,extra_json,orig_likes,orig_comments,orig_reposts,status,moderation_status,moderation_version,moderation_reason,content_hash,fetched_at,updated_at" +
+  ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
   "ON CONFLICT(dedupe_key) DO UPDATE SET " +
     "source_name=excluded.source_name," +
     "author_name=CASE WHEN excluded.author_name<>'' THEN excluded.author_name ELSE external_social_posts.author_name END," +
@@ -3150,41 +3280,60 @@ const POST_UPSERT_SQL =
     "orig_likes=excluded.orig_likes," +
     "orig_comments=excluded.orig_comments," +
     "orig_reposts=excluded.orig_reposts," +
-    "status='active'," +
+    "status=CASE WHEN external_social_posts.status='moderation_blocked' THEN 'moderation_blocked' ELSE excluded.status END," +
+    "moderation_status=CASE WHEN external_social_posts.status='moderation_blocked' THEN external_social_posts.moderation_status ELSE excluded.moderation_status END," +
+    "moderation_version=excluded.moderation_version," +
+    "moderation_reason=CASE WHEN external_social_posts.status='moderation_blocked' THEN external_social_posts.moderation_reason ELSE excluded.moderation_reason END," +
+    "content_hash=excluded.content_hash," +
     "updated_at=excluded.updated_at";
 
 async function persistCommunityDetailPosts(env, posts) {
   if (!env || !env.DB || !Array.isArray(posts) || !posts.length) return;
   const now = Date.now();
-  const stmts = posts.map((p) =>
-    env.DB.prepare(POST_UPSERT_SQL).bind(
-      p.id,
-      p.dedupe_key,
-      p.source_kind,
-      p.source_id,
-      p.source_name,
-      p.author_name || "",
-      p.author_handle || "",
-      p.author_avatar || "",
-      p.author_url || "",
-      p.title || "",
-      p.content || "",
-      p.original_url,
-      p.image_url || "",
-      p.external_link_url || "",
-      p.external_link_title || "",
-      p.published_at || "",
-      p.published_ts || 0,
-      p.topic || "",
-      p.feed_section || "community_detail",
-      p.extra_json || "{}",
-      p.orig_likes != null ? p.orig_likes : null,
-      p.orig_comments != null ? p.orig_comments : null,
-      p.orig_reposts != null ? p.orig_reposts : null,
-      now,
-      now
-    )
-  );
+  const checkImages = hasAiClassifierConfigured(env);
+  const stmts = [];
+  for (const p of posts) {
+    const mod = await moderateExternalSocialItem(env, p, {
+      targetType: "external_social_post",
+      checkImages: !!(checkImages && p.image_url),
+      actorType: "community_sync",
+    });
+    const rowStatus = mod.allowed ? "active" : (mod.failClosed ? "moderation_quarantined" : "moderation_blocked");
+    stmts.push(
+      env.DB.prepare(POST_UPSERT_SQL).bind(
+        p.id,
+        p.dedupe_key,
+        p.source_kind,
+        p.source_id,
+        p.source_name,
+        p.author_name || "",
+        p.author_handle || "",
+        p.author_avatar || "",
+        p.author_url || "",
+        p.title || "",
+        p.content || "",
+        p.original_url,
+        p.image_url || "",
+        p.external_link_url || "",
+        p.external_link_title || "",
+        p.published_at || "",
+        p.published_ts || 0,
+        p.topic || "",
+        p.feed_section || "community_detail",
+        p.extra_json || "{}",
+        p.orig_likes != null ? p.orig_likes : null,
+        p.orig_comments != null ? p.orig_comments : null,
+        p.orig_reposts != null ? p.orig_reposts : null,
+        rowStatus,
+        mod.status || (mod.allowed ? "approved" : "rejected"),
+        MODERATION_RULE_VERSION,
+        String(mod.reason || "").slice(0, 240),
+        mod.contentHash || "",
+        now,
+        now
+      )
+    );
+  }
   for (let i = 0; i < stmts.length; i += 25) {
     await env.DB.batch(stmts.slice(i, i + 25));
   }
@@ -3233,18 +3382,27 @@ function formatSocialPostRow(r) {
   };
 }
 
-function flattenBlueskyReplies(replies, out, depth = 0, parentId = "") {
+async function flattenBlueskyReplies(replies, out, depth = 0, parentId = "") {
   if (!Array.isArray(replies) || depth > 3 || out.length >= 160) return;
   for (const node of replies) {
     if (!node || !node.post || node.$type === "app.bsky.feed.defs#blockedPost" || node.$type === "app.bsky.feed.defs#notFoundPost") continue;
     const cp = node.post;
+    if (extractPlatformSafetySignals(cp).blocked) continue;
     const rec = cp.record || {};
     const text = cleanPlainText(rec.text || "", 1500);
     const author = cp.author || {};
     const handle = cleanPlainText(author.handle || "", 120).replace(/^@/, "");
     const parsedDate = parseTimestamp(rec.createdAt || cp.indexedAt || "");
     const cid = String(cp.uri || `bsky_cmt_${out.length}`);
+    let safeReply = true;
     if (text) {
+      if (deterministicTextCheck(text).blocked) safeReply = false;
+      else {
+        const uChk = await normalizeAndInspectUrls([text], { resolveRedirects: false });
+        if (uChk.blocked) safeReply = false;
+      }
+    }
+    if (text && safeReply) {
       out.push({
         id: cid,
         parent_id: parentId || "",
@@ -3261,7 +3419,7 @@ function flattenBlueskyReplies(replies, out, depth = 0, parentId = "") {
       });
     }
     if (Array.isArray(node.replies) && node.replies.length) {
-      flattenBlueskyReplies(node.replies, out, depth + 1, text ? cid : parentId);
+      await flattenBlueskyReplies(node.replies, out, depth + 1, text && safeReply ? cid : parentId);
     }
   }
 }
@@ -3404,10 +3562,10 @@ export async function createSocialComment(env, {
   const now = Date.now();
   const id = "scmt_" + crypto.randomUUID().replace(/-/g, "").slice(0, 16);
   await env.DB.prepare(
-    "INSERT INTO social_comments(id, post_id, parent_comment_id, parent_source, user_id, author_name, text, created_at, status) " +
-    "VALUES(?,?,?,?,?,?,?,?,'active')"
+    "INSERT INTO social_comments(id, post_id, parent_comment_id, parent_source, user_id, author_name, text, created_at, status, moderation_status, moderation_version) " +
+    "VALUES(?,?,?,?,?,?,?,?,'active','approved',?)"
   )
-    .bind(id, cleanPostId, cleanParentId, cleanParentSrc, cleanUserId, cleanAuthor, cleanText, now)
+    .bind(id, cleanPostId, cleanParentId, cleanParentSrc, cleanUserId, cleanAuthor, cleanText, now, MODERATION_RULE_VERSION)
     .run();
 
   return {
@@ -3605,9 +3763,21 @@ export async function getSocialPostDetail(env, { id = "", offset = 0, limit = 15
           } else {
             if (th.post) {
               const tp = th.post;
+              if (extractPlatformSafetySignals(tp).blocked) {
+                await env.DB.prepare(
+                  "UPDATE external_social_posts SET status='moderation_blocked', moderation_status='rejected', moderation_reason='Source labeled adult/nudity', moderation_version=?, updated_at=? WHERE id=?"
+                ).bind(MODERATION_RULE_VERSION, Date.now(), post.id).run().catch(() => {});
+                return { found: false };
+              }
               const rec = tp.record || {};
               const freshText = cleanPlainText(rec.text || "", 2000);
               if (freshText) {
+                if (deterministicTextCheck(freshText).blocked) {
+                  await env.DB.prepare(
+                    "UPDATE external_social_posts SET status='moderation_blocked', moderation_status='rejected', moderation_reason='Explicit sexual content', moderation_version=?, updated_at=? WHERE id=?"
+                  ).bind(MODERATION_RULE_VERSION, Date.now(), post.id).run().catch(() => {});
+                  return { found: false };
+                }
                 post.content = freshText;
                 post.full_content = freshText;
               }
@@ -3621,6 +3791,10 @@ export async function getSocialPostDetail(env, { id = "", offset = 0, limit = 15
                   const u = safeHttpsUrl((im && (im.fullsize || im.thumb)) || "");
                   if (u) freshImgs.push(u);
                 }
+              }
+              if (tpEmbed.video && tpEmbed.video.thumbnail) {
+                const vt = safeHttpsUrl(tpEmbed.video.thumbnail);
+                if (vt) freshImgs.push(vt);
               }
               if (freshImgs.length) {
                 post.images = freshImgs;
@@ -3639,7 +3813,7 @@ export async function getSocialPostDetail(env, { id = "", offset = 0, limit = 15
             }
 
             const allReplies = [];
-            flattenBlueskyReplies(th.replies || [], allReplies, 0);
+            await flattenBlueskyReplies(th.replies || [], allReplies, 0);
             if (allReplies.length === 0 && (post.orig_comments || 0) > 0) {
               commentsSupported = false;
               commentsStatus = "restricted";
@@ -3694,6 +3868,12 @@ export async function getSocialPostDetail(env, { id = "", offset = 0, limit = 15
         const postData = postRes.status === "fulfilled" ? postRes.value : null;
         const pv = postData && postData.post_view;
         if (pv && pv.post) {
+          if (pv.post.nsfw || pv.post.removed || pv.post.deleted || deterministicTextCheck(`${pv.post.name || ""}\n${pv.post.body || ""}`).blocked) {
+            await env.DB.prepare(
+              "UPDATE external_social_posts SET status='moderation_blocked', moderation_status='rejected', moderation_reason='Post flagged NSFW or explicit', moderation_version=?, updated_at=? WHERE id=?"
+            ).bind(MODERATION_RULE_VERSION, Date.now(), post.id).run().catch(() => {});
+            return { found: false };
+          }
           const bodyFull = cleanPlainText(pv.post.body || "", 2400);
           if (bodyFull) {
             post.content = bodyFull;
@@ -3720,6 +3900,9 @@ export async function getSocialPostDetail(env, { id = "", offset = 0, limit = 15
             if (!c || c.deleted || c.removed) continue;
             const txt = cleanPlainText(c.content || "", 1500);
             if (!txt) continue;
+            if (deterministicTextCheck(txt).blocked) continue;
+            const cUrlChk = await normalizeAndInspectUrls([txt], { resolveRedirects: false });
+            if (cUrlChk.blocked) continue;
             const parts = String(c.path || "").split(".").filter(Boolean);
             const depth = Math.max(0, Math.min(3, parts.length - 2));
             const parentRawId = parts.length >= 3 ? parts[parts.length - 2] : "";

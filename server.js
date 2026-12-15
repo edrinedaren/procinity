@@ -172,6 +172,8 @@ const fileImageStore = {
           contentType = 'image/png';
         } else if (key.endsWith('.webp')) {
           contentType = 'image/webp';
+        } else if (key.endsWith('.gif')) {
+          contentType = 'image/gif';
         } else if (key.endsWith('.mp4')) {
           contentType = 'video/mp4';
         } else if (key.endsWith('.webm')) {
@@ -257,6 +259,7 @@ const env = {
   LINKEDIN_ACCESS_TOKEN: process.env.LINKEDIN_ACCESS_TOKEN || '',
   UPWORK_ACCESS_TOKEN: process.env.UPWORK_ACCESS_TOKEN || '',
   FIVERR_API_KEY: process.env.FIVERR_API_KEY || '',
+  GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
   ADMIN_BOOTSTRAP_EMAIL: process.env.ADMIN_BOOTSTRAP_EMAIL || '',
 };
 

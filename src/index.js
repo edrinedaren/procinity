@@ -49,6 +49,17 @@ import {
   reportUnavailableDiscoverVideo,
   verifyAndSyncDiscoverVideos,
 } from "./discoverVideos.js";
+import {
+  MODERATION_RULE_VERSION,
+  ensureModerationTables,
+  checkUserModerationStanding,
+  isStorageKeyApproved,
+  moderateUploadedImage,
+  moderateUploadedVideo,
+  moderateTextAndLinks,
+  moderateExternalImageUrl,
+  submitSocialContentReport,
+} from "./contentModeration.js";
 import staticFirebaseConfig from "../firebase-applet-config.json" with { type: "json" };
 
 function getFirebaseConfig(env) {
@@ -262,7 +273,7 @@ async function getSignatureKey(key, dateStamp, regionName, serviceName) {
 function isAllowedB2Key(k) {
   if (typeof k !== "string" || !k) return false;
   if (k.includes("..") || k.includes("//") || k.startsWith("/") || k.endsWith("/")) return false;
-  return /^(users|businesses|products)\/[a-zA-Z0-9_\-\/.]+\.(jpg|jpeg|png|webp)$/.test(k);
+  return /^(users|businesses|products)\/[a-zA-Z0-9_\-\/.]+\.(jpg|jpeg|png|webp|gif)$/.test(k);
 }
 
 function isAllowedVideoKey(k) {
@@ -420,7 +431,7 @@ async function b2DeleteObject(env, key) {
 function parseImageDataUrl(str) {
   if (typeof str !== "string") return null;
   const s = str.trim();
-  const match = s.match(/^data:(image\/(jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+  const match = s.match(/^data:(image\/(jpeg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/);
   if (!match) return null;
   const contentType = match[1];
   const ext = match[2] === "jpeg" ? "jpg" : match[2];
@@ -436,20 +447,40 @@ function parseImageDataUrl(str) {
   return { contentType, ext, bytes };
 }
 
-async function processImageUpload(env, val, destinationKeyPrefix, label = "Image") {
+async function verifyApprovedImageReference(env, imageUrl, label = "Image") {
+  const k = extractB2Key(imageUrl);
+  if (!k) throw bad(`${label} has an invalid storage reference.`);
+  const approval = await isStorageKeyApproved(env, k);
+  if (!approval.approved) {
+    throw bad(approval.reason || `${label} has not cleared content safety verification.`, 403);
+  }
+  return `/api/images/${k}`;
+}
+
+async function processImageUpload(env, val, destinationKeyPrefix, label = "Image", opts = {}) {
   if (!val) return "";
   const s = String(val).trim();
   if (s.startsWith("/api/images/")) {
-    const k = extractB2Key(s);
-    if (!k) throw bad(`${label} has an invalid storage reference.`);
-    return `/api/images/${k}`;
+    return await verifyApprovedImageReference(env, s, label);
   }
   const parsed = parseImageDataUrl(s);
   if (!parsed) {
-    throw bad(`${label} is invalid. Pick a valid JPEG, PNG or WebP image.`);
+    throw bad(`${label} is invalid. Pick a valid JPEG, PNG, WebP, or GIF image.`);
   }
   const key = `${destinationKeyPrefix}-${crypto.randomUUID()}.${parsed.ext}`;
-  return await b2PutObject(env, key, parsed.bytes, parsed.contentType);
+  const mod = await moderateUploadedImage(env, {
+    bytes: parsed.bytes,
+    contentType: parsed.contentType,
+    userId: opts.userId || "",
+    targetType: opts.targetType || "upload_image",
+    targetId: opts.targetId || "",
+    storageKey: key,
+    label,
+  });
+  if (!mod.allowed) {
+    throw bad(mod.reason || `${label} cannot be published under Procinity's content safety policy.`, mod.httpStatus || 422);
+  }
+  return await b2PutObject(env, key, parsed.bytes, mod.mimeType || parsed.contentType);
 }
 
 // ---------- passwords (PBKDF2-SHA256, 100k iterations is the Workers maximum) ----------
@@ -503,7 +534,7 @@ const cleanImageData = (v, label = "Image") => {
     if (!extractB2Key(s)) throw bad(`${label} has an invalid storage reference.`);
     return s;
   }
-  if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) || s.length > IMAGE_MAX_BYTES * 1.4) {
+  if (!/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s) || s.length > IMAGE_MAX_BYTES * 1.4) {
     throw bad(`${label} is invalid or too large. Pick an image under 5 MB.`);
   }
   return s;
@@ -1695,13 +1726,18 @@ async function handle(request, env, url, ctx = null) {
   if (path.startsWith("images/") && (method === "GET" || method === "HEAD")) {
     const key = path.slice("images/".length).replace(/^\/+/, "");
     if (!isAllowedB2Key(key)) throw bad("Invalid image key.", 400);
+    const approval = await isStorageKeyApproved(env, key);
+    if (!approval.approved) {
+      throw bad(approval.reason || "This image is unavailable under Procinity's content safety policy.", 403);
+    }
 
+    const defaultImgCt = key.endsWith(".png") ? "image/png" : key.endsWith(".webp") ? "image/webp" : key.endsWith(".gif") ? "image/gif" : "image/jpeg";
     const conf = getB2Config(env);
     if (!conf.isConfigured) {
       const local = env.IMAGE_STORE ? env.IMAGE_STORE.get(key) : _fallbackImages.get(key);
       if (!local) throw bad("Image not found.", 404);
       const headers = {
-        "content-type": local.contentType || (key.endsWith(".png") ? "image/png" : key.endsWith(".webp") ? "image/webp" : "image/jpeg"),
+        "content-type": local.contentType || defaultImgCt,
         "cache-control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
       };
       return new Response(method === "HEAD" ? null : local.bytes, {
@@ -1718,7 +1754,7 @@ async function handle(request, env, url, ctx = null) {
       throw bad("Could not load image.", 502);
     }
 
-    const ct = res.headers.get("content-type") || (key.endsWith(".png") ? "image/png" : key.endsWith(".webp") ? "image/webp" : "image/jpeg");
+    const ct = res.headers.get("content-type") || defaultImgCt;
     const headers = {
       "content-type": ct,
       "cache-control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
@@ -1738,6 +1774,10 @@ async function handle(request, env, url, ctx = null) {
   if (path.startsWith("videos/") && (method === "GET" || method === "HEAD")) {
     const key = path.slice("videos/".length).replace(/^\/+/, "");
     if (!isAllowedVideoKey(key)) throw bad("Invalid video key.", 400);
+    const approval = await isStorageKeyApproved(env, key);
+    if (!approval.approved) {
+      throw bad(approval.reason || "This video is unavailable under Procinity's content safety policy.", 403);
+    }
     const defaultCt = key.endsWith(".webm") ? "video/webm" : "video/mp4";
     const rangeHdr = request.headers.get("range") || "";
 
@@ -1911,8 +1951,12 @@ async function handle(request, env, url, ctx = null) {
     const bizId = String(url.searchParams.get("business_id") || "").trim();
     if (!bizId) throw bad("Missing business_id.");
     await ensureBusinessPostsTable(env);
+    await ensureModerationTables(env);
     const r = await env.DB.prepare(
-      "SELECT * FROM business_posts WHERE business_id=? ORDER BY created_at DESC LIMIT 100"
+      "SELECT bp.* FROM business_posts bp " +
+      "LEFT JOIN user_moderation_status ums ON ums.user_id=bp.user_id " +
+      "WHERE bp.business_id=? AND COALESCE(bp.moderation_status,'active')='active' AND COALESCE(ums.is_banned,0)=0 " +
+      "ORDER BY bp.created_at DESC LIMIT 100"
     ).bind(bizId).all();
     const viewer = await currentUser(env, request);
     return json({ posts: (r.results || []).map((p) => publicBusinessPost(p, viewer)) });
@@ -2694,6 +2738,17 @@ async function handle(request, env, url, ctx = null) {
     const parentSource = String((b && b.parent_source) || "procinity").trim().toLowerCase();
     if (!postId || !textVal) throw bad("Write a comment first.");
     if (textVal.length > 1000) throw bad("Comment cannot exceed 1000 characters.");
+    const cmtMod = await moderateTextAndLinks(env, {
+      text: textVal,
+      userId: user.id,
+      targetType: "social_comment",
+      targetId: postId,
+      contextLabel: "Social comment or reply",
+      resolveRedirects: true,
+    });
+    if (!cmtMod.allowed) {
+      throw bad(cmtMod.reason || "Your comment violates Procinity's adult and nudity content policy.", cmtMod.httpStatus || 422);
+    }
     const res = await createSocialComment(env, {
       postId,
       userId: user.id,
@@ -2706,6 +2761,37 @@ async function handle(request, env, url, ctx = null) {
     if (res && res.invalidParent) throw bad("The comment you are replying to no longer exists.", 404);
     if (!res || !res.found) return json({ ok: false, error: "Post not found." }, 404);
     return json(res);
+  }
+
+  if (path === "social/report" && method === "POST") {
+    await limit(env, "social_rep:" + user.id, 30, 600);
+    const b = await body();
+    const res = await submitSocialContentReport(env, {
+      targetType: b && b.target_type,
+      targetId: b && b.target_id,
+      reporterUserId: user.id,
+      reason: b && b.reason,
+      details: b && b.details,
+    });
+    if (!res.ok) {
+      return json({ ok: false, error: res.error || "Could not submit report." }, res.status || 400);
+    }
+    return json(res);
+  }
+
+  if (path === "moderation/audit" && method === "GET") {
+    if (!user.is_admin) throw bad("Forbidden.", 403);
+    await ensureModerationTables(env);
+    const [decisionsRes, reportsRes] = await Promise.all([
+      env.DB.prepare("SELECT * FROM moderation_decisions ORDER BY created_at DESC LIMIT 100").all(),
+      env.DB.prepare("SELECT * FROM social_content_reports ORDER BY created_at DESC LIMIT 100").all(),
+    ]);
+    return json({
+      ok: true,
+      rule_version: MODERATION_RULE_VERSION,
+      decisions: decisionsRes.results || [],
+      reports: reportsRes.results || [],
+    });
   }
 
   if (path === "social/follows" && method === "GET") {
@@ -2752,6 +2838,8 @@ async function handle(request, env, url, ctx = null) {
 
   if (path === "me" && method === "PATCH") {
     const b = await body();
+    const standing = await checkUserModerationStanding(env, user.id);
+    if (!standing.allowed) throw bad(standing.reason, 403);
     const f = {};
     if ("name" in b) {
       f.name = cleanText(b.name, 60, "Name");
@@ -2770,6 +2858,20 @@ async function handle(request, env, url, ctx = null) {
       if (await env.DB.prepare("SELECT 1 FROM users WHERE handle=? AND id<>?").bind(h, user.id).first()) throw bad("That username is taken.", 409);
       f.handle = h;
     }
+    const profileTextParts = [f.name, f.headline, f.bio, f.handle, f.location].filter(Boolean);
+    if (profileTextParts.length) {
+      const pMod = await moderateTextAndLinks(env, {
+        text: profileTextParts.join("\n"),
+        userId: user.id,
+        targetType: "user_profile",
+        targetId: user.id,
+        contextLabel: "User profile information",
+        resolveRedirects: true,
+      });
+      if (!pMod.allowed) {
+        throw bad(pMod.reason || "Profile details violate Procinity's content safety policy.", pMod.httpStatus || 422);
+      }
+    }
     let oldAvatarToDelete = null;
     if ("avatar" in b) {
       const a = String(b.avatar || "").trim();
@@ -2782,12 +2884,17 @@ async function handle(request, env, url, ctx = null) {
         if (!k.startsWith(`users/${user.id}/`) && a !== user.avatar) {
           throw bad("You do not have permission to use this photo reference.", 403);
         }
+        await verifyApprovedImageReference(env, a, "Profile photo");
         f.avatar = `/api/images/${k}`;
         if (user.avatar && user.avatar !== f.avatar) {
           oldAvatarToDelete = extractB2Key(user.avatar);
         }
       } else {
-        const uploaded = await processImageUpload(env, a, `users/${user.id}/avatar`, "Profile photo");
+        const uploaded = await processImageUpload(env, a, `users/${user.id}/avatar`, "Profile photo", {
+          userId: user.id,
+          targetType: "user_avatar",
+          targetId: user.id,
+        });
         f.avatar = uploaded;
         if (user.avatar && user.avatar !== uploaded) {
           oldAvatarToDelete = extractB2Key(user.avatar);
@@ -2810,6 +2917,8 @@ async function handle(request, env, url, ctx = null) {
   if (path === "upload" && method === "POST") {
     const b = await body();
     await limit(env, "upload:" + user.id, 60, 3600);
+    const standing = await checkUserModerationStanding(env, user.id);
+    if (!standing.allowed) throw bad(standing.reason, 403);
     const targetType = String(b.type || "avatar").toLowerCase();
     const data = b.image || b.file;
     if (!data) throw bad("No image data provided.");
@@ -2835,7 +2944,11 @@ async function handle(request, env, url, ctx = null) {
     } else if (targetType !== "avatar") {
       throw bad("Unsupported upload type.");
     }
-    const url = await processImageUpload(env, data, prefix, "Upload");
+    const url = await processImageUpload(env, data, prefix, "Upload", {
+      userId: user.id,
+      targetType: `upload_${targetType}`,
+      targetId: String(b.business_id || b.product_id || user.id || ""),
+    });
     return json({ url, key: extractB2Key(url) });
   }
 
@@ -3199,6 +3312,19 @@ async function handle(request, env, url, ctx = null) {
     if (!phone && !email) throw bad("Add a phone number or email address.");
 
     const id = crypto.randomUUID();
+    const bizTextMod = await moderateTextAndLinks(env, {
+      title: name,
+      text: `${description}\n${location}`,
+      userId: user.id,
+      targetType: "business_profile",
+      targetId: id,
+      contextLabel: "Business listing",
+      resolveRedirects: true,
+    });
+    if (!bizTextMod.allowed) {
+      throw bad(bizTextMod.reason || "Business listing violates Procinity's adult and nudity content policy.", bizTextMod.httpStatus || 422);
+    }
+
     const rawImages = cleanBusinessImages(b.images);
     let logoUrl = "";
     const galleryUrls = [];
@@ -3209,9 +3335,13 @@ async function handle(request, env, url, ctx = null) {
         if (rawLogo.startsWith("/api/images/")) {
           const k = extractB2Key(rawLogo);
           if (!k || !k.startsWith(`users/${user.id}/`)) throw bad("You do not have permission to use this logo reference.", 403);
-          logoUrl = `/api/images/${k}`;
+          logoUrl = await verifyApprovedImageReference(env, rawLogo, "Logo");
         } else {
-          logoUrl = await processImageUpload(env, rawLogo, `businesses/${id}/logo`, "Logo");
+          logoUrl = await processImageUpload(env, rawLogo, `businesses/${id}/logo`, "Logo", {
+            userId: user.id,
+            targetType: "business_logo",
+            targetId: id,
+          });
           const lk = extractB2Key(logoUrl);
           if (lk) newlyUploadedKeys.push(lk);
         }
@@ -3221,9 +3351,13 @@ async function handle(request, env, url, ctx = null) {
         if (rawImg.startsWith("/api/images/")) {
           const k = extractB2Key(rawImg);
           if (!k || !k.startsWith(`users/${user.id}/`)) throw bad("You do not have permission to use this image reference.", 403);
-          galleryUrls.push(`/api/images/${k}`);
+          galleryUrls.push(await verifyApprovedImageReference(env, rawImg, "Business image"));
         } else {
-          const uploaded = await processImageUpload(env, rawImg, `businesses/${id}/gallery`, "Business image");
+          const uploaded = await processImageUpload(env, rawImg, `businesses/${id}/gallery`, "Business image", {
+            userId: user.id,
+            targetType: "business_gallery",
+            targetId: id,
+          });
           if (uploaded) {
             galleryUrls.push(uploaded);
             const gk = extractB2Key(uploaded);
@@ -3334,6 +3468,24 @@ async function handle(request, env, url, ctx = null) {
     const nextEmail = "email" in f ? f.email : existing.email;
     if (!nextPhone && !nextEmail) throw bad("Keep at least one phone number or email address.");
 
+    const nextName = "name" in f ? f.name : existing.name;
+    const nextDesc = "description" in f ? f.description : existing.description;
+    const nextLoc = "location" in f ? f.location : existing.location;
+    if ("name" in f || "description" in f || "location" in f) {
+      const bizEditMod = await moderateTextAndLinks(env, {
+        title: nextName,
+        text: `${nextDesc}\n${nextLoc}`,
+        userId: user.id,
+        targetType: "business_profile",
+        targetId: id,
+        contextLabel: "Business profile update",
+        resolveRedirects: true,
+      });
+      if (!bizEditMod.allowed) {
+        throw bad(bizEditMod.reason || "Business update violates Procinity's adult and nudity content policy.", bizEditMod.httpStatus || 422);
+      }
+    }
+
     let oldLogoKeyToDelete = null;
     if ("logo" in b) {
       const rawLogo = b.logo;
@@ -3346,12 +3498,16 @@ async function handle(request, env, url, ctx = null) {
         if (!k.startsWith(`businesses/${id}/`) && !k.startsWith(`users/${user.id}/`) && rawLogo.trim() !== existing.logo) {
           throw bad("You do not have permission to use this logo reference.", 403);
         }
-        f.logo = `/api/images/${k}`;
+        f.logo = await verifyApprovedImageReference(env, rawLogo, "Logo");
         if (existing.logo && existing.logo !== f.logo) {
           oldLogoKeyToDelete = extractB2Key(existing.logo);
         }
       } else {
-        const uploadedLogo = await processImageUpload(env, rawLogo, `businesses/${id}/logo`, "Logo");
+        const uploadedLogo = await processImageUpload(env, rawLogo, `businesses/${id}/logo`, "Logo", {
+          userId: user.id,
+          targetType: "business_logo",
+          targetId: id,
+        });
         f.logo = uploadedLogo;
         if (existing.logo && existing.logo !== uploadedLogo) {
           oldLogoKeyToDelete = extractB2Key(existing.logo);
@@ -3372,9 +3528,13 @@ async function handle(request, env, url, ctx = null) {
           if (!k.startsWith(`businesses/${id}/`) && !k.startsWith(`users/${user.id}/`) && !oldGallerySet.has(k)) {
             throw bad("You do not have permission to use this image reference.", 403);
           }
-          newUrls.push(`/api/images/${k}`);
+          newUrls.push(await verifyApprovedImageReference(env, item, "Business image"));
         } else {
-          const uploaded = await processImageUpload(env, item, `businesses/${id}/gallery`, "Business image");
+          const uploaded = await processImageUpload(env, item, `businesses/${id}/gallery`, "Business image", {
+            userId: user.id,
+            targetType: "business_gallery",
+            targetId: id,
+          });
           if (uploaded) newUrls.push(uploaded);
         }
       }
@@ -3450,6 +3610,19 @@ async function handle(request, env, url, ctx = null) {
 
     const ext = rawCt === "video/webm" ? "webm" : "mp4";
     const key = `businesses/${bizId}/videos/${crypto.randomUUID()}.${ext}`;
+    const vidMod = await moderateUploadedVideo(env, {
+      bytes,
+      contentType: rawCt,
+      userId: user.id,
+      bizId,
+      storageKey: key,
+    });
+    if (!vidMod.allowed) {
+      throw bad(vidMod.reason || "Video cannot be published under Procinity's content safety policy.", vidMod.httpStatus || 422);
+    }
+    if (vidMod.durationSec && vidMod.durationSec > VIDEO_MAX_DURATION_SEC) {
+      throw bad(`Videos must be ${VIDEO_MAX_DURATION_SEC} seconds or shorter.`, 400);
+    }
     const url = await b2PutObject(env, key, bytes, rawCt, "/api/videos/");
     return json({ ok: true, url, key: extractVideoKey(url), mime_type: rawCt, size_bytes: bytes.byteLength }, 201);
   }
@@ -3466,7 +3639,7 @@ async function handle(request, env, url, ctx = null) {
     if (method === "GET") {
       const r = await env.DB.prepare(
         "SELECT id, source_provider, source_url, caption, category, location, thumbnail_url, video_url, video_url_low, mime_type, duration_sec, author, status, business_name, business_category, procinity_business_id, verification_status, created_at, updated_at " +
-        "FROM discover_videos WHERE procinity_business_id=? ORDER BY created_at DESC"
+        "FROM discover_videos WHERE procinity_business_id=? AND status<>'moderation_blocked' ORDER BY created_at DESC"
       ).bind(bizId).all();
       return json({ ok: true, videos: r.results || [] });
     }
@@ -3479,6 +3652,13 @@ async function handle(request, env, url, ctx = null) {
     const caption = cleanText(b.caption, 240, "Caption");
     if (!caption || caption.length < 3) throw bad("Enter a descriptive video caption (at least 3 characters).");
     const videoUrl = cleanVideoSourceUrl(b.video_url, bizId);
+    if (videoUrl.startsWith("/api/videos/")) {
+      const vk = extractVideoKey(videoUrl);
+      const vApproval = await isStorageKeyApproved(env, vk);
+      if (!vApproval.approved) {
+        throw bad(vApproval.reason || "Uploaded video has not cleared content safety verification.", 403);
+      }
+    }
     const rawDur = b.duration_sec != null && b.duration_sec !== "" ? Number(b.duration_sec) : 15;
     if (!Number.isFinite(rawDur) || rawDur <= 0) throw bad("Enter a valid video duration in seconds.");
     if (rawDur > VIDEO_MAX_DURATION_SEC) {
@@ -3498,9 +3678,21 @@ async function handle(request, env, url, ctx = null) {
     if (b.thumbnail_url) {
       const rawThumb = String(b.thumbnail_url).trim();
       if (rawThumb.startsWith("data:image/")) {
-        thumbUrl = await processImageUpload(env, rawThumb, `businesses/${bizId}/videos/thumb`, "Video thumbnail");
+        thumbUrl = await processImageUpload(env, rawThumb, `businesses/${bizId}/videos/thumb`, "Video thumbnail", {
+          userId: user.id,
+          targetType: "video_thumbnail",
+          targetId: bizId,
+        });
       } else {
         thumbUrl = cleanVideoThumbUrl(rawThumb);
+        if (thumbUrl.startsWith("/api/images/")) {
+          thumbUrl = await verifyApprovedImageReference(env, thumbUrl, "Video thumbnail");
+        } else if (thumbUrl.startsWith("https://")) {
+          const extThumbMod = await moderateExternalImageUrl(env, thumbUrl, { targetType: "video_thumbnail", targetId: bizId });
+          if (!extThumbMod.allowed) {
+            throw bad(extThumbMod.reason || "Video thumbnail failed content safety verification.", extThumbMod.failClosed ? 503 : 422);
+          }
+        }
       }
     } else {
       const bizImgs = safeParseImages(biz.images);
@@ -3508,6 +3700,18 @@ async function handle(request, env, url, ctx = null) {
     }
     const category = cleanText(b.category || biz.category || "Shops", 40, "Category") || "Shops";
     const location = cleanText(b.location || biz.location || "", 100, "Location");
+    const vidTextMod = await moderateTextAndLinks(env, {
+      text: `${caption}\n${location}`,
+      urls: [videoUrl.startsWith("https://") ? videoUrl : "", thumbUrl.startsWith("https://") ? thumbUrl : ""].filter(Boolean),
+      userId: user.id,
+      targetType: "discover_video",
+      targetId: bizId,
+      contextLabel: "Business showcase video metadata",
+      resolveRedirects: true,
+    });
+    if (!vidTextMod.allowed) {
+      throw bad(vidTextMod.reason || "Video caption or link violates Procinity's adult and nudity content policy.", vidTextMod.httpStatus || 422);
+    }
     const mimeType = /\.webm(\?|$)/i.test(videoUrl) ? "video/webm" : "video/mp4";
     const id = "biz_vid_" + crypto.randomUUID();
     const now = Date.now();
@@ -3586,6 +3790,13 @@ async function handle(request, env, url, ctx = null) {
     }
     if ("video_url" in b) {
       f.video_url = cleanVideoSourceUrl(b.video_url, bizId);
+      if (f.video_url.startsWith("/api/videos/")) {
+        const vk = extractVideoKey(f.video_url);
+        const vApproval = await isStorageKeyApproved(env, vk);
+        if (!vApproval.approved) {
+          throw bad(vApproval.reason || "Uploaded video has not cleared content safety verification.", 403);
+        }
+      }
       f.video_url_low = f.video_url;
       f.source_url = f.video_url;
       f.mime_type = /\.webm(\?|$)/i.test(f.video_url) ? "video/webm" : "video/mp4";
@@ -3595,13 +3806,41 @@ async function handle(request, env, url, ctx = null) {
       if (!rawThumb) {
         f.thumbnail_url = "";
       } else if (rawThumb.startsWith("data:image/")) {
-        f.thumbnail_url = await processImageUpload(env, rawThumb, `businesses/${bizId}/videos/thumb`, "Video thumbnail");
+        f.thumbnail_url = await processImageUpload(env, rawThumb, `businesses/${bizId}/videos/thumb`, "Video thumbnail", {
+          userId: user.id,
+          targetType: "video_thumbnail",
+          targetId: videoId,
+        });
       } else {
         f.thumbnail_url = cleanVideoThumbUrl(rawThumb);
+        if (f.thumbnail_url.startsWith("/api/images/")) {
+          f.thumbnail_url = await verifyApprovedImageReference(env, f.thumbnail_url, "Video thumbnail");
+        } else if (f.thumbnail_url.startsWith("https://")) {
+          const extThumbMod = await moderateExternalImageUrl(env, f.thumbnail_url, { targetType: "video_thumbnail", targetId: videoId });
+          if (!extThumbMod.allowed) {
+            throw bad(extThumbMod.reason || "Video thumbnail failed content safety verification.", extThumbMod.failClosed ? 503 : 422);
+          }
+        }
       }
     }
     if ("category" in b) f.category = cleanText(b.category, 40, "Category") || "Shops";
     if ("location" in b) f.location = cleanText(b.location, 100, "Location");
+    if ("caption" in f || "location" in f || "video_url" in f || "thumbnail_url" in f) {
+      const vUrlCheck = ("video_url" in f ? f.video_url : existing.video_url) || "";
+      const tUrlCheck = ("thumbnail_url" in f ? f.thumbnail_url : existing.thumbnail_url) || "";
+      const vidEditMod = await moderateTextAndLinks(env, {
+        text: `${"caption" in f ? f.caption : existing.caption}\n${"location" in f ? f.location : existing.location}`,
+        urls: [vUrlCheck.startsWith("https://") ? vUrlCheck : "", tUrlCheck.startsWith("https://") ? tUrlCheck : ""].filter(Boolean),
+        userId: user.id,
+        targetType: "discover_video",
+        targetId: videoId,
+        contextLabel: "Business showcase video update",
+        resolveRedirects: true,
+      });
+      if (!vidEditMod.allowed) {
+        throw bad(vidEditMod.reason || "Video update violates Procinity's adult and nudity content policy.", vidEditMod.httpStatus || 422);
+      }
+    }
     if ("duration_sec" in b) {
       const rawDur = Number(b.duration_sec);
       if (!Number.isFinite(rawDur) || rawDur <= 0) throw bad("Enter a valid video duration in seconds.");
@@ -3621,6 +3860,9 @@ async function handle(request, env, url, ctx = null) {
       }
     }
     if ("status" in b) {
+      if (existing.status === "moderation_blocked") {
+        throw bad("This video was removed for violating Procinity's content safety policy and cannot be re-enabled.", 403);
+      }
       const st = String(b.status || "").trim().toLowerCase();
       if (st !== "active" && st !== "paused") throw bad("Invalid video status.");
       f.status = st;
@@ -4922,6 +5164,19 @@ async function handle(request, env, url, ctx = null) {
     const published = b.published === false || b.published === 0 ? 0 : 1;
 
     const id = crypto.randomUUID();
+    const prodMod = await moderateTextAndLinks(env, {
+      title: name,
+      text: description,
+      userId: user.id,
+      targetType: "product_listing",
+      targetId: id,
+      contextLabel: "Product listing",
+      resolveRedirects: true,
+    });
+    if (!prodMod.allowed) {
+      throw bad(prodMod.reason || "Product listing violates Procinity's adult and nudity content policy.", prodMod.httpStatus || 422);
+    }
+
     const uploadedImages = [];
     const newlyUploadedKeys = [];
     try {
@@ -4929,9 +5184,13 @@ async function handle(request, env, url, ctx = null) {
         if (rawImg.startsWith("/api/images/")) {
           const k = extractB2Key(rawImg);
           if (!k || !k.startsWith(`users/${user.id}/`)) throw bad("You do not have permission to use this image reference.", 403);
-          uploadedImages.push(`/api/images/${k}`);
+          uploadedImages.push(await verifyApprovedImageReference(env, rawImg, "Product image"));
         } else {
-          const uploaded = await processImageUpload(env, rawImg, `products/${id}/img`, "Product image");
+          const uploaded = await processImageUpload(env, rawImg, `products/${id}/img`, "Product image", {
+            userId: user.id,
+            targetType: "product_image",
+            targetId: id,
+          });
           if (uploaded) {
             uploadedImages.push(uploaded);
             const pk = extractB2Key(uploaded);
@@ -5008,6 +5267,21 @@ async function handle(request, env, url, ctx = null) {
       if (!PRODUCT_CONDITIONS.has(f.condition)) throw bad("Choose a valid condition (New or Resale).");
     }
 
+    if ("name" in f || "description" in f) {
+      const prodEditMod = await moderateTextAndLinks(env, {
+        title: "name" in f ? f.name : existing.name,
+        text: "description" in f ? f.description : existing.description,
+        userId: user.id,
+        targetType: "product_listing",
+        targetId: id,
+        contextLabel: "Product listing update",
+        resolveRedirects: true,
+      });
+      if (!prodEditMod.allowed) {
+        throw bad(prodEditMod.reason || "Product update violates Procinity's adult and nudity content policy.", prodEditMod.httpStatus || 422);
+      }
+    }
+
     const keysToDeleteFromProdImages = [];
     if ("images" in b) {
       const rawList = cleanProductImages(b.images);
@@ -5021,9 +5295,13 @@ async function handle(request, env, url, ctx = null) {
           if (!k.startsWith(`products/${id}/`) && !k.startsWith(`users/${user.id}/`) && !oldProdSet.has(k)) {
             throw bad("You do not have permission to use this image reference.", 403);
           }
-          newUrls.push(`/api/images/${k}`);
+          newUrls.push(await verifyApprovedImageReference(env, item, "Product image"));
         } else {
-          const uploaded = await processImageUpload(env, item, `products/${id}/img`, "Product image");
+          const uploaded = await processImageUpload(env, item, `products/${id}/img`, "Product image", {
+            userId: user.id,
+            targetType: "product_image",
+            targetId: id,
+          });
           if (uploaded) newUrls.push(uploaded);
         }
       }
@@ -5062,6 +5340,7 @@ async function handle(request, env, url, ctx = null) {
   // --- authenticated business posts ---
   if (path === "business-posts" && method === "POST") {
     await ensureBusinessPostsTable(env);
+    await ensureModerationTables(env);
     const b = await body();
     await limit(env, "bpost:" + user.id, 60, 3600);
     const businessId = cleanText(b.business_id, 100, "Business");
@@ -5074,6 +5353,18 @@ async function handle(request, env, url, ctx = null) {
     if (!content) throw bad("Write something for your post.");
 
     const id = crypto.randomUUID();
+    const postMod = await moderateTextAndLinks(env, {
+      text: content,
+      userId: user.id,
+      targetType: "business_post",
+      targetId: id,
+      contextLabel: "Business social post",
+      resolveRedirects: true,
+    });
+    if (!postMod.allowed) {
+      throw bad(postMod.reason || "Your post violates Procinity's adult and nudity content policy.", postMod.httpStatus || 422);
+    }
+
     let imageUrl = "";
     let uploadedKey = null;
     try {
@@ -5082,16 +5373,20 @@ async function handle(request, env, url, ctx = null) {
         if (rawImg.startsWith("/api/images/")) {
           const k = extractB2Key(rawImg);
           if (!k || !k.startsWith(`users/${user.id}/`)) throw bad("You do not have permission to use this image reference.", 403);
-          imageUrl = `/api/images/${k}`;
+          imageUrl = await verifyApprovedImageReference(env, rawImg, "Post image");
         } else {
-          imageUrl = await processImageUpload(env, rawImg, `businesses/${businessId}/posts/${id}`, "Post image");
+          imageUrl = await processImageUpload(env, rawImg, `businesses/${businessId}/posts/${id}`, "Post image", {
+            userId: user.id,
+            targetType: "business_post_image",
+            targetId: id,
+          });
           uploadedKey = extractB2Key(imageUrl);
         }
       }
       const now = Date.now();
       await env.DB.prepare(
-        "INSERT INTO business_posts(id,business_id,user_id,content,image,created_at,updated_at) VALUES(?,?,?,?,?,?,?)"
-      ).bind(id, businessId, user.id, content, imageUrl, now, now).run();
+        "INSERT INTO business_posts(id,business_id,user_id,content,image,moderation_status,moderation_version,moderation_reason,content_hash,created_at,updated_at) VALUES(?,?,?,?,?,'active',?,?,?, ?,?)"
+      ).bind(id, businessId, user.id, content, imageUrl, MODERATION_RULE_VERSION, "", postMod.contentHash || "", now, now).run();
     } catch (err) {
       if (uploadedKey) await b2DeleteObject(env, uploadedKey);
       throw err;
@@ -5102,12 +5397,70 @@ async function handle(request, env, url, ctx = null) {
   }
 
   const bizPostMatch = path.match(/^business-posts\/([^/]+)$/);
-  if (bizPostMatch && method === "DELETE") {
+  if (bizPostMatch && (method === "PATCH" || method === "DELETE")) {
     await ensureBusinessPostsTable(env);
+    await ensureModerationTables(env);
     const id = decodeURIComponent(bizPostMatch[1]);
     const existing = await env.DB.prepare("SELECT * FROM business_posts WHERE id=?").bind(id).first();
     if (!existing) throw bad("Post not found.", 404);
-    if (existing.user_id !== user.id) throw bad("You do not have permission to delete this post.", 403);
+    if (existing.user_id !== user.id) throw bad("You do not have permission to manage this post.", 403);
+
+    if (method === "PATCH") {
+      await limit(env, "bpost_edit:" + user.id, 60, 3600);
+      const b = await body();
+      const nextContent = "content" in b ? cleanText(b.content, 1000, "Post") : existing.content;
+      if (!nextContent) throw bad("Post content cannot be empty.");
+      const editMod = await moderateTextAndLinks(env, {
+        text: nextContent,
+        userId: user.id,
+        targetType: "business_post",
+        targetId: id,
+        contextLabel: "Edited business social post",
+        resolveRedirects: true,
+      });
+      if (!editMod.allowed) {
+        throw bad(editMod.reason || "Edited post violates Procinity's adult and nudity content policy.", editMod.httpStatus || 422);
+      }
+
+      let nextImage = existing.image || "";
+      let oldImageToDelete = null;
+      let newUploadedKey = null;
+      if ("image" in b) {
+        const rawImg = String(b.image || "").trim();
+        if (!rawImg) {
+          nextImage = "";
+          if (existing.image) oldImageToDelete = extractB2Key(existing.image);
+        } else if (rawImg.startsWith("/api/images/")) {
+          const k = extractB2Key(rawImg);
+          if (!k || (!k.startsWith(`users/${user.id}/`) && !k.startsWith(`businesses/${existing.business_id}/`) && rawImg !== existing.image)) {
+            throw bad("You do not have permission to use this image reference.", 403);
+          }
+          nextImage = await verifyApprovedImageReference(env, rawImg, "Post image");
+          if (existing.image && existing.image !== nextImage) oldImageToDelete = extractB2Key(existing.image);
+        } else {
+          nextImage = await processImageUpload(env, rawImg, `businesses/${existing.business_id}/posts/${id}`, "Post image", {
+            userId: user.id,
+            targetType: "business_post_image",
+            targetId: id,
+          });
+          newUploadedKey = extractB2Key(nextImage);
+          if (existing.image && existing.image !== nextImage) oldImageToDelete = extractB2Key(existing.image);
+        }
+      }
+
+      try {
+        await env.DB.prepare(
+          "UPDATE business_posts SET content=?, image=?, moderation_status='active', moderation_version=?, moderation_reason='', content_hash=?, updated_at=? WHERE id=? AND user_id=?"
+        ).bind(nextContent, nextImage, MODERATION_RULE_VERSION, editMod.contentHash || "", Date.now(), id, user.id).run();
+      } catch (err) {
+        if (newUploadedKey) await b2DeleteObject(env, newUploadedKey);
+        throw err;
+      }
+      if (oldImageToDelete) await b2DeleteObject(env, oldImageToDelete);
+      const fresh = await env.DB.prepare("SELECT * FROM business_posts WHERE id=?").bind(id).first();
+      return json({ post: publicBusinessPost(fresh, user) });
+    }
+
     await env.DB.prepare("DELETE FROM business_posts WHERE id=? AND user_id=?").bind(id, user.id).run();
     if (existing.image) {
       const k = extractB2Key(existing.image);
