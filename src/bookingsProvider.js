@@ -4084,11 +4084,14 @@ function wikiPlaceToBookingItem(p, bucket, fallbackDest = "") {
   }
 
   if (bucket === "restaurants") {
+    const inferredCat = inferRestaurantCategory(`${p.title} ${p.extract || ""}`);
+    const tagLower = normStr(p.tag || "");
+    const useTagAsCuisine = p.tag && p.tag !== "African & Local" && p.tag !== "Asian & Sushi" && !/^(african|asian)/i.test(tagLower);
     return {
       id: `wp_res_${p.pageid}`,
       name: p.title,
-      cuisine: p.tag || "Restaurant & Dining",
-      category: inferRestaurantCategory(`${p.title} ${p.tag || ""} ${p.extract || ""}`),
+      cuisine: useTagAsCuisine ? p.tag : inferredCat,
+      category: inferredCat,
       destination: wpLoc,
       lat: p.lat,
       lng: p.lng,
@@ -5049,7 +5052,10 @@ const REST_CATEGORY_MAP = {
 
 function matchesRestaurantCategory(item, cat) {
   if (!cat || cat === "All") return true;
-  if (item.category) return item.category === cat;
+  if (item && String(item.id || "").startsWith("wp_res_")) {
+    return inferRestaurantCategory(`${item.name || ""} ${item.desc || ""}`) === cat;
+  }
+  if (item.category && item.category !== "Restaurants") return item.category === cat;
   const hay = normStr([item.name, item.cuisine, item.type, item.desc].filter(Boolean).join(" "));
   if (cat === "Cafes & Casual") return /\b(cafe|coffee|bakery|bistro|roast|latte|tea|casual|burger|pizza)\b/.test(hay);
   if (cat === "Asian & Sushi") return /\b(asian|sushi|japanese|chinese|indian|thai|korean|ramen|izakaya|noodle|wok|biryani|tandoor|curry)\b/.test(hay);
@@ -5165,9 +5171,11 @@ export async function getLiveRestaurants(env, params = {}, ctx = null) {
     };
   });
 
+  const filteredItems = (data.items || []).filter((it) => category === "All" || matchesRestaurantCategory(it, category));
+
   return {
     ...data,
-    items: rotateBookingsItems(dedupeVerifiedBookingItems(data.items || [], "restaurant"), {
+    items: rotateBookingsItems(dedupeVerifiedBookingItems(filteredItems, "restaurant"), {
       recent: params.recent,
       seed: params.seed,
       page,

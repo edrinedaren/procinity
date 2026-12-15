@@ -2025,7 +2025,7 @@ window.bkHasActiveFilter = function(bucket) {
     return !!((S.vehSearch && ((S.vehSearch.q && S.vehSearch.q.trim()) || (S.vehSearch.vtype && S.vehSearch.vtype.trim()))));
   }
   if (bucket === "restaurants") {
-    return !!((S.resSearch && ((S.resSearch.q && S.resSearch.q.trim()) || (S.resSearch.location && S.resSearch.location.trim()))));
+    return !!((S.resSearch && ((S.resSearch.q && S.resSearch.q.trim()) || (S.resSearch.location && S.resSearch.location.trim()) || (S.resSearch.cat && S.resSearch.cat !== "All"))));
   } else if (bucket === "tickets") {
     var tks = S.ticketSearch || {};
     return !!((tks.q && tks.q.trim()) || (tks.location && tks.location.trim()) || (tks.date && tks.date.trim()) || (tks.category && tks.category !== "All"));
@@ -2457,8 +2457,18 @@ window.VERIFIED_UGANDA_SERVICES = [
 ];
 
 window.bkGetDefaultUgandaItems = function(bucket) {
-  if (window.bkHasActiveFilter(bucket)) return [];
   var S = window.S || {};
+  if (bucket === "restaurants") {
+    var rs = S.resSearch || {};
+    var hasTextFilter = !!((S.dloc && S.dloc !== "Uganda") || (rs.q && rs.q.trim()) || (rs.location && rs.location.trim()));
+    if (hasTextFilter) return [];
+    var cat = rs.cat || "All";
+    var rList = (window.UGANDA_DEFAULT_RESTAURANTS || []).filter(function(r) {
+      return !cat || cat === "All" || r.category === cat;
+    });
+    return window.bkFilterVerifiedItems(rList, "restaurants");
+  }
+  if (window.bkHasActiveFilter(bucket)) return [];
   if (bucket === "hotels") {
     var list = (window.PRO_STAYS || []).filter(function(s) {
       return s && /hotel|resort|lodge/i.test(s.type || "");
@@ -2486,13 +2496,6 @@ window.bkGetDefaultUgandaItems = function(bucket) {
       return Object.assign({}, t, { price: t.price || null });
     });
     return window.bkFilterVerifiedItems(tList, "trips");
-  }
-  if (bucket === "restaurants") {
-    var cat = (S.resSearch && S.resSearch.cat) || "All";
-    var rList = (window.UGANDA_DEFAULT_RESTAURANTS || []).filter(function(r) {
-      return !cat || cat === "All" || r.category === cat;
-    });
-    return window.bkFilterVerifiedItems(rList, "restaurants");
   }
   if (bucket === "services") {
     var sCat = (S.srvSearch && S.srvSearch.cat) || "All";
@@ -3231,6 +3234,7 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
   if (!isManual && !isAutoResume && !nextPage) {
     if (cur && cur.key === key && cur.fetchedAt > 0 && (Date.now() - cur.fetchedAt) < window.BK_REFRESH_INTERVAL_MS) {
       cur.pendingRefresh = false;
+      if (keyChanged) window.bkRepaintBucket(bucket);
       return;
     }
     if ((!cur || cur.key !== key) && cachedForKey && window._bkHasValidContent(cachedForKey, bucket)) {
@@ -3261,6 +3265,7 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
           hasMorePages: !!cachedForKey.hasMorePages,
           serverPage: cachedForKey.serverPage || 1
         };
+        if (keyChanged) window.bkRepaintBucket(bucket);
         return;
       }
     }
@@ -3286,6 +3291,7 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
         cur.pendingRefresh = true;
         cur.loading = false;
         cur.waitingConnection = false;
+        if (keyChanged) window.bkRepaintBucket(bucket);
         return;
       }
       var offlineItems = bucket === "flights"
@@ -6878,12 +6884,30 @@ window.restaurantCardHTML = function(r) {
   '</div>';
 };
 
+window.matchesRestaurantCategory = function(r, cat) {
+  if (!cat || cat === "All") return true;
+  if (!r) return false;
+  if (r.category && r.category !== "Restaurants") return r.category === cat;
+  var hay = [r.name, r.cuisine, r.type, r.desc].filter(Boolean).join(" ").toLowerCase();
+  if (cat === "Cafes & Casual") return /\b(cafe|café|coffee|bakery|bistro|roast|latte|tea|casual|burger|pizza|patisserie|deli)\b/.test(hay);
+  if (cat === "Asian & Sushi") return /\b(asian|sushi|japanese|chinese|indian|thai|korean|ramen|izakaya|noodle|wok|biryani|tandoor|curry)\b/.test(hay);
+  if (cat === "African & Local") return /\b(african|ugandan|ethiopian|kenyan|rwandan|local|luwombo|nyama|choma|tilapia|matooke|rolex|swahili|regional)\b/.test(hay);
+  if (cat === "Continental & Grill") return /\b(steak|grill|bbq|continental|italian|french|mediterranean|burger|european|american|brasserie)\b/.test(hay);
+  if (cat === "Fine Dining") return /\b(fine|bistro|lounge|wine|gourmet|chateau|château|terrace|steakhouse|tasting)\b/.test(hay);
+  return false;
+};
+
 window.restaurantResultsHTML = function() {
   var st = window.bkGetBucketState("restaurants");
   if (window._bkViewState && window._bkViewState.renderedKeyByBucket) {
     window._bkViewState.renderedKeyByBucket["restaurants"] = st.key || "";
   }
+  var rs = (window.S && window.S.resSearch) || {};
+  var activeCat = rs.cat || "All";
   var list = window.bkFilterVerifiedItems(Array.isArray(st.items) ? st.items : [], "restaurants");
+  if (activeCat && activeCat !== "All") {
+    list = list.filter(function(r) { return window.matchesRestaurantCategory(r, activeCat); });
+  }
   window._bkPageLimits = window._bkPageLimits || {};
   var limit = window._bkPageLimits["restaurants"] || 20;
   var sliced = list.slice(0, limit);
@@ -6918,6 +6942,8 @@ window.setRestaurantCategory = function(cat) {
   window.S = window.S || {};
   window.S.resSearch = window.S.resSearch || { q: "", location: "", date: "", time: "7:00 PM", guests: "2", cat: "All" };
   window.S.resSearch.cat = cat;
+  window._bkPageLimits = window._bkPageLimits || {};
+  window._bkPageLimits["restaurants"] = 20;
   var bar = document.getElementById("restCatChips");
   if (bar) {
     Array.prototype.forEach.call(bar.children, function(b){
@@ -6925,6 +6951,11 @@ window.setRestaurantCategory = function(cat) {
     });
   }
   window.fetchBkCategory("restaurants", false);
+  var expectedKey = "restaurants|" + window.bkBuildQuery("restaurants");
+  var renderedKey = window._bkViewState && window._bkViewState.renderedKeyByBucket && window._bkViewState.renderedKeyByBucket["restaurants"];
+  if (renderedKey !== expectedKey) {
+    window.refreshRestaurantCards();
+  }
 };
 
 window.resSug = function() {
