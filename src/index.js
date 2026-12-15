@@ -50,6 +50,12 @@ import {
   verifyAndSyncDiscoverVideos,
 } from "./discoverVideos.js";
 import {
+  getSocialVideosFeed,
+  recordSeenSocialVideos,
+  reportUnavailableSocialVideo,
+  syncSocialVideos,
+} from "./socialVideos.js";
+import {
   MODERATION_RULE_VERSION,
   ensureModerationTables,
   checkUserModerationStanding,
@@ -2442,8 +2448,13 @@ async function handle(request, env, url, ctx = null) {
     const offsetParam = Number(url.searchParams.get("offset") || 0);
     const allowAutoRefresh = url.searchParams.get("refresh") !== "0";
 
+    const rawClientKey = String(url.searchParams.get("viewerKey") || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+    const excludeVideos = String(url.searchParams.get("excludeVideos") || "").trim().slice(0, 1200);
+    const recentVideos = String(url.searchParams.get("recentVideos") || "").trim().slice(0, 1200);
+
     const viewer = await currentUser(env, request);
     const viewerId = viewer ? viewer.id : "";
+    const viewerKey = viewer ? "u_" + viewer.id : (rawClientKey ? (rawClientKey.startsWith("g_") ? rawClientKey : "g_" + rawClientKey) : "");
     const cookieMode = cookies(request)["pc_social_mode"] || "";
     const mode = await getSocialFeedMode(env, viewer, cookieMode);
 
@@ -2458,7 +2469,7 @@ async function handle(request, env, url, ctx = null) {
       } catch {}
     };
 
-    let data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, seed });
+    let data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed, excludeVideos, recentVideos });
     const isStale = !data.last_sync_at || Date.now() - data.last_sync_at >= SOCIAL_SYNC_INTERVAL_MS;
     const missingOrigEngagement =
       (section === "all" || section === "explore" || section === "community") &&
@@ -2470,7 +2481,7 @@ async function handle(request, env, url, ctx = null) {
           const isEmptyPers = (data.profiles || []).length === 0 && !q && !profession;
           if (isEmptyPers) {
             await syncSocialProfiles(env);
-            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, seed: data.seed || seed });
+            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed: data.seed || seed, excludeVideos, recentVideos });
           } else if (isStale || (data.total || 0) < 25) {
             scheduleBg(() => syncSocialProfiles(env));
           }
@@ -2481,7 +2492,7 @@ async function handle(request, env, url, ctx = null) {
           if (hasNoComms || hasNoPosts) {
             if (hasNoComms) await syncSocialCommunities(env);
             if (hasNoPosts) await syncSocialFeed(env, { force: true, maxSources: 8, maxSubrequests: 12 });
-            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId });
+            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed, excludeVideos, recentVideos });
           } else if (isStale || missingCommCounts || missingOrigEngagement || isSocialSyncInProgress()) {
             scheduleBg(async () => {
               if (missingCommCounts) await syncSocialCommunities(env);
@@ -2492,9 +2503,11 @@ async function handle(request, env, url, ctx = null) {
           const isEmptyExplore = (data.items || []).length === 0 && !q && (data.userPosts || []).length === 0;
           if (isEmptyExplore) {
             await syncSocialFeed(env, { force: true, maxSources: 8, maxSubrequests: 14 });
-            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId });
+            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed, excludeVideos, recentVideos });
           } else if (isStale || missingOrigEngagement || isSocialSyncInProgress()) {
             scheduleBg(() => syncSocialFeed(env, { force: false, maxSources: 12, maxSubrequests: 18 }));
+          } else {
+            scheduleBg(() => syncSocialVideos(env, { force: false }));
           }
         }
       } catch (err) {
@@ -2557,7 +2570,9 @@ async function handle(request, env, url, ctx = null) {
     }
     const viewer = await currentUser(env, request);
     const viewerId = viewer ? viewer.id : "";
-    const data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: 0, viewerId, seed });
+    const rawClientKey = String(url.searchParams.get("viewerKey") || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+    const viewerKey = viewer ? "u_" + viewer.id : (rawClientKey ? (rawClientKey.startsWith("g_") ? rawClientKey : "g_" + rawClientKey) : "");
+    const data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: 0, viewerId, viewerKey, seed });
     const cookieMode = cookies(request)["pc_social_mode"] || "";
     const mode = await getSocialFeedMode(env, viewer, cookieMode);
     const fallbackPlaceholder = mode === "placeholder";
@@ -2570,6 +2585,9 @@ async function handle(request, env, url, ctx = null) {
       profiles: data.profiles || [],
       items: data.items || [],
       userPosts: data.userPosts || [],
+      videos: data.videos || [],
+      videoRollout: data.videoRollout || null,
+      videoHasMore: !!data.videoHasMore,
       communities: data.communities || [],
       total: data.total || 0,
       hasMore: !!data.hasMore,
@@ -2627,6 +2645,73 @@ async function handle(request, env, url, ctx = null) {
       200,
       { "set-cookie": socialModeCookie(request, savedMode) }
     );
+  }
+
+  if (path === "social/videos" && method === "GET") {
+    const sp = url.searchParams;
+    try {
+      const viewer = await currentUser(env, request);
+      const viewerId = viewer ? viewer.id : "";
+      const rawClientKey = String(sp.get("viewerKey") || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+      const viewerKey = viewer ? "u_" + viewer.id : (rawClientKey ? (rawClientKey.startsWith("g_") ? rawClientKey : "g_" + rawClientKey) : "");
+      const section = String(sp.get("section") || "explore").trim().toLowerCase();
+      let followedUserIds = [];
+      let followedBusinessIds = [];
+      if (viewerId) {
+        try {
+          const fData = await getUserFollows(env, viewerId);
+          followedUserIds = fData.followedUserIds || [];
+          followedBusinessIds = fData.followedBusinessIds || [];
+        } catch {}
+      }
+      const payload = await getSocialVideosFeed(env, {
+        q: sp.get("q") || "",
+        section: section === "following" ? "following" : "explore",
+        limit: sp.get("limit") || 12,
+        offset: sp.get("offset") || 0,
+        viewerId,
+        viewerKey,
+        seed: sp.get("seed") || "",
+        exclude: sp.get("exclude") || "",
+        recent: sp.get("recent") || "",
+        followedUserIds,
+        followedBusinessIds,
+        record: sp.get("record") === "1",
+      });
+      try {
+        const bg = Promise.resolve().then(() => syncSocialVideos(env, { force: false })).catch(() => {});
+        if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(bg);
+      } catch {}
+      return json(payload, 200, {
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+        Pragma: "no-cache",
+      });
+    } catch (err) {
+      console.error("[Social Videos Error]", err && err.message ? err.message : err);
+      return json({ ok: false, error: "Could not load Social videos right now." }, 502);
+    }
+  }
+
+  if (path === "social/videos/seen" && method === "POST") {
+    await limit(env, "soc_vid_seen:" + ip, 60, 600);
+    const b = await body();
+    const viewer = await currentUser(env, request);
+    const rawClientKey = String((b && b.viewerKey) || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+    const viewerKey = viewer ? "u_" + viewer.id : (rawClientKey ? (rawClientKey.startsWith("g_") ? rawClientKey : "g_" + rawClientKey) : "");
+    const ids = Array.isArray(b && b.ids) ? b.ids.slice(0, 30) : [];
+    const written = viewerKey ? await recordSeenSocialVideos(env, viewerKey, ids) : 0;
+    return json({ ok: true, recorded: written });
+  }
+
+  if (path === "social/videos/unavailable" && method === "POST") {
+    const b = await body();
+    if (!b || !b.id) return json({ ok: false, error: "Missing video id." }, 400);
+    await limit(env, "soc_vid_unavail:" + ip, 30, 600);
+    const res = await reportUnavailableSocialVideo(env, {
+      id: b.id,
+      reason: b.reason || "",
+    });
+    return json(res, res.ok ? 200 : 404);
   }
 
   // --- public business engagement tracking (profile visits & contact clicks) ---

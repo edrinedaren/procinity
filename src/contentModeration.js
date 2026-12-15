@@ -3,7 +3,7 @@
 // across uploads, posts, comments, profiles, links, and external feeds.
 // Fails closed whenever media or suspicious content cannot be verified.
 
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI } from "@google/genai";
 
 export const MODERATION_RULE_VERSION = 1;
 
@@ -523,7 +523,7 @@ function isDisallowedIpAddress(ipStr) {
   return true;
 }
 
-async function assertPublicHttpUrl(rawUrl) {
+export async function assertPublicHttpUrl(rawUrl) {
   let u;
   try {
     u = new URL(String(rawUrl || "").trim());
@@ -949,11 +949,11 @@ Do NOT classify ordinary swimwear, fitness photos, breastfeeding, medical/educat
 Respond ONLY in the requested JSON schema.`;
 
 const MODERATION_RESPONSE_SCHEMA = {
-  type: Type.OBJECT,
+  type: "object",
   properties: {
-    decision: { type: Type.STRING, enum: ["allow", "block"] },
+    decision: { type: "string", enum: ["allow", "block"] },
     category: {
-      type: Type.STRING,
+      type: "string",
       enum: [
         "safe",
         "nudity",
@@ -964,17 +964,28 @@ const MODERATION_RESPONSE_SCHEMA = {
         "adult_links",
       ],
     },
-    confidence: { type: Type.NUMBER },
-    reason: { type: Type.STRING },
-    context_note: { type: Type.STRING },
+    confidence: { type: "number" },
+    reason: { type: "string" },
+    context_note: { type: "string" },
   },
   required: ["decision", "category", "confidence", "reason"],
 };
 
+const _invalidGeminiKeys = new Set();
+
+function getConfiguredGeminiKey(env) {
+  return String(
+    (env && env.GEMINI_API_KEY) ||
+    (typeof process !== "undefined" && process.env && process.env.GEMINI_API_KEY) ||
+    ""
+  ).trim();
+}
+
 export function hasAiClassifierConfigured(env) {
   if (env && typeof env.CONTENT_MODERATOR === "function") return true;
-  const k = (env && env.GEMINI_API_KEY) || (typeof process !== "undefined" && process.env && process.env.GEMINI_API_KEY) || "";
-  return !!String(k).trim();
+  const k = getConfiguredGeminiKey(env);
+  if (!k || _invalidGeminiKeys.has(k)) return false;
+  return true;
 }
 
 export async function classifyWithGemini({
@@ -1041,17 +1052,14 @@ export async function classifyWithGemini({
     }
   }
 
-  const apiKey = String(
-    (env && env.GEMINI_API_KEY) ||
-    (typeof process !== "undefined" && process.env && process.env.GEMINI_API_KEY) ||
-    ""
-  ).trim();
+  const apiKey = getConfiguredGeminiKey(env);
 
-  if (!apiKey) {
+  if (!apiKey || _invalidGeminiKeys.has(apiKey)) {
     return {
       available: false,
       ok: false,
       failClosed: true,
+      invalidKey: !!apiKey && _invalidGeminiKeys.has(apiKey),
       decision: "quarantine",
       category: "verification_unavailable",
       confidence: 0,
@@ -1071,38 +1079,44 @@ export async function classifyWithGemini({
     payload.images.length ? `Attached Visual Samples: ${payload.images.length} image/frame(s)` : "",
   ].filter(Boolean);
 
-  parts.push({ text: metaLines.join("\n") || "Inspect attached visual sample." });
+  const inputParts = [
+    { type: "text", text: metaLines.join("\n") || "Inspect attached visual sample." },
+  ];
 
   for (const im of payload.images.slice(0, 5)) {
     const b = im.bytes instanceof Uint8Array ? im.bytes : new Uint8Array(im.bytes || 0);
     if (!b.byteLength) continue;
-    parts.push({
-      inlineData: {
-        mimeType: im.mimeType || "image/jpeg",
-        data: Buffer.from(b).toString("base64"),
-      },
+    inputParts.push({
+      type: "image",
+      mime_type: im.mimeType || "image/jpeg",
+      data: Buffer.from(b).toString("base64"),
     });
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
-    const response = await Promise.race([
-      ai.models.generateContent({
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: { headers: { "User-Agent": "aistudio-build" } },
+    });
+    const interaction = await Promise.race([
+      ai.interactions.create({
         model: "gemini-4-hydrogen",
-        contents: [{ role: "user", parts }],
-        config: {
-          systemInstruction: MODERATION_SYSTEM_INSTRUCTION,
-          responseMimeType: "application/json",
-          responseSchema: MODERATION_RESPONSE_SCHEMA,
-          temperature: 0,
+        input: inputParts,
+        system_instruction: MODERATION_SYSTEM_INSTRUCTION,
+        generation_config: { thinking_level: "low" },
+        store: false,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: MODERATION_RESPONSE_SCHEMA,
         },
       }),
       new Promise((_, reject) => setTimeout(() => reject(new Error("Gemini moderation timeout")), timeoutMs)),
     ]);
 
-    const rawText = typeof response?.text === "string"
-      ? response.text
-      : (response?.candidates?.[0]?.content?.parts?.[0]?.text || "");
+    const rawText = typeof interaction?.output_text === "string"
+      ? interaction.output_text
+      : "";
     const parsed = JSON.parse(String(rawText || ""));
     if (!parsed || (parsed.decision !== "allow" && parsed.decision !== "block")) {
       throw new Error("Invalid schema decision");
@@ -1118,14 +1132,28 @@ export async function classifyWithGemini({
       contextNote: String(parsed.context_note || ""),
     };
   } catch (err) {
+    const rawDetail = `${err?.statusCode || ""} ${typeof err?.body === "string" ? err.body : ""} ${err?.message || err || ""}`;
+    const isInvalidKey = /API_KEY_INVALID|API key not valid/i.test(rawDetail);
+    if (isInvalidKey && apiKey) {
+      _invalidGeminiKeys.add(apiKey);
+    }
+    const safeErr = rawDetail
+      .replace(/AIza[0-9A-Za-z_-]+/g, "[KEY]")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 140);
+    console.warn("[Moderation] Gemini verification error:", safeErr);
     return {
-      available: true,
+      available: !isInvalidKey,
       ok: false,
       failClosed: true,
+      invalidKey: isInvalidKey,
       decision: "quarantine",
       category: "verification_unavailable",
       confidence: 0,
-      reason: "Content safety verification failed or timed out; content cannot be published until verified.",
+      reason: isInvalidKey
+        ? "Automated safety verification key is not active."
+        : "Content safety verification failed or timed out; content cannot be published until verified.",
     };
   }
 }
@@ -2036,7 +2064,36 @@ export async function moderateExternalSocialItem(env, item, {
   }
 
   const aiConfigured = hasAiClassifierConfigured(env);
-  if (aiConfigured || det.needsSemanticReview || checkImages) {
+  const extCacheKey = `ext:${MODERATION_RULE_VERSION}:${aiConfigured ? (checkImages ? "aiimg" : "aitxt") : "basic"}:${contentHash}`;
+  if (env.DB) {
+    const now = Date.now();
+    const cached = await env.DB.prepare(
+      "SELECT decision,category,reason,expires_at FROM moderation_text_cache WHERE cache_key=?"
+    ).bind(extCacheKey).first().catch(() => null);
+    if (cached && Number(cached.expires_at || 0) > now) {
+      if (cached.decision === "block") {
+        return {
+          allowed: false,
+          status: "rejected",
+          category: cached.category || "explicit_sexual",
+          reason: cached.reason || "Blocked by safety policy.",
+          contentHash,
+          cached: true,
+        };
+      }
+      return {
+        allowed: true,
+        status: aiConfigured ? "approved" : "pending_vision_audit",
+        category: "safe",
+        reason: "",
+        contentHash,
+        cached: true,
+      };
+    }
+  }
+
+  let effectiveAiActive = aiConfigured;
+  if (effectiveAiActive || det.needsSemanticReview || (checkImages && effectiveAiActive)) {
     const mediaUrls = [...new Set([
       item.image_url,
       ...(Array.isArray(extra.images) ? extra.images : []),
@@ -2045,7 +2102,7 @@ export async function moderateExternalSocialItem(env, item, {
     ].filter((u) => typeof u === "string" && u.startsWith("https://")))].slice(0, 2);
 
     const visualPayloads = [];
-    if (checkImages && mediaUrls.length) {
+    if (checkImages && effectiveAiActive && mediaUrls.length) {
       for (const mu of mediaUrls) {
         const fetched = await fetchPublicMediaBytes(mu, { timeoutMs: 5000, maxBytes: 5 * 1024 * 1024 });
         if (!fetched.ok) {
@@ -2075,7 +2132,7 @@ export async function moderateExternalSocialItem(env, item, {
       }
     }
 
-    if (aiConfigured || det.needsSemanticReview) {
+    if (effectiveAiActive || det.needsSemanticReview) {
       const aiRes = await classifyWithGemini({
         title: item.title || item.name || "",
         text: combinedText,
@@ -2087,7 +2144,9 @@ export async function moderateExternalSocialItem(env, item, {
         timeoutMs: 9000,
       });
       if (!aiRes.ok || aiRes.failClosed) {
-        if (aiConfigured || det.needsSemanticReview || checkImages) {
+        if (aiRes.invalidKey && !det.needsSemanticReview) {
+          effectiveAiActive = false;
+        } else if (effectiveAiActive || det.needsSemanticReview || checkImages) {
           return {
             allowed: false,
             status: "quarantined",
@@ -2108,6 +2167,12 @@ export async function moderateExternalSocialItem(env, item, {
           layers: { ai: aiRes },
           actorType,
         });
+        if (env.DB) {
+          const now = Date.now();
+          await env.DB.prepare(
+            "INSERT OR REPLACE INTO moderation_text_cache(cache_key,decision,category,reason,layers_json,rule_version,expires_at,created_at) VALUES(?,?,?,?,?,?,?,?)"
+          ).bind(extCacheKey, "block", aiRes.category || "explicit_sexual", String(aiRes.reason || "").slice(0, 240), JSON.stringify({ aiRes }), MODERATION_RULE_VERSION, now + 6 * 3600 * 1000, now).run().catch(() => {});
+        }
         return {
           allowed: false,
           status: "rejected",
@@ -2115,13 +2180,18 @@ export async function moderateExternalSocialItem(env, item, {
           reason: aiRes.reason,
           contentHash,
         };
+      } else if (env.DB) {
+        const now = Date.now();
+        await env.DB.prepare(
+          "INSERT OR REPLACE INTO moderation_text_cache(cache_key,decision,category,reason,layers_json,rule_version,expires_at,created_at) VALUES(?,?,?,?,?,?,?,?)"
+        ).bind(extCacheKey, "allow", "safe", "", JSON.stringify({ aiRes }), MODERATION_RULE_VERSION, now + 24 * 3600 * 1000, now).run().catch(() => {});
       }
     }
   }
 
   return {
     allowed: true,
-    status: aiConfigured ? "approved" : "pending_vision_audit",
+    status: effectiveAiActive ? "approved" : "pending_vision_audit",
     category: "safe",
     reason: "",
     contentHash,
@@ -2149,7 +2219,7 @@ export async function submitSocialContentReport(env, {
   await ensureModerationTables(env);
 
   const cleanType = String(targetType || "post").trim().toLowerCase();
-  if (!["post", "comment", "business_post", "profile", "video"].includes(cleanType)) {
+  if (!["post", "comment", "business_post", "profile", "video", "social_video"].includes(cleanType)) {
     return { ok: false, status: 400, error: "Unsupported report target type." };
   }
   const cleanId = String(targetId || "").trim().slice(0, 140);
@@ -2163,6 +2233,7 @@ export async function submitSocialContentReport(env, {
 
   // Locate target row
   let targetRow = null;
+  let targetVideoTable = "";
   if (cleanType === "post") {
     targetRow = await env.DB.prepare("SELECT * FROM external_social_posts WHERE id=?").bind(cleanId).first();
   } else if (cleanType === "business_post") {
@@ -2176,6 +2247,14 @@ export async function submitSocialContentReport(env, {
     }
   } else if (cleanType === "video") {
     targetRow = await env.DB.prepare("SELECT * FROM discover_videos WHERE id=?").bind(cleanId).first();
+  } else if (cleanType === "social_video") {
+    targetRow = await env.DB.prepare("SELECT * FROM social_videos WHERE id=?").bind(cleanId).first().catch(() => null);
+    if (targetRow) {
+      targetVideoTable = "social_videos";
+    } else {
+      targetRow = await env.DB.prepare("SELECT * FROM discover_videos WHERE id=?").bind(cleanId).first().catch(() => null);
+      if (targetRow) targetVideoTable = "discover_videos";
+    }
   }
 
   if (!targetRow) {
@@ -2245,11 +2324,11 @@ export async function submitSocialContentReport(env, {
       checkImages: !!(targetRow.avatar && String(targetRow.avatar).startsWith("https://")),
       actorType: "report_recheck",
     });
-  } else if (cleanType === "video") {
+  } else if (cleanType === "video" || cleanType === "social_video") {
     recheck = await moderateTextAndLinks(env, {
-      text: targetRow.caption || "",
-      urls: [targetRow.video_url, targetRow.thumbnail_url].filter((u) => typeof u === "string" && u.startsWith("https://")),
-      targetType: "discover_video",
+      text: `${targetRow.title || ""}\n${targetRow.caption || ""}`,
+      urls: [targetRow.video_url, targetRow.thumbnail_url, targetRow.source_url].filter((u) => typeof u === "string" && u.startsWith("https://")),
+      targetType: cleanType === "social_video" ? "social_video" : "discover_video",
       targetId: cleanId,
       resolveRedirects: true,
     });
@@ -2314,7 +2393,7 @@ export async function submitSocialContentReport(env, {
           "UPDATE external_social_profiles SET status='moderation_blocked', moderation_reason=?, moderation_version=?, updated_at=? WHERE id=?"
         ).bind(hideReason.slice(0, 240), MODERATION_RULE_VERSION, now, cleanId).run();
       }
-    } else if (cleanType === "video") {
+    } else if (cleanType === "video" || (cleanType === "social_video" && targetVideoTable === "discover_videos")) {
       await env.DB.prepare("UPDATE discover_videos SET status='moderation_blocked', updated_at=? WHERE id=?")
         .bind(now, cleanId).run();
       if (targetRow.video_url && String(targetRow.video_url).startsWith("/api/videos/")) {
@@ -2323,6 +2402,10 @@ export async function submitSocialContentReport(env, {
           .bind(hideReason.slice(0, 240), now, vk).run().catch(() => {});
         invalidateMediaModerationCache(vk);
       }
+      if (targetRow.owner_user_id) await recordUserViolation(env, targetRow.owner_user_id, hideReason);
+    } else if (cleanType === "social_video" && targetVideoTable === "social_videos") {
+      await env.DB.prepare("UPDATE social_videos SET status='moderation_blocked', moderation_status='rejected', updated_at=? WHERE id=?")
+        .bind(now, cleanId).run();
       if (targetRow.owner_user_id) await recordUserViolation(env, targetRow.owner_user_id, hideReason);
     }
 
@@ -2351,7 +2434,7 @@ export async function recheckStaleExternalPosts(env, { limit = 25, checkImages =
   await ensureModerationTables(env);
   const now = Date.now();
   const res = await env.DB.prepare(
-    "SELECT * FROM external_social_posts WHERE status='active' AND COALESCE(moderation_version,0) < ? ORDER BY updated_at DESC LIMIT ?"
+    "SELECT * FROM external_social_posts WHERE (status='active' AND COALESCE(moderation_version,0) < ?) OR status='moderation_quarantined' ORDER BY updated_at DESC LIMIT ?"
   )
     .bind(MODERATION_RULE_VERSION, Math.max(1, Math.min(200, Number(limit) || 25)))
     .all()
@@ -2375,7 +2458,7 @@ export async function recheckStaleExternalPosts(env, { limit = 25, checkImages =
         .catch(() => {});
     } else {
       await env.DB.prepare(
-        "UPDATE external_social_posts SET moderation_status=?, moderation_version=?, moderation_reason='', content_hash=? WHERE id=?"
+        "UPDATE external_social_posts SET status='active', moderation_status=?, moderation_version=?, moderation_reason='', content_hash=? WHERE id=?"
       )
         .bind(mod.status || "approved", MODERATION_RULE_VERSION, mod.contentHash || "", row.id)
         .run()

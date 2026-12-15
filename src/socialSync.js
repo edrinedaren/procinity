@@ -16,6 +16,11 @@ import {
   moderateExternalSocialItem,
   recheckStaleExternalPosts,
 } from "./contentModeration.js";
+import {
+  getSocialVideosFeed,
+  getSocialVideoById,
+  syncSocialVideos,
+} from "./socialVideos.js";
 
 export const SOCIAL_SYNC_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
 const MAX_ACTIVE_POSTS_KEPT = 320;
@@ -1597,6 +1602,9 @@ export async function syncSocialFeed(env, {
       ).run();
     }
     await recheckStaleExternalPosts(env, { limit: 20, checkImages: checkImagesOnSync }).catch(() => {});
+    if (fullSync || !budget || (budget.limit - budget.used >= 12)) {
+      await syncSocialVideos(env, { force: !!fullSync }).catch(() => {});
+    }
 
     const nextCursor = fullSync ? 0 : ((startCursor + attemptedSources) % allSources.length);
     const completedCycle = fullSync || (attemptedSources > 0 && startCursor + attemptedSources >= allSources.length);
@@ -1752,10 +1760,10 @@ export async function syncSocialProfiles(env) {
         "actor=excluded.actor,did=excluded.did,name=excluded.name,handle=excluded.handle," +
         "avatar=excluded.avatar,profession=excluded.profession,role=excluded.role," +
         "location=excluded.location,profile_url=excluded.profile_url," +
-        "status=CASE WHEN external_social_profiles.status='moderation_blocked' THEN 'moderation_blocked' ELSE excluded.status END," +
-        "moderation_status=CASE WHEN external_social_profiles.status='moderation_blocked' THEN external_social_profiles.moderation_status ELSE excluded.moderation_status END," +
+        "status=CASE WHEN external_social_profiles.status='moderation_blocked' AND external_social_profiles.moderation_status<>'quarantined' THEN 'moderation_blocked' ELSE excluded.status END," +
+        "moderation_status=CASE WHEN external_social_profiles.status='moderation_blocked' AND external_social_profiles.moderation_status<>'quarantined' THEN external_social_profiles.moderation_status ELSE excluded.moderation_status END," +
         "moderation_version=excluded.moderation_version," +
-        "moderation_reason=CASE WHEN external_social_profiles.status='moderation_blocked' THEN external_social_profiles.moderation_reason ELSE excluded.moderation_reason END," +
+        "moderation_reason=CASE WHEN external_social_profiles.status='moderation_blocked' AND external_social_profiles.moderation_status<>'quarantined' THEN external_social_profiles.moderation_reason ELSE excluded.moderation_reason END," +
         "updated_at=excluded.updated_at";
 
     const pushRow = async (row, bioDesc = "", labels = []) => {
@@ -1772,7 +1780,7 @@ export async function syncSocialProfiles(env) {
         checkImages: false,
         actorType: "sync",
       });
-      const rowStatus = mod.allowed ? "active" : "moderation_blocked";
+      const rowStatus = mod.allowed ? "active" : (mod.failClosed ? "moderation_quarantined" : "moderation_blocked");
       stmts.push(
         env.DB.prepare(upsertSql).bind(
           row.id,
@@ -2077,7 +2085,7 @@ export async function syncSocialCommunities(env) {
       });
       moderatedSynced.push({
         ...row,
-        _status: cMod.allowed ? "active" : "moderation_blocked",
+        _status: cMod.allowed ? "active" : (cMod.failClosed ? "moderation_quarantined" : "moderation_blocked"),
         _mod_status: cMod.status || (cMod.allowed ? "approved" : "rejected"),
         _mod_reason: String(cMod.reason || "").slice(0, 240),
       });
@@ -2093,10 +2101,10 @@ export async function syncSocialCommunities(env) {
         "like_count=excluded.like_count,members_count=excluded.members_count,active_week=excluded.active_week," +
         "members_label=excluded.members_label,source_platform=excluded.source_platform,is_uganda=excluded.is_uganda," +
         "community_url=excluded.community_url," +
-        "status=CASE WHEN external_social_communities.status='moderation_blocked' THEN 'moderation_blocked' ELSE excluded.status END," +
-        "moderation_status=CASE WHEN external_social_communities.status='moderation_blocked' THEN external_social_communities.moderation_status ELSE excluded.moderation_status END," +
+        "status=CASE WHEN external_social_communities.status='moderation_blocked' AND external_social_communities.moderation_status<>'quarantined' THEN 'moderation_blocked' ELSE excluded.status END," +
+        "moderation_status=CASE WHEN external_social_communities.status='moderation_blocked' AND external_social_communities.moderation_status<>'quarantined' THEN external_social_communities.moderation_status ELSE excluded.moderation_status END," +
         "moderation_version=excluded.moderation_version," +
-        "moderation_reason=CASE WHEN external_social_communities.status='moderation_blocked' THEN external_social_communities.moderation_reason ELSE excluded.moderation_reason END," +
+        "moderation_reason=CASE WHEN external_social_communities.status='moderation_blocked' AND external_social_communities.moderation_status<>'quarantined' THEN external_social_communities.moderation_reason ELSE excluded.moderation_reason END," +
         "updated_at=excluded.updated_at";
 
     const stmts = [];
@@ -2677,7 +2685,10 @@ export async function getPublicSocialFeed(env, {
   limit = 20,
   offset = 0,
   viewerId = "",
+  viewerKey = "",
   seed = "",
+  excludeVideos = "",
+  recentVideos = "",
 } = {}) {
   await ensureSocialTables(env);
   const cleanViewerId = String(viewerId || "").trim();
@@ -2736,6 +2747,8 @@ export async function getPublicSocialFeed(env, {
         profiles: [],
         items: [],
         userPosts: [],
+        videos: [],
+        videoRollout: null,
         communities: [],
         total: 0,
         hasMore: false,
@@ -2766,6 +2779,8 @@ export async function getPublicSocialFeed(env, {
         profiles: [],
         items: [],
         userPosts: [],
+        videos: [],
+        videoRollout: null,
         communities: [],
         total: 0,
         hasMore: false,
@@ -2915,9 +2930,22 @@ export async function getPublicSocialFeed(env, {
       }
     }
 
+    const folVidRes = await getSocialVideosFeed(env, {
+      q: cleanQ,
+      section: "following",
+      limit: cleanLimit,
+      offset: cleanOffset,
+      viewerId: cleanViewerId,
+      followedUserIds,
+      followedBusinessIds,
+      blockedIds,
+      blockedKeys,
+    }).catch(() => ({ videos: [], rollout: null }));
+    const pageFolVideos = Array.isArray(folVidRes.videos) ? folVidRes.videos : [];
+
     const totalExternal = followedExtPosts.length;
     const pageItems = stripInternalPostFields(followedExtPosts.slice(cleanOffset, cleanOffset + cleanLimit));
-    const hasMore = cleanOffset + pageItems.length < totalExternal;
+    const hasMore = cleanOffset + pageItems.length < totalExternal || !!folVidRes.hasMore;
     const pageUserPosts = cleanOffset === 0 ? allUserPosts : [];
 
     return {
@@ -2926,10 +2954,12 @@ export async function getPublicSocialFeed(env, {
       profiles: [],
       items: pageItems,
       userPosts: pageUserPosts,
+      videos: pageFolVideos,
+      videoRollout: folVidRes.rollout || null,
       communities: [],
-      total: totalExternal + allUserPosts.length,
+      total: totalExternal + allUserPosts.length + Number(folVidRes.total || pageFolVideos.length),
       hasMore,
-      nextOffset: hasMore ? cleanOffset + pageItems.length : null,
+      nextOffset: hasMore ? cleanOffset + Math.max(pageItems.length, pageFolVideos.length) : null,
       sources,
       last_sync_at: lastSyncAt,
       last_successful_sync_at: lastSuccessfulSyncAt,
@@ -3524,6 +3554,29 @@ async function attachCommentLikes(env, postId, comments, viewerId = "") {
   return comments;
 }
 
+async function socialTargetExists(env, targetId) {
+  if (!env || !env.DB || !targetId) return false;
+  const cleanId = String(targetId).trim();
+  if (!cleanId) return false;
+  const ext = await env.DB.prepare("SELECT id FROM external_social_posts WHERE id=? AND status='active'")
+    .bind(cleanId)
+    .first()
+    .catch(() => null);
+  if (ext) return true;
+  const sv = await env.DB.prepare("SELECT id FROM social_videos WHERE id=? AND status='active'")
+    .bind(cleanId)
+    .first()
+    .catch(() => null);
+  if (sv) return true;
+  const uv = await env.DB.prepare(
+    "SELECT id FROM discover_videos WHERE id=? AND status='active' AND source_provider IN ('procinity_business','procinity_user')"
+  )
+    .bind(cleanId)
+    .first()
+    .catch(() => null);
+  return !!uv;
+}
+
 export async function createSocialComment(env, {
   postId = "",
   userId = "",
@@ -3545,9 +3598,7 @@ export async function createSocialComment(env, {
 
   if (!cleanPostId || !cleanUserId || !cleanText) return { invalid: true };
 
-  const exists = await env.DB.prepare("SELECT id FROM external_social_posts WHERE id=? AND status='active'")
-    .bind(cleanPostId)
-    .first();
+  const exists = await socialTargetExists(env, cleanPostId);
   if (!exists) return { found: false };
 
   if (cleanParentId && cleanParentSrc === "procinity") {
@@ -3599,9 +3650,7 @@ export async function toggleSocialCommentLike(env, {
   const cleanUserId = String(userId || "").trim().slice(0, 120);
   if (!cleanPostId || !cleanCommentId || !cleanUserId) return { found: false };
 
-  const exists = await env.DB.prepare("SELECT id FROM external_social_posts WHERE id=? AND status='active'")
-    .bind(cleanPostId)
-    .first();
+  const exists = await socialTargetExists(env, cleanPostId);
   if (!exists) return { found: false };
 
   if (cleanCommentId.startsWith("scmt_")) {
@@ -3655,9 +3704,7 @@ export async function toggleSocialPostLike(env, { postId = "", userId = "", like
   const cleanUserId = String(userId || "").trim();
   if (!cleanPostId || !cleanUserId) return { found: false };
 
-  const exists = await env.DB.prepare("SELECT id FROM external_social_posts WHERE id=? AND status='active'")
-    .bind(cleanPostId)
-    .first();
+  const exists = await socialTargetExists(env, cleanPostId);
   if (!exists) return { found: false };
 
   if (liked) {
@@ -3706,7 +3753,67 @@ export async function getSocialPostDetail(env, { id = "", offset = 0, limit = 15
     .bind(cleanId)
     .first();
 
-  if (!row) return { found: false };
+  if (!row) {
+    const vid = await getSocialVideoById(env, cleanId, cleanViewerId).catch(() => null);
+    if (!vid) return { found: false };
+
+    let procComments = [];
+    try {
+      const pcRes = await env.DB.prepare(
+        "SELECT id, post_id, parent_comment_id, parent_source, user_id, author_name, text, created_at " +
+        "FROM social_comments WHERE post_id=? AND status='active' ORDER BY created_at ASC LIMIT 200"
+      )
+        .bind(cleanId)
+        .all();
+      procComments = (pcRes.results || []).map((r) => ({
+        id: r.id,
+        post_id: r.post_id,
+        parent_comment_id: r.parent_comment_id || "",
+        parent_source: r.parent_source || "procinity",
+        user_id: r.user_id,
+        author_name: r.author_name,
+        text: r.text,
+        created_at: Number(r.created_at) || 0,
+        procinity_likes: 0,
+        procinity_liked: false,
+      }));
+    } catch {
+      procComments = [];
+    }
+    await attachCommentLikes(env, cleanId, procComments, cleanViewerId);
+
+    const providerLabel = vid.is_procinity_user
+      ? "Procinity Creator"
+      : (vid.source_provider === "peertube" ? "PeerTube" : "Wikimedia Commons");
+    const vidPost = {
+      ...vid,
+      content: vid.caption || vid.title || "",
+      full_content: vid.caption || vid.title || "",
+      topic: vid.topic_label || "",
+      source_name: providerLabel,
+      published_at: vid.published_ts ? new Date(vid.published_ts).toISOString() : "",
+    };
+    return {
+      found: true,
+      post: vidPost,
+      procinity_likes: Number(vid.procinity_likes || 0),
+      procinity_liked: !!vid.procinity_liked,
+      procinity_comments: procComments,
+      procinity_comments_count: procComments.length,
+      platform_name: providerLabel,
+      source_attribution: vid.is_procinity_user
+        ? `Procinity${vid.location ? " · " + vid.location : ""}`
+        : `${providerLabel}${vid.license_name ? " · " + vid.license_name : ""}`,
+      open_label: vid.is_procinity_user ? "Explore Business" : `View source on ${providerLabel}`,
+      comments_supported: true,
+      comments_status: procComments.length ? "ok" : "empty",
+      comments_reason: "",
+      comments: [],
+      total_comments_loaded: 0,
+      hasMore: false,
+      nextOffset: null,
+    };
+  }
 
   let extra = {};
   try { extra = JSON.parse(row.extra_json || "{}"); } catch {}
