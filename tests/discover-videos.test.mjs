@@ -161,7 +161,8 @@ test("ensureDiscoverVideosSeeded migrates schema, archives stale non-commercial 
   assert.strictEqual(legacy.status, "archived", "Legacy unverified video row must be archived");
 
   const pool = await getActiveDiscoverVideoPool({ DB: d1 });
-  assert.strictEqual(pool.length, APPROVED_DISCOVER_VIDEOS.length, "All curated videos should load from DB");
+  const cleanPool = deduplicateVideoPool(APPROVED_DISCOVER_VIDEOS);
+  assert.strictEqual(pool.length, cleanPool.length, "All curated unique videos should load from DB");
 
   const payload = await getDiscoverVideosPayload({ DB: d1 }, { nonVideoCount: 100, includePool: true });
   assert.strictEqual(payload.ok, true);

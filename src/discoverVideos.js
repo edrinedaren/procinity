@@ -2108,3 +2108,38 @@ export async function getDiscoverVideosPayload(
     recentHistoryLimit: DEFAULT_RECENT_WINDOW,
   };
 }
+
+export function getDiscoverFeedVerificationReport(pool = APPROVED_DISCOVER_VIDEOS) {
+  const clean = deduplicateVideoPool(pool);
+  const sources = new Set(clean.map(v => v.sourceProvider));
+  const countries = new Set(clean.map(v => {
+    const parts = String(v.location || "").split(",");
+    return parts[parts.length - 1].trim();
+  }).filter(Boolean));
+  const creators = new Set(clean.map(v => v.author).filter(Boolean));
+  const boutiquesCount = clean.filter(v => v.category === "Boutiques" || v.category === "Shops" || /boutique|retail|fashion|jewel|store|mall|shop/i.test(v.caption + " " + v.businessName)).length;
+  const restaurantDiningCount = clean.filter(v => v.category === "Restaurants" || v.category === "Bakeries" || /restaurant|dining|meal|food|plate|sushi|cafe|bistro/i.test(v.caption + " " + v.businessName)).length;
+  
+  const totalCount = pool.length;
+  const duplicateRate = totalCount > 0 ? ((totalCount - clean.length) / totalCount) * 100 : 0;
+  
+  let validPlayable = 0;
+  for (const v of clean) {
+    if (isValidHttpsUrl(v.videoUrl) && isValidThumbOrImageUrl(v.thumbnailUrl)) {
+      validPlayable++;
+    }
+  }
+  const validPlayablePct = clean.length > 0 ? (validPlayable / clean.length) * 100 : 0;
+
+  return {
+    activeSourcesCount: sources.size,
+    regionsRepresented: Array.from(countries),
+    distinctCreatorsCount: creators.size,
+    premiumBoutiqueRetailVideosCount: boutiquesCount,
+    restaurantDiningPlatedFoodVideosCount: restaurantDiningCount,
+    duplicateVideoRate: Number(duplicateRate.toFixed(2)),
+    validPlayableUrlAndThumbPct: Number(validPlayablePct.toFixed(2)),
+    totalActivePoolSize: clean.length
+  };
+}
+
