@@ -1154,21 +1154,6 @@ export const VERIFIED_DISCOVER_BIZ = [
     contact: { website: "https://tilecentre.co.ug/" },
   },
   {
-    id: "disc_kiboko_store",
-    n: "Kiboko Store",
-    c: "Shops",
-    subType: "ElectronicsShop",
-    e: "🛍️",
-    loc: "Kampala, Uganda",
-    hours: "Mon–Sat 8:30 AM – 7:00 PM",
-    t: "Kampala retail store offering kitchen appliances, fans, electronics, homeware, and personal care products with citywide delivery.",
-    logo: "https://www.kibokostore.com/uploads/logo/logo_66e28d4b70b4f6-74776316.png",
-    logoBg: "#ffffff",
-    img: "https://www.kibokostore.com/uploads/images/202611/img_w480_6b0404f9c42e13-51319575.png",
-    imgs: ["https://www.kibokostore.com/uploads/images/202611/img_w480_6b0404f9c42e13-51319575.png"],
-    contact: { website: "https://www.kibokostore.com/" },
-  },
-  {
     id: "disc_roofings_group",
     n: "Roofings Group",
     c: "Shops",
@@ -1949,7 +1934,7 @@ export async function getLiveDiscoverReal(env, params = {}) {
   for (const item of combined) {
     const nk = normKey(item.n);
     const ik = normKey(item.id);
-    if (!nk || seen.has(nk) || !isVerifiedOfficialCoverUrl(item.img) || nk === "bold_in_africa" || ik === "disc_bold_in_africa") continue;
+    if (!nk || seen.has(nk) || !isVerifiedOfficialCoverUrl(item.img) || nk === "bold_in_africa" || ik === "disc_bold_in_africa" || ik === "disc_kiboko_store" || nk.includes("kiboko") || (item.n && /kiboko/i.test(item.n))) continue;
     seen.add(nk);
 
     const isCatMatch = !categoryFilter || categoryFilter === "All" || categoryFilter === "Browse" ||
