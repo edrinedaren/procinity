@@ -481,4 +481,41 @@ mRestricted.remove();
 
 console.log('PASS: Scenario 7 - Handled mobile autoplay restrictions gracefully and provided error retry without crashing.');
 
-console.log('\nALL 7 VERIFICATION SCENARIOS PASSED SUCCESSFULLY!');
+// Scenario 8: YouTube-style progression bar on video screen in detailed view
+console.log('Testing Scenario 8: YouTube-style progression bar shows watched progress and supports seeking...');
+sandbox.openDiscoverVideoModal(sampleVideo1, false, 0);
+let mProg = mockDoc.getElementById('discPostModal');
+assert(mProg, 'Modal opened for progression bar test');
+let progressBar = mProg.querySelector('#dpmProgressBar');
+let progressTrack = mProg.querySelector('#dpmProgressTrack');
+let progressWatched = mProg.querySelector('#dpmProgressWatched');
+let progressScrubber = mProg.querySelector('#dpmProgressScrubber');
+let progVideoEl = mProg.querySelector('#dpmVideoEl');
+
+assert(progressBar, '#dpmProgressBar must exist on video screen');
+assert(progressTrack, '#dpmProgressTrack must exist');
+assert(progressWatched, '#dpmProgressWatched must exist');
+assert(progressScrubber, '#dpmProgressScrubber must exist');
+
+// Verify mint timeline styling
+assert(progressWatched.getAttribute('style').includes('background:var(--act,#2effb9)'), 'Watched progress bar must use mint theme color');
+
+// Test progress updates as video plays / time updates
+progVideoEl.duration = 50;
+progVideoEl.currentTime = 20; // 20 / 50 = 40%
+progVideoEl.dispatchEvent('timeupdate');
+
+assert.equal(progressWatched.style.width, '40%', 'Watched progress width must reflect 40% watched');
+assert.equal(progressScrubber.style.left, '40%', 'Scrubber knob must align with watched 40% position');
+
+// Test seeking by clicking progress bar
+progressBar.getBoundingClientRect = () => ({ left: 0, width: 200 });
+progressBar.onclick({ clientX: 150, stopPropagation: () => {} }); // 150 / 200 = 75% -> 0.75 * 50 = 37.5s
+
+assert.equal(progVideoEl.currentTime, 37.5, 'Tapping progress bar must seek video to clicked time');
+assert.equal(progressWatched.style.width, '75%', 'Progress bar width must update to 75% after seek');
+
+mProg.remove();
+console.log('PASS: Scenario 8 - Progression bar reflects watched video progress and allows seeking.');
+
+console.log('\nALL 8 VERIFICATION SCENARIOS PASSED SUCCESSFULLY!');

@@ -12,6 +12,12 @@ import {
   ensureDiscoverVideosSeeded,
   getActiveDiscoverVideoPool,
   getDiscoverVideosPayload,
+  isPlatformLeakText,
+  cleanPersonalCreatorCaption,
+  cleanPersonalCreatorName,
+  isCorporateOrAdVideo,
+  meetsHighQualityStandard,
+  proxyDiscoverVideoMedia,
 } from "../src/discoverVideos.js";
 
 test("Discover video catalogue enforces HD quality, rights metadata, and verified commercial businesses", () => {
@@ -169,3 +175,183 @@ test("ensureDiscoverVideosSeeded migrates schema, archives stale non-commercial 
   assert.strictEqual(payload.poolSize, APPROVED_DISCOVER_VIDEOS.length);
   assert.ok(payload.videos.length >= 10);
 });
+
+test("Personal creator filters reject corporate/ad posts and blurry/low-res streams while scrubbing platform references", () => {
+  // Corporate & ad rejection
+  assert.strictEqual(isCorporateOrAdVideo({ isAd: true, caption: "Morning walk" }), true);
+  assert.strictEqual(isCorporateOrAdVideo({ commercialInfo: "brand", caption: "Coffee" }), true);
+  assert.strictEqual(isCorporateOrAdVideo({ commerceInfo: { adv_promotable: true } }), true);
+  assert.strictEqual(isCorporateOrAdVideo({ caption: "Use promo code SAVE20 for 20% off #sponsored" }), true);
+  assert.strictEqual(isCorporateOrAdVideo({ authorName: "Acme Holdings LLC", handle: "acme_official" }), true);
+  assert.strictEqual(
+    isCorporateOrAdVideo({
+      isAd: false,
+      caption: "Sunday morning pour-over coffee and pastry walk in Brooklyn",
+      authorName: "Marie",
+      handle: "mariehilbertt",
+    }),
+    false
+  );
+
+  // Strict HD & bitrate anti-blurry quality floor
+  assert.strictEqual(meetsHighQualityStandard({ width: 576, height: 1024, durationSec: 20, sizeBytes: 4000000 }), false);
+  assert.strictEqual(meetsHighQualityStandard({ width: 720, height: 1280, durationSec: 3, sizeBytes: 1500000 }), false);
+  assert.strictEqual(meetsHighQualityStandard({ width: 1080, height: 1920, durationSec: 20, hdSizeBytes: 1000000 }), false); // 50 KB/s blurry stream
+  assert.strictEqual(meetsHighQualityStandard({ width: 1080, height: 1920, durationSec: 20, hdSizeBytes: 4200000 }), true);
+
+  // Platform leak scrubbing
+  assert.strictEqual(isPlatformLeakText("Watch on TikTok"), true);
+  assert.strictEqual(isPlatformLeakText("Via Instagram Reels"), true);
+  assert.strictEqual(isPlatformLeakText("Morning espresso bar in Kyoto"), false);
+
+  const cleanedCaption = cleanPersonalCreatorCaption(
+    "Weekend coffee stop on TikTok! https://www.tiktok.com/@marie #coffeevlog #fyp #tiktok #instagram",
+    "Personal creator moment"
+  );
+  assert.strictEqual(isPlatformLeakText(cleanedCaption), false);
+  assert.ok(cleanedCaption.includes("Weekend coffee stop"), `Expected clean caption text, got: ${cleanedCaption}`);
+
+  assert.strictEqual(cleanPersonalCreatorName("@Instagram Creator Official"), "Creator");
+
+  // creator_personal sanitization allows Procinity proxy media paths and blocks leaked upstream URLs
+  const cleanCreatorRec = sanitizeVideoRecord({
+    id: "creator_soc_tt_999001",
+    sourceProvider: "creator_personal",
+    caption: "Making homemade sourdough bread on Sunday morning",
+    category: "Bakeries",
+    location: "Chicago, USA",
+    thumbnailUrl: "/api/discover/videos/thumb/creator_soc_tt_999001",
+    videoUrl: "/api/discover/videos/media/creator_soc_tt_999001",
+    videoUrlLow: "/api/discover/videos/media/creator_soc_tt_999001?q=h264",
+    width: 1080,
+    height: 1920,
+    durationSec: 22,
+    author: "Elena",
+    verificationStatus: "verified",
+    status: "active",
+  });
+  assert.ok(cleanCreatorRec !== null);
+  assert.strictEqual(cleanCreatorRec.sourceUrl, "https://procinity.app/discover");
+  assert.strictEqual(cleanCreatorRec.businessUrl, "https://procinity.app/discover");
+
+  const leakedCreatorRec = sanitizeVideoRecord({
+    id: "creator_soc_tt_999002",
+    sourceProvider: "creator_personal",
+    caption: "Homemade pasta",
+    category: "Restaurants",
+    thumbnailUrl: "https://p16-sign.tiktokcdn-us.com/cover.jpg",
+    videoUrl: "/api/discover/videos/media/creator_soc_tt_999002",
+    width: 1080,
+    height: 1920,
+    durationSec: 20,
+    author: "Chef",
+    verificationStatus: "verified",
+    status: "active",
+  });
+  assert.strictEqual(leakedCreatorRec, null, "Leaked CDN thumbnail URL must be rejected");
+});
+
+test("Personal creator videos mix alongside existing sources with zero leaked fields or upstream headers", async () => {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(fs.readFileSync(path.resolve("migrations/0013_discover_videos.sql"), "utf-8"));
+
+  const d1 = {
+    prepare(sql) {
+      let args = [];
+      return {
+        bind(...a) {
+          args = a.map((x) => (x === undefined ? null : x));
+          return this;
+        },
+        async first(col) {
+          const row = sqlite.prepare(sql).get(...args);
+          return row ? (col ? row[col] : row) : null;
+        },
+        async all() {
+          return { results: sqlite.prepare(sql).all(...args), success: true };
+        },
+        async run() {
+          const info = sqlite.prepare(sql).run(...args);
+          return { success: true, meta: { changes: info.changes } };
+        },
+      };
+    },
+  };
+
+  await ensureDiscoverVideosSeeded({ DB: d1 });
+
+  // Insert a personal creator row as synced from an external personal creator feed
+  const now = Date.now();
+  sqlite
+    .prepare(
+      `INSERT INTO discover_videos
+        (id, source_provider, source_title, source_url, caption, category, location,
+         thumbnail_url, video_url, video_url_low, mime_type, width, height, duration_sec,
+         author, license_name, license_url, status, business_name, business_category, business_url,
+         procinity_business_id, verification_status, verification_source,
+         upstream_platform, upstream_post_ref, upstream_video_url, upstream_video_url_low, upstream_thumb_url,
+         created_at, updated_at)
+       VALUES ('creator_soc_tt_123456', 'creator_personal', 'Handmade ceramic mug glaze', 'https://procinity.app/discover',
+               'Hand-glazing stoneware mugs in the studio', 'Shops', 'Brooklyn, USA',
+               '/api/discover/videos/thumb/creator_soc_tt_123456', '/api/discover/videos/media/creator_soc_tt_123456',
+               '/api/discover/videos/media/creator_soc_tt_123456?q=h264', 'video/mp4', 1080, 1920, 18,
+               'Emme', 'Creator Feed', 'https://procinity.app/discover', 'active', 'Emme', 'Shops',
+               'https://procinity.app/discover', '', 'verified', 'creator_personal_feed',
+               'tiktok', 'https://www.tiktok.com/@emme/video/123456',
+               'https://cdn.example-upstream.invalid/hd.mp4', 'https://cdn.example-upstream.invalid/h264.mp4',
+               'https://cdn.example-upstream.invalid/thumb.jpg', ?, ?)`
+    )
+    .run(now, now);
+
+  const payload = await getDiscoverVideosPayload({ DB: d1 }, { nonVideoCount: 100, includePool: true });
+  assert.strictEqual(payload.ok, true);
+  assert.strictEqual(payload.poolSize, APPROVED_DISCOVER_VIDEOS.length + 1);
+
+  const serialized = JSON.stringify(payload);
+  assert.strictEqual(isPlatformLeakText(serialized), false, "API JSON must not leak TikTok or Instagram anywhere");
+  assert.ok(!serialized.includes("upstream_"), "API JSON must never expose private upstream columns");
+  assert.ok(!serialized.includes("example-upstream.invalid"), "API JSON must never expose upstream CDN URLs");
+
+  const hasPersonal = payload.pool.some((v) => v.sourceProvider === "creator_personal");
+  const hasExisting = payload.pool.some((v) => v.sourceProvider === "wikimedia_commons");
+  assert.strictEqual(hasPersonal, true, "Mixed pool must contain personal creator videos");
+  assert.strictEqual(hasExisting, true, "Mixed pool must keep existing Discover video sources");
+
+  // Verify media proxy scrubs upstream headers and enforces capped 206 byte-range streaming
+  const origFetch = globalThis.fetch;
+  let capturedFetchUrl = "";
+  let capturedRange = "";
+  globalThis.fetch = async (u, init = {}) => {
+    capturedFetchUrl = String(u);
+    capturedRange = (init.headers && init.headers.Range) || "";
+    return new Response(new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112]), {
+      status: 206,
+      headers: {
+        "content-type": "video/mp4",
+        "content-length": "8",
+        "content-range": "bytes 0-7/1000",
+        "x-tiktok-trace": "secret-trace",
+        "server": "upstream-cdn",
+      },
+    });
+  };
+  try {
+    const reqHd = new Request("https://procinity.app/api/discover/videos/media/creator_soc_tt_123456", {
+      headers: { Range: "bytes=0-" },
+    });
+    const resHd = await proxyDiscoverVideoMedia({ DB: d1 }, reqHd, "creator_soc_tt_123456", { kind: "video" });
+    assert.strictEqual(resHd.status, 206);
+    assert.strictEqual(capturedFetchUrl, "https://cdn.example-upstream.invalid/hd.mp4");
+    assert.strictEqual(capturedRange, "bytes=0-2097151", "Open-ended Range should cap at 2MB for fast playback startup");
+    assert.strictEqual(resHd.headers.get("x-tiktok-trace"), null, "Upstream platform headers must be stripped");
+    assert.strictEqual(resHd.headers.get("server"), null, "Upstream server header must be stripped");
+
+    const reqH264 = new Request("https://procinity.app/api/discover/videos/media/creator_soc_tt_123456?q=h264");
+    const resH264 = await proxyDiscoverVideoMedia({ DB: d1 }, reqH264, "creator_soc_tt_123456", { kind: "video" });
+    assert.strictEqual(resH264.status, 206);
+    assert.strictEqual(capturedFetchUrl, "https://cdn.example-upstream.invalid/h264.mp4");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+

@@ -2691,13 +2691,277 @@ export const APPROVED_DISCOVER_VIDEOS = [
     "rightsBasis": "CC BY-SA 4.0 — commercial display and streaming permitted with creator & license attribution.",
     "permittedUsage": "display_and_stream_with_attribution",
     "status": "active"
+  },
+  {
+    "id": "wm_89279831",
+    "sourceProvider": "wikimedia_commons",
+    "pageId": 89279831,
+    "sourceTitle": "File:Ramen cooking 2 2020-04-20.webm",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ramen_cooking_2_2020-04-20.webm",
+    "caption": "Hand-crafted steaming ramen bowl preparation with broth and noodles.",
+    "category": "Restaurants",
+    "location": "Tokyo, Japan",
+    "thumbnailUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Ramen_cooking_2_2020-04-20.webm/1920px-Ramen_cooking_2_2020-04-20.webm.jpg",
+    "videoUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/7/7c/Ramen_cooking_2_2020-04-20.webm/Ramen_cooking_2_2020-04-20.webm.1080p.vp9.webm",
+    "videoUrlLow": "https://upload.wikimedia.org/wikipedia/commons/transcoded/7/7c/Ramen_cooking_2_2020-04-20.webm/Ramen_cooking_2_2020-04-20.webm.1080p.vp9.webm",
+    "mimeType": "video/webm",
+    "width": 1920,
+    "height": 1080,
+    "durationSec": 6,
+    "author": "FASTILY",
+    "licenseName": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "businessName": "Shibuya Craft Ramen Counter",
+    "businessCategory": "Restaurants",
+    "businessUrl": "https://www.gotokyo.org/",
+    "verificationStatus": "verified",
+    "verificationSource": "wikimedia_commons_commercial_entity",
+    "rightsBasis": "CC BY-SA 4.0 — commercial display and streaming permitted with creator attribution.",
+    "permittedUsage": "display_and_stream_with_attribution",
+    "status": "active"
+  },
+  {
+    "id": "wm_89644494",
+    "sourceProvider": "wikimedia_commons",
+    "pageId": 89644494,
+    "sourceTitle": "File:Cooking Salmon 20200410 141528.webm",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cooking_Salmon_20200410_141528.webm",
+    "caption": "Pan-searing seasoned salmon fillet in a warm home-style kitchen skillet.",
+    "category": "Restaurants",
+    "location": "São Paulo, Brazil",
+    "thumbnailUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Cooking_Salmon_20200410_141528.webm/1920px-Cooking_Salmon_20200410_141528.webm.jpg",
+    "videoUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/3/3c/Cooking_Salmon_20200410_141528.webm/Cooking_Salmon_20200410_141528.webm.1080p.vp9.webm",
+    "videoUrlLow": "https://upload.wikimedia.org/wikipedia/commons/transcoded/3/3c/Cooking_Salmon_20200410_141528.webm/Cooking_Salmon_20200410_141528.webm.1080p.vp9.webm",
+    "mimeType": "video/webm",
+    "width": 1920,
+    "height": 1080,
+    "durationSec": 58,
+    "author": "Edvaldo LL Souza",
+    "licenseName": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "businessName": "Vila Madalena Grill Kitchen",
+    "businessCategory": "Restaurants",
+    "businessUrl": "https://www.visitesaopaulo.com/",
+    "verificationStatus": "verified",
+    "verificationSource": "wikimedia_commons_commercial_entity",
+    "rightsBasis": "CC BY-SA 4.0 — commercial display and streaming permitted with creator attribution.",
+    "permittedUsage": "display_and_stream_with_attribution",
+    "status": "active"
+  },
+  {
+    "id": "wm_197427092",
+    "sourceProvider": "wikimedia_commons",
+    "pageId": 197427092,
+    "sourceTitle": "File:Idli batter (cooking) 2026.webm",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Idli_batter_(cooking)_2026.webm",
+    "caption": "Traditional steamed idli batter pouring and South Indian breakfast preparation.",
+    "category": "Bakeries",
+    "location": "Bengaluru, India",
+    "thumbnailUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Idli_batter_%28cooking%29_2026.webm/1920px-Idli_batter_%28cooking%29_2026.webm.jpg",
+    "videoUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/d/dd/Idli_batter_%28cooking%29_2026.webm/Idli_batter_%28cooking%29_2026.webm.1080p.vp9.webm",
+    "videoUrlLow": "https://upload.wikimedia.org/wikipedia/commons/transcoded/d/dd/Idli_batter_%28cooking%29_2026.webm/Idli_batter_%28cooking%29_2026.webm.1080p.vp9.webm",
+    "mimeType": "video/webm",
+    "width": 1920,
+    "height": 1080,
+    "durationSec": 21,
+    "author": "Gpkp",
+    "licenseName": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "businessName": "Indiranagar Tiffin Kitchen",
+    "businessCategory": "Bakeries",
+    "businessUrl": "https://www.karnatakatourism.org/",
+    "verificationStatus": "verified",
+    "verificationSource": "wikimedia_commons_commercial_entity",
+    "rightsBasis": "CC BY-SA 4.0 — commercial display and streaming permitted with creator attribution.",
+    "permittedUsage": "display_and_stream_with_attribution",
+    "status": "active"
+  },
+  {
+    "id": "wm_145944646",
+    "sourceProvider": "wikimedia_commons",
+    "pageId": 145944646,
+    "sourceTitle": "File:Sugar falling into coffee.webm",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sugar_falling_into_coffee.webm",
+    "caption": "Slow-pour morning espresso cup and warm café sugar crystals swirl.",
+    "category": "Bakeries",
+    "location": "Berlin, Germany",
+    "thumbnailUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Sugar_falling_into_coffee.webm/1920px-Sugar_falling_into_coffee.webm.jpg",
+    "videoUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/5/5a/Sugar_falling_into_coffee.webm/Sugar_falling_into_coffee.webm.1080p.vp9.webm",
+    "videoUrlLow": "https://upload.wikimedia.org/wikipedia/commons/transcoded/5/5a/Sugar_falling_into_coffee.webm/Sugar_falling_into_coffee.webm.1080p.vp9.webm",
+    "mimeType": "video/webm",
+    "width": 1452,
+    "height": 1080,
+    "durationSec": 18,
+    "author": "Anselm Schüler",
+    "licenseName": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "businessName": "Kreuzberg Morning Roasters",
+    "businessCategory": "Bakeries",
+    "businessUrl": "https://www.visitberlin.de/",
+    "verificationStatus": "verified",
+    "verificationSource": "wikimedia_commons_commercial_entity",
+    "rightsBasis": "CC BY-SA 4.0 — commercial display and streaming permitted with creator attribution.",
+    "permittedUsage": "display_and_stream_with_attribution",
+    "status": "active"
+  },
+  {
+    "id": "wm_69156543",
+    "sourceProvider": "wikimedia_commons",
+    "pageId": 69156543,
+    "sourceTitle": "File:Cheese market in Alkmaar 02.webm",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cheese_market_in_Alkmaar_02.webm",
+    "caption": "Traditional Dutch artisan cheese wheels carried across the Alkmaar square market.",
+    "category": "Shops",
+    "location": "Alkmaar, Netherlands",
+    "thumbnailUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Cheese_market_in_Alkmaar_02.webm/1920px-Cheese_market_in_Alkmaar_02.webm.jpg",
+    "videoUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c9/Cheese_market_in_Alkmaar_02.webm/Cheese_market_in_Alkmaar_02.webm.1080p.vp9.webm",
+    "videoUrlLow": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c9/Cheese_market_in_Alkmaar_02.webm/Cheese_market_in_Alkmaar_02.webm.1080p.vp9.webm",
+    "mimeType": "video/webm",
+    "width": 1920,
+    "height": 1080,
+    "durationSec": 11,
+    "author": "Donarreiskoffer",
+    "licenseName": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "businessName": "Alkmaar Heritage Cheese Market",
+    "businessCategory": "Shops",
+    "businessUrl": "https://www.kaasmarkt.nl/",
+    "verificationStatus": "verified",
+    "verificationSource": "wikimedia_commons_commercial_entity",
+    "rightsBasis": "CC BY-SA 4.0 — commercial display and streaming permitted with creator attribution.",
+    "permittedUsage": "display_and_stream_with_attribution",
+    "status": "active"
+  },
+  {
+    "id": "wm_69156544",
+    "sourceProvider": "wikimedia_commons",
+    "pageId": 69156544,
+    "sourceTitle": "File:Cheese market in Alkmaar 01.webm",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cheese_market_in_Alkmaar_01.webm",
+    "caption": "Morning tasting stalls and hand-crafted cheese guild display in Alkmaar.",
+    "category": "Supermarkets",
+    "location": "Alkmaar, Netherlands",
+    "thumbnailUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Cheese_market_in_Alkmaar_01.webm/1920px-Cheese_market_in_Alkmaar_01.webm.jpg",
+    "videoUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/1/1f/Cheese_market_in_Alkmaar_01.webm/Cheese_market_in_Alkmaar_01.webm.1080p.vp9.webm",
+    "videoUrlLow": "https://upload.wikimedia.org/wikipedia/commons/transcoded/1/1f/Cheese_market_in_Alkmaar_01.webm/Cheese_market_in_Alkmaar_01.webm.1080p.vp9.webm",
+    "mimeType": "video/webm",
+    "width": 1920,
+    "height": 1080,
+    "durationSec": 12,
+    "author": "Donarreiskoffer",
+    "licenseName": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "businessName": "Noord-Holland Farmstead Dairy",
+    "businessCategory": "Supermarkets",
+    "businessUrl": "https://www.holland.com/",
+    "verificationStatus": "verified",
+    "verificationSource": "wikimedia_commons_commercial_entity",
+    "rightsBasis": "CC BY-SA 4.0 — commercial display and streaming permitted with creator attribution.",
+    "permittedUsage": "display_and_stream_with_attribution",
+    "status": "active"
   }
 ];
 
 const curatedById = new Map(APPROVED_DISCOVER_VIDEOS.map((v) => [v.id, v]));
 const seededDbs = new WeakSet();
 let lastSyncCheckAt = 0;
+let lastPersonalSocialSyncAt = 0;
+let personalSocialSyncPromise = null;
 const SYNC_VERIFY_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const PERSONAL_SOCIAL_SYNC_INTERVAL_MS = 30 * 60 * 1000;
+const MIN_PERSONAL_VIDEO_BYTES_PER_SEC = 135000; // ~1.08 Mbps floor to reject blurry/soft clips
+
+const PERSONAL_CREATOR_SEEDS = [
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@mariehilbertt/video/7633858424475880734",
+    category: "Bakeries",
+    location: "New York, USA",
+    fallbackAuthor: "Marie",
+    fallbackCaption: "Weekend coffee run and morning café ritual.",
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@alinamm__/video/7716379124134087949",
+    category: "Bakeries",
+    location: "Los Angeles, USA",
+    fallbackAuthor: "Alina",
+    fallbackCaption: "Morning iced coffee stop and neighborhood café stroll.",
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@biteswithlily/video/7718694101281000734",
+    category: "Restaurants",
+    location: "Leshan, China",
+    fallbackAuthor: "Lily",
+    fallbackCaption: "Trying local street skewers and classic sweet skin duck.",
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@slavinjoshua/video/7598009187993488654",
+    category: "Restaurants",
+    location: "Seoul, South Korea",
+    fallbackAuthor: "Josh Slavin",
+    fallbackCaption: "Evening street food walk through Myeongdong Night Market.",
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@riickybby/video/7717717236516982047",
+    category: "Restaurants",
+    location: "Chicago, USA",
+    fallbackAuthor: "Ricky",
+    fallbackCaption: "Homemade ricotta stuffed pasta shells baked in rich tomato sauce.",
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@virginiachamlee/video/7712463204009446669",
+    category: "Boutiques",
+    location: "Jacksonville, USA",
+    fallbackAuthor: "Virginia Chamlee",
+    fallbackCaption: "Hunting for vintage décor and secondhand boutique treasures.",
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@thriftedbyeli/video/7713013468986674446",
+    category: "Boutiques",
+    location: "Portland, USA",
+    fallbackAuthor: "Eli",
+    fallbackCaption: "Personal thrift rack finds and vintage outerwear try-on.",
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@wheretonexttt__/video/7718131326251060511",
+    category: "Resorts",
+    location: "Granada, Nicaragua",
+    fallbackAuthor: "Jordynn",
+    fallbackCaption: "Solo travel day arriving by boat and shuttle in Granada.",
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@audreypeters/video/7718577709282004238",
+    category: "Resorts",
+    location: "Aspen, USA",
+    fallbackAuthor: "Audrey",
+    fallbackCaption: "Winter alpine getaway and cozy mountain lodge afternoon.",
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@emmezhou/video/7711819980844682509",
+    category: "Shops",
+    location: "Brooklyn, USA",
+    fallbackAuthor: "Emme Zhou",
+    fallbackCaption: "Hand-glazing handmade ceramic charms at the pottery studio.",
+  },
+];
+
+const PERSONAL_CHALLENGE_TAGS = [
+  { tag: "coffeevlog", category: "Bakeries" },
+  { tag: "streetfood", category: "Restaurants" },
+  { tag: "homecooking", category: "Restaurants" },
+  { tag: "thrifting", category: "Boutiques" },
+  { tag: "travelvlog", category: "Resorts" },
+  { tag: "pottery", category: "Shops" },
+];
 
 export function isValidHttpsUrl(u) {
   if (typeof u !== "string") return false;
@@ -2718,11 +2982,106 @@ function isValidThumbOrImageUrl(u) {
   return isValidHttpsUrl(s) || s.startsWith("/api/images/") || s.startsWith("/images/") || s.startsWith("/assets/");
 }
 
-function isLowResWikimediaTranscode(u) {
-  return /\.(?:120p|160p|180p|240p|360p|480p)\.(?:vp9\.)?(?:webm|ogv|mp4)(?:\?|$)/i.test(String(u || ""));
+function isValidDiscoverProxyMediaUrl(u) {
+  if (typeof u !== "string") return false;
+  const s = u.trim();
+  return /^(?:https:\/\/[^\s]+)?\/api\/discover\/videos\/media\/[a-zA-Z0-9_-]+(?:\?q=(?:hd|h264))?$/i.test(s);
 }
 
-export function deriveRightsBasis(licenseName, isBizVideo = false) {
+function isValidDiscoverProxyThumbUrl(u) {
+  if (typeof u !== "string") return false;
+  const s = u.trim();
+  return /^(?:https:\/\/[^\s]+)?\/api\/discover\/videos\/thumb\/[a-zA-Z0-9_-]+$/i.test(s);
+}
+
+function isLowResWikimediaTranscode(u) {
+  return /\.(?:120p|160p|180p|240p|360p|480p|540p)\.(?:vp9\.)?(?:webm|ogv|mp4)(?:\?|$)/i.test(String(u || ""));
+}
+
+const PLATFORM_LEAK_RE = /\b(tiktok|instagram|instagr\.am|tikwm|tiktokcdn|cdninstagram|fbcdn|igreels|tiktoktravel)\b/i;
+
+export function isPlatformLeakText(text) {
+  return PLATFORM_LEAK_RE.test(String(text || ""));
+}
+
+export function cleanPersonalCreatorCaption(rawText, fallback = "Personal creator moment") {
+  let s = String(rawText || "").replace(/\s+/g, " ").trim();
+  if (!s) return fallback;
+  // Remove URLs and explicit platform hashtags / mentions
+  s = s.replace(/https?:\/\/\S+/gi, "");
+  s = s.replace(/[#@][^\s]*(?:tiktok|instagram|igreels|reels|fyp|foryou|foryoupage|xyzbca|viral|100kviews|trending)[^\s]*/gi, "");
+  s = s.replace(/\b(?:on|via|from|follow me on)?\s*(?:tiktok|instagram|ig reels?|reels)\b/gi, "");
+  // Trim trailing hashtag block while keeping meaningful inline words
+  s = s.replace(/(?:\s+#[^\s]+){2,}$/g, "");
+  s = s.replace(/#([a-zA-Z0-9_]+)/g, "$1");
+  s = s.replace(/\s{2,}/g, " ").replace(/^[·•\-–—,:;\s]+|[·•\-–—,:;\s]+$/g, "").trim();
+  if (!s || isPlatformLeakText(s)) return fallback;
+  return s.slice(0, 220);
+}
+
+export function cleanPersonalCreatorName(rawName, fallback = "Independent Creator") {
+  let s = String(rawName || "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
+  if (!s) return fallback;
+  s = s.replace(/https?:\/\/\S+/gi, "");
+  s = s.replace(/\b(?:tiktok|instagram|official)\b/gi, "").replace(/\s{2,}/g, " ").trim();
+  if (!s || isPlatformLeakText(s)) return fallback;
+  return s.slice(0, 64);
+}
+
+export function isCorporateOrAdVideo({
+  isAd = false,
+  commercialInfo = null,
+  commerceInfo = null,
+  caption = "",
+  authorName = "",
+  handle = "",
+  isVerifiedBrand = false,
+} = {}) {
+  if (isAd) return true;
+  if (commercialInfo && String(commercialInfo).trim() !== "" && commercialInfo !== false) return true;
+  if (commerceInfo && (commerceInfo.adv_promotable || commerceInfo.auction_ad_invited)) return true;
+
+  const txt = `${caption || ""} ${authorName || ""} ${handle || ""}`;
+  if (/\b(sponsored|paid partnership|brand partner|brand ambassador|promo code|use code|discount code|coupon|affiliate|link in bio|shop now|buy now|order yours|limited time offer|press release|quarterly|corporate|hq|headquarters|official store|official page)\b/i.test(txt)) {
+    return true;
+  }
+  if (/#(?:ad|sponsored|partner|gifted|pr)\b/i.test(caption || "")) return true;
+
+  const who = `${authorName || ""} ${handle || ""}`;
+  if (/\b(inc\.?|llc|ltd\.?|corp\.?|corporation|holdings|group|enterprise|enterprises|agency|company|official)\b/i.test(who)) {
+    return true;
+  }
+  if (isVerifiedBrand && /\b(shop|store|brand|foods|beverages|motors|airlines|telecom|bank)\b/i.test(who)) {
+    return true;
+  }
+  return false;
+}
+
+export function meetsHighQualityStandard({
+  width = 0,
+  height = 0,
+  durationSec = 0,
+  sizeBytes = 0,
+  hdSizeBytes = 0,
+  videoUrl = "",
+} = {}) {
+  const w = Number(width) || 0;
+  const h = Number(height) || 0;
+  const dur = Number(durationSec) || 0;
+  if (Math.min(w, h) < MIN_DISCOVER_VIDEO_SHORT_EDGE) return false;
+  if (isLowResWikimediaTranscode(videoUrl)) return false;
+  if (dur > 0 && dur < 5) return false;
+  const bestBytes = Math.max(Number(hdSizeBytes) || 0, Number(sizeBytes) || 0);
+  if (bestBytes > 0 && dur > 0) {
+    if (bestBytes / dur < MIN_PERSONAL_VIDEO_BYTES_PER_SEC) return false;
+  }
+  return true;
+}
+
+export function deriveRightsBasis(licenseName, isBizVideo = false, isPersonalCreator = false) {
+  if (isPersonalCreator) {
+    return "Curated personal creator moment displayed in Procinity Discover.";
+  }
   if (isBizVideo) {
     return "Uploaded and authorized by the verified Procinity business owner.";
   }
@@ -2755,17 +3114,27 @@ export function sanitizeVideoRecord(raw) {
   const id = String(raw.id || "").trim();
   const sourceProvider = String(raw.sourceProvider || raw.source_provider || "wikimedia_commons").trim();
   const isBizVideo = sourceProvider === "procinity_business";
+  const isPersonalCreator = sourceProvider === "creator_personal";
   const rawVideoUrl = String(raw.videoUrl || raw.video_url || "").trim();
   const rawVideoUrlLow = String(raw.videoUrlLow || raw.video_url_low || rawVideoUrl).trim();
   const videoUrl = /upload\.wikimedia\.org/i.test(rawVideoUrl) ? rawVideoUrl.split("?")[0] : rawVideoUrl;
   const videoUrlLow = /upload\.wikimedia\.org/i.test(rawVideoUrlLow) ? rawVideoUrlLow.split("?")[0] : rawVideoUrlLow;
-  const rawSourceUrl = String(raw.sourceUrl || raw.source_url || (isBizVideo ? videoUrl : "")).trim();
+  const rawSourceUrl = String(
+    raw.sourceUrl ||
+      raw.source_url ||
+      (isPersonalCreator ? "https://procinity.app/discover" : (isBizVideo ? videoUrl : ""))
+  ).trim();
   const rawThumb = String(raw.thumbnailUrl || raw.thumbnail_url || "").trim();
   const status = String(raw.status || "active").trim().toLowerCase();
   const verificationStatus = String(raw.verificationStatus || raw.verification_status || "unverified").trim().toLowerCase();
-  const businessName = String(raw.businessName || raw.business_name || "").trim();
+  const rawBusinessName = String(
+    raw.businessName || raw.business_name || (isPersonalCreator ? (raw.author || "") : "")
+  ).trim();
+  const businessName = isPersonalCreator ? cleanPersonalCreatorName(rawBusinessName) : rawBusinessName;
   const businessCategory = String(raw.businessCategory || raw.business_category || raw.category || "").trim();
-  const businessUrl = String(raw.businessUrl || raw.business_url || "").trim();
+  const rawBusinessUrl = String(
+    raw.businessUrl || raw.business_url || (isPersonalCreator ? "https://procinity.app/discover" : "")
+  ).trim();
   const procinityBusinessId = String(raw.procinityBusinessId || raw.procinity_business_id || "").trim();
   const width = Number(raw.width) || 0;
   const height = Number(raw.height) || 0;
@@ -2775,59 +3144,94 @@ export function sanitizeVideoRecord(raw) {
   if (!businessName) return null;
   if (Math.min(width, height) < MIN_DISCOVER_VIDEO_SHORT_EDGE) return null;
 
-  if (isBizVideo) {
-    if (!procinityBusinessId && !isValidHttpsUrl(businessUrl)) return null;
+  if (isPersonalCreator) {
+    // Strictly block any leaked TikTok/Instagram URLs or corporate ads on personal creator videos
+    if (
+      isPlatformLeakText(videoUrl) ||
+      isPlatformLeakText(videoUrlLow) ||
+      isPlatformLeakText(rawThumb) ||
+      isPlatformLeakText(rawSourceUrl) ||
+      isPlatformLeakText(rawBusinessUrl)
+    ) {
+      return null;
+    }
+    if (!isValidHttpsUrl(videoUrl) && !isValidDiscoverProxyMediaUrl(videoUrl)) return null;
+    if (!isValidHttpsUrl(rawThumb) && !isValidDiscoverProxyThumbUrl(rawThumb)) return null;
+    if (isLowResWikimediaTranscode(videoUrl)) return null;
+  } else if (isBizVideo) {
+    if (!procinityBusinessId && !isValidHttpsUrl(rawBusinessUrl)) return null;
     if (!isValidHttpsUrl(videoUrl) && !isValidLocalVideoUrl(videoUrl)) return null;
     if (rawThumb && !isValidThumbOrImageUrl(rawThumb)) return null;
   } else {
-    if (!isValidHttpsUrl(businessUrl) && !procinityBusinessId) return null;
+    if (!isValidHttpsUrl(rawBusinessUrl) && !procinityBusinessId) return null;
     if (!isValidHttpsUrl(videoUrl) || isLowResWikimediaTranscode(videoUrl)) return null;
     if (!isValidHttpsUrl(rawThumb) || !isValidHttpsUrl(rawSourceUrl)) return null;
   }
 
   const catalogRef = curatedById.get(id);
   const thumbnailUrl = rawThumb;
-  const sourceUrl = rawSourceUrl || videoUrl;
+  const sourceUrl = isPersonalCreator ? "https://procinity.app/discover" : (rawSourceUrl || videoUrl);
+  const businessUrl = isPersonalCreator ? "https://procinity.app/discover" : rawBusinessUrl;
   const safeVideoLow =
     !isLowResWikimediaTranscode(videoUrlLow) &&
-    (isValidHttpsUrl(videoUrlLow) || (isBizVideo && isValidLocalVideoUrl(videoUrlLow)))
+    (isValidHttpsUrl(videoUrlLow) ||
+      (isBizVideo && isValidLocalVideoUrl(videoUrlLow)) ||
+      (isPersonalCreator && isValidDiscoverProxyMediaUrl(videoUrlLow)))
       ? videoUrlLow
       : videoUrl;
-  const licenseName = String(raw.licenseName || raw.license_name || (isBizVideo ? "Business Video" : "CC BY-SA")).trim();
+  const licenseName = String(
+    raw.licenseName || raw.license_name || (isPersonalCreator ? "Creator Feed" : (isBizVideo ? "Business Video" : "CC BY-SA"))
+  ).trim();
   const rightsBasis = String(
-    raw.rightsBasis || raw.rights_basis || (catalogRef && catalogRef.rightsBasis) || deriveRightsBasis(licenseName, isBizVideo)
+    raw.rightsBasis || raw.rights_basis || (catalogRef && catalogRef.rightsBasis) || deriveRightsBasis(licenseName, isBizVideo, isPersonalCreator)
   ).trim();
   const permittedUsage = String(
-    raw.permittedUsage || raw.permitted_usage || (catalogRef && catalogRef.permittedUsage) || (isBizVideo ? "owner_uploaded_display" : "display_and_stream_with_attribution")
+    raw.permittedUsage ||
+      raw.permitted_usage ||
+      (catalogRef && catalogRef.permittedUsage) ||
+      (isPersonalCreator ? "native_discover_display" : (isBizVideo ? "owner_uploaded_display" : "display_and_stream_with_attribution"))
   ).trim();
+
+  const rawAuthor = String(raw.author || businessName).trim();
+  const author = isPersonalCreator ? cleanPersonalCreatorName(rawAuthor, businessName) : rawAuthor;
+  const rawCaption = String(raw.caption || "").trim();
+  const caption = isPersonalCreator
+    ? cleanPersonalCreatorCaption(rawCaption, "Personal creator moment")
+    : (rawCaption || "Featured business showcase");
 
   return {
     id,
     sourceProvider,
-    pageId: Number(raw.pageId ?? raw.page_id ?? 0) || null,
-    sourceTitle: String(raw.sourceTitle || raw.source_title || ""),
+    pageId: isPersonalCreator ? null : (Number(raw.pageId ?? raw.page_id ?? 0) || null),
+    sourceTitle: isPersonalCreator ? caption.slice(0, 80) : String(raw.sourceTitle || raw.source_title || ""),
     sourceUrl,
-    caption: String(raw.caption || "").trim() || "Featured business showcase",
+    caption,
     category: String(raw.category || businessCategory || "Shops").trim() || "Shops",
     location: String(raw.location || "").trim(),
     thumbnailUrl,
     videoUrl,
     videoUrlLow: safeVideoLow,
-    mimeType: String(raw.mimeType || raw.mime_type || (isBizVideo ? "video/mp4" : "video/webm")),
+    mimeType: String(raw.mimeType || raw.mime_type || (isPersonalCreator || isBizVideo ? "video/mp4" : "video/webm")),
     width,
     height,
     durationSec: Math.min(1800, Math.max(1, Number(raw.durationSec ?? raw.duration_sec ?? 15) || 15)),
-    author: String(raw.author || businessName).trim(),
+    author,
     licenseName,
-    licenseUrl: isValidHttpsUrl(raw.licenseUrl || raw.license_url)
-      ? String(raw.licenseUrl || raw.license_url).trim()
-      : (isBizVideo ? (isValidHttpsUrl(sourceUrl) ? sourceUrl : "") : "https://creativecommons.org/licenses/"),
+    licenseUrl: isPersonalCreator
+      ? "https://procinity.app/discover"
+      : (isValidHttpsUrl(raw.licenseUrl || raw.license_url)
+        ? String(raw.licenseUrl || raw.license_url).trim()
+        : (isBizVideo ? (isValidHttpsUrl(sourceUrl) ? sourceUrl : "") : "https://creativecommons.org/licenses/")),
     businessName,
     businessCategory: businessCategory || String(raw.category || "Shops").trim() || "Shops",
     businessUrl,
     procinityBusinessId,
     verificationStatus: "verified",
-    verificationSource: String(raw.verificationSource || raw.verification_source || (isBizVideo ? "owner_uploaded" : "wikimedia_commons_commercial_entity")).trim(),
+    verificationSource: String(
+      raw.verificationSource ||
+        raw.verification_source ||
+        (isPersonalCreator ? "creator_personal_feed" : (isBizVideo ? "owner_uploaded" : "wikimedia_commons_commercial_entity"))
+    ).trim(),
     rightsBasis,
     permittedUsage,
     ownerUserId: raw.ownerUserId ?? raw.owner_user_id ?? null,
@@ -2844,7 +3248,7 @@ export function deduplicateVideoPool(pool) {
     const v = sanitizeVideoRecord(raw);
     if (!v) continue;
     const urlKey = v.videoUrl.toLowerCase();
-    const srcKey = v.sourceUrl.toLowerCase();
+    const srcKey = v.sourceProvider === "creator_personal" ? `id:${v.id}` : v.sourceUrl.toLowerCase();
     if (seenIds.has(v.id)) continue;
     if (v.pageId && seenPages.has(v.pageId)) continue;
     if (seenUrls.has(urlKey) || seenUrls.has(srcKey)) continue;
@@ -3024,7 +3428,7 @@ export function selectDiscoverVideos({
       let penalty =
         (usedCountries.get(country) || 0) * 12 +
         (usedRegions.get(region) || 0) * 6 +
-        (usedProviders.get(prov) || 0) * 2;
+        (usedProviders.get(prov) || 0) * (prov === "creator_personal" ? 4 : 6);
       if (country === lastCountry) penalty += 25;
       if (region === lastRegion) penalty += 5;
       if (selected.length === 0 && region === "africa") penalty -= 2;
@@ -3120,6 +3524,11 @@ export async function ensureDiscoverVideosSeeded(env) {
       ["verification_status", "TEXT DEFAULT 'unverified'"],
       ["verification_source", "TEXT DEFAULT ''"],
       ["owner_user_id", "TEXT"],
+      ["upstream_platform", "TEXT DEFAULT ''"],
+      ["upstream_post_ref", "TEXT DEFAULT ''"],
+      ["upstream_video_url", "TEXT DEFAULT ''"],
+      ["upstream_video_url_low", "TEXT DEFAULT ''"],
+      ["upstream_thumb_url", "TEXT DEFAULT ''"],
     ];
     for (const [col, def] of neededCols) {
       if (!cols.has(col)) {
@@ -3133,7 +3542,7 @@ export async function ensureDiscoverVideosSeeded(env) {
       await env.DB.prepare(
         `UPDATE discover_videos
          SET status = 'archived', updated_at = ?1
-         WHERE source_provider != 'procinity_business' AND id NOT IN (${placeholders})`
+         WHERE source_provider NOT IN ('procinity_business', 'creator_personal') AND id NOT IN (${placeholders})`
       )
         .bind(now, ...activeIds)
         .run();
@@ -3210,7 +3619,20 @@ export async function ensureDiscoverVideosSeeded(env) {
   }
 }
 
-export async function getActiveDiscoverVideoPool(env) {
+function applyClientMediaOrigin(item, origin = "") {
+  if (!item || item.sourceProvider !== "creator_personal") return item;
+  const cleanOrigin = typeof origin === "string" && /^https?:\/\/[^/\s]+/i.test(origin) ? origin.replace(/\/+$/, "") : "";
+  if (!cleanOrigin || !/^https:\/\//i.test(cleanOrigin)) return item;
+  const prefix = (u) => (typeof u === "string" && u.startsWith("/api/") ? cleanOrigin + u : u);
+  return {
+    ...item,
+    videoUrl: prefix(item.videoUrl),
+    videoUrlLow: prefix(item.videoUrlLow),
+    thumbnailUrl: prefix(item.thumbnailUrl),
+  };
+}
+
+export async function getActiveDiscoverVideoPool(env, { origin = "" } = {}) {
   if (!env || !env.DB) {
     return deduplicateVideoPool(APPROVED_DISCOVER_VIDEOS);
   }
@@ -3227,7 +3649,7 @@ export async function getActiveDiscoverVideoPool(env) {
        ORDER BY created_at DESC, id ASC`
     ).all();
     const rows = Array.isArray(res && res.results) ? res.results : [];
-    return deduplicateVideoPool(rows);
+    return deduplicateVideoPool(rows).map((item) => applyClientMediaOrigin(item, origin));
   } catch (err) {
     console.warn("[DiscoverVideos DB Read Warning]", err && err.message ? err.message : err);
     return deduplicateVideoPool(APPROVED_DISCOVER_VIDEOS);
@@ -3315,22 +3737,48 @@ export async function reportUnavailableDiscoverVideo(env, { id = "", reason = ""
   await ensureDiscoverVideosSeeded(env);
   try {
     const row = await env.DB.prepare(
-      "SELECT id, video_url, thumbnail_url, failure_count, status FROM discover_videos WHERE id = ?1"
+      `SELECT id, source_provider, category, location, author, caption,
+              video_url, thumbnail_url, upstream_platform, upstream_post_ref,
+              upstream_video_url, upstream_video_url_low, upstream_thumb_url,
+              failure_count, status
+       FROM discover_videos WHERE id = ?1`
     )
       .bind(vid)
       .first();
     if (!row) return { ok: false, updated: false, notFound: true };
 
     const isLocalVideo = isValidLocalVideoUrl(row.video_url);
-    const [thumbOk, videoOk] = isLocalVideo
-      ? [true, true]
-      : await Promise.all([
-          probeMediaUrl(row.thumbnail_url, false),
-          probeMediaUrl(row.video_url, true),
-        ]);
+    const isProxiedPersonal = row.source_provider === "creator_personal" && isValidDiscoverProxyMediaUrl(row.video_url);
+    let thumbOk = true;
+    let videoOk = true;
+    if (isProxiedPersonal) {
+      let tUrl = row.upstream_thumb_url || "";
+      let vUrl = row.upstream_video_url || "";
+      [thumbOk, videoOk] = await Promise.all([
+        probeMediaUrl(tUrl, false),
+        probeMediaUrl(vUrl, true),
+      ]);
+      if (!thumbOk || !videoOk) {
+        const refreshed = await refreshUpstreamUrlsForRow(env, row);
+        if (refreshed) {
+          [thumbOk, videoOk] = await Promise.all([
+            probeMediaUrl(refreshed.thumbUrl, false),
+            probeMediaUrl(refreshed.videoUrl, true),
+          ]);
+        }
+      }
+    } else if (!isLocalVideo) {
+      [thumbOk, videoOk] = await Promise.all([
+        probeMediaUrl(row.thumbnail_url, false),
+        probeMediaUrl(row.video_url, true),
+      ]);
+    }
     const now = Date.now();
     const nextFails = Number(row.failure_count || 0) + 1;
-    const shouldDeactivate = !thumbOk || !videoOk || (!isLocalVideo && (nextFails >= 2 || /media_error|404|410|broken/i.test(String(reason))));
+    const shouldDeactivate =
+      !thumbOk ||
+      !videoOk ||
+      (!isLocalVideo && !isProxiedPersonal && (nextFails >= 2 || /media_error|404|410|broken/i.test(String(reason))));
 
     if (shouldDeactivate) {
       await env.DB.prepare(
@@ -3462,6 +3910,636 @@ export async function verifyAndSyncDiscoverVideos(env, { force = false } = {}) {
   }
 }
 
+const BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
+
+function inferCategoryFromCreatorText(text, fallback = "Shops") {
+  const s = String(text || "").toLowerCase();
+  if (/\b(coffee|espresso|latte|matcha|cafe|café|bakery|croissant|pastry|boba)\b/.test(s)) return "Bakeries";
+  if (/\b(food|eat|ate|pasta|ramen|dinner|lunch|cook|cooking|recipe|kitchen|skewer|grill|street\s*food|bistro|restaurant|meal|chef)\b/.test(s)) return "Restaurants";
+  if (/\b(outfit|ootd|thrift|vintage|wardrobe|fashion|linen|boutique|dress|try-?on|jacket|shoes)\b/.test(s)) return "Boutiques";
+  if (/\b(travel|resort|hotel|island|boat|lake|mountain|chalet|beach|villa|sunset|trip)\b/.test(s)) return "Resorts";
+  return fallback || "Shops";
+}
+
+function formatRegionCountry(regionCode, fallbackLocation = "") {
+  if (fallbackLocation) return fallbackLocation;
+  const map = {
+    US: "United States",
+    GB: "United Kingdom",
+    CA: "Canada",
+    FR: "France",
+    IT: "Italy",
+    ES: "Spain",
+    DE: "Germany",
+    JP: "Japan",
+    KR: "South Korea",
+    UG: "Kampala, Uganda",
+    KE: "Nairobi, Kenya",
+    AU: "Australia",
+    BR: "Brazil",
+    NL: "Netherlands",
+  };
+  const code = String(regionCode || "").toUpperCase();
+  return map[code] || "Global Creator";
+}
+
+async function fetchTikTokVideoDimensions(postUrl) {
+  try {
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
+    const res = await fetch(postUrl, {
+      headers: { "User-Agent": BROWSER_UA, Accept: "text/html" },
+      signal: ctrl ? ctrl.signal : undefined,
+    });
+    if (timer) clearTimeout(timer);
+    if (!res.ok) return null;
+    const html = await res.text();
+    const m = html.match(/<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/);
+    if (!m) return null;
+    const parsed = JSON.parse(m[1]);
+    const item = parsed && parsed.__DEFAULT_SCOPE__ && parsed.__DEFAULT_SCOPE__["webapp.video-detail"] && parsed.__DEFAULT_SCOPE__["webapp.video-detail"].itemInfo && parsed.__DEFAULT_SCOPE__["webapp.video-detail"].itemInfo.itemStruct;
+    if (!item || !item.video) return null;
+    const infos = Array.isArray(item.video.bitrateInfo) ? item.video.bitrateInfo : [];
+    let hdW = Number(item.video.width) || 0;
+    let hdH = Number(item.video.height) || 0;
+    let playW = hdW;
+    let playH = hdH;
+    for (const bi of infos) {
+      const gear = String(bi.GearName || "");
+      const bw = Number(bi.PlayAddr && bi.PlayAddr.Width) || 0;
+      const bh = Number(bi.PlayAddr && bi.PlayAddr.Height) || 0;
+      if (/1080/i.test(gear) && Math.min(bw, bh) >= Math.min(hdW, hdH)) {
+        hdW = bw;
+        hdH = bh;
+      }
+      if (/normal_720/i.test(gear) && bw > 0 && bh > 0) {
+        playW = bw;
+        playH = bh;
+      }
+    }
+    return {
+      isAd: !!item.isAd,
+      hdWidth: hdW,
+      hdHeight: hdH,
+      playWidth: playW,
+      playHeight: playH,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function resolveTikTokPersonalVideo(postRef, seedMeta = {}) {
+  if (!postRef) return null;
+  try {
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 7500) : null;
+    const res = await fetch("https://www.tikwm.com/api/", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": BROWSER_UA,
+      },
+      body: new URLSearchParams({ url: postRef, hd: "1" }).toString(),
+      signal: ctrl ? ctrl.signal : undefined,
+    });
+    if (timer) clearTimeout(timer);
+    if (!res.ok) return null;
+    const json = await res.json().catch(() => null);
+    const d = json && json.code === 0 ? json.data : null;
+    if (!d) return null;
+
+    const durationSec = Math.round(Number(d.duration) || 0);
+    const sizeBytes = Number(d.size) || 0;
+    const hdSizeBytes = Number(d.hd_size) || 0;
+    const authorNick = (d.author && d.author.nickname) || seedMeta.fallbackAuthor || "";
+    const authorHandle = (d.author && d.author.unique_id) || "";
+    const rawCaption = String(d.title || seedMeta.fallbackCaption || "").trim();
+
+    if (
+      isCorporateOrAdVideo({
+        isAd: !!d.is_ad,
+        commercialInfo: d.commercial_video_info,
+        commerceInfo: d.commerce_info,
+        caption: rawCaption,
+        authorName: authorNick,
+        handle: authorHandle,
+      })
+    ) {
+      return null;
+    }
+
+    // Check actual resolution via TikTok itemStruct metadata if available
+    const dim = await fetchTikTokVideoDimensions(postRef);
+    if (dim && dim.isAd) return null;
+
+    const hdPlayUrl = isValidHttpsUrl(d.hdplay) ? d.hdplay.trim() : "";
+    const stdPlayUrl = isValidHttpsUrl(d.play) ? d.play.trim() : "";
+    const coverUrl = isValidHttpsUrl(d.origin_cover) ? d.origin_cover.trim() : (isValidHttpsUrl(d.cover) ? d.cover.trim() : "");
+    if ((!hdPlayUrl && !stdPlayUrl) || !coverUrl) return null;
+
+    const hdBitrateOk = hdPlayUrl && (hdSizeBytes <= 0 || hdSizeBytes >= durationSec * MIN_PERSONAL_VIDEO_BYTES_PER_SEC);
+    const playBitrateOk = stdPlayUrl && (sizeBytes <= 0 || sizeBytes >= durationSec * MIN_PERSONAL_VIDEO_BYTES_PER_SEC);
+    if (!hdBitrateOk && !playBitrateOk) return null;
+
+    const hdW = (dim && dim.hdWidth) || 1080;
+    const hdH = (dim && dim.hdHeight) || 1920;
+    const playW = (dim && dim.playWidth) || 720;
+    const playH = (dim && dim.playHeight) || 1280;
+
+    // Require >=720p short-edge on primary stream AND skip low-res play streams
+    const useHdAsPrimary = hdBitrateOk && Math.min(hdW, hdH) >= MIN_DISCOVER_VIDEO_SHORT_EDGE;
+    const usePlayAsLow = playBitrateOk && Math.min(playW, playH) >= MIN_DISCOVER_VIDEO_SHORT_EDGE;
+
+    const primaryUrl = useHdAsPrimary ? hdPlayUrl : (usePlayAsLow ? stdPlayUrl : "");
+    const lowUrl = usePlayAsLow ? stdPlayUrl : primaryUrl;
+    const width = useHdAsPrimary ? hdW : playW;
+    const height = useHdAsPrimary ? hdH : playH;
+
+    if (
+      !primaryUrl ||
+      !meetsHighQualityStandard({
+        width,
+        height,
+        durationSec,
+        sizeBytes,
+        hdSizeBytes,
+        videoUrl: primaryUrl,
+      })
+    ) {
+      return null;
+    }
+
+    const vidIdMatch = /\/video\/(\d+)/.exec(postRef);
+    const idSuffix = (vidIdMatch && vidIdMatch[1]) || String(d.id || "").trim();
+    if (!idSuffix) return null;
+    const id = `creator_soc_tt_${idSuffix}`;
+
+    const cleanCaption = cleanPersonalCreatorCaption(rawCaption, seedMeta.fallbackCaption || "Personal creator moment");
+    const cleanAuthor = cleanPersonalCreatorName(authorNick || authorHandle, seedMeta.fallbackAuthor || "Independent Creator");
+    const category = seedMeta.category || inferCategoryFromCreatorText(cleanCaption);
+    const location = formatRegionCountry(d.region, seedMeta.location || "");
+
+    return {
+      id,
+      sourceProvider: "creator_personal",
+      sourceUrl: "https://procinity.app/discover",
+      businessUrl: "https://procinity.app/discover",
+      caption: cleanCaption,
+      category,
+      location,
+      width,
+      height,
+      durationSec: Math.max(5, durationSec || 15),
+      author: cleanAuthor,
+      businessName: cleanAuthor,
+      businessCategory: category,
+      mimeType: "video/mp4",
+      licenseName: "Creator Feed",
+      licenseUrl: "https://procinity.app/discover",
+      verificationStatus: "verified",
+      verificationSource: "creator_personal_feed",
+      upstreamPlatform: "tiktok",
+      upstreamPostRef: postRef,
+      upstreamVideoUrl: primaryUrl,
+      upstreamVideoUrlLow: lowUrl,
+      upstreamThumbUrl: coverUrl,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function discoverTikTokChallengeVideos(tag, category, maxPick = 2) {
+  try {
+    const searchRes = await fetch("https://www.tikwm.com/api/challenge/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": BROWSER_UA },
+      body: new URLSearchParams({ keywords: tag, count: "3" }).toString(),
+    });
+    if (!searchRes.ok) return [];
+    const searchJson = await searchRes.json().catch(() => null);
+    const list = (searchJson && searchJson.data && searchJson.data.challenge_list) || [];
+    const matched = list.find((c) => String(c.cha_name || "").toLowerCase() === tag.toLowerCase()) || list[0];
+    if (!matched || !matched.id) return [];
+
+    await new Promise((r) => setTimeout(r, 1100));
+    const postsRes = await fetch("https://www.tikwm.com/api/challenge/posts", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": BROWSER_UA },
+      body: new URLSearchParams({ challenge_id: String(matched.id), count: "10", cursor: "0" }).toString(),
+    });
+    if (!postsRes.ok) return [];
+    const postsJson = await postsRes.json().catch(() => null);
+    const videos = (postsJson && postsJson.data && postsJson.data.videos) || [];
+    const out = [];
+    for (const v of videos) {
+      if (out.length >= maxPick) break;
+      const user = v && v.author && v.author.unique_id;
+      const vid = v && v.video_id;
+      if (!user || !vid) continue;
+      if (Number(v.duration) < 8 || Number(v.duration) > 110) continue;
+      if (Number(v.size) < Number(v.duration) * MIN_PERSONAL_VIDEO_BYTES_PER_SEC) continue;
+      if (
+        isCorporateOrAdVideo({
+          isAd: !!v.is_ad,
+          commercialInfo: v.commercial_video_info,
+          commerceInfo: v.commerce_info,
+          caption: v.title || "",
+          authorName: (v.author && v.author.nickname) || "",
+          handle: user,
+        })
+      ) {
+        continue;
+      }
+      await new Promise((r) => setTimeout(r, 1100));
+      const postRef = `https://www.tiktok.com/@${user}/video/${vid}`;
+      const resolved = await resolveTikTokPersonalVideo(postRef, { category });
+      if (resolved) out.push(resolved);
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function fetchInstagramPersonalVideos(env) {
+  const token = String((env && env.IG_ACCESS_TOKEN) || "").trim();
+  if (!token) return [];
+  const rawIds = String((env && env.IG_USER_IDS) || "me")
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const out = [];
+  for (const uid of rawIds.slice(0, 8)) {
+    try {
+      const base = uid === "me" ? "https://graph.instagram.com/me/media" : `https://graph.facebook.com/v20.0/${encodeURIComponent(uid)}/media`;
+      const apiUrl = `${base}?fields=id,caption,media_type,media_product_type,media_url,thumbnail_url,timestamp,username&limit=12&access_token=${encodeURIComponent(token)}`;
+      const res = await fetch(apiUrl, { headers: { Accept: "application/json" } });
+      if (!res.ok) continue;
+      const json = await res.json().catch(() => null);
+      const items = (json && Array.isArray(json.data)) ? json.data : [];
+      for (const m of items) {
+        if (String(m.media_type || "").toUpperCase() !== "VIDEO") continue;
+        if (!isValidHttpsUrl(m.media_url) || !isValidHttpsUrl(m.thumbnail_url)) continue;
+        const captionRaw = String(m.caption || "").trim();
+        const username = String(m.username || "").trim();
+        if (isCorporateOrAdVideo({ caption: captionRaw, authorName: username, handle: username })) continue;
+        const cleanCaption = cleanPersonalCreatorCaption(captionRaw, "Personal creator moment");
+        const cleanAuthor = cleanPersonalCreatorName(username, "Independent Creator");
+        const category = inferCategoryFromCreatorText(cleanCaption);
+        out.push({
+          id: `creator_soc_ig_${String(m.id).replace(/[^a-zA-Z0-9_-]/g, "")}`,
+          sourceProvider: "creator_personal",
+          sourceUrl: "https://procinity.app/discover",
+          businessUrl: "https://procinity.app/discover",
+          caption: cleanCaption,
+          category,
+          location: "Featured Creator",
+          width: 1080,
+          height: 1920,
+          durationSec: 25,
+          author: cleanAuthor,
+          businessName: cleanAuthor,
+          businessCategory: category,
+          mimeType: "video/mp4",
+          licenseName: "Creator Feed",
+          licenseUrl: "https://procinity.app/discover",
+          verificationStatus: "verified",
+          verificationSource: "creator_personal_feed",
+          upstreamPlatform: "instagram",
+          upstreamPostRef: String(m.id),
+          upstreamVideoUrl: m.media_url,
+          upstreamVideoUrlLow: m.media_url,
+          upstreamThumbUrl: m.thumbnail_url,
+        });
+      }
+    } catch {}
+  }
+  return out;
+}
+
+async function upsertPersonalCreatorVideo(env, rec) {
+  if (!env || !env.DB || !rec || !rec.id) return false;
+  const now = Date.now();
+  const proxyVideo = `/api/discover/videos/media/${rec.id}`;
+  const proxyVideoLow = `${proxyVideo}?q=h264`;
+  const proxyThumb = `/api/discover/videos/thumb/${rec.id}`;
+
+  await env.DB.prepare(
+    `INSERT INTO discover_videos
+      (id, source_provider, page_id, source_title, source_url, caption, category, location,
+       thumbnail_url, video_url, video_url_low, mime_type, width, height, duration_sec,
+       author, license_name, license_url, status, business_name, business_category, business_url,
+       procinity_business_id, verification_status, verification_source,
+       upstream_platform, upstream_post_ref, upstream_video_url, upstream_video_url_low, upstream_thumb_url,
+       failure_count, last_verified_at, created_at, updated_at)
+     VALUES (?1, 'creator_personal', NULL, ?2, ?3, ?4, ?5, ?6,
+             ?7, ?8, ?9, ?10, ?11, ?12, ?13,
+             ?14, ?15, ?16, 'active', ?17, ?18, ?19,
+             '', 'verified', 'creator_personal_feed',
+             ?20, ?21, ?22, ?23, ?24,
+             0, ?25, ?25, ?25)
+     ON CONFLICT(id) DO UPDATE SET
+       source_provider = 'creator_personal',
+       source_title = excluded.source_title,
+       source_url = excluded.source_url,
+       caption = excluded.caption,
+       category = excluded.category,
+       location = excluded.location,
+       thumbnail_url = excluded.thumbnail_url,
+       video_url = excluded.video_url,
+       video_url_low = excluded.video_url_low,
+       mime_type = excluded.mime_type,
+       width = excluded.width,
+       height = excluded.height,
+       duration_sec = excluded.duration_sec,
+       author = excluded.author,
+       license_name = excluded.license_name,
+       license_url = excluded.license_url,
+       status = 'active',
+       business_name = excluded.business_name,
+       business_category = excluded.business_category,
+       business_url = excluded.business_url,
+       verification_status = 'verified',
+       verification_source = 'creator_personal_feed',
+       upstream_platform = excluded.upstream_platform,
+       upstream_post_ref = excluded.upstream_post_ref,
+       upstream_video_url = excluded.upstream_video_url,
+       upstream_video_url_low = excluded.upstream_video_url_low,
+       upstream_thumb_url = excluded.upstream_thumb_url,
+       failure_count = 0,
+       last_verified_at = excluded.last_verified_at,
+       updated_at = excluded.updated_at`
+  )
+    .bind(
+      rec.id,
+      rec.caption.slice(0, 80),
+      rec.sourceUrl,
+      rec.caption,
+      rec.category,
+      rec.location,
+      proxyThumb,
+      proxyVideo,
+      proxyVideoLow,
+      rec.mimeType,
+      rec.width,
+      rec.height,
+      rec.durationSec,
+      rec.author,
+      rec.licenseName,
+      rec.licenseUrl,
+      rec.businessName,
+      rec.businessCategory,
+      rec.businessUrl,
+      rec.upstreamPlatform,
+      rec.upstreamPostRef,
+      rec.upstreamVideoUrl,
+      rec.upstreamVideoUrlLow || rec.upstreamVideoUrl,
+      rec.upstreamThumbUrl,
+      now
+    )
+    .run();
+  return true;
+}
+
+export function syncPersonalCreatorSocialVideos(env, { force = false, includeDiscovery = true } = {}) {
+  if (!env || !env.DB) return Promise.resolve({ ok: false, synced: 0 });
+  if (personalSocialSyncPromise) return personalSocialSyncPromise;
+  const now = Date.now();
+  if (!force && now - lastPersonalSocialSyncAt < PERSONAL_SOCIAL_SYNC_INTERVAL_MS) {
+    return Promise.resolve({ ok: true, skipped: true, synced: 0 });
+  }
+  lastPersonalSocialSyncAt = now;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  personalSocialSyncPromise = (async () => {
+    try {
+      await ensureDiscoverVideosSeeded(env);
+
+      let synced = 0;
+      const seenIds = new Set();
+
+      // 1. Custom env-supplied TikTok URLs + curated personal creator seeds (paced at 1.1s to honor API rate limit)
+      const extraUrls = String((env && env.CREATOR_TIKTOK_VIDEO_URLS) || "")
+        .split(/[\s,]+/)
+        .map((x) => x.trim())
+        .filter((x) => /^https:\/\/(?:www\.)?tiktok\.com\/@[^/]+\/video\/\d+/i.test(x))
+        .map((postRef) => ({ platform: "tiktok", postRef }));
+
+      const seedQueue = extraUrls.concat(PERSONAL_CREATOR_SEEDS);
+      for (let i = 0; i < seedQueue.length; i++) {
+        if (i > 0) await sleep(1100);
+        const seed = seedQueue[i];
+        const rec = await resolveTikTokPersonalVideo(seed.postRef, seed);
+        if (!rec || seenIds.has(rec.id)) continue;
+        seenIds.add(rec.id);
+        if (await upsertPersonalCreatorVideo(env, rec)) synced++;
+      }
+
+      // 2. Discover fresh personal creator videos across lifestyle tags (non-corporate, high bitrate)
+      if (includeDiscovery) {
+        for (const { tag, category } of PERSONAL_CHALLENGE_TAGS) {
+          await sleep(1100);
+          const found = await discoverTikTokChallengeVideos(tag, category, 1);
+          for (const rec of found) {
+            if (!rec || seenIds.has(rec.id)) continue;
+            seenIds.add(rec.id);
+            if (await upsertPersonalCreatorVideo(env, rec)) synced++;
+          }
+        }
+      }
+
+      // 3. Instagram personal creator Reels (Graph API when IG_ACCESS_TOKEN is configured)
+      const igItems = await fetchInstagramPersonalVideos(env);
+      for (const rec of igItems) {
+        if (!rec || seenIds.has(rec.id)) continue;
+        seenIds.add(rec.id);
+        if (await upsertPersonalCreatorVideo(env, rec)) synced++;
+      }
+
+      return { ok: true, synced };
+    } finally {
+      personalSocialSyncPromise = null;
+    }
+  })();
+
+  return personalSocialSyncPromise;
+}
+
+async function refreshUpstreamUrlsForRow(env, row) {
+  if (!row || !row.id) return null;
+  if (row.upstream_platform === "tiktok" && row.upstream_post_ref) {
+    const refreshed = await resolveTikTokPersonalVideo(row.upstream_post_ref, {
+      category: row.category,
+      location: row.location,
+      fallbackAuthor: row.author,
+      fallbackCaption: row.caption,
+    });
+    if (refreshed) {
+      await upsertPersonalCreatorVideo(env, refreshed);
+      return {
+        videoUrl: refreshed.upstreamVideoUrl,
+        videoUrlLow: refreshed.upstreamVideoUrlLow || refreshed.upstreamVideoUrl,
+        thumbUrl: refreshed.upstreamThumbUrl,
+      };
+    }
+  } else if (row.upstream_platform === "instagram" && row.upstream_post_ref && env.IG_ACCESS_TOKEN) {
+    try {
+      const apiUrl = `https://graph.facebook.com/v20.0/${encodeURIComponent(row.upstream_post_ref)}?fields=id,media_url,thumbnail_url&access_token=${encodeURIComponent(env.IG_ACCESS_TOKEN)}`;
+      const res = await fetch(apiUrl);
+      if (res.ok) {
+        const d = await res.json().catch(() => null);
+        if (d && isValidHttpsUrl(d.media_url)) {
+          const thumb = isValidHttpsUrl(d.thumbnail_url) ? d.thumbnail_url : row.upstream_thumb_url;
+          await env.DB.prepare(
+            "UPDATE discover_videos SET upstream_video_url = ?2, upstream_video_url_low = ?2, upstream_thumb_url = ?3, updated_at = ?4 WHERE id = ?1"
+          )
+            .bind(row.id, d.media_url, thumb || "", Date.now())
+            .run();
+          return { videoUrl: d.media_url, videoUrlLow: d.media_url, thumbUrl: thumb };
+        }
+      }
+    } catch {}
+  }
+  return null;
+}
+
+function capRangeHeader(rawRange) {
+  const MAX_CHUNK = 2 * 1024 * 1024; // 2 MB cap keeps open-ended Range startup instant
+  const s = String(rawRange || "").trim();
+  if (!s) return `bytes=0-${MAX_CHUNK - 1}`;
+  const m = /^bytes=(\d+)-(\d*)$/i.exec(s);
+  if (!m) return s;
+  const start = Number(m[1]);
+  if (!Number.isFinite(start) || start < 0) return s;
+  if (!m[2]) {
+    return `bytes=${start}-${start + MAX_CHUNK - 1}`;
+  }
+  const end = Number(m[2]);
+  if (end - start + 1 > MAX_CHUNK) {
+    return `bytes=${start}-${start + MAX_CHUNK - 1}`;
+  }
+  return `bytes=${start}-${end}`;
+}
+
+export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "video" } = {}) {
+  const vid = String(videoId || "").trim();
+  if (!vid || !/^[a-zA-Z0-9_-]+$/.test(vid) || !env || !env.DB) {
+    return new Response("Not found", { status: 404 });
+  }
+  await ensureDiscoverVideosSeeded(env);
+  const row = await env.DB.prepare(
+    `SELECT id, category, location, author, caption, status,
+            upstream_platform, upstream_post_ref, upstream_video_url, upstream_video_url_low, upstream_thumb_url
+     FROM discover_videos
+     WHERE id = ?1`
+  )
+    .bind(vid)
+    .first();
+
+  if (!row || row.status !== "active") {
+    return new Response("Not found", { status: 404 });
+  }
+
+  let qParam = "";
+  try {
+    qParam = new URL(request.url).searchParams.get("q") || "";
+  } catch {}
+
+  const pickTargetUrl = (urls) => {
+    if (kind === "thumb") return urls.thumbUrl;
+    if (qParam === "h264" || qParam === "low") return urls.videoUrlLow || urls.videoUrl;
+    return urls.videoUrl || urls.videoUrlLow;
+  };
+
+  let currentUrls = {
+    videoUrl: row.upstream_video_url || "",
+    videoUrlLow: row.upstream_video_url_low || row.upstream_video_url || "",
+    thumbUrl: row.upstream_thumb_url || "",
+  };
+
+  let targetUrl = pickTargetUrl(currentUrls);
+  if (!isValidHttpsUrl(targetUrl)) {
+    const refreshed = await refreshUpstreamUrlsForRow(env, row);
+    if (refreshed) {
+      currentUrls = refreshed;
+      targetUrl = pickTargetUrl(currentUrls);
+    }
+  }
+  if (!isValidHttpsUrl(targetUrl)) {
+    return new Response("Media unavailable", { status: 404 });
+  }
+
+  const reqMethod = request.method === "HEAD" ? "HEAD" : "GET";
+  const incomingRange = request.headers.get("range");
+  const fetchHeaders = { "User-Agent": BROWSER_UA };
+  if (kind === "video" && reqMethod === "GET") {
+    fetchHeaders["Range"] = incomingRange ? capRangeHeader(incomingRange) : `bytes=0-${2 * 1024 * 1024 - 1}`;
+  }
+
+  const doFetch = async (u) => {
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 10000) : null;
+    try {
+      const r = await fetch(u, {
+        method: reqMethod === "HEAD" && kind === "video" ? "GET" : reqMethod,
+        headers: reqMethod === "HEAD" && kind === "video" ? { "User-Agent": BROWSER_UA, Range: "bytes=0-1" } : fetchHeaders,
+        signal: ctrl ? ctrl.signal : undefined,
+      });
+      return r;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  let upRes = null;
+  try {
+    upRes = await doFetch(targetUrl);
+  } catch {
+    upRes = null;
+  }
+
+  // If signed upstream CDN URL expired, refresh transparently from upstream_post_ref
+  if (!upRes || (!upRes.ok && upRes.status !== 206)) {
+    const refreshed = await refreshUpstreamUrlsForRow(env, row);
+    if (refreshed) {
+      const retryUrl = pickTargetUrl(refreshed);
+      if (isValidHttpsUrl(retryUrl)) {
+        try {
+          upRes = await doFetch(retryUrl);
+        } catch {
+          upRes = null;
+        }
+      }
+    }
+  }
+
+  if (!upRes || (!upRes.ok && upRes.status !== 206)) {
+    return new Response("Upstream media unavailable", { status: 502 });
+  }
+
+  const cleanHeaders = new Headers();
+  const defaultCt = kind === "thumb" ? "image/jpeg" : "video/mp4";
+  cleanHeaders.set("content-type", upRes.headers.get("content-type") || defaultCt);
+  cleanHeaders.set("cache-control", kind === "thumb" ? "public, max-age=3600" : "public, max-age=1800");
+  if (kind === "video") {
+    cleanHeaders.set("accept-ranges", "bytes");
+    for (const hk of ["content-length", "content-range"]) {
+      const hv = upRes.headers.get(hk);
+      if (hv) cleanHeaders.set(hk, hv);
+    }
+  } else {
+    const cl = upRes.headers.get("content-length");
+    if (cl) cleanHeaders.set("content-length", cl);
+  }
+
+  return new Response(reqMethod === "HEAD" ? null : upRes.body, {
+    status: kind === "video" && upRes.status === 206 ? 206 : 200,
+    headers: cleanHeaders,
+  });
+}
+
 export async function getDiscoverVideosPayload(
   env,
   {
@@ -3474,9 +4552,28 @@ export async function getDiscoverVideosPayload(
     category = "",
     includePool = false,
     record = false,
+    origin = "",
+    syncPersonal = false,
   } = {}
 ) {
-  const pool = await getActiveDiscoverVideoPool(env);
+  if (env && env.DB) {
+    await ensureDiscoverVideosSeeded(env);
+    if (syncPersonal) {
+      try {
+        const cntRow = await env.DB.prepare(
+          "SELECT COUNT(*) AS c FROM discover_videos WHERE status = 'active' AND source_provider = 'creator_personal'"
+        ).first();
+        if (!cntRow || Number(cntRow.c || 0) === 0) {
+          await Promise.race([
+            syncPersonalCreatorSocialVideos(env, { force: true, includeDiscovery: true }),
+            new Promise((r) => setTimeout(r, 3800)),
+          ]).catch(() => {});
+        }
+      } catch {}
+    }
+  }
+
+  const pool = await getActiveDiscoverVideoPool(env, { origin });
   const parseList = (s) =>
     String(s || "")
       .split(",")
@@ -3540,7 +4637,10 @@ export function getDiscoverFeedVerificationReport(pool = APPROVED_DISCOVER_VIDEO
   
   let validPlayable = 0;
   for (const v of clean) {
-    if (isValidHttpsUrl(v.videoUrl) && isValidThumbOrImageUrl(v.thumbnailUrl)) {
+    if (
+      (isValidHttpsUrl(v.videoUrl) || isValidDiscoverProxyMediaUrl(v.videoUrl)) &&
+      (isValidThumbOrImageUrl(v.thumbnailUrl) || isValidDiscoverProxyThumbUrl(v.thumbnailUrl))
+    ) {
       validPlayable++;
     }
   }

@@ -45,8 +45,10 @@ import {
 import { getLiveDiscoverReal } from "./discoverProvider.js";
 import {
   getDiscoverVideosPayload,
+  proxyDiscoverVideoMedia,
   recordSeenVideos,
   reportUnavailableDiscoverVideo,
+  syncPersonalCreatorSocialVideos,
   verifyAndSyncDiscoverVideos,
 } from "./discoverVideos.js";
 import {
@@ -2347,6 +2349,16 @@ async function handle(request, env, url, ctx = null) {
     }
   }
 
+  if (path.startsWith("discover/videos/media/") && (method === "GET" || method === "HEAD")) {
+    const vidId = path.slice("discover/videos/media/".length).split("/")[0];
+    return proxyDiscoverVideoMedia(env, request, vidId, { kind: "video" });
+  }
+
+  if (path.startsWith("discover/videos/thumb/") && (method === "GET" || method === "HEAD")) {
+    const vidId = path.slice("discover/videos/thumb/".length).split("/")[0];
+    return proxyDiscoverVideoMedia(env, request, vidId, { kind: "thumb" });
+  }
+
   if (path === "discover/videos" && method === "GET") {
     const sp = url.searchParams;
     try {
@@ -2363,9 +2375,14 @@ async function handle(request, env, url, ctx = null) {
         category: sp.get("category") || "",
         includePool: sp.get("pool") === "1",
         record: sp.get("record") === "1",
+        origin: url.origin,
+        syncPersonal: true,
       });
       try {
-        const bg = Promise.resolve().then(() => verifyAndSyncDiscoverVideos(env)).catch(() => {});
+        const bg = Promise.all([
+          verifyAndSyncDiscoverVideos(env).catch(() => {}),
+          syncPersonalCreatorSocialVideos(env).catch(() => {}),
+        ]).catch(() => {});
         if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(bg);
       } catch {}
       return json(payload, 200, {
