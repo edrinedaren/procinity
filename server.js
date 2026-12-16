@@ -389,7 +389,7 @@ app.use(express.static(publicDir, {
   lastModified: false,
   maxAge: 0,
   setHeaders(res, filePath) {
-    if (!/[\\/](images|icons)[\\/]/.test(filePath)) {
+    if (!/[\\/](images|icons|assets)[\\/]/.test(filePath)) {
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
       res.setHeader('Pragma', 'no-cache');
       res.setHeader('Expires', '0');

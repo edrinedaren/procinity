@@ -615,7 +615,7 @@
     if (window._prod) {
       window._prod.my = null; window._prod.myUid = null;
       window._prod.biz = null; window._prod.bizUid = null;
-      window._prod.pub = null;
+      window._prod.pubFetchedAt = 0; window._prod.pubRetryAfter = 0;
     }
     window._premInfo = null;
     window._adminPayments = [];

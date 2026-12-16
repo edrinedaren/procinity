@@ -3642,8 +3642,10 @@ window.stayCardHTML = function(s, ss) {
       topRightBadge +
     '</div>';
 
+  var curPrefix = s.currency === 'UGX' ? 'UGX ' : (s.currency === 'USD' ? '$' : (s.currency ? (s.currency + ' ') : '$'));
+  var periodLabel = s.pricePeriod ? String(s.pricePeriod) : 'night';
   var priceHtml = s.price != null
-    ? ('<span style="font-weight:700;color:var(--pc);white-space:nowrap">$' + s.price + '<span class="mu" style="font-weight:400;font-size:12px"> /night</span></span>')
+    ? ('<span style="font-weight:700;color:var(--pc);white-space:nowrap">' + curPrefix + s.price + '<span class="mu" style="font-weight:400;font-size:12px"> /' + periodLabel + '</span></span>')
     : '';
 
   var isHotel = (ss && ss._bkMode) ? (ss._bkMode === "hotels") : (window.S && window.S.bkc === 1);
@@ -12647,6 +12649,8 @@ var ITEMS=[
 {n:"Knit Polo Sweaters (3 colours)",p:65,s:"New",e:"🧥",by:"Threadline Boutique",k:"Apparel",im:48,ar:"736/736"},
 {n:"Orange Fleece Hoodie & Joggers Set",p:95,s:"New",e:"🧥",by:"Threadline Boutique",k:"Apparel",im:49,ar:"736/920"},
 {n:"Silver Sports Coupe",p:185000,s:"Resale",e:"🚗",by:"Spark Electric Repairs",k:"Vehicles",im:27,ar:"735/810"}];
+var _mktUserSeq=0;
+ITEMS.forEach(function(x,idx){if(x&&!x._mktId)x._mktId="it_"+idx;});
 var S={tab:"discover",cat:null,field:null,cond:"All",likes:{"Restaurants":2},q:"",cart:[],follow:{},liked:{},blocked:{}};
 window.S = S;
 S.staySearch = S.staySearch || { q: "", region: "All", type: "All", checkin: "", checkout: "", guests: "2", verifiedOnly: false };
@@ -13975,7 +13979,7 @@ window.adminVerifyPayment = function(id, action){
 
 
 function payView(){
-  var isPrem = (S.mt === "Premium");
+  var isPrem = (typeof S !== "undefined" && S && S.mt === "Premium") || (typeof window !== "undefined" && window.S && window.S.mt === "Premium");
   if(!window.PX || !PX.u){
     if(!isPrem){
       return '<div class="card pad" style="margin-top:8px;padding:16px"><div class="name" style="font-size:20px">Sign in to manage payments & Premium</div><p class="mu" style="margin:8px 0 18px;font-size:16px;line-height:1.45">Sign in to upgrade to <span style="color:var(--act);font-weight:600">Procinity</span> <span class="prem-word" style="color:#d4af37;background:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:inline-block;font-weight:700">Premium</span> or manage payment options.</p><button class="pri" onclick="authRun(\'Sign in to access payments and Premium.\',function(){render()})" style="width:100%;font-size:16px;padding:12px">Sign in</button></div>';
@@ -17695,12 +17699,16 @@ function render(){
   $("cartChip").style.display=S.tab==="market"?"flex":"none";
   if(window._bkOnRenderCheck)window._bkOnRenderCheck();
   var onDiscoverNow=S.tab==="discover";
+  var onMarketNow=S.tab==="market";
+  var onSocialNow=S.tab==="me"&&!S.mt;
+  var onBizNow=S.tab==="me"&&(S.mt==="BizProfile"||S.mt==="Businesses");
   var dvs=window._discViewState;
+  var mvs=window._marketViewState=window._marketViewState||{wasOnMarket:false,preservedFrag:null,preservedKey:null,imgCache:Object.create(null)};
   var _discSnapKey=function(fk){
     var uid=(window.PX&&PX.u&&PX.u.id)?String(PX.u.id):"";
     var hk=S&&S.hiddenKeys?Object.keys(S.hiddenKeys).length:0;
     var bk=S&&S.blockedKeys?Object.keys(S.blockedKeys).length:0;
-    var sk=S&&S.savedKeys?Object.keys(S.savedKeys).length:0;
+    var sk=(S&&S.cat==="Saved"&&S.savedKeys)?Object.keys(S.savedKeys).length:0;
     var rs=window._discLive?window._discLive.renderSeed:0;
     return String(fk||"")+"|"+rs+"|"+uid+"|"+hk+"|"+bk+"|"+sk;
   };
@@ -17711,6 +17719,7 @@ function render(){
       dvs.preservedFrag=frag;
       dvs.preservedKey=_discSnapKey(dvs.lastFilterKey);
       dvs.dirty=false;
+      delete v.dataset.discRenderKey;
     }
     dvs.wasOnDiscover=onDiscoverNow;
     if(onDiscoverNow){
@@ -17723,6 +17732,16 @@ function render(){
     }else{
       dvs.lastFilterKey=null;
     }
+  }
+  if(mvs){
+    if(mvs.wasOnMarket&&!onMarketNow&&v&&v.children&&v.children.length&&v.dataset.mktRenderKey){
+      var mFrag=document.createDocumentFragment();
+      while(v.firstChild)mFrag.appendChild(v.firstChild);
+      mvs.preservedFrag=mFrag;
+      mvs.preservedKey=v.dataset.mktRenderKey;
+      delete v.dataset.mktRenderKey;
+    }
+    mvs.wasOnMarket=onMarketNow;
   }
   $("cartChip").style.alignItems="center";$("cartChip").style.gap="5px";
   $("cartChip").innerHTML="🛒<span style=\"font-size:17px;font-weight:600;font-family:'Inter Tight',system-ui,-apple-system,sans-serif\">"+S.cart.length+"</span>";
@@ -17761,6 +17780,18 @@ function render(){
         var dur=(window._discVideoMgr&&window._discVideoMgr.fmtCountdown)?window._discVideoMgr.fmtCountdown(v.durationSec):((window._discVideoMgr&&window._discVideoMgr.fmtDur)?window._discVideoMgr.fmtDur(v.durationSec):"0:15");
         var playSvg='<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" style="display:block"><polygon points="8,5 19,12 8,19"/></svg>';
         var muteSvg='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+        var catBadge='';
+        if(v.category==='Restaurants'){
+          catBadge='<div class="disc-showcase-badge" style="position:absolute;top:10px;left:10px;z-index:3;display:inline-flex;align-items:center;gap:5px;padding:3.5px 8px;border-radius:6px;background:rgba(0,0,0,.76);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(46,255,185,.28);color:#fff;font-family:\'Inter\',system-ui,-apple-system,sans-serif;font-size:11px;font-weight:600;letter-spacing:.3px;pointer-events:none"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="var(--act)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8zM6 1v3M10 1v3M14 1v3"/></svg><span>Dining Showcase</span></div>';
+        }else if(v.category==='Bakeries'){
+          catBadge='<div class="disc-showcase-badge" style="position:absolute;top:10px;left:10px;z-index:3;display:inline-flex;align-items:center;gap:5px;padding:3.5px 8px;border-radius:6px;background:rgba(0,0,0,.76);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(46,255,185,.28);color:#fff;font-family:\'Inter\',system-ui,-apple-system,sans-serif;font-size:11px;font-weight:600;letter-spacing:.3px;pointer-events:none"><span style="color:var(--act);font-size:10px">✦</span><span>Artisanal Bakery</span></div>';
+        }else if(v.category==='Boutiques'){
+          catBadge='<div class="disc-showcase-badge" style="position:absolute;top:10px;left:10px;z-index:3;display:inline-flex;align-items:center;gap:5px;padding:3.5px 8px;border-radius:6px;background:rgba(0,0,0,.76);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.18);color:#fff;font-family:\'Inter\',system-ui,-apple-system,sans-serif;font-size:11px;font-weight:600;letter-spacing:.3px;pointer-events:none"><span style="color:var(--act);font-size:10px">✦</span><span>Boutique Showcase</span></div>';
+        }else if(v.category==='Resorts'){
+          catBadge='<div class="disc-showcase-badge" style="position:absolute;top:10px;left:10px;z-index:3;display:inline-flex;align-items:center;gap:5px;padding:3.5px 8px;border-radius:6px;background:rgba(0,0,0,.76);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.18);color:#fff;font-family:\'Inter\',system-ui,-apple-system,sans-serif;font-size:11px;font-weight:600;letter-spacing:.3px;pointer-events:none"><span style="color:var(--act);font-size:10px">✦</span><span>Resort & Stay</span></div>';
+        }else{
+          catBadge='<div class="disc-showcase-badge" style="position:absolute;top:10px;left:10px;z-index:3;display:inline-flex;align-items:center;gap:5px;padding:3.5px 8px;border-radius:6px;background:rgba(0,0,0,.76);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.18);color:#fff;font-family:\'Inter\',system-ui,-apple-system,sans-serif;font-size:11px;font-weight:600;letter-spacing:.3px;pointer-events:none"><span style="color:var(--act);font-size:10px">✦</span><span>Showcase</span></div>';
+        }
         var verIcon='<svg viewBox="0 0 24 24" width="13" height="13" fill="var(--act)" style="flex:none;margin-left:4px"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1.2 14.6l-3.8-3.8 1.4-1.4 2.4 2.4 5.4-5.4 1.4 1.4-6.8 6.8z"/></svg>';
         var bizAction=v.procinityBusinessId
           ?'<button type="button" data-vid-biz="'+esc(v.procinityBusinessId)+'" onclick="event.stopPropagation();if(window.openRegisteredBusiness)window.openRegisteredBusiness(\''+esc(v.procinityBusinessId)+'\',{source:\'video\',videoId:\''+esc(v.id)+'\'})" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-top:6px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid rgba(46,255,185,.28);background:rgba(46,255,185,.06);color:var(--tx);font:inherit;font-size:13px;cursor:pointer;text-align:left;box-sizing:border-box"><span style="display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden"><span style="color:var(--act);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.businessName||'Verified Business')+'</span>'+verIcon+'</span><span style="color:var(--act);font-size:12px;font-weight:600;flex:none;white-space:nowrap">'+(v.category==='Restaurants'?'Explore Menu ↗':'Explore Business ↗')+'</span></button>'
@@ -17769,6 +17800,7 @@ function render(){
             :'');
         return '<div class="card" data-disc-type="video" data-disc-video-id="'+esc(v.id)+'" data-vid-duration="'+esc(v.durationSec||15)+'" data-disc-id="ext_vid_'+esc(v.id)+'" data-disc-cat="'+esc(v.category)+'" style="border:1px solid #2b2b2e;border-radius:0;background:var(--card);margin-bottom:5.6px;cursor:pointer">'+
           '<div class="cover" style="cursor:pointer;height:auto;aspect-ratio:'+ar+';position:relative;overflow:hidden;padding:0;background:#0a0a0c">'+
+            catBadge+
             '<img class="disc-vid-thumb" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+esc(v.thumbnailUrl)+'" alt="'+esc(v.caption)+'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none">'+
             '<video class="disc-vid-el" playsinline muted loop preload="none" poster="'+esc(v.thumbnailUrl)+'" data-src="'+esc(v.videoUrl)+'" data-src-low="'+esc(v.videoUrlLow||v.videoUrl)+'" data-mime="'+esc(v.mimeType||'video/webm')+'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .18s ease;pointer-events:none"></video>'+
             '<div style="position:absolute;inset:auto 0 0 0;height:64px;background:linear-gradient(transparent,rgba(0,0,0,.68));pointer-events:none;z-index:2"></div>'+
@@ -17917,7 +17949,7 @@ function render(){
       var totalPosts=postStream.length;
       var targetBizCount=totalPosts?Math.max(1,Math.round(totalPosts/9)):0;
       var realBizs=listShuffled.filter(function(b){return !b.noCard&&b.real&&typeof b.img==='string'&&b.img.trim()&&!/icon-maskable-512|unsplash\.com|pexels\.com|pixabay\.com/i.test(b.img);});
-      var phBizs=[];
+      var phBizs=listShuffled.filter(function(b){return !b.noCard&&!b.real;});
       function selectDiverseBizs(pool,maxCount){
         if(!pool.length||maxCount<=0)return [];
         var byCat={};
@@ -18251,6 +18283,8 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
       }
     });
     var _discRestoredFromSnap=false;
+    var _discSkipRebuild=false;
+    var _curDiscKey=_discSnapKey((S.cat||"")+"|"+(S.q||"")+"|"+(S.near?"1":"0"));
     if(S.cat==="Saved"){
       if(dvs)dvs.preservedFrag=null;
       if(!window.PX||!PX.u){
@@ -18267,7 +18301,9 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
           h='<div class="card pad" style="text-align:center;padding:32px 16px;margin-top:12px"><div class="name" style="font-size:18px">No saved businesses yet</div><div class="mu" style="margin-top:6px;font-size:14px">Tap the menu (···) on any business card and choose Save to keep it here.</div></div>';
         }
       }
-    }else if(dvs&&dvs.preservedFrag&&!dvs.dirty&&dvs.preservedKey===_discSnapKey((S.cat||"")+"|"+(S.q||"")+"|"+(S.near?"1":"0"))){
+    }else if(v.dataset.discRenderKey===_curDiscKey&&v.children&&v.children.length&&!(dvs&&dvs.dirty)){
+      _discSkipRebuild=true;
+    }else if(dvs&&dvs.preservedFrag&&!dvs.dirty&&dvs.preservedKey===_curDiscKey){
       _discRestoredFromSnap=true;
     }else{
       if(dvs){dvs.preservedFrag=null;dvs.dirty=false;}
@@ -18292,20 +18328,130 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
       '<div style="display:flex;gap:8px;margin-top:10px;margin-left:auto;width:min(214px,calc(100% - 92px))">'+
       '<button class="sec" style="flex:1 1 0;min-width:0;padding:7px 6px;border:1px solid #4a4a4f;background:#000;white-space:nowrap;font-size:14px;display:flex;align-items:center;justify-content:center;gap:5px" data-m="'+k+'">Message</button><button class="sec" style="flex:1 1 0;min-width:0;white-space:nowrap;font-size:14px;display:flex;align-items:center;justify-content:center;gap:5px'+(f?';padding:7px 6px;border:1px solid #4a4a4f;background:#000':';padding:7px 6px;border:1px solid var(--ac);color:var(--act);background:#000')+'" data-f="p'+k+'">'+(f?'Following':'Follow')+'</button></div></div>'}).join("")||'<p class="mu">No people found.</p>';
   }
+  var _mktSkipRebuild=false,_mktRestoredFromSnap=false,_curMktKey="";
   if(S.tab==="market"){
     chips(["All","New","Resale"],S.cond,function(x){S.cond=x||"All";render()});Array.prototype.forEach.call($("chips").children,function(b){b.style.fontSize="15px";b.style.paddingTop="3px";b.style.paddingBottom="3px";b.style.minWidth=b.dataset.x==="Resale"?"78px":b.dataset.x==="All"?"66px":"68px"});
-    h=window.marketGridHTML?marketGridHTML():"";
+    if(window.refreshPublicProductsIfStale)window.refreshPublicProductsIfStale();
+    _curMktKey=window.getMarketRenderKey?window.getMarketRenderKey():"";
+    if(_curMktKey&&v.dataset.mktRenderKey===_curMktKey&&v.children&&v.children.length){
+      _mktSkipRebuild=true;
+    }else if(_curMktKey&&mvs&&mvs.preservedFrag&&mvs.preservedKey===_curMktKey){
+      _mktRestoredFromSnap=true;
+    }else{
+      if(mvs)mvs.preservedFrag=null;
+      h=window.marketGridHTML?marketGridHTML():"";
+    }
   }
   if(S.tab==="videos"){chips(["Business","Career","Shopping"],S.vk,function(x){S.vk=x;render()});h=videosView()}
   if(S.tab==="profile"){h=profileView();$("chips").innerHTML=""}
-  if(S.tab==="me"){h=meView();$("chips").innerHTML=""}
-  if(window._discPauseAllVideos)window._discPauseAllVideos();
-  if(window._socVideoPlayback)window._socVideoPlayback.pauseAll();
-  if(S.tab==="discover"&&typeof _discRestoredFromSnap!=="undefined"&&_discRestoredFromSnap&&dvs&&dvs.preservedFrag){
-    v.innerHTML="";
-    v.appendChild(dvs.preservedFrag);
-    dvs.preservedFrag=null;
+  var _socSkipRebuild=false,_curSocKey="",_bizSkipRebuild=false,_curBizKey="";
+  if(S.tab==="me"){
+    $("chips").innerHTML="";
+    if(onSocialNow){
+      var _plK=S.pl?Object.keys(S.pl).filter(function(k){return S.pl[k]}).sort().join(","):"";
+      var _pcK=S.pc?Object.keys(S.pc).sort().map(function(k){return k+":"+(S.pc[k]?S.pc[k].length:0)}).join(","):"";
+      var _flK=S.follow?Object.keys(S.follow).filter(function(k){return S.follow[k]}).sort().join(","):"";
+      var _uid=(window.PX&&PX.u&&PX.u.id)?String(PX.u.id):"";
+      var _socList=window._soc?(S.ft===0?_soc.folItems:(S.ft===2?_soc.commItems:(S.ft===3?_soc.persProfiles:_soc.items))):[];
+      var _socFirst=(_socList&&_socList.length&&_socList[0]&&_socList[0].id)?String(_socList[0].id):"";
+      var _socLast=(_socList&&_socList.length&&_socList[_socList.length-1]&&_socList[_socList.length-1].id)?String(_socList[_socList.length-1].id):"";
+      var _socVLen=(window._soc&&S.ft===0)?(_soc.folVideos?_soc.folVideos.length:0):(window._soc&&_soc.videos?_soc.videos.length:0);
+      var _socUP=(window._soc&&S.ft===0)?(_soc.folUserPosts?_soc.folUserPosts.length:0):(window._soc&&_soc.userPosts?_soc.userPosts.length:0);
+      var _socLd=window._soc?(S.ft===0?(_soc.folLoaded?"1":"0")+(_soc.folLoading?"1":"0")+(_soc.folLoadingMore?"1":"0")+(_soc.folErr||""):(S.ft===2?(_soc.commLoaded?"1":"0")+(_soc.commLoading?"1":"0")+(_soc.commLoadingMore?"1":"0")+(_soc.commErr||""):(S.ft===3?(_soc.persLoaded?"1":"0")+(_soc.persLoading?"1":"0")+(_soc.persLoadingMore?"1":"0")+(_soc.persErr||""):(_soc.loaded?"1":"0")+(_soc.loading?"1":"0")+(_soc.loadingMore?"1":"0")+(_soc.err||"")))):"";
+      var _socMode=window._soc?_soc.mode:"";
+      _curSocKey=[S.ft==null?1:S.ft,S.q||"",S.cq||"",S.field||"",S.cs||"",S.commKey||"",_socMode,_socLd,_socList?_socList.length:0,_socFirst,_socLast,_socVLen,_socUP,_plK,_pcK,_flK,_uid].join("|");
+      if(v.dataset.socRenderKey===_curSocKey&&v.children&&v.children.length){
+        _socSkipRebuild=true;
+      }
+    }else if(onBizNow&&window._biz){
+      var _bUid=(window.PX&&PX.u&&PX.u.id)?String(PX.u.id):"";
+      var _bPrem=(window.PX&&PX.u&&PX.u.is_premium)?"1":"0";
+      _curBizKey=[S.mt,_biz.selId||"",_biz.sec||"",_biz.anaTab||"",_biz.anaDays||"",_biz.my?_biz.my.length:-1,_biz.myLoading?"1":"0",_biz.myErr||"",_bUid,_bPrem].join("|");
+      if(v.dataset.bizRenderKey===_curBizKey&&v.children&&v.children.length){
+        _bizSkipRebuild=true;
+      }
+    }
+    if(!_socSkipRebuild&&!_bizSkipRebuild)h=meView();
+  }
+  if(!_discSkipRebuild&&window._discPauseAllVideos)window._discPauseAllVideos();
+  if(!_socSkipRebuild&&window._socVideoPlayback)window._socVideoPlayback.pauseAll();
+  if(S.tab==="discover"){
+    if(_discSkipRebuild){
+      /* Already rendered with exact Discover key: preserve DOM and images */
+    }else if(_discRestoredFromSnap&&dvs&&dvs.preservedFrag){
+      delete v.dataset.mktRenderKey;delete v.dataset.socRenderKey;delete v.dataset.bizRenderKey;
+      v.innerHTML="";
+      v.appendChild(dvs.preservedFrag);
+      dvs.preservedFrag=null;
+      if(S.cat!=="Saved")v.dataset.discRenderKey=_curDiscKey;
+    }else{
+      delete v.dataset.mktRenderKey;delete v.dataset.socRenderKey;delete v.dataset.bizRenderKey;
+      v.innerHTML=h;
+      if(S.cat!=="Saved")v.dataset.discRenderKey=_curDiscKey;
+      else delete v.dataset.discRenderKey;
+    }
+  }else if(S.tab==="market"){
+    if(_mktSkipRebuild){
+      /* Already rendered with exact Shopping key: preserve DOM and loaded images */
+    }else if(_mktRestoredFromSnap&&mvs&&mvs.preservedFrag){
+      delete v.dataset.discRenderKey;delete v.dataset.socRenderKey;delete v.dataset.bizRenderKey;
+      v.innerHTML="";
+      v.appendChild(mvs.preservedFrag);
+      mvs.preservedFrag=null;
+      v.dataset.mktRenderKey=_curMktKey;
+    }else{
+      delete v.dataset.discRenderKey;delete v.dataset.socRenderKey;delete v.dataset.bizRenderKey;
+      var _mktFrag=window._mktBuildReconciledFrag?window._mktBuildReconciledFrag(h,v,mvs):null;
+      if(_mktFrag){
+        v.innerHTML="";
+        v.appendChild(_mktFrag);
+      }else{
+        v.innerHTML=h;
+      }
+      if(_curMktKey)v.dataset.mktRenderKey=_curMktKey;
+      else delete v.dataset.mktRenderKey;
+    }
+  }else if(onSocialNow){
+    if(_socSkipRebuild){
+      /* Social view unchanged: preserve DOM and loaded images */
+    }else{
+      delete v.dataset.discRenderKey;delete v.dataset.mktRenderKey;delete v.dataset.bizRenderKey;
+      var _socLoadedImgs={};
+      if(v&&v.querySelectorAll){
+        Array.prototype.forEach.call(v.querySelectorAll("img"),function(im){
+          var s=im.getAttribute("src")||"";
+          if(s&&im.complete&&im.naturalWidth>0&&im.dataset.imgFailed!=="1"&&!_socLoadedImgs[s]){
+            _socLoadedImgs[s]=im;
+          }
+        });
+      }
+      var _socTmp=document.createElement("div");
+      _socTmp.innerHTML=h;
+      if(Object.keys(_socLoadedImgs).length){
+        Array.prototype.forEach.call(_socTmp.querySelectorAll("img"),function(ph){
+          var s=ph.getAttribute("src")||"";
+          var oldIm=_socLoadedImgs[s];
+          if(oldIm&&oldIm.parentNode!==_socTmp){
+            delete _socLoadedImgs[s];
+            oldIm.className=ph.className;
+            oldIm.alt=ph.alt;
+            oldIm.loading="eager";
+            oldIm.style.cssText=ph.style.cssText;
+            if(ph.parentNode)ph.parentNode.replaceChild(oldIm,ph);
+          }
+        });
+      }
+      v.innerHTML="";
+      while(_socTmp.firstChild)v.appendChild(_socTmp.firstChild);
+      if(_curSocKey)v.dataset.socRenderKey=_curSocKey;
+      else delete v.dataset.socRenderKey;
+    }
+  }else if(onBizNow&&_bizSkipRebuild){
+    /* Business view unchanged: preserve async sections and loaded images */
   }else{
+    delete v.dataset.discRenderKey;delete v.dataset.mktRenderKey;delete v.dataset.socRenderKey;
+    if(onBizNow&&_curBizKey)v.dataset.bizRenderKey=_curBizKey;
+    else delete v.dataset.bizRenderKey;
     v.innerHTML=h;
   }
   if(window._bizSyncNav)window._bizSyncNav();
@@ -20660,7 +20806,7 @@ window.listItem=function(){
   $("sgo").onclick=function(){
     var n=$("sn").value.trim(),p=parseFloat($("sp").value);
     if(!n||!p){toast("Add a name and price");return}
-    ITEMS.unshift({n:n,p:p,cur:getCurCode(),s:$("sc").value,e:$("se").value,by:"You",k:$("sk").value,d:$("sd").value});
+    ITEMS.unshift({_mktId:"it_u_"+(++_mktUserSeq),n:n,p:p,cur:getCurCode(),s:$("sc").value,e:$("se").value,by:"You",k:$("sk").value,d:$("sd").value});
     $("modal").className="";toast("Listing published");render()};
 };
 function dfm(){document.querySelectorAll("input[type=date]").forEach(function(i){var p=i.parentNode,s=p.querySelector(".dfm");if(!s){s=document.createElement("span");s.className="dfm";s.style.cssText="position:absolute;left:13px;bottom:0;height:43px;line-height:43px;pointer-events:none;color:var(--tx)";p.appendChild(s)}var v=i.value,t="";if(v){var a=v.split("-");if(a.length===3)t=a[2]+"/"+a[1]+"/"+a[0].slice(-2)}if(s.textContent!==t)s.textContent=t})}
@@ -22801,7 +22947,7 @@ $("cartBtn").onclick=function(){
         if (!r.ok) { btn.disabled = false; btn.textContent = "Delete"; ov.querySelector("#bdErr").textContent = (r.d && r.d.error) || "Could not delete business."; return; }
         ov.remove();
         _biz.dir = null; _biz.my = null; _biz.selId = null;
-        if (window._prod) { window._prod.biz = null; window._prod.pub = null; window._prod.my = null; }
+        if (window._prod) { window._prod.biz = null; window._prod.pub = null; window._prod.pubFetchedAt = 0; window._prod.pubSig = ""; window._prod.pubRetryAfter = 0; window._prod.my = null; }
         try{localStorage.removeItem(DISC_CACHE_KEY)}catch(e){}
         if(window._discSyncRegLookup)window._discSyncRegLookup(true);
         toast("Business deleted");
@@ -22986,7 +23132,7 @@ $("cartBtn").onclick=function(){
         }
         _biz.dir = null;
         _biz.my = null;
-        if (window._prod) { window._prod.biz = null; window._prod.pub = null; window._prod.my = null; }
+        if (window._prod) { window._prod.biz = null; window._prod.pub = null; window._prod.pubFetchedAt = 0; window._prod.pubSig = ""; window._prod.pubRetryAfter = 0; window._prod.my = null; }
         try{localStorage.removeItem(DISC_CACHE_KEY)}catch(e){}
         if(window._discSyncRegLookup)window._discSyncRegLookup(true);
         o.remove();
@@ -23189,7 +23335,7 @@ $("cartBtn").onclick=function(){
   var PROD_CONDITIONS = ["New", "Resale"];
   var PROD_CATS = ["Apparel", "Tech", "Accessories", "Footwear", "Home", "Vehicles", "Equipment", "Food & Drink", "Beauty", "Books", "Other"];
   var _prod = (window._prod = {
-    pub: null, pubLoading: false, pubErr: "",
+    pub: null, pubLoading: false, pubErr: "", pubFetchedAt: 0, pubSig: "", pubRetryAfter: 0, pubFailCount: 0,
     my: null, myUid: null, myLoading: false, myErr: "",
     biz: null, bizUid: null, bizLoading: false, bizErr: ""
   });
@@ -23230,9 +23376,17 @@ $("cartBtn").onclick=function(){
     return out;
   }
 
+  function computeProductsSig(list) {
+    return JSON.stringify((list || []).map(function (p) {
+      var imgs = Array.isArray(p.images) ? p.images.map(safeImgSrc).filter(Boolean) : [];
+      return [p.id || "", p.published ? 1 : 0, p.price, p.currency || "", p.condition || "", p.name || "", p.category || "", p.business_name || "", imgs[0] || ""];
+    }));
+  }
+
   function loadPublicProducts(force) {
     if (!force && _prod.pub !== null) return;
-    if (_prod.pubLoading && !force) return;
+    if (_prod.pubLoading) return;
+    if (!force && _prod.pubRetryAfter && Date.now() < _prod.pubRetryAfter) return;
     _prod.pubLoading = true;
     _prod.pubErr = "";
     fetch("/api/products", { credentials: "same-origin" })
@@ -23240,16 +23394,161 @@ $("cartBtn").onclick=function(){
       .then(function (res) {
         _prod.pubLoading = false;
         if (!res.ok) {
+          _prod.pubFailCount = (_prod.pubFailCount || 0) + 1;
+          var waitMs = Math.min(60000, 10000 * Math.pow(2, Math.min(3, _prod.pubFailCount - 1)));
+          _prod.pubRetryAfter = Date.now() + waitMs;
           _prod.pubErr = (res.d && res.d.error) || "Could not load products.";
           return;
         }
-        _prod.pub = dedupeProducts((res.d && res.d.products) || []);
+        _prod.pubFailCount = 0;
+        _prod.pubRetryAfter = 0;
+        _prod.pubFetchedAt = Date.now();
+        var nextList = dedupeProducts((res.d && res.d.products) || []);
+        var nextSig = computeProductsSig(nextList);
+        if (_prod.pub !== null && nextSig === _prod.pubSig) {
+          return;
+        }
+        _prod.pub = nextList;
+        _prod.pubSig = nextSig;
         if (S.tab === "market") render();
       }, function () {
         _prod.pubLoading = false;
+        _prod.pubFailCount = (_prod.pubFailCount || 0) + 1;
+        var waitMs2 = Math.min(60000, 10000 * Math.pow(2, Math.min(3, _prod.pubFailCount - 1)));
+        _prod.pubRetryAfter = Date.now() + waitMs2;
         _prod.pubErr = "Could not load products.";
       });
   }
+
+  window.refreshPublicProductsIfStale = function () {
+    var now = Date.now();
+    if (_prod.pubLoading) return;
+    if (_prod.pubRetryAfter && now < _prod.pubRetryAfter) return;
+    if (_prod.pub === null) {
+      loadPublicProducts(false);
+      return;
+    }
+    if ((now - (_prod.pubFetchedAt || 0)) >= 60000 && (!window._discHasGoodConnection || window._discHasGoodConnection({ isBackgroundRefresh: true }))) {
+      loadPublicProducts(true);
+    }
+  };
+
+  window._mktImgLoad = function (im) {
+    if (!im) return;
+    im.dataset.imgLoaded = "1";
+    im.dataset.imgFailed = "";
+    im.loading = "eager";
+    im.style.opacity = "1";
+  };
+
+  window._mktImgErr = function (im) {
+    if (!im || im.dataset.imgFailed === "1") return;
+    im.dataset.imgFailed = "1";
+    im.onerror = null;
+    im.style.opacity = "0";
+    var mvs = window._marketViewState;
+    if (mvs) {
+      if (!mvs.failedSrcs) mvs.failedSrcs = Object.create(null);
+      var k = im.getAttribute("data-mkt-img-key") || "";
+      var s = im.getAttribute("data-mkt-src") || im.getAttribute("src") || "";
+      if (k && s) mvs.failedSrcs[k + "|" + s] = true;
+    }
+  };
+
+  window.getMarketRenderKey = function () {
+    if (!S.marketSeed || S._marketTabActive !== S.tab) {
+      S.marketSeed = Math.floor(Math.random() * 1000000) + 1;
+      S._marketTabActive = S.tab;
+    }
+    var curCode = (typeof getCurCode === "function") ? getCurCode() : (S.cur || "USD");
+    var vw = Math.min((typeof window !== "undefined" && (window.innerWidth || document.documentElement.clientWidth)) || 390, 720);
+    var itemsSig = ITEMS.length + ":" + (ITEMS[0] ? (ITEMS[0]._mktId || ITEMS[0].n || "") : "");
+    var pubSig = _prod.pubSig || computeProductsSig(_prod.pub || []);
+    return [S.cond || "All", S.q || "", curCode, S.marketSeed, Math.round(vw / 40), itemsSig, pubSig].join("|");
+  };
+
+  window._mktBuildReconciledFrag = function (html, liveView, mvs) {
+    if (typeof document === "undefined") return null;
+    var cache = (mvs && mvs.imgCache) ? mvs.imgCache : Object.create(null);
+    var failedSrcs = (mvs && mvs.failedSrcs) ? mvs.failedSrcs : Object.create(null);
+    function harvestFrom(root) {
+      if (!root || !root.querySelectorAll) return;
+      Array.prototype.forEach.call(root.querySelectorAll("img[data-mkt-img-key]"), function (im) {
+        var k = im.getAttribute("data-mkt-img-key") || "";
+        if (!k || im.dataset.imgFailed === "1") return;
+        var s = im.getAttribute("data-mkt-src") || im.getAttribute("src") || "";
+        if (!s) return;
+        var prev = cache[k];
+        if (!prev || (im.complete && im.naturalWidth > 0) || prev.src !== s) {
+          cache[k] = { el: im, src: s };
+        }
+      });
+    }
+    harvestFrom(liveView);
+    if (mvs && mvs.preservedFrag) harvestFrom(mvs.preservedFrag);
+
+    var tmp = document.createElement("div");
+    tmp.innerHTML = html;
+    Array.prototype.forEach.call(tmp.querySelectorAll("img[data-mkt-img-key]"), function (ph) {
+      var k = ph.getAttribute("data-mkt-img-key") || "";
+      var nextSrc = ph.getAttribute("data-mkt-src") || ph.getAttribute("src") || "";
+      if (k && nextSrc && failedSrcs[k + "|" + nextSrc]) {
+        ph.removeAttribute("src");
+        ph.onerror = null;
+        ph.onload = null;
+        ph.dataset.imgFailed = "1";
+        ph.style.opacity = "0";
+        return;
+      }
+      var rec = k ? cache[k] : null;
+      if (rec && rec.el && rec.el.dataset.imgFailed !== "1") {
+        if (rec.src === nextSrc) {
+          var existing = rec.el;
+          existing.style.cssText = ph.style.cssText;
+          if (existing.complete && existing.naturalWidth > 0) {
+            existing.loading = "eager";
+            existing.dataset.imgLoaded = "1";
+            existing.style.opacity = "1";
+          }
+          if (ph.parentNode) ph.parentNode.replaceChild(existing, ph);
+          return;
+        }
+        if (rec.el.complete && rec.el.naturalWidth > 0 && nextSrc && ph.parentNode) {
+          var keepOld = rec.el;
+          keepOld.loading = "eager";
+          keepOld.style.opacity = "1";
+          keepOld.style.zIndex = "1";
+          ph.style.zIndex = "2";
+          ph.style.opacity = "0";
+          ph.onload = function () {
+            ph.onload = null;
+            ph.dataset.imgLoaded = "1";
+            ph.loading = "eager";
+            ph.style.opacity = "1";
+            if (keepOld.parentNode) keepOld.remove();
+            cache[k] = { el: ph, src: nextSrc };
+          };
+          ph.onerror = function () {
+            ph.onerror = null;
+            ph.onload = null;
+            if (mvs) {
+              if (!mvs.failedSrcs) mvs.failedSrcs = Object.create(null);
+              mvs.failedSrcs[k + "|" + nextSrc] = true;
+            }
+            ph.remove();
+            keepOld.style.zIndex = "";
+          };
+          ph.parentNode.insertBefore(keepOld, ph);
+          return;
+        }
+      }
+      if (k && nextSrc) cache[k] = { el: ph, src: nextSrc };
+    });
+
+    var frag = document.createDocumentFragment();
+    while (tmp.firstChild) frag.appendChild(tmp.firstChild);
+    return frag;
+  };
 
   function loadMyProducts(force) {
     var uid = window.PX && PX.u ? PX.u.id : null;
@@ -23323,6 +23622,7 @@ $("cartBtn").onclick=function(){
         match((p.name || "") + " " + (p.category || "") + " " + (p.description || "") + " " + (p.business_name || ""));
     }).map(function (p) {
       var img0 = Array.isArray(p.images) && p.images.length ? safeImgSrc(p.images[0]) : "";
+      var mktKey = "rp_" + String(p.id);
       return {
         ar: "4/5",
         title: p.name || "",
@@ -23331,10 +23631,10 @@ $("cartBtn").onclick=function(){
           var ar = opts.ar || "4/5";
           var bLeft = opts.borderLeft ? "border-left:1px solid #2b2b2e;" : "";
           var bBot = opts.noBottomBorder ? "border-bottom:0;" : "border-bottom:1px solid #2b2b2e;";
-          return '<div class="card item" data-rp="' + esc(p.id) + '" style="cursor:pointer;break-inside:avoid;margin:0;border:0;' + bLeft + bBot + 'border-radius:0;background:transparent;display:flex;flex-direction:column">' +
+          return '<div class="card item" data-mkt-key="' + esc(mktKey) + '" data-rp="' + esc(p.id) + '" style="cursor:pointer;break-inside:avoid;margin:0;border:0;' + bLeft + bBot + 'border-radius:0;background:transparent;display:flex;flex-direction:column">' +
             '<div class="cover" style="height:auto;display:block;padding:0;margin:6px 6px 0;border:0.7px solid #000;border-radius:10px">' +
               '<div style="position:relative;overflow:hidden;aspect-ratio:' + ar + ';border-radius:9.3px;background:#141416">' +
-                (img0 ? '<img src="' + esc(img0) + '" loading="lazy" decoding="async" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">' : "") +
+                (img0 ? '<img data-mkt-img-key="' + esc(mktKey) + '" data-mkt-src="' + esc(img0) + '" src="' + esc(img0) + '" loading="lazy" decoding="async" onload="window._mktImgLoad&&window._mktImgLoad(this)" onerror="window._mktImgErr&&window._mktImgErr(this)" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">' : "") +
               "</div>" +
             "</div>" +
             '<div class="pad">' +
@@ -23350,6 +23650,8 @@ $("cartBtn").onclick=function(){
       return (S.cond === "All" || x.s === S.cond) && match(x.n + " " + x.k + " " + x.by);
     }).map(function (x) {
       var k = ITEMS.indexOf(x);
+      var mktKey = x._mktId || ("it_" + k);
+      var picUrl = x.im != null ? (PICS[x.im] || "") : "";
       return {
         ar: x.im != null ? (x.ar || "1/1") : "4/5",
         title: x.n || "",
@@ -23358,10 +23660,10 @@ $("cartBtn").onclick=function(){
           var ar = opts.ar || (x.im != null ? (x.ar || "1/1") : "4/5");
           var bLeft = opts.borderLeft ? "border-left:1px solid #2b2b2e;" : "";
           var bBot = opts.noBottomBorder ? "border-bottom:0;" : "border-bottom:1px solid #2b2b2e;";
-          return '<div class="card item" data-d="' + k + '" style="cursor:pointer;break-inside:avoid;margin:0;border:0;' + bLeft + bBot + 'border-radius:0;background:transparent;display:flex;flex-direction:column">' +
+          return '<div class="card item" data-mkt-key="' + esc(mktKey) + '" data-d="' + k + '" style="cursor:pointer;break-inside:avoid;margin:0;border:0;' + bLeft + bBot + 'border-radius:0;background:transparent;display:flex;flex-direction:column">' +
             '<div class="cover" style="height:auto;display:block;padding:0;margin:6px 6px 0;border:0.7px solid #000;border-radius:10px">' +
-              (x.im != null
-                ? '<div style="position:relative;overflow:hidden;aspect-ratio:' + ar + ';border-radius:9.3px"><img src="' + PICS[x.im] + '" loading="lazy" decoding="async" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></div>'
+              (x.im != null && picUrl
+                ? '<div style="position:relative;overflow:hidden;aspect-ratio:' + ar + ';border-radius:9.3px;background:#141416"><img data-mkt-img-key="' + esc(mktKey) + '" data-mkt-src="' + esc(picUrl) + '" src="' + esc(picUrl) + '" loading="lazy" decoding="async" onload="window._mktImgLoad&&window._mktImgLoad(this)" onerror="window._mktImgErr&&window._mktImgErr(this)" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></div>'
                 : '<div style="position:relative;overflow:hidden;aspect-ratio:' + ar + ';border-radius:9.3px;display:flex;align-items:center;justify-content:center;font-size:48px;background:' + COLORS[k % 6] + '">' + x.e + "</div>") +
             "</div>" +
             '<div class="pad">' +
@@ -23375,9 +23677,6 @@ $("cartBtn").onclick=function(){
 
     var CARDS = regCards.concat(itemCards);
     if (!CARDS.length) return '<p class="mu">No products found.</p>';
-    if (window._discHasGoodConnection && window._discHasGoodConnection({isBackgroundRefresh:true}) && !_prod.pubLoading) {
-      loadPublicProducts(true);
-    }
     if (!S.marketSeed || S._marketTabActive !== S.tab) {
       S.marketSeed = Math.floor(Math.random() * 1000000) + 1;
       S._marketTabActive = S.tab;
@@ -23676,6 +23975,7 @@ $("cartBtn").onclick=function(){
           return;
         }
         _prod.pub = null;
+        _prod.pubFetchedAt = 0; _prod.pubSig = ""; _prod.pubRetryAfter = 0;
         _prod.my = null;
         toast(r.d && r.d.product && r.d.product.published ? "Product published" : "Product unpublished");
         if (onDone) onDone(r.d && r.d.product);
@@ -23706,6 +24006,7 @@ $("cartBtn").onclick=function(){
         }
         ov.remove();
         _prod.pub = null;
+        _prod.pubFetchedAt = 0; _prod.pubSig = ""; _prod.pubRetryAfter = 0;
         _prod.my = null;
         toast("Product deleted");
         if (onDeleted) onDeleted();
@@ -23956,6 +24257,7 @@ $("cartBtn").onclick=function(){
           return;
         }
         _prod.pub = null;
+        _prod.pubFetchedAt = 0; _prod.pubSig = ""; _prod.pubRetryAfter = 0;
         _prod.my = null;
         if (!isEdit && payload.business_id) prodExpandedMap[payload.business_id] = false;
         o.remove();
