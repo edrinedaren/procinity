@@ -23469,82 +23469,42 @@ $("cartBtn").onclick=function(){
 
   window._mktBuildReconciledFrag = function (html, liveView, mvs) {
     if (typeof document === "undefined") return null;
-    var cache = (mvs && mvs.imgCache) ? mvs.imgCache : Object.create(null);
-    var failedSrcs = (mvs && mvs.failedSrcs) ? mvs.failedSrcs : Object.create(null);
-    function harvestFrom(root) {
-      if (!root || !root.querySelectorAll) return;
-      Array.prototype.forEach.call(root.querySelectorAll("img[data-mkt-img-key]"), function (im) {
-        var k = im.getAttribute("data-mkt-img-key") || "";
-        if (!k || im.dataset.imgFailed === "1") return;
-        var s = im.getAttribute("data-mkt-src") || im.getAttribute("src") || "";
-        if (!s) return;
-        var prev = cache[k];
-        if (!prev || (im.complete && im.naturalWidth > 0) || prev.src !== s) {
-          cache[k] = { el: im, src: s };
-        }
-      });
-    }
-    harvestFrom(liveView);
-    if (mvs && mvs.preservedFrag) harvestFrom(mvs.preservedFrag);
-
     var tmp = document.createElement("div");
     tmp.innerHTML = html;
-    Array.prototype.forEach.call(tmp.querySelectorAll("img[data-mkt-img-key]"), function (ph) {
-      var k = ph.getAttribute("data-mkt-img-key") || "";
-      var nextSrc = ph.getAttribute("data-mkt-src") || ph.getAttribute("src") || "";
-      if (k && nextSrc && failedSrcs[k + "|" + nextSrc]) {
-        ph.removeAttribute("src");
-        ph.onerror = null;
-        ph.onload = null;
-        ph.dataset.imgFailed = "1";
-        ph.style.opacity = "0";
-        return;
-      }
-      var rec = k ? cache[k] : null;
-      if (rec && rec.el && rec.el.dataset.imgFailed !== "1") {
-        if (rec.src === nextSrc) {
-          var existing = rec.el;
-          existing.style.cssText = ph.style.cssText;
-          if (existing.complete && existing.naturalWidth > 0) {
-            existing.loading = "eager";
-            existing.dataset.imgLoaded = "1";
-            existing.style.opacity = "1";
-          }
-          if (ph.parentNode) ph.parentNode.replaceChild(existing, ph);
-          return;
-        }
-        if (rec.el.complete && rec.el.naturalWidth > 0 && nextSrc && ph.parentNode) {
-          var keepOld = rec.el;
-          keepOld.loading = "eager";
-          keepOld.style.opacity = "1";
-          keepOld.style.zIndex = "1";
-          ph.style.zIndex = "2";
-          ph.style.opacity = "0";
-          ph.onload = function () {
-            ph.onload = null;
-            ph.dataset.imgLoaded = "1";
-            ph.loading = "eager";
-            ph.style.opacity = "1";
-            if (keepOld.parentNode) keepOld.remove();
-            cache[k] = { el: ph, src: nextSrc };
-          };
-          ph.onerror = function () {
-            ph.onerror = null;
-            ph.onload = null;
-            if (mvs) {
-              if (!mvs.failedSrcs) mvs.failedSrcs = Object.create(null);
-              mvs.failedSrcs[k + "|" + nextSrc] = true;
-            }
-            ph.remove();
-            keepOld.style.zIndex = "";
-          };
-          ph.parentNode.insertBefore(keepOld, ph);
-          return;
-        }
-      }
-      if (k && nextSrc) cache[k] = { el: ph, src: nextSrc };
+    if (!liveView || !liveView.children || !liveView.children.length) {
+      var frag = document.createDocumentFragment();
+      while (tmp.firstChild) frag.appendChild(tmp.firstChild);
+      return frag;
+    }
+    var existingCardsMap = Object.create(null);
+    Array.prototype.forEach.call(liveView.querySelectorAll(".card[data-mkt-key]"), function (c) {
+      var k = c.getAttribute("data-mkt-key");
+      if (k) existingCardsMap[k] = c;
     });
-
+    Array.prototype.forEach.call(tmp.querySelectorAll(".card[data-mkt-key]"), function (newCard) {
+      var k = newCard.getAttribute("data-mkt-key");
+      var oldCard = k ? existingCardsMap[k] : null;
+      if (oldCard) {
+        var oldPrice = oldCard.querySelector(".price");
+        var newPrice = newCard.querySelector(".price");
+        if (oldPrice && newPrice && oldPrice.textContent !== newPrice.textContent) {
+          oldPrice.textContent = newPrice.textContent;
+        }
+        var oldName = oldCard.querySelector(".name");
+        var newName = newCard.querySelector(".name");
+        if (oldName && newName && oldName.textContent !== newName.textContent) {
+          oldName.textContent = newName.textContent;
+        }
+        var oldIm = oldCard.querySelector("img[data-mkt-img-key]");
+        if (oldIm && oldIm.complete && oldIm.naturalWidth > 0) {
+          oldIm.loading = "eager";
+          oldIm.style.opacity = "1";
+        }
+        if (newCard.parentNode) {
+          newCard.parentNode.replaceChild(oldCard, newCard);
+        }
+      }
+    });
     var frag = document.createDocumentFragment();
     while (tmp.firstChild) frag.appendChild(tmp.firstChild);
     return frag;

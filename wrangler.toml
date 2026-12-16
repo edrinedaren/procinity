@@ -7,7 +7,8 @@ name = "procinity"
 # The real Worker entry point (the backend). This is what makes it a full-stack Worker.
 main = "src/index.js"
 
-compatibility_date = "2025-06-01"
+compatibility_date = "2026-12-16"
+compatibility_flags = ["nodejs_compat"]
 
 # Keep plain-text variables you added in the dashboard (GOOGLE_CLIENT_ID, MAIL_FROM)
 # instead of deleting them on every deploy. Secrets are always kept.

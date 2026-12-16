@@ -1,7 +1,8 @@
 
 name = "procinity-staging"
 main = "src/index.js"
-compatibility_date = "2025-06-01"
+compatibility_date = "2026-12-16"
+compatibility_flags = ["nodejs_compat"]
 keep_vars = true
 
 [assets]

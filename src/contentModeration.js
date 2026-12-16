@@ -330,6 +330,71 @@ export function validateImageMagicBytes(bytes, declaredMime = "") {
   return { valid: true, detectedMime, mediaKind };
 }
 
+function uint8ArrayToBase64(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || 0);
+  let bin = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < b.length; i += chunkSize) {
+    bin += String.fromCharCode.apply(null, b.subarray(i, i + chunkSize));
+  }
+  return btoa(bin);
+}
+
+function base64ToUint8Array(b64) {
+  const bin = atob(String(b64 || ""));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    out[i] = bin.charCodeAt(i);
+  }
+  return out;
+}
+
+function inspectMp4DurationSec(b) {
+  // Pure-JS ISOBMFF top-level -> moov -> mvhd parser to verify container structure and duration
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  function readType(off) {
+    return String.fromCharCode(b[off], b[off + 1], b[off + 2], b[off + 3]);
+  }
+  function findBox(start, end, target) {
+    let off = start;
+    while (off + 8 <= end) {
+      let size = dv.getUint32(off, false);
+      const type = readType(off + 4);
+      let hdr = 8;
+      if (size === 1) {
+        if (off + 16 > end) break;
+        const hi = dv.getUint32(off + 8, false);
+        const lo = dv.getUint32(off + 12, false);
+        size = hi * 4294967296 + lo;
+        hdr = 16;
+      } else if (size === 0) {
+        size = end - off;
+      }
+      if (size < hdr || off + size > end) break;
+      if (type === target) return { start: off + hdr, end: off + size };
+      off += size;
+    }
+    return null;
+  }
+  const moov = findBox(0, b.byteLength, "moov");
+  if (!moov) return null;
+  const mvhd = findBox(moov.start, moov.end, "mvhd");
+  if (!mvhd || mvhd.start + 20 > mvhd.end) return null;
+  const version = b[mvhd.start];
+  if (version === 0 && mvhd.start + 20 <= mvhd.end) {
+    const timescale = dv.getUint32(mvhd.start + 12, false);
+    const dur = dv.getUint32(mvhd.start + 16, false);
+    if (timescale > 0) return dur / timescale;
+  } else if (version === 1 && mvhd.start + 32 <= mvhd.end) {
+    const timescale = dv.getUint32(mvhd.start + 20, false);
+    const hi = dv.getUint32(mvhd.start + 24, false);
+    const lo = dv.getUint32(mvhd.start + 28, false);
+    const dur = hi * 4294967296 + lo;
+    if (timescale > 0) return dur / timescale;
+  }
+  return null;
+}
+
 export async function validateVideoContainerAndExtractFrames(bytes, declaredMime = "", env = {}) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || 0);
   if (b.byteLength < 16) {
@@ -349,13 +414,23 @@ export async function validateVideoContainerAndExtractFrames(bytes, declaredMime
     return { valid: false, disguised: true, failClosed: true, reason: "File header does not match video/webm." };
   }
 
+  if (hasFtyp) {
+    const mp4Dur = inspectMp4DurationSec(b);
+    if (mp4Dur !== null && Number.isFinite(mp4Dur) && mp4Dur > 65) {
+      return { valid: false, reason: "Videos must be 60 seconds or shorter." };
+    }
+  }
+
+  const effectiveMime = cleanDecl || (hasEbml ? "video/webm" : "video/mp4");
+
   if (env && typeof env.VIDEO_FRAME_EXTRACTOR === "function") {
     try {
-      const custom = await env.VIDEO_FRAME_EXTRACTOR({ bytes: b, mimeType: cleanDecl || (hasEbml ? "video/webm" : "video/mp4") });
+      const custom = await env.VIDEO_FRAME_EXTRACTOR({ bytes: b, mimeType: effectiveMime });
       if (!custom || !custom.valid || !Array.isArray(custom.frames) || !custom.frames.length) {
         return {
           valid: false,
-          failClosed: true,
+          disguised: !!(custom && custom.disguised),
+          failClosed: custom && custom.failClosed !== undefined ? !!custom.failClosed : true,
           reason: (custom && custom.reason) || "Video frames could not be inspected.",
         };
       }
@@ -364,9 +439,10 @@ export async function validateVideoContainerAndExtractFrames(bytes, declaredMime
         durationSec: Number(custom.durationSec || 5),
         width: Number(custom.width || 0),
         height: Number(custom.height || 0),
+        codec: String(custom.codec || ""),
         frames: custom.frames,
       };
-    } catch (err) {
+    } catch {
       return {
         valid: false,
         failClosed: true,
@@ -375,131 +451,117 @@ export async function validateVideoContainerAndExtractFrames(bytes, declaredMime
     }
   }
 
-  let fs, os, path, cp;
-  try {
-    fs = await import("node:fs/promises");
-    os = await import("node:os");
-    path = await import("node:path");
-    cp = await import("node:child_process");
-  } catch {
-    return {
-      valid: false,
-      failClosed: true,
-      reason: "Video frame inspection is unavailable in this runtime; upload cannot be published.",
-    };
-  }
-
-  const execFile = (cmd, args, timeoutMs = 10000) =>
-    new Promise((resolve, reject) => {
-      cp.execFile(cmd, args, { timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
-        if (err) return reject(Object.assign(err, { stderr: String(stderr || "") }));
-        resolve({ stdout, stderr });
-      });
-    });
-
-  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "procinity-vid-"));
-  const ext = hasEbml ? "webm" : "mp4";
-  const inPath = path.join(tmpDir, `input.${ext}`);
-  try {
-    await fs.writeFile(inPath, b);
-    let probeJson = null;
+  // Cloudflare Workers-compatible remote / service-binding video frame inspector
+  const hasServiceBinding = env && env.VIDEO_FRAME_EXTRACTOR_SERVICE && typeof env.VIDEO_FRAME_EXTRACTOR_SERVICE.fetch === "function";
+  const extractorUrl = env && typeof env.VIDEO_FRAME_EXTRACTOR_URL === "string" ? env.VIDEO_FRAME_EXTRACTOR_URL.trim() : "";
+  if (hasServiceBinding || extractorUrl) {
     try {
-      const { stdout } = await execFile("ffprobe", [
-        "-v", "error",
-        "-show_entries", "format=duration,format_name:stream=codec_type,codec_name,width,height",
-        "-of", "json",
-        inPath,
-      ], 8000);
-      probeJson = JSON.parse(String(stdout || "{}"));
+      let targetUrl = "https://video-frame-extractor.internal/extract-frames";
+      let fetcher = (u, init) => env.VIDEO_FRAME_EXTRACTOR_SERVICE.fetch(u, init);
+      if (!hasServiceBinding) {
+        const pubCheck = await assertPublicHttpUrl(extractorUrl);
+        if (!pubCheck.ok) {
+          return { valid: false, failClosed: true, reason: "Configured video inspection service URL is invalid." };
+        }
+        targetUrl = pubCheck.url.href;
+        fetcher = fetch;
+      }
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 12000);
+      try {
+        const headers = { "content-type": effectiveMime };
+        if (env.VIDEO_FRAME_EXTRACTOR_TOKEN) {
+          headers["authorization"] = `Bearer ${String(env.VIDEO_FRAME_EXTRACTOR_TOKEN)}`;
+        }
+        const res = await fetcher(targetUrl, {
+          method: "POST",
+          headers,
+          body: b,
+          signal: ctrl.signal,
+        });
+        if (!res.ok) {
+          return { valid: false, failClosed: true, reason: "Video frame inspection service failed; upload blocked." };
+        }
+        const data = await res.json().catch(() => null);
+        if (!data || !data.valid || !Array.isArray(data.frames) || !data.frames.length) {
+          return {
+            valid: false,
+            disguised: !!(data && data.disguised),
+            failClosed: true,
+            reason: (data && data.reason) || "Video frames could not be inspected.",
+          };
+        }
+        const durationSec = Number(data.durationSec || 5);
+        if (durationSec > 65) {
+          return { valid: false, reason: "Videos must be 60 seconds or shorter." };
+        }
+        const frames = data.frames
+          .map((f) => {
+            if (!f) return null;
+            const fBytes = f.bytes instanceof Uint8Array ? f.bytes : (typeof f.base64 === "string" ? base64ToUint8Array(f.base64) : null);
+            return fBytes && fBytes.byteLength > 32 ? { mimeType: f.mimeType || "image/jpeg", bytes: fBytes } : null;
+          })
+          .filter(Boolean);
+        if (!frames.length) {
+          return { valid: false, failClosed: true, reason: "Could not sample video frames for safety verification; upload blocked." };
+        }
+        return {
+          valid: true,
+          durationSec,
+          width: Number(data.width || 0),
+          height: Number(data.height || 0),
+          codec: String(data.codec || ""),
+          frames,
+        };
+      } finally {
+        clearTimeout(timer);
+      }
     } catch {
-      return {
-        valid: false,
-        disguised: true,
-        failClosed: true,
-        reason: "Uploaded file failed video container inspection and cannot be published.",
-      };
+      return { valid: false, failClosed: true, reason: "Video safety verification timed out or failed; upload blocked." };
     }
-
-    const streams = Array.isArray(probeJson && probeJson.streams) ? probeJson.streams : [];
-    const videoStream = streams.find((s) => s && s.codec_type === "video");
-    if (!videoStream) {
-      return { valid: false, failClosed: true, reason: "No valid video stream found in uploaded file." };
-    }
-    const durRaw = Number((probeJson && probeJson.format && probeJson.format.duration) || 0);
-    const durationSec = Number.isFinite(durRaw) && durRaw > 0 ? durRaw : 1;
-    if (durationSec > 65) {
-      return { valid: false, reason: "Videos must be 60 seconds or shorter." };
-    }
-
-    const sampleRatios = durationSec >= 3 ? [0.08, 0.35, 0.65, 0.9] : [0.1, 0.5];
-    const frames = [];
-    for (let i = 0; i < sampleRatios.length; i++) {
-      const ts = Math.max(0, Math.min(Math.max(0, durationSec - 0.1), durationSec * sampleRatios[i]));
-      const outPath = path.join(tmpDir, `frame_${i}.jpg`);
-      try {
-        await execFile("ffmpeg", [
-          "-y",
-          "-ss", ts.toFixed(2),
-          "-i", inPath,
-          "-frames:v", "1",
-          "-q:v", "4",
-          "-vf", "scale='min(640,iw)':-2",
-          outPath,
-        ], 8000);
-        const fBytes = await fs.readFile(outPath);
-        if (fBytes && fBytes.byteLength > 32) {
-          frames.push({ mimeType: "image/jpeg", bytes: new Uint8Array(fBytes) });
-        }
-      } catch {}
-    }
-
-    // Fallback single-frame capture at 0s if seek produced nothing
-    if (!frames.length) {
-      const outPath = path.join(tmpDir, "frame_fallback.jpg");
-      try {
-        await execFile("ffmpeg", [
-          "-y",
-          "-i", inPath,
-          "-frames:v", "1",
-          "-q:v", "4",
-          "-vf", "scale='min(640,iw)':-2",
-          outPath,
-        ], 8000);
-        const fBytes = await fs.readFile(outPath);
-        if (fBytes && fBytes.byteLength > 32) {
-          frames.push({ mimeType: "image/jpeg", bytes: new Uint8Array(fBytes) });
-        }
-      } catch {}
-    }
-
-    if (!frames.length) {
-      return {
-        valid: false,
-        failClosed: true,
-        reason: "Could not sample video frames for safety verification; upload blocked.",
-      };
-    }
-
-    return {
-      valid: true,
-      durationSec,
-      width: Number(videoStream.width || 0),
-      height: Number(videoStream.height || 0),
-      codec: String(videoStream.codec_name || ""),
-      frames,
-    };
-  } finally {
-    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
+
+  return {
+    valid: false,
+    failClosed: true,
+    reason: "Video frame inspection is unavailable in this runtime; upload cannot be published.",
+  };
 }
 
 // ---------- SSRF-Safe IP & URL Normalization / Redirect Inspection ----------
 
+function isIpv4Literal(host) {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!m) return false;
+  return [m[1], m[2], m[3], m[4]].every((seg) => Number(seg) <= 255);
+}
+
+function isIpLiteral(host) {
+  const s = String(host || "").trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (!s) return false;
+  if (isIpv4Literal(s)) return true;
+  return s.includes(":") && /^[0-9a-f:.%]+$/i.test(s);
+}
+
+function hexWordsToIpv4(hiHex, loHex) {
+  const hi = parseInt(hiHex, 16);
+  const lo = parseInt(loHex, 16);
+  if (!Number.isFinite(hi) || !Number.isFinite(lo)) return "";
+  return `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
+}
+
 function isDisallowedIpAddress(ipStr) {
-  const s = String(ipStr || "").trim().toLowerCase();
+  const s = String(ipStr || "").trim().toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
   if (!s) return true;
   if (s.startsWith("::ffff:")) {
-    return isDisallowedIpAddress(s.slice(7));
+    const rest = s.slice(7);
+    const hexQuad = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(rest);
+    if (hexQuad) return isDisallowedIpAddress(hexWordsToIpv4(hexQuad[1], hexQuad[2]));
+    return isDisallowedIpAddress(rest);
+  }
+  const compatHex = /^::([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(s);
+  if (compatHex) {
+    return isDisallowedIpAddress(hexWordsToIpv4(compatHex[1], compatHex[2]));
   }
   if (s === "::1" || s === "::" || s.startsWith("fe80:") || s.startsWith("fc") || s.startsWith("fd") || s.startsWith("ff")) {
     return true;
@@ -512,18 +574,97 @@ function isDisallowedIpAddress(ipStr) {
     if (a === 169 && b === 254) return true;
     if (a === 172 && b >= 16 && b <= 31) return true;
     if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a === 192 && b === 0 && (c === 0 || c === 2)) return true;
+    if (a === 198 && (b === 18 || b === 19)) return true;
+    if (a === 198 && b === 51 && c === 100) return true;
+    if (a === 203 && b === 0 && c === 113) return true;
     if (a >= 224) return true;
     return false;
   }
-  // If non-IPv4 and contains colons, block link-local/ULA/loopback/unspecified; allow public IPv6
+  // If non-IPv4 and contains colons, block loopback/unspecified/ULA/link-local/multicast/docs/discard
   if (s.includes(":")) {
-    return s === "::" || s === "::1" || /^f[cd]/i.test(s) || /^fe[89ab]/i.test(s);
+    return (
+      s === "::" ||
+      s === "::1" ||
+      /^f[cd]/i.test(s) ||
+      /^fe[89ab]/i.test(s) ||
+      /^ff/i.test(s) ||
+      /^2001:0?db8:/i.test(s) ||
+      /^0?100::/i.test(s)
+    );
   }
   return true;
 }
 
-export async function assertPublicHttpUrl(rawUrl) {
+async function resolvePublicDnsViaDoh(host, { dohFetchImpl = fetch } = {}) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 1800);
+  try {
+    const queryType = async (qtype) => {
+      const res = await dohFetchImpl(
+        `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=${qtype}`,
+        {
+          headers: { accept: "application/dns-json" },
+          signal: ctrl.signal,
+        }
+      );
+      if (!res.ok) return null;
+      return await res.json().catch(() => null);
+    };
+    const [resA, resAAAA] = await Promise.all([queryType("A"), queryType("AAAA")]);
+    if (!resA && !resAAAA) {
+      return { ok: false, failClosed: true, reason: "Hostname DNS safety verification could not be completed." };
+    }
+    const records = [];
+    const cnames = [];
+    for (const payload of [resA, resAAAA]) {
+      if (!payload) continue;
+      if (payload.Status === 3 && !resA?.Answer?.length && !resAAAA?.Answer?.length) {
+        return { ok: false, reason: "Hostname could not be resolved." };
+      }
+      if (Array.isArray(payload.Answer)) {
+        for (const ans of payload.Answer) {
+          if (!ans || !ans.data) continue;
+          if (ans.type === 1 || ans.type === 28) {
+            records.push(String(ans.data).trim());
+          } else if (ans.type === 5) {
+            cnames.push(String(ans.data).trim().toLowerCase().replace(/\.+$/, ""));
+          }
+        }
+      }
+    }
+    for (const cname of cnames) {
+      if (
+        !cname ||
+        cname === "localhost" ||
+        cname.endsWith(".local") ||
+        cname.endsWith(".internal") ||
+        cname.endsWith(".localhost") ||
+        cname.endsWith(".localdomain") ||
+        cname.endsWith(".home.arpa") ||
+        !cname.includes(".") ||
+        (isIpLiteral(cname) && isDisallowedIpAddress(cname))
+      ) {
+        return { ok: false, ssrf: true, reason: "URL CNAME resolves to a restricted network address." };
+      }
+    }
+    if (!records.length) {
+      return { ok: false, reason: "Hostname did not resolve to a public IP address." };
+    }
+    for (const ip of records) {
+      if (isDisallowedIpAddress(ip)) {
+        return { ok: false, ssrf: true, reason: "URL resolves to a restricted network address." };
+      }
+    }
+    return { ok: true, resolvedCount: records.length };
+  } catch {
+    return { ok: false, failClosed: true, reason: "Hostname DNS safety verification failed or timed out." };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function assertPublicHttpUrl(rawUrl, { skipDns = false, dohFetchImpl = fetch } = {}) {
   let u;
   try {
     u = new URL(String(rawUrl || "").trim());
@@ -533,35 +674,37 @@ export async function assertPublicHttpUrl(rawUrl) {
   if (u.protocol !== "https:" && u.protocol !== "http:") {
     return { ok: false, reason: "Unsupported URL protocol." };
   }
-  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".localhost")) {
+  if (u.username || u.password) {
+    return { ok: false, ssrf: true, reason: "URLs with embedded credentials are not permitted." };
+  }
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
+  if (
+    !host ||
+    host === "localhost" ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".localdomain") ||
+    host.endsWith(".home.arpa")
+  ) {
     return { ok: false, ssrf: true, reason: "Private or local network URLs are not permitted." };
   }
-  try {
-    const net = await import("node:net");
-    if (net.isIP(host)) {
-      if (isDisallowedIpAddress(host)) {
-        return { ok: false, ssrf: true, reason: "Private or reserved IP URLs are not permitted." };
-      }
-      return { ok: true, url: u };
+  if (/^(?:\d+|0x[0-9a-f]+)$/i.test(host)) {
+    return { ok: false, ssrf: true, reason: "Numeric IP URLs are not permitted." };
+  }
+  if (isIpLiteral(host)) {
+    if (isDisallowedIpAddress(host)) {
+      return { ok: false, ssrf: true, reason: "Private or reserved IP URLs are not permitted." };
     }
-    const dns = await import("node:dns/promises");
-    const addrs = await dns.lookup(host, { all: true });
-    if (!addrs || !addrs.length) {
-      return { ok: false, reason: "Hostname could not be resolved." };
-    }
-    for (const a of addrs) {
-      if (isDisallowedIpAddress(a && a.address)) {
-        return { ok: false, ssrf: true, reason: "URL resolves to a restricted network address." };
-      }
-    }
-  } catch {
-    // If node:dns fails due to non-Node runtime, still check numeric IPs manually
-    if (/^\d+\.\d+\.\d+\.\d+$/.test(host) && isDisallowedIpAddress(host)) {
-      return { ok: false, ssrf: true, reason: "Private IP URL is not permitted." };
-    }
-    if (typeof process !== "undefined" && process.versions && process.versions.node) {
-      return { ok: false, reason: "Hostname could not be verified." };
+    return { ok: true, url: u };
+  }
+  if (!host.includes(".")) {
+    return { ok: false, ssrf: true, reason: "Internal single-label hostnames are not permitted." };
+  }
+  if (!skipDns) {
+    const doh = await resolvePublicDnsViaDoh(host, { dohFetchImpl });
+    if (!doh.ok) {
+      return doh;
     }
   }
   return { ok: true, url: u };
@@ -633,17 +776,18 @@ function classifyNormalizedUrl(urlStr) {
   return { blocked: false, isShortener, host, normalizedUrl: u.href };
 }
 
-async function resolveRedirectAndMeta(startUrl, { maxHops = 5, timeoutMs = 3500, fetchImpl = fetch } = {}) {
+async function resolveRedirectAndMeta(startUrl, { maxHops = 5, timeoutMs = 3500, fetchImpl = fetch, dohFetchImpl = fetch } = {}) {
   const visited = [];
   let currentUrl = startUrl;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
 
   try {
+    const skipDns = fetchImpl !== fetch && dohFetchImpl === fetch;
     for (let hop = 0; hop <= maxHops; hop++) {
-      const pubCheck = await assertPublicHttpUrl(currentUrl);
+      const pubCheck = await assertPublicHttpUrl(currentUrl, { skipDns, dohFetchImpl });
       if (!pubCheck.ok) {
-        return { ok: false, ssrf: !!pubCheck.ssrf, chain: visited, reason: pubCheck.reason };
+        return { ok: false, ssrf: !!pubCheck.ssrf, failClosed: !pubCheck.ssrf, chain: visited, reason: pubCheck.reason };
       }
       const cls = classifyNormalizedUrl(pubCheck.url.href);
       visited.push(pubCheck.url.href);
@@ -665,7 +809,22 @@ async function resolveRedirectAndMeta(startUrl, { maxHops = 5, timeoutMs = 3500,
       if (res.status >= 300 && res.status < 400) {
         const loc = res.headers.get("location");
         try { await res.body?.cancel(); } catch {}
-        if (!loc) break;
+        if (!loc) {
+          return {
+            ok: false,
+            failClosed: true,
+            chain: visited,
+            reason: "External redirect did not provide a valid destination.",
+          };
+        }
+        if (hop >= maxHops) {
+          return {
+            ok: false,
+            failClosed: true,
+            chain: visited,
+            reason: "Too many external redirects.",
+          };
+        }
         currentUrl = new URL(loc, pubCheck.url).href;
         continue;
       }
@@ -701,10 +860,11 @@ async function resolveRedirectAndMeta(startUrl, { maxHops = 5, timeoutMs = 3500,
       };
     }
 
-    return { ok: true, blocked: false, finalUrl: currentUrl, title: "", metaDesc: "", chain: visited };
+    return { ok: false, failClosed: true, chain: visited, reason: "Too many external redirects." };
   } catch (err) {
     return {
       ok: false,
+      failClosed: true,
       chain: visited,
       reason: "Could not verify shortened or external redirect link.",
     };
@@ -713,7 +873,7 @@ async function resolveRedirectAndMeta(startUrl, { maxHops = 5, timeoutMs = 3500,
   }
 }
 
-export async function normalizeAndInspectUrls(input, { resolveRedirects = false, timeoutMs = 3500, fetchImpl = fetch } = {}) {
+export async function normalizeAndInspectUrls(input, { resolveRedirects = false, timeoutMs = 3500, fetchImpl = fetch, dohFetchImpl = fetch } = {}) {
   const candidates = Array.isArray(input)
     ? input.flatMap((x) => (x ? extractUrlsFromText(String(x)) : []))
     : extractUrlsFromText(String(input || ""));
@@ -735,10 +895,10 @@ export async function normalizeAndInspectUrls(input, { resolveRedirects = false,
     }
 
     if (resolveRedirects && (cls.isShortener || resolveRedirects === "all")) {
-      const resolved = await resolveRedirectAndMeta(cls.normalizedUrl || rawUrl, { timeoutMs, fetchImpl });
+      const resolved = await resolveRedirectAndMeta(cls.normalizedUrl || rawUrl, { timeoutMs, fetchImpl, dohFetchImpl });
       if (!resolved.ok) {
         // Shorteners that fail to resolve cannot bypass adult link filtering
-        if (cls.isShortener || resolved.ssrf) {
+        if (cls.isShortener || resolved.ssrf || (resolveRedirects === "all" && resolved.failClosed)) {
           return {
             blocked: true,
             failClosed: !resolved.ssrf,
@@ -790,24 +950,20 @@ export async function normalizeAndInspectUrls(input, { resolveRedirects = false,
   };
 }
 
-export async function fetchPublicMediaBytes(urlStr, { timeoutMs = 7000, maxBytes = 6 * 1024 * 1024, fetchImpl = fetch } = {}) {
-  const pubCheck = await assertPublicHttpUrl(urlStr);
-  if (!pubCheck.ok) {
-    return { ok: false, failClosed: true, reason: pubCheck.reason || "Media URL could not be validated." };
-  }
-  const cls = classifyNormalizedUrl(pubCheck.url.href);
-  if (cls.blocked) {
-    return { ok: false, blocked: true, category: "adult_links", reason: cls.reason };
-  }
-
+export async function fetchPublicMediaBytes(urlStr, { timeoutMs = 7000, maxBytes = 6 * 1024 * 1024, fetchImpl = fetch, dohFetchImpl = fetch } = {}) {
+  const skipDns = fetchImpl !== fetch && dohFetchImpl === fetch;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    let cur = pubCheck.url.href;
+    let cur = String(urlStr || "").trim();
     for (let hop = 0; hop <= 4; hop++) {
-      const checkHop = await assertPublicHttpUrl(cur);
+      const checkHop = await assertPublicHttpUrl(cur, { skipDns, dohFetchImpl });
       if (!checkHop.ok) {
-        return { ok: false, failClosed: true, reason: checkHop.reason };
+        return { ok: false, ssrf: !!checkHop.ssrf, failClosed: !checkHop.ssrf, reason: checkHop.reason || "Media URL could not be validated." };
+      }
+      const cls = classifyNormalizedUrl(checkHop.url.href);
+      if (cls.blocked) {
+        return { ok: false, blocked: true, category: "adult_links", reason: cls.reason };
       }
       const res = await fetchImpl(checkHop.url.href, {
         method: "GET",
@@ -1089,7 +1245,7 @@ export async function classifyWithGemini({
     inputParts.push({
       type: "image",
       mime_type: im.mimeType || "image/jpeg",
-      data: Buffer.from(b).toString("base64"),
+      data: uint8ArrayToBase64(b),
     });
   }
 

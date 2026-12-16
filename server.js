@@ -2,6 +2,8 @@ import express from 'express';
 import dns from 'node:dns';
 import path from 'node:path';
 import fs from 'node:fs';
+import os from 'node:os';
+import { execFile as cpExecFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import worker from './src/index.js';
@@ -261,6 +263,89 @@ const env = {
   FIVERR_API_KEY: process.env.FIVERR_API_KEY || '',
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
   ADMIN_BOOTSTRAP_EMAIL: process.env.ADMIN_BOOTSTRAP_EMAIL || '',
+  async VIDEO_FRAME_EXTRACTOR({ bytes, mimeType }) {
+    const execFile = (cmd, args, timeoutMs = 10000) =>
+      new Promise((resolve, reject) => {
+        cpExecFile(cmd, args, { timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
+          if (err) return reject(Object.assign(err, { stderr: String(stderr || '') }));
+          resolve({ stdout, stderr });
+        });
+      });
+    const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'procinity-vid-'));
+    const ext = String(mimeType || '').toLowerCase().includes('webm') ? 'webm' : 'mp4';
+    const inPath = path.join(tmpDir, `input.${ext}`);
+    try {
+      await fs.promises.writeFile(inPath, bytes);
+      let probeJson = null;
+      try {
+        const { stdout } = await execFile('ffprobe', [
+          '-v', 'error',
+          '-show_entries', 'format=duration,format_name:stream=codec_type,codec_name,width,height',
+          '-of', 'json',
+          inPath,
+        ], 8000);
+        probeJson = JSON.parse(String(stdout || '{}'));
+      } catch {
+        return {
+          valid: false,
+          disguised: true,
+          failClosed: true,
+          reason: 'Uploaded file failed video container inspection and cannot be published.',
+        };
+      }
+      const streams = Array.isArray(probeJson && probeJson.streams) ? probeJson.streams : [];
+      const videoStream = streams.find((s) => s && s.codec_type === 'video');
+      if (!videoStream) {
+        return { valid: false, failClosed: true, reason: 'No valid video stream found in uploaded file.' };
+      }
+      const durRaw = Number((probeJson && probeJson.format && probeJson.format.duration) || 0);
+      const durationSec = Number.isFinite(durRaw) && durRaw > 0 ? durRaw : 1;
+      if (durationSec > 65) {
+        return { valid: false, failClosed: false, reason: 'Videos must be 60 seconds or shorter.' };
+      }
+      const sampleRatios = durationSec >= 3 ? [0.08, 0.35, 0.65, 0.9] : [0.1, 0.5];
+      const frames = [];
+      for (let i = 0; i < sampleRatios.length; i++) {
+        const ts = Math.max(0, Math.min(Math.max(0, durationSec - 0.1), durationSec * sampleRatios[i]));
+        const outPath = path.join(tmpDir, `frame_${i}.jpg`);
+        try {
+          await execFile('ffmpeg', [
+            '-y', '-ss', ts.toFixed(2), '-i', inPath,
+            '-frames:v', '1', '-q:v', '4', '-vf', "scale='min(640,iw)':-2", outPath,
+          ], 8000);
+          const fBytes = await fs.promises.readFile(outPath);
+          if (fBytes && fBytes.byteLength > 32) {
+            frames.push({ mimeType: 'image/jpeg', bytes: new Uint8Array(fBytes) });
+          }
+        } catch {}
+      }
+      if (!frames.length) {
+        const outPath = path.join(tmpDir, 'frame_fallback.jpg');
+        try {
+          await execFile('ffmpeg', [
+            '-y', '-i', inPath, '-frames:v', '1', '-q:v', '4', '-vf', "scale='min(640,iw)':-2", outPath,
+          ], 8000);
+          const fBytes = await fs.promises.readFile(outPath);
+          if (fBytes && fBytes.byteLength > 32) {
+            frames.push({ mimeType: 'image/jpeg', bytes: new Uint8Array(fBytes) });
+          }
+        } catch {}
+      }
+      if (!frames.length) {
+        return { valid: false, failClosed: true, reason: 'Could not sample video frames for safety verification; upload blocked.' };
+      }
+      return {
+        valid: true,
+        durationSec,
+        width: Number(videoStream.width || 0),
+        height: Number(videoStream.height || 0),
+        codec: String(videoStream.codec_name || ''),
+        frames,
+      };
+    } finally {
+      await fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+    }
+  },
 };
 
 const app = express();
