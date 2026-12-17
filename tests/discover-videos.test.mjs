@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert";
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import { DatabaseSync } from "node:sqlite";
 import {
   APPROVED_DISCOVER_VIDEOS,
@@ -97,7 +98,9 @@ test("Discover video catalogue enforces HD quality, rights metadata, and verifie
 
 test("Discover video selection follows commercial priority order, category diversity, and business uniqueness", () => {
   const q = computeDiscoverVideoQuota(100);
-  assert.ok(q >= 1 && q <= 15, `Quota for 100 items should be between 1 and 15, got ${q}`);
+  const ratio = q / (100 + q);
+  assert.ok(q >= 1 && ratio <= 0.20, `Quota for 100 items should not exceed 20%, got ${q} (${(ratio * 100).toFixed(2)}%)`);
+  assert.ok(Math.abs(ratio - 0.15) <= 0.01, `Quota for 100 items should target ~15%, got ${(ratio * 100).toFixed(2)}%`);
 
   const { selected } = selectDiscoverVideos({
     pool: APPROVED_DISCOVER_VIDEOS,
@@ -434,6 +437,201 @@ test("Ugandan pilao, lusaniya, and grilled chicken additions preserve all existi
     tagNames.has("lusaniya") && tagNames.has("pilao") && tagNames.has("ugandanstreetfood"),
     "Challenge discovery tags must include lusaniya, pilao, and ugandanstreetfood"
   );
+});
+
+test("Discover video quota enforces 15% target over large samples, strict 20% cap at all sizes, and no padding when eligible videos are scarce", () => {
+  for (let n = 0; n <= 1000; n++) {
+    const q = computeDiscoverVideoQuota(n);
+    const total = n + q;
+    const ratio = total > 0 ? q / total : 0;
+    assert.ok(ratio <= 0.20 && q * 4 <= n, `Ratio must never exceed 20% (n=${n}, q=${q}, ratio=${(ratio * 100).toFixed(2)}%)`);
+    if (n < 4) assert.strictEqual(q, 0, `Small batch n=${n} must have 0 videos to avoid exceeding 20%`);
+  }
+
+  for (const largeN of [50, 100, 150, 200, 500]) {
+    const q = computeDiscoverVideoQuota(largeN);
+    const ratio = q / (largeN + q);
+    assert.ok(
+      ratio >= 0.14 && ratio <= 0.16,
+      `Large sample n=${largeN} should stay near 15% target, got ${(ratio * 100).toFixed(2)}%`
+    );
+  }
+
+  // Scarce eligible videos: never pad with duplicates, broken, or unverified entries
+  const smallPool = [
+    APPROVED_DISCOVER_VIDEOS[0],
+    APPROVED_DISCOVER_VIDEOS[1],
+    { ...APPROVED_DISCOVER_VIDEOS[0] }, // duplicate id/url
+    { ...APPROVED_DISCOVER_VIDEOS[2], verificationStatus: "unverified" },
+    { ...APPROVED_DISCOVER_VIDEOS[3], status: "archived" },
+  ];
+  const scarceRes = selectDiscoverVideos({ pool: smallPool, nonVideoCount: 100, seed: 42 });
+  assert.strictEqual(scarceRes.selected.length, 2, "Must only show the 2 unique eligible verified videos");
+  assert.strictEqual(new Set(scarceRes.selected.map((v) => v.id)).size, 2);
+});
+
+test("Client Discover pagination, scrolling, refreshes, and background updates maintain distinct posts at ~15% target and <=20% max", () => {
+  const html = fs.readFileSync(path.resolve("public/index.html"), "utf-8");
+  const idx = html.indexOf("var REAL_BIZ=[");
+  const start = html.lastIndexOf("<script>", idx) + "<script>".length;
+  const avsIdx = html.indexOf("var AVS=[", idx);
+  const pipelineScript = html.slice(start, avsIdx);
+
+  const buildStart = html.indexOf("window._discBuildCardsForList=function(list){");
+  const buildMarker = "return interleaved;\n    };";
+  const buildEnd = html.indexOf(buildMarker, buildStart);
+  const buildCardsSnippet = html.slice(buildStart, buildEnd + buildMarker.length);
+
+  // Minimal DOM container supporting querySelectorAll('.card[data-disc-id]') & child removal
+  class MiniCard {
+    constructor(htmlStr) {
+      this.parentNode = null;
+      this.attrs = {};
+      const attrRe = /(data-[a-z0-9-]+)="([^"]*)"/gi;
+      let m;
+      while ((m = attrRe.exec(htmlStr)) !== null) {
+        this.attrs[m[1]] = m[2];
+      }
+    }
+    getAttribute(name) { return this.attrs[name] ?? null; }
+    querySelector() { return null; }
+  }
+  class MiniView {
+    constructor() {
+      this.children = [];
+      this.dataset = {};
+    }
+    setHtmlCards(cardHtmls) {
+      this.children = [];
+      this.appendHtmlCards(cardHtmls);
+    }
+    appendHtmlCards(cardHtmls) {
+      for (const h of cardHtmls) {
+        if (!h) continue;
+        const c = new MiniCard(h);
+        c.parentNode = this;
+        this.children.push(c);
+      }
+    }
+    querySelectorAll(sel) {
+      if (sel === ".card[data-disc-id]") {
+        return this.children.filter((c) => c.getAttribute("data-disc-id") != null);
+      }
+      if (sel.startsWith('.card[data-disc-video-id="')) {
+        const id = sel.slice('.card[data-disc-video-id="'.length, -2);
+        return this.children.filter((c) => c.getAttribute("data-disc-video-id") === id);
+      }
+      return [];
+    }
+    removeChild(node) {
+      const idx = this.children.indexOf(node);
+      if (idx >= 0) this.children.splice(idx, 1);
+      node.parentNode = null;
+    }
+  }
+
+  const miniView = new MiniView();
+  const sandbox = {
+    window: null,
+    document: {
+      getElementById: (id) => (id === "view" ? miniView : null),
+      addEventListener: () => {},
+      documentElement: { clientHeight: 800, scrollHeight: 0 },
+      body: { scrollHeight: 0 },
+    },
+    navigator: { onLine: true },
+    localStorage: {
+      _m: new Map(),
+      getItem(k) { return this._m.has(k) ? this._m.get(k) : null; },
+      setItem(k, v) { this._m.set(k, String(v)); },
+      removeItem(k) { this._m.delete(k); },
+    },
+    S: { tab: "discover", cat: null, q: "", near: false, likes: {}, hidden: {}, hiddenKeys: {}, blocked: {}, blockedKeys: {}, seed: 9101 },
+    esc: (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])),
+    fmtTextPrice: (s) => String(s ?? ""),
+    score: (b) => (typeof b.r === "number" ? b.r : 4.5),
+    match: () => true,
+    addEventListener: () => {},
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    Math, Date, Number, String, Array, Object, JSON, RegExp, parseInt, parseFloat, isNaN, isFinite, encodeURIComponent,
+  };
+  sandbox.window = sandbox;
+
+  vm.runInNewContext(pipelineScript, sandbox);
+  vm.runInNewContext(buildCardsSnippet, sandbox);
+
+  // Expand pool with verified APPROVED_DISCOVER_VIDEOS so multi-page scroll has enough eligible verified videos
+  sandbox._discVideoMgr.setPool(APPROVED_DISCOVER_VIDEOS);
+
+  function measureDom() {
+    const cards = miniView.querySelectorAll(".card[data-disc-id]");
+    const discIds = new Set();
+    const vidIds = new Set();
+    let nonVid = 0;
+    let vid = 0;
+    for (const c of cards) {
+      const did = c.getAttribute("data-disc-id");
+      assert.ok(!discIds.has(did), `Duplicate distinct post card found in Discover feed: ${did}`);
+      discIds.add(did);
+      if (c.getAttribute("data-disc-type") === "video") {
+        const vidId = c.getAttribute("data-disc-video-id");
+        assert.ok(!vidIds.has(vidId), `Duplicate video ID found in Discover feed: ${vidId}`);
+        vidIds.add(vidId);
+        vid++;
+      } else {
+        nonVid++;
+      }
+    }
+    const total = nonVid + vid;
+    const pct = total > 0 ? (vid / total) * 100 : 0;
+    return { nonVid, vid, total, pct, vidIds };
+  }
+
+  // Page 1: initial render
+  const initList = sandbox.BIZ.filter((b, i) => b && b.real && sandbox.IMGS[i]).slice(0, 60);
+  sandbox._discVideoMgr.startRenderPass("|||9101|" + initList.length + "|0|0");
+  const page1Html = sandbox._discBuildCardsForList(initList);
+  miniView.setHtmlCards(page1Html);
+  sandbox._discEnforceFeedVideoCap();
+  const m1 = measureDom();
+  assert.ok(m1.pct <= 20, `Page 1 exceeded 20%: ${m1.pct.toFixed(2)}%`);
+  assert.ok(m1.pct >= 13 && m1.pct <= 17, `Page 1 off ~15% target: ${m1.pct.toFixed(2)}%`);
+
+  // Pages 2..4: infinite scroll pagination batches (with overlapping items to verify dedupe)
+  const extraBatches = [
+    Array.from({ length: 25 }, (_, k) => ({ n: `Scroll Biz A${k}`, c: "Restaurants", r: 4.7, d: "1.2 km", loc: "Kampala", t: "Fresh grill platter", e: "🍽️", img: `/assets/aistudio/1795954689380_4b8ed054.jpg`, logo: `/assets/aistudio/1795954689380_4b8ed054.jpg`, registered: true, real: true })),
+    Array.from({ length: 25 }, (_, k) => ({ n: `Scroll Biz B${k}`, c: "Boutiques", r: 4.8, d: "2.0 km", loc: "Nairobi", t: "Curated boutique look", e: "👗", img: `/assets/aistudio/1795955620669_46ebd304.jpg`, logo: `/assets/aistudio/1795955620669_46ebd304.jpg`, registered: true, real: true })),
+    Array.from({ length: 4 }, (_, k) => ({ n: `Scroll Biz Short${k}`, c: "Bakeries", r: 4.6, d: "0.8 km", loc: "Kampala", t: "Morning pastries", e: "🥐", img: `/assets/aistudio/1795955973441_e43cee66.jpg`, logo: `/assets/aistudio/1795955973441_e43cee66.jpg`, registered: true, real: true })),
+  ];
+  for (let bi = 0; bi < extraBatches.length; bi++) {
+    const appended = sandbox._discAppendRealItems(extraBatches[bi]);
+    const batchHtml = sandbox._discBuildCardsForList(appended, { isAppend: true });
+    miniView.appendHtmlCards(batchHtml);
+    sandbox._discEnforceFeedVideoCap();
+    const mb = measureDom();
+    assert.ok(mb.pct <= 20, `After scroll page ${bi + 2}, video ratio exceeded 20%: ${mb.pct.toFixed(2)}%`);
+    assert.ok(mb.pct >= 13.5 && mb.pct <= 16.5, `After scroll page ${bi + 2}, ratio drifted from ~15%: ${mb.pct.toFixed(2)}%`);
+  }
+
+  // Simulate background cover-image load failures removing 25% of non-video cards -> cap enforcement keeps videos <= 20%
+  const toDrop = miniView.children.filter((c) => c.getAttribute("data-disc-type") !== "video").slice(0, 30);
+  for (const c of toDrop) miniView.removeChild(c);
+  sandbox._discEnforceFeedVideoCap();
+  const mAfterDrop = measureDom();
+  assert.ok(mAfterDrop.pct <= 20, `After non-video removals, video ratio exceeded 20%: ${mAfterDrop.pct.toFixed(2)}%`);
+
+  // Simulate feed refresh (resetRotation + fresh seed pass)
+  sandbox.S.seed = 424242;
+  sandbox._discVideoMgr.resetRotation();
+  const refreshList = sandbox.BIZ.filter((b, i) => b && b.real && sandbox.IMGS[i]).slice(0, 100);
+  sandbox._discVideoMgr.startRenderPass("|||424242|" + refreshList.length + "|0|0");
+  const refreshHtml = sandbox._discBuildCardsForList(refreshList);
+  miniView.setHtmlCards(refreshHtml);
+  sandbox._discEnforceFeedVideoCap();
+  const mRefresh = measureDom();
+  assert.ok(mRefresh.pct <= 20, `After refresh, video ratio exceeded 20%: ${mRefresh.pct.toFixed(2)}%`);
+  assert.ok(mRefresh.pct >= 14 && mRefresh.pct <= 16, `After refresh on >=100 posts, ratio should stay ~15%: ${mRefresh.pct.toFixed(2)}%`);
 });
 
 

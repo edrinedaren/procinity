@@ -4,9 +4,9 @@
 
 export const DEFAULT_RECENT_WINDOW = 56;
 export const RECENT_HISTORY_TTL_MS = 6 * 60 * 60 * 1000;
-export const DISCOVER_VIDEO_MIN_NON_VIDEO_ITEMS = 7;
-export const DISCOVER_VIDEO_TARGET_RATIO = 0.125;
-export const DISCOVER_VIDEO_MAX_RATIO = 0.15;
+export const DISCOVER_VIDEO_MIN_NON_VIDEO_ITEMS = 4;
+export const DISCOVER_VIDEO_TARGET_RATIO = 0.15;
+export const DISCOVER_VIDEO_MAX_RATIO = 0.20;
 export const MIN_DISCOVER_VIDEO_SHORT_EDGE = 720;
 
 export const DISCOVER_CATEGORY_PRIORITY = Object.freeze({
@@ -4037,11 +4037,11 @@ export function computeDiscoverVideoQuota(nonVideoCount, opts = {}) {
   if (n < (opts.minNonVideoItems ?? DISCOVER_VIDEO_MIN_NON_VIDEO_ITEMS)) return 0;
   const maxRatio = opts.maxRatio ?? DISCOVER_VIDEO_MAX_RATIO;
   const targetRatio = opts.targetRatio ?? DISCOVER_VIDEO_TARGET_RATIO;
-  const maxAllowed = Math.floor((n * maxRatio) / (1 - maxRatio));
+  const maxAllowed = Math.floor(((n * maxRatio) / (1 - maxRatio)) + 1e-12);
   let target = Math.round((n * targetRatio) / (1 - targetRatio));
   if (target < 1 && maxAllowed >= 1) target = 1;
   target = Math.min(target, maxAllowed);
-  while (target > 0 && target / (n + target) > maxRatio) {
+  while (target > 0 && ((target / (n + target)) > maxRatio || (maxRatio <= 0.20 && target * 4 > n))) {
     target--;
   }
   return Math.max(0, target);
