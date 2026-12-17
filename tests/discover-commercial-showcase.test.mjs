@@ -62,8 +62,8 @@ test('Discover Commercial Showcase - Mobile Viewport Layout & Touch Targets (360
   assert(html.includes('min-height:44px'), 'Action buttons must satisfy >= 44px mobile touch hitbox');
   assert(html.includes('data-vid-play="1"'), 'Card must have play button');
   assert(html.includes('data-vid-mute="1"'), 'Card must have mute button');
-  assert(html.includes('disc-showcase-badge'), 'Card must include category showcase badge');
-  assert(html.includes('Dining Showcase'), 'Restaurant cards must have Dining Showcase badge');
+  assert(!vcSnippet.includes('disc-showcase-badge'), 'Discover video card must not include showcase category badge overlay');
+  assert(!vcSnippet.includes('Commercial Showcase') && !vcSnippet.includes('Boutique Showcase'), 'Discover video card must not include Commercial/Boutique Showcase overlay labels');
 
   // 2. Verify modal viewports, back button touch target, and that website/source links ARE revealed inside modal
   const vmStart = html.indexOf('window.openDiscoverVideoModal=function(');

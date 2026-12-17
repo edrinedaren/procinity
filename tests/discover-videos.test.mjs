@@ -5,6 +5,8 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
   APPROVED_DISCOVER_VIDEOS,
+  PERSONAL_CREATOR_SEEDS,
+  PERSONAL_CHALLENGE_TAGS,
   sanitizeVideoRecord,
   deduplicateVideoPool,
   computeDiscoverVideoQuota,
@@ -400,5 +402,39 @@ test("Cold fresh DB immediately seeds personal creator videos without blocking a
     "Personal creator videoUrl must stay proxied through Procinity"
   );
 });
+
+test("Ugandan pilao, lusaniya, and grilled chicken additions preserve all existing categories and uniqueness", () => {
+  const deduped = deduplicateVideoPool(APPROVED_DISCOVER_VIDEOS);
+  assert.strictEqual(
+    deduped.length,
+    APPROVED_DISCOVER_VIDEOS.length,
+    "Every curated catalog video must have a unique id, videoUrl, sourceUrl, and pageId"
+  );
+
+  const cats = new Set(APPROVED_DISCOVER_VIDEOS.map((v) => v.category));
+  for (const requiredCat of ["Boutiques", "Restaurants", "Bakeries", "Shops", "Resorts", "Supermarkets", "Services"]) {
+    assert.ok(cats.has(requiredCat), `Existing category ${requiredCat} must remain in catalog`);
+  }
+
+  const ugFoodMatches = APPROVED_DISCOVER_VIDEOS.filter((v) =>
+    /uganda|kampala|pilao|chicken|chapati/i.test(`${v.caption} ${v.location} ${v.businessName}`)
+  );
+  assert.ok(ugFoodMatches.length >= 6, `Expected Ugandan/pilao/chicken catalog additions, found ${ugFoodMatches.length}`);
+
+  const creatorFoodSeeds = PERSONAL_CREATOR_SEEDS.filter(
+    (s) => s.category === "Restaurants" && /lusaniya|pilao|rolex|grilled chicken|fried chicken|muchomo|katogo|ugandan|kampala/i.test(`${s.fallbackCaption} ${s.location} ${s.fallbackAuthor}`)
+  );
+  assert.ok(creatorFoodSeeds.length >= 40, `Expected >=40 Ugandan/pilao/lusaniya/grilled-chicken creator seeds, found ${creatorFoodSeeds.length}`);
+
+  const seedRefs = PERSONAL_CREATOR_SEEDS.map((s) => s.postRef);
+  assert.strictEqual(new Set(seedRefs).size, seedRefs.length, "All PERSONAL_CREATOR_SEEDS postRefs must be unique");
+
+  const tagNames = new Set(PERSONAL_CHALLENGE_TAGS.map((t) => t.tag));
+  assert.ok(
+    tagNames.has("lusaniya") && tagNames.has("pilao") && tagNames.has("ugandanstreetfood"),
+    "Challenge discovery tags must include lusaniya, pilao, and ugandanstreetfood"
+  );
+});
+
 
 
