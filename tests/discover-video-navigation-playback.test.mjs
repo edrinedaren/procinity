@@ -156,6 +156,7 @@ class MockNode {
         }
       }
       if (inner && inner.includes('<')) child.innerHTML = inner;
+      else child._innerHTML = inner;
       this.children.push(child);
     }
   }
@@ -518,4 +519,121 @@ assert.equal(progressWatched.style.width, '75%', 'Progress bar width must update
 mProg.remove();
 console.log('PASS: Scenario 8 - Progression bar reflects watched video progress and allows seeking.');
 
-console.log('\nALL 8 VERIFICATION SCENARIOS PASSED SUCCESSFULLY!');
+// Scenario 9: Video settings icon, menu, playback speed, quality control, captions, and loop
+console.log('Testing Scenario 9: Settings icon, menu options (playback speed, quality control, captions, loop)...');
+sandbox.openDiscoverVideoModal(sampleVideo1, false, 0);
+let mSet = mockDoc.getElementById('discPostModal');
+assert(mSet, 'Modal opened for settings test');
+let settingsBtn = mSet.querySelector('#dpmSettingsBtn');
+let settingsMenu = mSet.querySelector('#dpmSettingsMenu');
+let settingsMain = mSet.querySelector('#dpmSettingsMain');
+let speedPanel = mSet.querySelector('#dpmSettingsSpeedPanel');
+let qualityPanel = mSet.querySelector('#dpmSettingsQualityPanel');
+let rowSpeed = mSet.querySelector('#dpmRowSpeed');
+let rowQuality = mSet.querySelector('#dpmRowQuality');
+let rowCaptions = mSet.querySelector('#dpmRowCaptions');
+let rowLoop = mSet.querySelector('#dpmRowLoop');
+let speedVal = mSet.querySelector('#dpmSpeedVal');
+let qualityVal = mSet.querySelector('#dpmQualityVal');
+let captionsVal = mSet.querySelector('#dpmCaptionsVal');
+let loopVal = mSet.querySelector('#dpmLoopVal');
+let captionsOverlay = mSet.querySelector('#dpmCaptionsOverlay');
+let setVideoEl = mSet.querySelector('#dpmVideoEl');
+let setWrapEl = mSet.querySelector('#dpmVideoWrap');
+
+assert(settingsBtn, '#dpmSettingsBtn must exist at top right of video screen');
+assert(settingsBtn.getAttribute('style').includes('top:10px') && settingsBtn.getAttribute('style').includes('right:10px'), 'Settings button must be placed at top right corner');
+assert(settingsMenu, '#dpmSettingsMenu must exist');
+assert(rowSpeed, 'Playback speed option row must exist');
+assert(rowQuality, 'Quality control option row must exist');
+assert(rowCaptions, 'Captions option row must exist');
+assert(rowLoop, 'Loop video option row must exist');
+
+// 9a: Toggle settings menu open
+settingsBtn.onclick({ stopPropagation: () => {} });
+assert.equal(settingsMenu.style.display, 'block', 'Settings menu must open on settings button click');
+
+// 9b: Test Playback speed option
+rowSpeed.onclick({ stopPropagation: () => {} });
+assert.equal(settingsMain.style.display, 'none', 'Main settings panel hides when opening speed panel');
+assert.equal(speedPanel.style.display, 'block', 'Speed panel opens');
+// Pick 1.5x speed
+let btn15x = speedPanel.querySelector('[data-dpm-speed="1.5"]');
+assert(btn15x, '1.5x speed option must exist');
+btn15x.onclick({ stopPropagation: () => {} });
+assert.equal(setVideoEl.playbackRate, 1.5, 'Video playbackRate must be set to 1.5');
+assert.equal(speedVal.textContent, '1.5x', 'Speed value label must update to 1.5x');
+assert.equal(settingsMain.style.display, 'block', 'Returns to main panel after selecting speed');
+
+// 9c: Test Quality control option
+rowQuality.onclick({ stopPropagation: () => {} });
+assert.equal(settingsMain.style.display, 'none', 'Main settings panel hides when opening quality panel');
+assert.equal(qualityPanel.style.display, 'block', 'Quality panel opens');
+// Pick 720p Data Saver
+let btn720p = qualityPanel.querySelector('[data-dpm-quality="720p"]');
+assert(btn720p, '720p quality option must exist');
+setVideoEl.currentTime = 8;
+btn720p.onclick({ stopPropagation: () => {} });
+assert.equal(setVideoEl.getAttribute('src'), sampleVideo1.videoUrlLow, 'Video src must switch to low quality stream');
+assert.equal(setVideoEl.currentTime, 8, 'Playback position must be preserved across quality switch');
+assert.equal(qualityVal.textContent, '720p', 'Quality value label must update');
+
+// 9d: Test Captions option
+assert(captionsOverlay.getAttribute('style').includes('display:none') || captionsOverlay.style.display === 'none', 'Captions initially hidden');
+rowCaptions.onclick({ stopPropagation: () => {} });
+assert.equal(captionsOverlay.style.display, 'flex', 'Captions overlay must display when captions toggled on');
+assert.equal(captionsVal.textContent, 'On', 'Captions label must say On');
+assert(captionsOverlay.innerHTML.includes(sampleVideo1.caption), 'Captions must show video caption text');
+rowCaptions.onclick({ stopPropagation: () => {} });
+assert.equal(captionsOverlay.style.display, 'none', 'Captions overlay must hide when captions toggled off');
+assert.equal(captionsVal.textContent, 'Off', 'Captions label must say Off');
+
+// 9e: Test Loop video option
+assert.equal(loopVal.textContent, 'On', 'Loop initially on');
+rowLoop.onclick({ stopPropagation: () => {} });
+assert.equal(setVideoEl.loop, false, 'Video loop disabled');
+assert.equal(loopVal.textContent, 'Off', 'Loop label says Off');
+rowLoop.onclick({ stopPropagation: () => {} });
+assert.equal(setVideoEl.loop, true, 'Video loop re-enabled');
+assert.equal(loopVal.textContent, 'On', 'Loop label says On');
+
+// 9f: Tapping video outside menu dismisses menu without pausing
+assert.equal(settingsMenu.style.display, 'block', 'Menu still open');
+let wasPausedBeforeDismiss = setVideoEl.paused;
+setWrapEl.onclick({ target: setWrapEl, stopPropagation: () => {} });
+assert.equal(settingsMenu.style.display, 'none', 'Tapping video screen must close settings menu');
+assert.equal(setVideoEl.paused, wasPausedBeforeDismiss, 'Dismissing settings menu must not toggle play/pause');
+
+mSet.remove();
+console.log('PASS: Scenario 9 - Settings icon and all 4 options (speed, quality, captions, loop) work seamlessly.');
+
+// Scenario 10: Personal creator video removes Shared by card and shows link to original creator's video
+console.log('Testing Scenario 10: Personal creator video displays original video link and no Shared by card...');
+const samplePersonalVideo = {
+  id: 'creator_soc_tt_7715582002417716511',
+  sourceProvider: 'creator_personal',
+  caption: 'A little day trip to Florence from Rome',
+  businessName: 'winnie',
+  author: 'winnie',
+  category: 'Resorts',
+  location: 'United States',
+  videoUrl: '/api/discover/videos/media/creator_soc_tt_7715582002417716511',
+  videoUrlLow: '/api/discover/videos/media/creator_soc_tt_7715582002417716511?q=h264',
+  thumbnailUrl: '/api/discover/videos/thumb/creator_soc_tt_7715582002417716511',
+  durationSec: 42,
+  sourceUrl: 'https://www.tiktok.com/@winniezhu/video/7715582002417716511',
+  upstreamPostRef: 'https://www.tiktok.com/@winniezhu/video/7715582002417716511'
+};
+sandbox.openDiscoverVideoModal(samplePersonalVideo, false, 0);
+let mPers = mockDoc.getElementById('discPostModal');
+assert(mPers, 'Modal opened for personal creator video');
+assert(!mPers.innerHTML.includes('Shared by'), 'Must NOT display Shared by card');
+let origLink = mPers.querySelector('#dpmOrigCreatorLink');
+assert(origLink, 'Must display original creator video link');
+assert.equal(origLink.getAttribute('href'), samplePersonalVideo.sourceUrl, 'Link must point to original creator video URL');
+assert(origLink.textContent.includes('TikTok'), 'Link must mention source platform');
+mPers.remove();
+console.log('PASS: Scenario 10 - Shared by card removed and original creator video link rendered.');
+
+console.log('\nALL 10 VERIFICATION SCENARIOS PASSED SUCCESSFULLY!');
+

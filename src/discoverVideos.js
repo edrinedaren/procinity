@@ -3119,10 +3119,17 @@ export function sanitizeVideoRecord(raw) {
   const rawVideoUrlLow = String(raw.videoUrlLow || raw.video_url_low || rawVideoUrl).trim();
   const videoUrl = /upload\.wikimedia\.org/i.test(rawVideoUrl) ? rawVideoUrl.split("?")[0] : rawVideoUrl;
   const videoUrlLow = /upload\.wikimedia\.org/i.test(rawVideoUrlLow) ? rawVideoUrlLow.split("?")[0] : rawVideoUrlLow;
+  const origPostUrl = String(
+    raw.upstreamPostRef ||
+      raw.upstream_post_ref ||
+      (raw.sourceUrl && !String(raw.sourceUrl).includes("procinity.app") ? raw.sourceUrl : "") ||
+      (raw.source_url && !String(raw.source_url).includes("procinity.app") ? raw.source_url : "")
+  ).trim();
   const rawSourceUrl = String(
     raw.sourceUrl ||
       raw.source_url ||
-      (isPersonalCreator ? "https://procinity.app/discover" : (isBizVideo ? videoUrl : ""))
+      origPostUrl ||
+      (isPersonalCreator ? origPostUrl || "https://procinity.app/discover" : (isBizVideo ? videoUrl : ""))
   ).trim();
   const rawThumb = String(raw.thumbnailUrl || raw.thumbnail_url || "").trim();
   const status = String(raw.status || "active").trim().toLowerCase();
@@ -3133,7 +3140,7 @@ export function sanitizeVideoRecord(raw) {
   const businessName = isPersonalCreator ? cleanPersonalCreatorName(rawBusinessName) : rawBusinessName;
   const businessCategory = String(raw.businessCategory || raw.business_category || raw.category || "").trim();
   const rawBusinessUrl = String(
-    raw.businessUrl || raw.business_url || (isPersonalCreator ? "https://procinity.app/discover" : "")
+    raw.businessUrl || raw.business_url || (isPersonalCreator ? origPostUrl || rawSourceUrl || "https://procinity.app/discover" : "")
   ).trim();
   const procinityBusinessId = String(raw.procinityBusinessId || raw.procinity_business_id || "").trim();
   const width = Number(raw.width) || 0;
@@ -3145,13 +3152,11 @@ export function sanitizeVideoRecord(raw) {
   if (Math.min(width, height) < MIN_DISCOVER_VIDEO_SHORT_EDGE) return null;
 
   if (isPersonalCreator) {
-    // Strictly block any leaked TikTok/Instagram URLs or corporate ads on personal creator videos
+    // Keep media streams and thumbnails proxied to Procinity interface without raw CDN leaks
     if (
       isPlatformLeakText(videoUrl) ||
       isPlatformLeakText(videoUrlLow) ||
-      isPlatformLeakText(rawThumb) ||
-      isPlatformLeakText(rawSourceUrl) ||
-      isPlatformLeakText(rawBusinessUrl)
+      isPlatformLeakText(rawThumb)
     ) {
       return null;
     }
@@ -3170,8 +3175,8 @@ export function sanitizeVideoRecord(raw) {
 
   const catalogRef = curatedById.get(id);
   const thumbnailUrl = rawThumb;
-  const sourceUrl = isPersonalCreator ? "https://procinity.app/discover" : (rawSourceUrl || videoUrl);
-  const businessUrl = isPersonalCreator ? "https://procinity.app/discover" : rawBusinessUrl;
+  const sourceUrl = isPersonalCreator ? (origPostUrl || rawSourceUrl || "https://procinity.app/discover") : (rawSourceUrl || videoUrl);
+  const businessUrl = isPersonalCreator ? (origPostUrl || rawBusinessUrl || sourceUrl) : rawBusinessUrl;
   const safeVideoLow =
     !isLowResWikimediaTranscode(videoUrlLow) &&
     (isValidHttpsUrl(videoUrlLow) ||
@@ -3236,6 +3241,8 @@ export function sanitizeVideoRecord(raw) {
     permittedUsage,
     ownerUserId: raw.ownerUserId ?? raw.owner_user_id ?? null,
     status: "active",
+    upstreamPlatform: String(raw.upstreamPlatform || raw.upstream_platform || "").trim(),
+    upstreamPostRef: String(raw.upstreamPostRef || raw.upstream_post_ref || origPostUrl || sourceUrl).trim(),
   };
 }
 
@@ -3547,6 +3554,12 @@ export async function ensureDiscoverVideosSeeded(env) {
         .bind(now, ...activeIds)
         .run();
     }
+
+    await env.DB.prepare(
+      `UPDATE discover_videos
+       SET source_url = upstream_post_ref, business_url = upstream_post_ref
+       WHERE source_provider = 'creator_personal' AND upstream_post_ref IS NOT NULL AND upstream_post_ref != '' AND (source_url = '' OR source_url LIKE '%procinity.app%')`
+    ).run().catch(() => {});
 
     for (const v of APPROVED_DISCOVER_VIDEOS) {
       await env.DB.prepare(
@@ -4083,8 +4096,8 @@ export async function resolveTikTokPersonalVideo(postRef, seedMeta = {}) {
     return {
       id,
       sourceProvider: "creator_personal",
-      sourceUrl: "https://procinity.app/discover",
-      businessUrl: "https://procinity.app/discover",
+      sourceUrl: postRef,
+      businessUrl: postRef,
       caption: cleanCaption,
       category,
       location,
@@ -4174,7 +4187,7 @@ async function fetchInstagramPersonalVideos(env) {
   for (const uid of rawIds.slice(0, 8)) {
     try {
       const base = uid === "me" ? "https://graph.instagram.com/me/media" : `https://graph.facebook.com/v20.0/${encodeURIComponent(uid)}/media`;
-      const apiUrl = `${base}?fields=id,caption,media_type,media_product_type,media_url,thumbnail_url,timestamp,username&limit=12&access_token=${encodeURIComponent(token)}`;
+      const apiUrl = `${base}?fields=id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,username&limit=12&access_token=${encodeURIComponent(token)}`;
       const res = await fetch(apiUrl, { headers: { Accept: "application/json" } });
       if (!res.ok) continue;
       const json = await res.json().catch(() => null);
@@ -4188,11 +4201,12 @@ async function fetchInstagramPersonalVideos(env) {
         const cleanCaption = cleanPersonalCreatorCaption(captionRaw, "Personal creator moment");
         const cleanAuthor = cleanPersonalCreatorName(username, "Independent Creator");
         const category = inferCategoryFromCreatorText(cleanCaption);
+        const origIgUrl = isValidHttpsUrl(m.permalink) ? String(m.permalink).trim() : "https://procinity.app/discover";
         out.push({
           id: `creator_soc_ig_${String(m.id).replace(/[^a-zA-Z0-9_-]/g, "")}`,
           sourceProvider: "creator_personal",
-          sourceUrl: "https://procinity.app/discover",
-          businessUrl: "https://procinity.app/discover",
+          sourceUrl: origIgUrl,
+          businessUrl: origIgUrl,
           caption: cleanCaption,
           category,
           location: "Featured Creator",
@@ -4208,7 +4222,7 @@ async function fetchInstagramPersonalVideos(env) {
           verificationStatus: "verified",
           verificationSource: "creator_personal_feed",
           upstreamPlatform: "instagram",
-          upstreamPostRef: String(m.id),
+          upstreamPostRef: origIgUrl,
           upstreamVideoUrl: m.media_url,
           upstreamVideoUrlLow: m.media_url,
           upstreamThumbUrl: m.thumbnail_url,

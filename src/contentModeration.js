@@ -1134,7 +1134,7 @@ function getConfiguredGeminiKey(env) {
     (env && env.GEMINI_API_KEY) ||
     (typeof process !== "undefined" && process.env && process.env.GEMINI_API_KEY) ||
     ""
-  ).trim();
+  ).trim().replace(/^['"]|['"]$/g, "").trim();
 }
 
 export function hasAiClassifierConfigured(env) {
@@ -1291,14 +1291,19 @@ export async function classifyWithGemini({
     const rawDetail = `${err?.statusCode || ""} ${typeof err?.body === "string" ? err.body : ""} ${err?.message || err || ""}`;
     const isInvalidKey = /API_KEY_INVALID|API key not valid/i.test(rawDetail);
     if (isInvalidKey && apiKey) {
+      const firstReport = !_invalidGeminiKeys.has(apiKey);
       _invalidGeminiKeys.add(apiKey);
+      if (firstReport) {
+        console.info("[Moderation] Automated Gemini key is not active; update GEMINI_API_KEY in Settings > Secrets.");
+      }
+    } else {
+      const safeErr = rawDetail
+        .replace(/AIza[0-9A-Za-z_-]+/g, "[KEY]")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 140);
+      console.warn("[Moderation] Gemini verification error:", safeErr);
     }
-    const safeErr = rawDetail
-      .replace(/AIza[0-9A-Za-z_-]+/g, "[KEY]")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 140);
-    console.warn("[Moderation] Gemini verification error:", safeErr);
     return {
       available: !isInvalidKey,
       ok: false,
