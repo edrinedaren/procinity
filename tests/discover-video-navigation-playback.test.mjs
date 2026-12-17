@@ -631,7 +631,8 @@ assert(!mPers.innerHTML.includes('Shared by'), 'Must NOT display Shared by card'
 let origLink = mPers.querySelector('#dpmOrigCreatorLink');
 assert(origLink, 'Must display original creator video link');
 assert.equal(origLink.getAttribute('href'), samplePersonalVideo.sourceUrl, 'Link must point to original creator video URL');
-assert(origLink.textContent.includes('TikTok'), 'Link must mention source platform');
+assert(origLink.textContent.includes(samplePersonalVideo.author), 'Link must display original creator name');
+assert(!origLink.textContent.includes('Watch original video'), 'Link must not display Watch original video prompt');
 mPers.remove();
 console.log('PASS: Scenario 10 - Shared by card removed and original creator video link rendered.');
 

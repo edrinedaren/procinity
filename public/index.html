@@ -19654,9 +19654,9 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
       var showcaseCard='';
       if(isPersonal){
         var origVideoUrl=(v.upstreamPostRef&&!/procinity\.app/i.test(v.upstreamPostRef))?v.upstreamPostRef:((v.sourceUrl&&!/procinity\.app/i.test(v.sourceUrl))?v.sourceUrl:"");
-        var origPlatformName=/tiktok\.com/i.test(origVideoUrl)?"TikTok":(/instagram\.com|instagr\.am/i.test(origVideoUrl)?"Instagram":"original platform");
+        var origCreatorName=String(v.author||v.businessName||"Original Creator").trim();
         showcaseCard=origVideoUrl
-          ?('<div style="margin-top:14px"><a id="dpmOrigCreatorLink" href="'+esc(origVideoUrl)+'" target="_blank" rel="noopener noreferrer" style="color:var(--act);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;gap:6px">Watch original video on '+esc(origPlatformName)+' ↗</a></div>')
+          ?('<div style="margin-top:14px"><a id="dpmOrigCreatorLink" href="'+esc(origVideoUrl)+'" target="_blank" rel="noopener noreferrer" style="color:var(--act);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;gap:6px">'+esc(origCreatorName)+' ↗</a></div>')
           :'';
       }else if(isDining){
         showcaseCard='<div class="card pad" style="background:#0a0a0c;border:1px solid rgba(46,255,185,.28);border-radius:14px;margin-top:14px;padding:14px 16px">'+
