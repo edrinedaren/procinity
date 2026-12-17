@@ -12268,6 +12268,7 @@ window._discVideoMgr=(function(){
   var _sessionShownIds={};
   var _sessionNonVideo=0;
   var _sessionVideo=0;
+  var _sessionTikTok=0;
   var _activePassKey="";
   var _activePassVideos=null;
   var _activePassNonVideo=-1;
@@ -12481,14 +12482,19 @@ window._discVideoMgr=(function(){
       })
       .catch(function(){_syncStarted=false;return false;});
   }
+  function _isTikTokSource(v){
+    return !!(v&&(v.sourceProvider==="creator_personal"||v.upstreamPlatform==="tiktok"||String(v.id||"").indexOf("creator_soc_tt_")===0));
+  }
   function computeQuota(totalNonVideo){
     var n=Math.max(0,Math.floor(Number(totalNonVideo)||0));
-    if(n<4)return 0;
-    var maxAllowed=Math.floor(((n*0.20)/0.80)+1e-12);
-    var target=Math.round((n*0.15)/0.85);
+    if(n<3)return 0;
+    var maxAllowed=Math.floor(((n*0.30)/0.70)+1e-12);
+    var minAllowed=Math.ceil(((n*0.20)/0.80)-1e-12);
+    var target=Math.round((n*0.25)/0.75);
+    if(target<minAllowed)target=minAllowed;
     if(target<1&&maxAllowed>=1)target=1;
     target=Math.min(target,maxAllowed);
-    while(target>0&&((target/(n+target))>0.20||target*4>n))target--;
+    while(target>0&&((target/(n+target))>0.30||target*7>3*n))target--;
     return Math.max(0,target);
   }
   function _getDiscoverDomStats(){
@@ -12528,13 +12534,21 @@ window._discVideoMgr=(function(){
     if(!st)return null;
     _sessionNonVideo=st.nonVideoCount;
     _sessionVideo=st.videoCards.length;
-    Object.keys(st.seenVid).forEach(function(vidId){_sessionShownIds[vidId]=true;});
+    var tt=0;
+    st.videoCards.forEach(function(el){
+      var vidId=el.getAttribute("data-disc-video-id")||el.getAttribute("data-disc-id")||"";
+      if(vidId){
+        _sessionShownIds[vidId]=true;
+        if(_isTikTokSource(getById(vidId)))tt++;
+      }
+    });
+    _sessionTikTok=tt;
     return st;
   }
   function enforceDomVideoCap(){
     var st=_getDiscoverDomStats();
     if(!st)return;
-    var maxAllowed=Math.floor(st.nonVideoCount/4);
+    var maxAllowed=Math.floor((3*st.nonVideoCount)/7);
     while(st.videoCards.length>maxAllowed){
       var rem=st.videoCards.pop();
       if(rem){
@@ -12545,6 +12559,12 @@ window._discVideoMgr=(function(){
     }
     _sessionNonVideo=st.nonVideoCount;
     _sessionVideo=st.videoCards.length;
+    var tt=0;
+    st.videoCards.forEach(function(el){
+      var vidId=el.getAttribute("data-disc-video-id")||el.getAttribute("data-disc-id")||"";
+      if(vidId&&_isTikTokSource(getById(vidId)))tt++;
+    });
+    _sessionTikTok=tt;
   }
   function startRenderPass(passKey){
     var same=(passKey===_activePassKey&&Array.isArray(_activePassVideos));
@@ -12556,6 +12576,7 @@ window._discVideoMgr=(function(){
       _sessionShownIds={};
       _sessionNonVideo=0;
       _sessionVideo=0;
+      _sessionTikTok=0;
     }
     return same;
   }
@@ -12566,6 +12587,7 @@ window._discVideoMgr=(function(){
     _sessionShownIds={};
     _sessionNonVideo=0;
     _sessionVideo=0;
+    _sessionTikTok=0;
   }
   function _extractCountryKey(location){
     var loc=String(location||"").trim();
@@ -12594,7 +12616,7 @@ window._discVideoMgr=(function(){
     if(isSamePass){
       var broken=getBrokenMap(),hidden=getHiddenMap();
       var kept=_activePassVideos.filter(function(v){return !broken[v.id]&&!hidden[v.id];});
-      var capSame=Math.floor(nBatch/4);
+      var capSame=Math.floor((3*nBatch)/7);
       if(kept.length>capSame)kept=kept.slice(0,capSame);
       return kept;
     }
@@ -12620,8 +12642,9 @@ window._discVideoMgr=(function(){
     });
     var cumNonVideo=(opts.isAppend===true||_managedPass)?(_sessionNonVideo+nBatch):nBatch;
     var targetCum=computeQuota(cumNonVideo);
-    var maxCum=Math.floor(cumNonVideo/4);
+    var maxCum=Math.floor((3*cumNonVideo)/7);
     var baseVideoCount=(opts.isAppend===true||_managedPass)?_sessionVideo:0;
+    var baseTikTokCount=(opts.isAppend===true||_managedPass)?_sessionTikTok:0;
     var deltaQuota=Math.max(0,Math.min(targetCum,maxCum)-baseVideoCount);
     if(opts.isAppend===true){
       if(nBatch<2)deltaQuota=0;
@@ -12637,21 +12660,8 @@ window._discVideoMgr=(function(){
       }
       return [];
     }
-    var recentList=getRecentHistory();
-    var recentMap={};
-    recentList.forEach(function(r,idx){recentMap[r.id]=idx;});
-    var fresh=filtered.filter(function(v){return !_sessionShownIds[v.id]&&recentMap[v.id]===undefined;});
-    var working=fresh.slice();
-    if(working.length<deltaQuota){
-      var freshMap={};
-      working.forEach(function(v){freshMap[v.id]=true;});
-      var fallback=filtered.filter(function(v){return !_sessionShownIds[v.id]&&!freshMap[v.id];})
-        .sort(function(a,b){return (recentMap[a.id]||0)-(recentMap[b.id]||0);});
-      for(var fi=0;fi<fallback.length&&working.length<deltaQuota;fi++){
-        working.push(fallback[fi]);
-      }
-    }
-    if(!working.length){
+    var nonSess=filtered.filter(function(v){return !_sessionShownIds[v.id];});
+    if(!nonSess.length){
       if(opts.isAppend===true||_managedPass){
         _sessionNonVideo=cumNonVideo;
       }
@@ -12661,65 +12671,80 @@ window._discVideoMgr=(function(){
       }
       return [];
     }
-    var byCat={};
-    working.forEach(function(v){
-      var c=v.category||"Shops";
-      if(!byCat[c])byCat[c]=[];
-      byCat[c].push(v);
-    });
-    var seedNum=Number(opts.seed||(window.S&&S.seed))||Math.floor(Math.random()*1000000)+1;
-    var catPriority={Boutiques:1,Restaurants:2,Bakeries:2,Shops:3,Resorts:4,Supermarkets:5,Butchers:5,Services:5};
-    var catWeights={Boutiques:3,Restaurants:3,Shops:2,Resorts:2,Bakeries:1,Supermarkets:1,Butchers:1,Services:1};
-    var orderedCats=Object.keys(byCat).sort(function(a,b){
-      var pa=catPriority[a]||99, pb=catPriority[b]||99;
-      if(pa!==pb)return pa-pb;
-      if(a==="Restaurants"&&b==="Bakeries")return -1;
-      if(b==="Restaurants"&&a==="Bakeries")return 1;
-      return a.localeCompare(b);
-    });
-    var catQueues={};
-    orderedCats.forEach(function(ck,idx){
-      catQueues[ck]=window._discShuffleArray(byCat[ck],seedNum+53*(idx+1));
-    });
-
-    var roundSchedule=[];
-    for(var rw=0;rw<3;rw++){
-      for(var ci=0;ci<orderedCats.length;ci++){
-        var catName=orderedCats[ci];
-        if(rw<(catWeights[catName]||1))roundSchedule.push(catName);
+    var ttAll=nonSess.filter(_isTikTokSource);
+    var otAll=nonSess.filter(function(v){return !_isTikTokSource(v);});
+    var ttTarget=0,otTarget=0;
+    if(ttAll.length>0&&otAll.length>0){
+      var cumTotalVid=baseVideoCount+deltaQuota;
+      var targetCumTt=Math.round(cumTotalVid*0.60);
+      ttTarget=Math.max(0,Math.min(ttAll.length,deltaQuota,targetCumTt-baseTikTokCount));
+      otTarget=Math.min(otAll.length,Math.max(0,deltaQuota-ttTarget));
+      if(ttTarget+otTarget<deltaQuota){
+        var remN=deltaQuota-(ttTarget+otTarget);
+        var addTt=Math.min(remN,ttAll.length-ttTarget);
+        ttTarget+=addTt;
+        otTarget+=Math.min(remN-addTt,otAll.length-otTarget);
       }
+    }else if(ttAll.length>0){
+      ttTarget=Math.min(ttAll.length,deltaQuota);
+    }else{
+      otTarget=Math.min(otAll.length,deltaQuota);
     }
 
-    var picked=[],usedBiz={},usedCountries={},usedRegions={},usedProviders={};
-    function pickFromCat(c,allowRep){
-      var q=catQueues[c];
-      if(!q||!q.length)return null;
+    var recentList=getRecentHistory();
+    var recentMap={};
+    recentList.forEach(function(r,idx){recentMap[r.id]=idx;});
+    function buildBucket(items,minNeed){
+      var out=items.filter(function(v){return recentMap[v.id]===undefined;});
+      if(out.length<minNeed){
+        var hm={};
+        out.forEach(function(v){hm[v.id]=true;});
+        var fb=items.filter(function(v){return !hm[v.id];})
+          .sort(function(a,b){return (recentMap[a.id]||0)-(recentMap[b.id]||0);});
+        for(var fi=0;fi<fb.length&&out.length<minNeed;fi++){
+          out.push(fb[fi]);
+        }
+      }
+      return out;
+    }
+    var seedNum=Number(opts.seed||(window.S&&S.seed))||Math.floor(Math.random()*1000000)+1;
+    var catPriority={Boutiques:1,Restaurants:2,Bakeries:2,Shops:3,Resorts:4,Supermarkets:5,Butchers:5,Services:5};
+    var ttQueue=window._discShuffleArray(buildBucket(ttAll,ttTarget),seedNum+17);
+    var otQueue=window._discShuffleArray(buildBucket(otAll,otTarget),seedNum+53);
+
+    var picked=[],usedBiz={},usedCountries={},usedRegions={},usedProviders={},ttPicked=0,otPicked=0;
+    function pickFromBucket(queue,allowRepBiz,allowRepCat,preferCat){
+      if(!queue||!queue.length)return null;
+      var lastCat=picked.length?picked[picked.length-1].category:"";
       var lastCountry=picked.length?_extractCountryKey(picked[picked.length-1].location):"";
       var lastRegion=picked.length?_extractMacroRegion(lastCountry):"";
       var bestIdx=-1,bestScore=1e9;
-      for(var qi=0;qi<q.length;qi++){
-        var cand=q[qi];
+      for(var qi=0;qi<queue.length;qi++){
+        var cand=queue[qi];
+        if(preferCat&&cand.category!==preferCat)continue;
         var bk=(cand.businessName||cand.author||"").toLowerCase();
-        if(!allowRep&&usedBiz[bk])continue;
+        if(!allowRepBiz&&usedBiz[bk])continue;
+        if(!allowRepCat&&lastCat&&cand.category===lastCat)continue;
         var country=_extractCountryKey(cand.location);
         var region=_extractMacroRegion(country);
         var prov=String(cand.sourceProvider||"wikimedia_commons");
-        var pen=(usedCountries[country]||0)*12+(usedRegions[region]||0)*6+(usedProviders[prov]||0)*(prov==="creator_personal"?4:6);
-        var needPersonal=(usedProviders["creator_personal"]||0)<Math.min(6,Math.max(3,Math.floor(deltaQuota/3)));
-        if(prov==="creator_personal"&&needPersonal)pen-=28;
+        var pen=(catPriority[cand.category]||6)*3+(usedCountries[country]||0)*12+(usedRegions[region]||0)*6+(usedProviders[prov]||0)*4;
+        if(lastCat&&cand.category===lastCat)pen+=1000;
         if(country===lastCountry)pen+=25;
         if(region===lastRegion)pen+=5;
+        if(!picked.length&&cand.category==="Boutiques")pen-=500;
         if(!picked.length&&region==="africa")pen-=2;
         if(pen<bestScore){
           bestScore=pen;
           bestIdx=qi;
-          if(pen<=0&&(!needPersonal||prov==="creator_personal"))break;
         }
       }
-      return bestIdx>=0?q.splice(bestIdx,1)[0]:null;
+      return bestIdx>=0?queue.splice(bestIdx,1)[0]:null;
     }
     function _markPick(itm){
       picked.push(itm);
+      if(_isTikTokSource(itm))ttPicked++;
+      else otPicked++;
       usedBiz[(itm.businessName||itm.author||"").toLowerCase()]=true;
       var c=_extractCountryKey(itm.location),r=_extractMacroRegion(c),p=String(itm.sourceProvider||"wikimedia_commons");
       usedCountries[c]=(usedCountries[c]||0)+1;
@@ -12727,37 +12752,43 @@ window._discVideoMgr=(function(){
       usedProviders[p]=(usedProviders[p]||0)+1;
     }
 
-    var progress=true;
-    while(picked.length<deltaQuota&&progress){
-      progress=false;
-      for(var si=0;si<roundSchedule.length&&picked.length<deltaQuota;si++){
-        var sc=roundSchedule[si];
-        var lastCat=picked.length?picked[picked.length-1].category:"";
-        if(orderedCats.length>1&&sc===lastCat)continue;
-        var itm=pickFromCat(sc,false);
-        if(itm){
-          _markPick(itm);
-          progress=true;
-        }
+    while(picked.length<deltaQuota&&(ttQueue.length>0||otQueue.length>0)){
+      var pickedItem=null;
+      if(!picked.length){
+        pickedItem=
+          (otTarget>0?pickFromBucket(otQueue,false,true,"Boutiques"):null)||
+          (ttTarget>0?pickFromBucket(ttQueue,false,true,"Boutiques"):null)||
+          pickFromBucket(otQueue,false,true,"Boutiques")||
+          pickFromBucket(ttQueue,false,true,"Boutiques");
       }
-    }
-    if(picked.length<deltaQuota){
-      var anyMore=true;
-      while(picked.length<deltaQuota&&anyMore){
-        anyMore=false;
-        for(var ci2=0;ci2<orderedCats.length&&picked.length<deltaQuota;ci2++){
-          var cat2=orderedCats[ci2];
-          var itm2=pickFromCat(cat2,false)||pickFromCat(cat2,true);
-          if(itm2){
-            _markPick(itm2);
-            anyMore=true;
-          }
-        }
+      if(!pickedItem){
+        var ttRem=Math.max(0,ttTarget-ttPicked);
+        var otRem=Math.max(0,otTarget-otPicked);
+        var ttProg=ttTarget>0?(ttPicked/ttTarget):1;
+        var otProg=otTarget>0?(otPicked/otTarget):1;
+        var preferTt=ttQueue.length>0&&(ttRem>0&&(otQueue.length===0||otRem===0||ttProg<=otProg));
+        var primary=preferTt?ttQueue:otQueue;
+        var secondary=preferTt?otQueue:ttQueue;
+        var secRem=preferTt?otRem:ttRem;
+        pickedItem=
+          pickFromBucket(primary,false,false)||
+          (secRem>0?pickFromBucket(secondary,false,false):null)||
+          pickFromBucket(primary,false,true)||
+          (secRem>0?pickFromBucket(secondary,false,true):null)||
+          pickFromBucket(secondary,false,false)||
+          pickFromBucket(primary,true,false)||
+          pickFromBucket(secondary,true,false)||
+          pickFromBucket(primary,true,true)||
+          pickFromBucket(secondary,true,true);
       }
+      if(!pickedItem)break;
+      _markPick(pickedItem);
     }
+
     picked.forEach(function(v){_sessionShownIds[v.id]=true;});
     _sessionNonVideo=cumNonVideo;
     _sessionVideo=baseVideoCount+picked.length;
+    _sessionTikTok=baseTikTokCount+ttPicked;
     if(_managedPass&&!opts.isAppend){
       _activePassVideos=picked.slice();
       _activePassNonVideo=nBatch;
@@ -12771,6 +12802,8 @@ window._discVideoMgr=(function(){
     var b=getBrokenMap();
     b[id]=Date.now();
     _lsSet(BROKEN_KEY,JSON.stringify(b));
+    var removedItem=getById(id);
+    var wasTikTok=!!(removedItem&&_isTikTokSource(removedItem));
     if(Array.isArray(_pool))_pool=_pool.filter(function(v){return v.id!==id;});
     if(Array.isArray(_activePassVideos))_activePassVideos=_activePassVideos.filter(function(v){return v.id!==id;});
     var removedDom=0;
@@ -12788,6 +12821,7 @@ window._discVideoMgr=(function(){
     }
     if(!syncSessionFromDom()&&removedDom>0){
       _sessionVideo=Math.max(0,_sessionVideo-removedDom);
+      if(wasTikTok)_sessionTikTok=Math.max(0,_sessionTikTok-removedDom);
     }
     if(typeof fetch==="function"){
       try{
@@ -18088,7 +18122,7 @@ function render(){
         var bizAction=v.procinityBusinessId
           ?'<button type="button" data-vid-biz="'+esc(v.procinityBusinessId)+'" onclick="event.stopPropagation();if(window.openRegisteredBusiness)window.openRegisteredBusiness(\''+esc(v.procinityBusinessId)+'\',{source:\'video\',videoId:\''+esc(v.id)+'\'})" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-top:6px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid rgba(46,255,185,.28);background:rgba(46,255,185,.06);color:var(--tx);font:inherit;font-size:13px;cursor:pointer;text-align:left;box-sizing:border-box"><span style="display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden"><span style="color:var(--act);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.businessName||'Verified Business')+'</span>'+verIcon+'</span><span style="color:var(--act);font-size:12px;font-weight:600;flex:none;white-space:nowrap">'+(v.category==='Restaurants'?'Explore Menu ↗':'Explore Business ↗')+'</span></button>'
           :(isPersonalCreator
-            ?'<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;min-width:0"><span style="color:var(--tx);font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.author||v.businessName||'Creator')+'</span><span style="color:var(--mu);font-size:11.5px;flex:none;white-space:nowrap">Creator</span></div>'
+            ?'<div style="display:flex;align-items:center;gap:6px;margin-top:4px;min-width:0"><span style="color:var(--tx);font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.author||v.businessName||'Creator')+'</span></div>'
             :(v.businessName
               ?'<div style="display:flex;align-items:center;gap:4px;margin-top:4px;min-width:0"><span style="color:var(--act);font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.businessName)+'</span>'+verIcon+'</div>'
               :''));

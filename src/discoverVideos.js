@@ -4,9 +4,11 @@
 
 export const DEFAULT_RECENT_WINDOW = 56;
 export const RECENT_HISTORY_TTL_MS = 6 * 60 * 60 * 1000;
-export const DISCOVER_VIDEO_MIN_NON_VIDEO_ITEMS = 4;
-export const DISCOVER_VIDEO_TARGET_RATIO = 0.15;
-export const DISCOVER_VIDEO_MAX_RATIO = 0.20;
+export const DISCOVER_VIDEO_MIN_NON_VIDEO_ITEMS = 3;
+export const DISCOVER_VIDEO_MIN_RATIO = 0.20;
+export const DISCOVER_VIDEO_TARGET_RATIO = 0.25;
+export const DISCOVER_VIDEO_MAX_RATIO = 0.30;
+export const DISCOVER_VIDEO_TIKTOK_SHARE = 0.60;
 export const MIN_DISCOVER_VIDEO_SHORT_EDGE = 720;
 
 export const DISCOVER_CATEGORY_PRIORITY = Object.freeze({
@@ -4037,11 +4039,14 @@ export function computeDiscoverVideoQuota(nonVideoCount, opts = {}) {
   if (n < (opts.minNonVideoItems ?? DISCOVER_VIDEO_MIN_NON_VIDEO_ITEMS)) return 0;
   const maxRatio = opts.maxRatio ?? DISCOVER_VIDEO_MAX_RATIO;
   const targetRatio = opts.targetRatio ?? DISCOVER_VIDEO_TARGET_RATIO;
+  const minRatio = opts.minRatio ?? Math.min(DISCOVER_VIDEO_MIN_RATIO, targetRatio);
   const maxAllowed = Math.floor(((n * maxRatio) / (1 - maxRatio)) + 1e-12);
+  const minAllowed = Math.ceil(((n * minRatio) / (1 - minRatio)) - 1e-12);
   let target = Math.round((n * targetRatio) / (1 - targetRatio));
+  if (target < minAllowed) target = minAllowed;
   if (target < 1 && maxAllowed >= 1) target = 1;
   target = Math.min(target, maxAllowed);
-  while (target > 0 && ((target / (n + target)) > maxRatio || (maxRatio <= 0.20 && target * 4 > n))) {
+  while (target > 0 && ((target / (n + target)) > maxRatio || (maxRatio <= 0.30 && target * 7 > 3 * n))) {
     target--;
   }
   return Math.max(0, target);
@@ -4116,42 +4121,54 @@ export function selectDiscoverVideos({
     };
   }
 
-  // Build candidate pool: all unseen fresh videos first, and if insufficient to fill quota,
-  // append oldest-seen non-excluded videos so rotation never stalls or repeats the most recent pass.
-  let workingPool = eligibleFresh.slice();
-  if (workingPool.length < quota) {
-    const freshIds = new Set(workingPool.map((v) => v.id));
-    const recentOrder = new Map();
-    recentList.forEach((rid, idx) => recentOrder.set(rid, idx));
-    const fallbackOldest = nonExcluded
-      .filter((v) => !freshIds.has(v.id))
-      .sort((a, b) => (recentOrder.get(a.id) ?? -1) - (recentOrder.get(b.id) ?? -1));
-    for (const fb of fallbackOldest) {
-      if (workingPool.length >= quota) break;
-      workingPool.push(fb);
+  const isTikTokSource = (v) =>
+    Boolean(v && (v.sourceProvider === "creator_personal" || v.upstreamPlatform === "tiktok" || String(v.id || "").startsWith("creator_soc_tt_")));
+
+  const ttAll = nonExcluded.filter(isTikTokSource);
+  const otAll = nonExcluded.filter((v) => !isTikTokSource(v));
+
+  let ttTarget = 0;
+  let otTarget = 0;
+  if (ttAll.length > 0 && otAll.length > 0) {
+    ttTarget = Math.min(ttAll.length, Math.round(quota * DISCOVER_VIDEO_TIKTOK_SHARE));
+    otTarget = Math.min(otAll.length, Math.max(0, quota - ttTarget));
+    if (ttTarget + otTarget < quota) {
+      const remNeed = quota - (ttTarget + otTarget);
+      const addTt = Math.min(remNeed, ttAll.length - ttTarget);
+      ttTarget += addTt;
+      otTarget += Math.min(remNeed - addTt, otAll.length - otTarget);
     }
+  } else if (ttAll.length > 0) {
+    ttTarget = Math.min(ttAll.length, quota);
+  } else {
+    otTarget = Math.min(otAll.length, quota);
   }
+
+  // Build candidate buckets: all unseen fresh videos first, falling back per-bucket to oldest-seen
+  // non-excluded videos only if needed so 60% TikTok / 40% other-source balance stays intact.
+  const recentOrder = new Map();
+  recentList.forEach((rid, idx) => recentOrder.set(rid, idx));
+  function buildBucketPool(allItems, minNeeded) {
+    const out = allItems.filter((v) => !recentSet.has(v.id));
+    if (out.length < minNeeded) {
+      const haveIds = new Set(out.map((v) => v.id));
+      const fallbackOldest = allItems
+        .filter((v) => !haveIds.has(v.id))
+        .sort((a, b) => (recentOrder.get(a.id) ?? -1) - (recentOrder.get(b.id) ?? -1));
+      for (const fb of fallbackOldest) {
+        if (out.length >= minNeeded) break;
+        out.push(fb);
+      }
+    }
+    return out;
+  }
+
+  const ttWorking = buildBucketPool(ttAll, ttTarget);
+  const otWorking = buildBucketPool(otAll, otTarget);
 
   const baseSeed = Number(seed) || Math.floor(Math.random() * 100000);
-  const byCat = new Map();
-  for (const v of workingPool) {
-    if (!byCat.has(v.category)) byCat.set(v.category, []);
-    byCat.get(v.category).push(v);
-  }
-
-  const orderedCats = Array.from(byCat.keys()).sort((a, b) => {
-    const pa = getCategoryPriority(a);
-    const pb = getCategoryPriority(b);
-    if (pa !== pb) return pa - pb;
-    if (a === "Restaurants" && b === "Bakeries") return -1;
-    if (b === "Restaurants" && a === "Bakeries") return 1;
-    return a.localeCompare(b);
-  });
-
-  const queues = new Map();
-  orderedCats.forEach((c, idx) => {
-    queues.set(c, seededShuffle(byCat.get(c), baseSeed + 53 * (idx + 1)));
-  });
+  const ttQueue = seededShuffle(ttWorking, baseSeed + 17);
+  const otQueue = seededShuffle(otWorking, baseSeed + 53);
 
   const selected = [];
   const usedBiz = new Set();
@@ -4159,52 +4176,56 @@ export function selectDiscoverVideos({
   const usedCountries = new Map();
   const usedRegions = new Map();
   const usedProviders = new Map();
+  let ttPicked = 0;
+  let otPicked = 0;
 
-  function pickFromCategory(cat, allowRepeatBiz, allowRepeatHost) {
-    const q = queues.get(cat);
-    if (!q || !q.length) return null;
+  function pickFromBucket(queue, allowRepeatBiz, allowRepeatHost, allowRepeatCat, preferCat = "") {
+    if (!queue || !queue.length) return null;
+    const lastCat = selected.length ? selected[selected.length - 1].category : "";
     const lastCountry = selected.length ? extractCountryKey(selected[selected.length - 1].location) : "";
     const lastRegion = selected.length ? extractMacroRegion(lastCountry) : "";
     let bestIdx = -1;
     let bestScore = Infinity;
 
-    for (let i = 0; i < q.length; i++) {
-      const cand = q[i];
+    for (let i = 0; i < queue.length; i++) {
+      const cand = queue[i];
+      if (preferCat && cand.category !== preferCat) continue;
       const bk = getBusinessKey(cand);
-      const isPersonal = cand.sourceProvider === "creator_personal";
+      const isPersonal = isTikTokSource(cand);
       const host = isPersonal ? "" : extractUrlHost(cand.businessUrl);
       if (!allowRepeatBiz && usedBiz.has(bk)) continue;
       if (!allowRepeatHost && host && (usedHosts.get(host) || 0) >= 1) continue;
+      if (!allowRepeatCat && lastCat && cand.category === lastCat) continue;
 
       const country = extractCountryKey(cand.location);
       const region = extractMacroRegion(country);
       const prov = String(cand.sourceProvider || "wikimedia_commons");
 
       let penalty =
+        getCategoryPriority(cand.category) * 3 +
         (usedCountries.get(country) || 0) * 12 +
         (usedRegions.get(region) || 0) * 6 +
-        (usedProviders.get(prov) || 0) * (prov === "creator_personal" ? 4 : 6);
-      const needPersonal = (usedProviders.get("creator_personal") || 0) < Math.min(6, Math.max(3, Math.floor(quota / 3)));
-      if (prov === "creator_personal" && needPersonal) {
-        penalty -= 28;
-      }
+        (usedProviders.get(prov) || 0) * 4;
+      if (lastCat && cand.category === lastCat) penalty += 1000;
       if (country === lastCountry) penalty += 25;
       if (region === lastRegion) penalty += 5;
+      if (selected.length === 0 && cand.category === "Boutiques") penalty -= 500;
       if (selected.length === 0 && region === "africa") penalty -= 2;
 
       if (penalty < bestScore) {
         bestScore = penalty;
         bestIdx = i;
-        if (penalty <= 0 && (!needPersonal || prov === "creator_personal")) break;
       }
     }
-    return bestIdx >= 0 ? q.splice(bestIdx, 1)[0] : null;
+    return bestIdx >= 0 ? queue.splice(bestIdx, 1)[0] : null;
   }
 
   function recordPick(item) {
     selected.push(item);
+    if (isTikTokSource(item)) ttPicked++;
+    else otPicked++;
     usedBiz.add(getBusinessKey(item));
-    const host = item.sourceProvider === "creator_personal" ? "" : extractUrlHost(item.businessUrl);
+    const host = isTikTokSource(item) ? "" : extractUrlHost(item.businessUrl);
     if (host) usedHosts.set(host, (usedHosts.get(host) || 0) + 1);
     const country = extractCountryKey(item.location);
     const region = extractMacroRegion(country);
@@ -4214,50 +4235,47 @@ export function selectDiscoverVideos({
     usedProviders.set(prov, (usedProviders.get(prov) || 0) + 1);
   }
 
-  const roundSchedule = [];
-  const maxWeight = 3;
-  for (let w = 0; w < maxWeight; w++) {
-    for (const c of orderedCats) {
-      const catWeight = CATEGORY_ROUND_WEIGHT[c] || 1;
-      if (w < catWeight) roundSchedule.push(c);
-    }
-  }
+  while (selected.length < quota && (ttQueue.length > 0 || otQueue.length > 0)) {
+    let pickedItem = null;
 
-  let progress = true;
-  while (selected.length < quota && progress) {
-    progress = false;
-    for (const c of roundSchedule) {
-      if (selected.length >= quota) break;
-      const lastCat = selected.length ? selected[selected.length - 1].category : "";
-      if (orderedCats.length > 1 && c === lastCat) continue;
-      const item =
-        pickFromCategory(c, false, false) ||
-        pickFromCategory(c, false, true);
-      if (item) {
-        recordPick(item);
-        progress = true;
-      }
+    if (selected.length === 0) {
+      // Preserve Priority 1 (Boutiques) leading the feed when available
+      pickedItem =
+        (otTarget > 0 ? pickFromBucket(otQueue, false, false, true, "Boutiques") : null) ||
+        (ttTarget > 0 ? pickFromBucket(ttQueue, false, false, true, "Boutiques") : null) ||
+        pickFromBucket(otQueue, false, false, true, "Boutiques") ||
+        pickFromBucket(ttQueue, false, false, true, "Boutiques");
     }
-  }
 
-  if (selected.length < quota) {
-    let anyMore = true;
-    while (selected.length < quota && anyMore) {
-      anyMore = false;
-      for (const c of orderedCats) {
-        if (selected.length >= quota) break;
-        const lastCat = selected.length ? selected[selected.length - 1].category : "";
-        const availableCats = orderedCats.filter((oc) => (queues.get(oc) || []).length > 0);
-        if (availableCats.length > 1 && c === lastCat) continue;
-        const item =
-          pickFromCategory(c, false, true) ||
-          pickFromCategory(c, true, true);
-        if (item) {
-          recordPick(item);
-          anyMore = true;
-        }
-      }
+    if (!pickedItem) {
+      const ttRem = Math.max(0, ttTarget - ttPicked);
+      const otRem = Math.max(0, otTarget - otPicked);
+      const ttRatioProg = ttTarget > 0 ? ttPicked / ttTarget : 1;
+      const otRatioProg = otTarget > 0 ? otPicked / otTarget : 1;
+      const preferTt =
+        ttQueue.length > 0 &&
+        (ttRem > 0 && (otQueue.length === 0 || otRem === 0 || ttRatioProg <= otRatioProg));
+
+      const primary = preferTt ? ttQueue : otQueue;
+      const secondary = preferTt ? otQueue : ttQueue;
+      const secRem = preferTt ? otRem : ttRem;
+
+      pickedItem =
+        pickFromBucket(primary, false, false, false) ||
+        pickFromBucket(primary, false, true, false) ||
+        (secRem > 0 ? (pickFromBucket(secondary, false, false, false) || pickFromBucket(secondary, false, true, false)) : null) ||
+        pickFromBucket(primary, false, true, true) ||
+        (secRem > 0 ? pickFromBucket(secondary, false, true, true) : null) ||
+        pickFromBucket(secondary, false, false, false) ||
+        pickFromBucket(secondary, false, true, false) ||
+        pickFromBucket(primary, true, true, false) ||
+        pickFromBucket(secondary, true, true, false) ||
+        pickFromBucket(primary, true, true, true) ||
+        pickFromBucket(secondary, true, true, true);
     }
+
+    if (!pickedItem) break;
+    recordPick(pickedItem);
   }
 
   return {

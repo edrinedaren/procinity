@@ -99,8 +99,7 @@ test("Discover video catalogue enforces HD quality, rights metadata, and verifie
 test("Discover video selection follows commercial priority order, category diversity, and business uniqueness", () => {
   const q = computeDiscoverVideoQuota(100);
   const ratio = q / (100 + q);
-  assert.ok(q >= 1 && ratio <= 0.20, `Quota for 100 items should not exceed 20%, got ${q} (${(ratio * 100).toFixed(2)}%)`);
-  assert.ok(Math.abs(ratio - 0.15) <= 0.01, `Quota for 100 items should target ~15%, got ${(ratio * 100).toFixed(2)}%`);
+  assert.ok(q >= 1 && ratio >= 0.20 && ratio <= 0.30, `Quota for 100 items should be between 20% and 30%, got ${q} (${(ratio * 100).toFixed(2)}%)`);
 
   const { selected } = selectDiscoverVideos({
     pool: APPROVED_DISCOVER_VIDEOS,
@@ -439,21 +438,25 @@ test("Ugandan pilao, lusaniya, and grilled chicken additions preserve all existi
   );
 });
 
-test("Discover video quota enforces 15% target over large samples, strict 20% cap at all sizes, and no padding when eligible videos are scarce", () => {
+test("Discover video quota enforces 20%-30% range at all sizes, ~60% TikTok dominance with other sources preserved, and no padding when eligible videos are scarce", () => {
   for (let n = 0; n <= 1000; n++) {
     const q = computeDiscoverVideoQuota(n);
     const total = n + q;
     const ratio = total > 0 ? q / total : 0;
-    assert.ok(ratio <= 0.20 && q * 4 <= n, `Ratio must never exceed 20% (n=${n}, q=${q}, ratio=${(ratio * 100).toFixed(2)}%)`);
-    if (n < 4) assert.strictEqual(q, 0, `Small batch n=${n} must have 0 videos to avoid exceeding 20%`);
+    assert.ok(ratio <= 0.30 && q * 7 <= 3 * n, `Ratio must never exceed 30% (n=${n}, q=${q}, ratio=${(ratio * 100).toFixed(2)}%)`);
+    if (n >= 3) {
+      assert.ok(ratio >= 0.20 - 1e-12 && q * 4 >= n, `Ratio must be at least 20% for n=${n} (q=${q}, ratio=${(ratio * 100).toFixed(2)}%)`);
+    } else {
+      assert.strictEqual(q, 0, `Small batch n=${n} must have 0 videos to avoid exceeding 30%`);
+    }
   }
 
   for (const largeN of [50, 100, 150, 200, 500]) {
     const q = computeDiscoverVideoQuota(largeN);
     const ratio = q / (largeN + q);
     assert.ok(
-      ratio >= 0.14 && ratio <= 0.16,
-      `Large sample n=${largeN} should stay near 15% target, got ${(ratio * 100).toFixed(2)}%`
+      ratio >= 0.20 && ratio <= 0.30,
+      `Large sample n=${largeN} should stay between 20% and 30%, got ${(ratio * 100).toFixed(2)}%`
     );
   }
 
@@ -468,9 +471,36 @@ test("Discover video quota enforces 15% target over large samples, strict 20% ca
   const scarceRes = selectDiscoverVideos({ pool: smallPool, nonVideoCount: 100, seed: 42 });
   assert.strictEqual(scarceRes.selected.length, 2, "Must only show the 2 unique eligible verified videos");
   assert.strictEqual(new Set(scarceRes.selected.map((v) => v.id)).size, 2);
+
+  // Mixed pool with TikTok (creator_personal) + Wikimedia/other sources -> ~60% TikTok while preserving other sources
+  const mockTikTokPool = Array.from({ length: 45 }, (_, k) => ({
+    id: `creator_soc_tt_${700000 + k}`,
+    sourceProvider: "creator_personal",
+    caption: `Kampala fast food grill & pilao showcase #${k}`,
+    category: k === 0 ? "Boutiques" : (k % 5 === 0 ? "Bakeries" : "Restaurants"),
+    location: "Kampala, Uganda",
+    thumbnailUrl: `/api/discover/videos/thumb/creator_soc_tt_${700000 + k}`,
+    videoUrl: `/api/discover/videos/media/creator_soc_tt_${700000 + k}`,
+    videoUrlLow: `/api/discover/videos/media/creator_soc_tt_${700000 + k}?q=h264`,
+    mimeType: "video/mp4",
+    width: 1080,
+    height: 1920,
+    durationSec: 20,
+    author: `Creator ${k}`,
+    businessName: `Creator ${k}`,
+    verificationStatus: "verified",
+    status: "active",
+  }));
+  const mixedPool = APPROVED_DISCOVER_VIDEOS.concat(mockTikTokPool);
+  const mixedSel = selectDiscoverVideos({ pool: mixedPool, nonVideoCount: 100, seed: 777 });
+  const ttCount = mixedSel.selected.filter((v) => v.sourceProvider === "creator_personal").length;
+  const otCount = mixedSel.selected.length - ttCount;
+  const ttPct = (ttCount / mixedSel.selected.length) * 100;
+  assert.ok(ttPct >= 55 && ttPct <= 65, `TikTok share should be ~60%, got ${ttCount}/${mixedSel.selected.length} (${ttPct.toFixed(1)}%)`);
+  assert.ok(otCount >= 10, `Other verified sources must not be abandoned, got ${otCount}`);
 });
 
-test("Client Discover pagination, scrolling, refreshes, and background updates maintain distinct posts at ~15% target and <=20% max", () => {
+test("Client Discover pagination, scrolling, refreshes, and background updates maintain distinct posts at 20%-30% video range and ~60% TikTok share", () => {
   const html = fs.readFileSync(path.resolve("public/index.html"), "utf-8");
   const idx = html.indexOf("var REAL_BIZ=[");
   const start = html.lastIndexOf("<script>", idx) + "<script>".length;
@@ -482,7 +512,6 @@ test("Client Discover pagination, scrolling, refreshes, and background updates m
   const buildEnd = html.indexOf(buildMarker, buildStart);
   const buildCardsSnippet = html.slice(buildStart, buildEnd + buildMarker.length);
 
-  // Minimal DOM container supporting querySelectorAll('.card[data-disc-id]') & child removal
   class MiniCard {
     constructor(htmlStr) {
       this.parentNode = null;
@@ -561,8 +590,25 @@ test("Client Discover pagination, scrolling, refreshes, and background updates m
   vm.runInNewContext(pipelineScript, sandbox);
   vm.runInNewContext(buildCardsSnippet, sandbox);
 
-  // Expand pool with verified APPROVED_DISCOVER_VIDEOS so multi-page scroll has enough eligible verified videos
-  sandbox._discVideoMgr.setPool(APPROVED_DISCOVER_VIDEOS);
+  const mockTikTokPool = Array.from({ length: 60 }, (_, k) => ({
+    id: `creator_soc_tt_${800000 + k}`,
+    sourceProvider: "creator_personal",
+    caption: `Ugandan street food pilao & lusaniya #${k}`,
+    category: k % 8 === 0 ? "Boutiques" : (k % 6 === 0 ? "Bakeries" : "Restaurants"),
+    location: "Kampala, Uganda",
+    thumbnailUrl: `/api/discover/videos/thumb/creator_soc_tt_${800000 + k}`,
+    videoUrl: `/api/discover/videos/media/creator_soc_tt_${800000 + k}`,
+    videoUrlLow: `/api/discover/videos/media/creator_soc_tt_${800000 + k}?q=h264`,
+    mimeType: "video/mp4",
+    width: 1080,
+    height: 1920,
+    durationSec: 22,
+    author: `Creator ${k}`,
+    businessName: `Creator ${k}`,
+    verificationStatus: "verified",
+    status: "active",
+  }));
+  sandbox._discVideoMgr.setPool(APPROVED_DISCOVER_VIDEOS.concat(mockTikTokPool));
 
   function measureDom() {
     const cards = miniView.querySelectorAll(".card[data-disc-id]");
@@ -570,6 +616,7 @@ test("Client Discover pagination, scrolling, refreshes, and background updates m
     const vidIds = new Set();
     let nonVid = 0;
     let vid = 0;
+    let ttVid = 0;
     for (const c of cards) {
       const did = c.getAttribute("data-disc-id");
       assert.ok(!discIds.has(did), `Duplicate distinct post card found in Discover feed: ${did}`);
@@ -578,6 +625,8 @@ test("Client Discover pagination, scrolling, refreshes, and background updates m
         const vidId = c.getAttribute("data-disc-video-id");
         assert.ok(!vidIds.has(vidId), `Duplicate video ID found in Discover feed: ${vidId}`);
         vidIds.add(vidId);
+        const vo = sandbox._discVideoMgr.getById(vidId);
+        if (vo && vo.sourceProvider === "creator_personal") ttVid++;
         vid++;
       } else {
         nonVid++;
@@ -585,7 +634,8 @@ test("Client Discover pagination, scrolling, refreshes, and background updates m
     }
     const total = nonVid + vid;
     const pct = total > 0 ? (vid / total) * 100 : 0;
-    return { nonVid, vid, total, pct, vidIds };
+    const ttPct = vid > 0 ? (ttVid / vid) * 100 : 0;
+    return { nonVid, vid, ttVid, total, pct, ttPct, vidIds };
   }
 
   // Page 1: initial render
@@ -595,10 +645,10 @@ test("Client Discover pagination, scrolling, refreshes, and background updates m
   miniView.setHtmlCards(page1Html);
   sandbox._discEnforceFeedVideoCap();
   const m1 = measureDom();
-  assert.ok(m1.pct <= 20, `Page 1 exceeded 20%: ${m1.pct.toFixed(2)}%`);
-  assert.ok(m1.pct >= 13 && m1.pct <= 17, `Page 1 off ~15% target: ${m1.pct.toFixed(2)}%`);
+  assert.ok(m1.pct >= 20 && m1.pct <= 30, `Page 1 out of 20%-30% range: ${m1.pct.toFixed(2)}%`);
+  assert.ok(m1.ttPct >= 55 && m1.ttPct <= 65, `Page 1 TikTok share off ~60%: ${m1.ttPct.toFixed(2)}%`);
 
-  // Pages 2..4: infinite scroll pagination batches (with overlapping items to verify dedupe)
+  // Pages 2..4: infinite scroll pagination batches
   const extraBatches = [
     Array.from({ length: 25 }, (_, k) => ({ n: `Scroll Biz A${k}`, c: "Restaurants", r: 4.7, d: "1.2 km", loc: "Kampala", t: "Fresh grill platter", e: "🍽️", img: `/assets/aistudio/1795954689380_4b8ed054.jpg`, logo: `/assets/aistudio/1795954689380_4b8ed054.jpg`, registered: true, real: true })),
     Array.from({ length: 25 }, (_, k) => ({ n: `Scroll Biz B${k}`, c: "Boutiques", r: 4.8, d: "2.0 km", loc: "Nairobi", t: "Curated boutique look", e: "👗", img: `/assets/aistudio/1795955620669_46ebd304.jpg`, logo: `/assets/aistudio/1795955620669_46ebd304.jpg`, registered: true, real: true })),
@@ -610,16 +660,16 @@ test("Client Discover pagination, scrolling, refreshes, and background updates m
     miniView.appendHtmlCards(batchHtml);
     sandbox._discEnforceFeedVideoCap();
     const mb = measureDom();
-    assert.ok(mb.pct <= 20, `After scroll page ${bi + 2}, video ratio exceeded 20%: ${mb.pct.toFixed(2)}%`);
-    assert.ok(mb.pct >= 13.5 && mb.pct <= 16.5, `After scroll page ${bi + 2}, ratio drifted from ~15%: ${mb.pct.toFixed(2)}%`);
+    assert.ok(mb.pct >= 20 && mb.pct <= 30, `After scroll page ${bi + 2}, video ratio out of 20%-30%: ${mb.pct.toFixed(2)}%`);
+    assert.ok(mb.ttPct >= 55 && mb.ttPct <= 65, `After scroll page ${bi + 2}, TikTok share off ~60%: ${mb.ttPct.toFixed(2)}%`);
   }
 
-  // Simulate background cover-image load failures removing 25% of non-video cards -> cap enforcement keeps videos <= 20%
+  // Simulate background cover-image load failures removing non-video cards -> cap enforcement keeps videos <= 30%
   const toDrop = miniView.children.filter((c) => c.getAttribute("data-disc-type") !== "video").slice(0, 30);
   for (const c of toDrop) miniView.removeChild(c);
   sandbox._discEnforceFeedVideoCap();
   const mAfterDrop = measureDom();
-  assert.ok(mAfterDrop.pct <= 20, `After non-video removals, video ratio exceeded 20%: ${mAfterDrop.pct.toFixed(2)}%`);
+  assert.ok(mAfterDrop.pct <= 30, `After non-video removals, video ratio exceeded 30%: ${mAfterDrop.pct.toFixed(2)}%`);
 
   // Simulate feed refresh (resetRotation + fresh seed pass)
   sandbox.S.seed = 424242;
@@ -630,8 +680,8 @@ test("Client Discover pagination, scrolling, refreshes, and background updates m
   miniView.setHtmlCards(refreshHtml);
   sandbox._discEnforceFeedVideoCap();
   const mRefresh = measureDom();
-  assert.ok(mRefresh.pct <= 20, `After refresh, video ratio exceeded 20%: ${mRefresh.pct.toFixed(2)}%`);
-  assert.ok(mRefresh.pct >= 14 && mRefresh.pct <= 16, `After refresh on >=100 posts, ratio should stay ~15%: ${mRefresh.pct.toFixed(2)}%`);
+  assert.ok(mRefresh.pct >= 20 && mRefresh.pct <= 30, `After refresh, video ratio out of 20%-30%: ${mRefresh.pct.toFixed(2)}%`);
+  assert.ok(mRefresh.ttPct >= 55 && mRefresh.ttPct <= 65, `After refresh, TikTok share off ~60%: ${mRefresh.ttPct.toFixed(2)}%`);
 });
 
 
