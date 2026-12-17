@@ -1018,6 +1018,12 @@ async function ensureDiscoverVideoBusinessSchema(env) {
         "verification_status TEXT NOT NULL DEFAULT 'unverified'," +
         "verification_source TEXT NOT NULL DEFAULT ''," +
         "owner_user_id TEXT," +
+        "upstream_platform TEXT NOT NULL DEFAULT ''," +
+        "upstream_post_ref TEXT NOT NULL DEFAULT ''," +
+        "upstream_video_url TEXT NOT NULL DEFAULT ''," +
+        "upstream_video_url_low TEXT NOT NULL DEFAULT ''," +
+        "upstream_thumb_url TEXT NOT NULL DEFAULT ''," +
+        "upstream_headers TEXT NOT NULL DEFAULT ''," +
         "failure_count INTEGER NOT NULL DEFAULT 0," +
         "last_verified_at INTEGER NOT NULL DEFAULT 0," +
         "created_at INTEGER NOT NULL," +
@@ -1034,6 +1040,12 @@ async function ensureDiscoverVideoBusinessSchema(env) {
       ["verification_status", "TEXT DEFAULT 'unverified'"],
       ["verification_source", "TEXT DEFAULT ''"],
       ["owner_user_id", "TEXT"],
+      ["upstream_platform", "TEXT DEFAULT ''"],
+      ["upstream_post_ref", "TEXT DEFAULT ''"],
+      ["upstream_video_url", "TEXT DEFAULT ''"],
+      ["upstream_video_url_low", "TEXT DEFAULT ''"],
+      ["upstream_thumb_url", "TEXT DEFAULT ''"],
+      ["upstream_headers", "TEXT DEFAULT ''"],
     ];
     for (const [col, def] of missingCols) {
       if (!cols.has(col)) {
@@ -6057,6 +6069,8 @@ export default {
       syncJobs(env, { force: true, verify: false }),
       syncSocialFeed(env, { force: true, maxSources: 10, maxSubrequests: 15 }),
       warmBookingsDirectory(env, { force: false, maxBuckets: 2 }),
+      verifyAndSyncDiscoverVideos(env),
+      syncPersonalCreatorSocialVideos(env, { force: false, includeDiscovery: true, maxItems: 6 }),
     ]);
     if (ctx && typeof ctx.waitUntil === "function") {
       ctx.waitUntil(runAll);

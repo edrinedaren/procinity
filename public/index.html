@@ -9423,7 +9423,7 @@ window._discVideoMgr=(function(){
   var RECENT_LIMIT=56;
   var RECENT_TTL_MS=6*3600*1000;
   var BROKEN_TTL_MS=24*3600*1000;
-  var POOL_CACHE_KEY="procinity_disc_vid_pool_v7";
+  var POOL_CACHE_KEY="procinity_disc_vid_pool_v8";
   var GUEST_KEY="procinity_disc_vid_guest_v1";
   var HIST_PREFIX="procinity_disc_vid_hist_v1_";
   var HIDDEN_KEY="procinity_disc_vid_hidden_v1";
@@ -12298,15 +12298,16 @@ window._discVideoMgr=(function(){
               window._discViewState.dirty=true;
               window._discViewState.preservedFrag=null;
             }
-            if(force&&window.S&&S.tab==="discover"&&(window.scrollY||window.pageYOffset||0)<120&&typeof render==="function"){
+            if(window.S&&S.tab==="discover"&&(force||(window.scrollY||window.pageYOffset||0)<240)&&typeof render==="function"){
               render();
             }
           }
           return true;
         }
+        _syncStarted=false;
         return false;
       })
-      .catch(function(){return false;});
+      .catch(function(){_syncStarted=false;return false;});
   }
   function computeQuota(totalNonVideo){
     var n=Math.max(0,Math.floor(Number(totalNonVideo)||0));
@@ -12450,14 +12451,16 @@ window._discVideoMgr=(function(){
         var country=_extractCountryKey(cand.location);
         var region=_extractMacroRegion(country);
         var prov=String(cand.sourceProvider||"wikimedia_commons");
-        var pen=(usedCountries[country]||0)*12+(usedRegions[region]||0)*6+(usedProviders[prov]||0)*2;
+        var pen=(usedCountries[country]||0)*12+(usedRegions[region]||0)*6+(usedProviders[prov]||0)*(prov==="creator_personal"?4:6);
+        var needPersonal=(usedProviders["creator_personal"]||0)<Math.min(3,Math.max(2,Math.floor(deltaQuota/5)));
+        if(prov==="creator_personal"&&needPersonal)pen-=28;
         if(country===lastCountry)pen+=25;
         if(region===lastRegion)pen+=5;
         if(!picked.length&&region==="africa")pen-=2;
         if(pen<bestScore){
           bestScore=pen;
           bestIdx=qi;
-          if(pen<=0)break;
+          if(pen<=0&&(!needPersonal||prov==="creator_personal"))break;
         }
       }
       return bestIdx>=0?q.splice(bestIdx,1)[0]:null;

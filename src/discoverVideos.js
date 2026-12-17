@@ -2879,6 +2879,9 @@ const PERSONAL_CREATOR_SEEDS = [
     location: "New York, USA",
     fallbackAuthor: "Marie",
     fallbackCaption: "Weekend coffee run and morning café ritual.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 40,
   },
   {
     platform: "tiktok",
@@ -2887,14 +2890,20 @@ const PERSONAL_CREATOR_SEEDS = [
     location: "Los Angeles, USA",
     fallbackAuthor: "Alina",
     fallbackCaption: "Morning iced coffee stop and neighborhood café stroll.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 19,
   },
   {
     platform: "tiktok",
     postRef: "https://www.tiktok.com/@biteswithlily/video/7718694101281000734",
     category: "Restaurants",
     location: "Leshan, China",
-    fallbackAuthor: "Lily",
+    fallbackAuthor: "biteswithlily",
     fallbackCaption: "Trying local street skewers and classic sweet skin duck.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 86,
   },
   {
     platform: "tiktok",
@@ -2903,14 +2912,20 @@ const PERSONAL_CREATOR_SEEDS = [
     location: "Seoul, South Korea",
     fallbackAuthor: "Josh Slavin",
     fallbackCaption: "Evening street food walk through Myeongdong Night Market.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 73,
   },
   {
     platform: "tiktok",
     postRef: "https://www.tiktok.com/@riickybby/video/7717717236516982047",
     category: "Restaurants",
     location: "Chicago, USA",
-    fallbackAuthor: "Ricky",
+    fallbackAuthor: "riickybby",
     fallbackCaption: "Homemade ricotta stuffed pasta shells baked in rich tomato sauce.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 60,
   },
   {
     platform: "tiktok",
@@ -2919,14 +2934,20 @@ const PERSONAL_CREATOR_SEEDS = [
     location: "Jacksonville, USA",
     fallbackAuthor: "Virginia Chamlee",
     fallbackCaption: "Hunting for vintage décor and secondhand boutique treasures.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 68,
   },
   {
     platform: "tiktok",
     postRef: "https://www.tiktok.com/@thriftedbyeli/video/7713013468986674446",
     category: "Boutiques",
     location: "Portland, USA",
-    fallbackAuthor: "Eli",
+    fallbackAuthor: "thriftedbyeli",
     fallbackCaption: "Personal thrift rack finds and vintage outerwear try-on.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 81,
   },
   {
     platform: "tiktok",
@@ -2935,22 +2956,42 @@ const PERSONAL_CREATOR_SEEDS = [
     location: "Granada, Nicaragua",
     fallbackAuthor: "Jordynn",
     fallbackCaption: "Solo travel day arriving by boat and shuttle in Granada.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 89,
   },
   {
     platform: "tiktok",
     postRef: "https://www.tiktok.com/@audreypeters/video/7718577709282004238",
     category: "Resorts",
     location: "Aspen, USA",
-    fallbackAuthor: "Audrey",
+    fallbackAuthor: "Audrey Peters",
     fallbackCaption: "Winter alpine getaway and cozy mountain lodge afternoon.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 66,
   },
   {
     platform: "tiktok",
     postRef: "https://www.tiktok.com/@emmezhou/video/7711819980844682509",
     category: "Shops",
     location: "Brooklyn, USA",
-    fallbackAuthor: "Emme Zhou",
+    fallbackAuthor: "emme zhou",
     fallbackCaption: "Hand-glazing handmade ceramic charms at the pottery studio.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 63,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@winniezhu/video/7715582002417716511",
+    category: "Resorts",
+    location: "Global Creator",
+    fallbackAuthor: "winnie",
+    fallbackCaption: "Personal travel diary and cozy coastal morning routine.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 81,
   },
 ];
 
@@ -3424,7 +3465,8 @@ export function selectDiscoverVideos({
     for (let i = 0; i < q.length; i++) {
       const cand = q[i];
       const bk = getBusinessKey(cand);
-      const host = extractUrlHost(cand.businessUrl);
+      const isPersonal = cand.sourceProvider === "creator_personal";
+      const host = isPersonal ? "" : extractUrlHost(cand.businessUrl);
       if (!allowRepeatBiz && usedBiz.has(bk)) continue;
       if (!allowRepeatHost && host && (usedHosts.get(host) || 0) >= 1) continue;
 
@@ -3436,6 +3478,10 @@ export function selectDiscoverVideos({
         (usedCountries.get(country) || 0) * 12 +
         (usedRegions.get(region) || 0) * 6 +
         (usedProviders.get(prov) || 0) * (prov === "creator_personal" ? 4 : 6);
+      const needPersonal = (usedProviders.get("creator_personal") || 0) < Math.min(3, Math.max(2, Math.floor(quota / 5)));
+      if (prov === "creator_personal" && needPersonal) {
+        penalty -= 28;
+      }
       if (country === lastCountry) penalty += 25;
       if (region === lastRegion) penalty += 5;
       if (selected.length === 0 && region === "africa") penalty -= 2;
@@ -3443,7 +3489,7 @@ export function selectDiscoverVideos({
       if (penalty < bestScore) {
         bestScore = penalty;
         bestIdx = i;
-        if (penalty <= 0) break;
+        if (penalty <= 0 && (!needPersonal || prov === "creator_personal")) break;
       }
     }
     return bestIdx >= 0 ? q.splice(bestIdx, 1)[0] : null;
@@ -3452,7 +3498,7 @@ export function selectDiscoverVideos({
   function recordPick(item) {
     selected.push(item);
     usedBiz.add(getBusinessKey(item));
-    const host = extractUrlHost(item.businessUrl);
+    const host = item.sourceProvider === "creator_personal" ? "" : extractUrlHost(item.businessUrl);
     if (host) usedHosts.set(host, (usedHosts.get(host) || 0) + 1);
     const country = extractCountryKey(item.location);
     const region = extractMacroRegion(country);
@@ -3536,6 +3582,7 @@ export async function ensureDiscoverVideosSeeded(env) {
       ["upstream_video_url", "TEXT DEFAULT ''"],
       ["upstream_video_url_low", "TEXT DEFAULT ''"],
       ["upstream_thumb_url", "TEXT DEFAULT ''"],
+      ["upstream_headers", "TEXT DEFAULT ''"],
     ];
     for (const [col, def] of neededCols) {
       if (!cols.has(col)) {
@@ -4002,6 +4049,210 @@ async function fetchTikTokVideoDimensions(postUrl) {
   }
 }
 
+const personalSeededDbs = new WeakSet();
+
+function parseSeedPostId(postRef) {
+  const m = /\/video\/(\d+)/.exec(String(postRef || ""));
+  return m ? m[1] : "";
+}
+
+export async function ensurePersonalCreatorSeeds(env) {
+  if (!env || !env.DB) return false;
+  if (personalSeededDbs.has(env.DB)) return true;
+  await ensureDiscoverVideosSeeded(env);
+  const now = Date.now();
+  try {
+    const extraUrls = String((env && env.CREATOR_TIKTOK_VIDEO_URLS) || "")
+      .split(/[\s,]+/)
+      .map((x) => x.trim())
+      .filter((x) => /^https:\/\/(?:www\.)?tiktok\.com\/@[^/]+\/video\/\d+/i.test(x))
+      .map((postRef) => ({
+        platform: "tiktok",
+        postRef,
+        category: "Shops",
+        location: "Global Creator",
+        fallbackAuthor: "Independent Creator",
+        fallbackCaption: "Personal creator moment",
+        knownWidth: 1080,
+        knownHeight: 1920,
+        knownDurationSec: 20,
+      }));
+    const allSeeds = extraUrls.concat(PERSONAL_CREATOR_SEEDS);
+    for (const seed of allSeeds) {
+      const idSuffix = parseSeedPostId(seed.postRef);
+      if (!idSuffix) continue;
+      const id = `creator_soc_tt_${idSuffix}`;
+      const author = cleanPersonalCreatorName(seed.fallbackAuthor, "Independent Creator");
+      const caption = cleanPersonalCreatorCaption(seed.fallbackCaption, "Personal creator moment");
+      const category = seed.category || "Shops";
+      const location = seed.location || "Global Creator";
+      const width = Number(seed.knownWidth) || 1080;
+      const height = Number(seed.knownHeight) || 1920;
+      const durationSec = Number(seed.knownDurationSec) || 25;
+      const proxyVideo = `/api/discover/videos/media/${id}`;
+      const proxyVideoLow = `${proxyVideo}?q=h264`;
+      const proxyThumb = `/api/discover/videos/thumb/${id}`;
+
+      await env.DB.prepare(
+        `INSERT INTO discover_videos
+          (id, source_provider, page_id, source_title, source_url, caption, category, location,
+           thumbnail_url, video_url, video_url_low, mime_type, width, height, duration_sec,
+           author, license_name, license_url, status, business_name, business_category, business_url,
+           procinity_business_id, verification_status, verification_source,
+           upstream_platform, upstream_post_ref, upstream_video_url, upstream_video_url_low, upstream_thumb_url, upstream_headers,
+           failure_count, last_verified_at, created_at, updated_at)
+         VALUES (?1, 'creator_personal', NULL, ?2, ?3, ?4, ?5, ?6,
+                 ?7, ?8, ?9, 'video/mp4', ?10, ?11, ?12,
+                 ?13, 'Creator Feed', 'https://procinity.app/discover', 'active', ?13, ?5, ?3,
+                 '', 'verified', 'creator_personal_feed',
+                 'tiktok', ?3, '', '', '', '',
+                 0, 0, ?14, ?14)
+         ON CONFLICT(id) DO UPDATE SET
+           source_url = CASE WHEN source_url = '' OR source_url LIKE '%procinity.app%' THEN excluded.source_url ELSE source_url END,
+           business_url = CASE WHEN business_url = '' OR business_url LIKE '%procinity.app%' THEN excluded.business_url ELSE business_url END,
+           upstream_platform = CASE WHEN upstream_platform = '' THEN excluded.upstream_platform ELSE upstream_platform END,
+           upstream_post_ref = CASE WHEN upstream_post_ref = '' THEN excluded.upstream_post_ref ELSE upstream_post_ref END,
+           status = CASE WHEN status = 'unavailable' THEN 'unavailable' ELSE 'active' END,
+           verification_status = 'verified'`
+      )
+        .bind(
+          id,
+          caption.slice(0, 80),
+          seed.postRef,
+          caption,
+          category,
+          location,
+          proxyThumb,
+          proxyVideo,
+          proxyVideoLow,
+          width,
+          height,
+          durationSec,
+          author,
+          now
+        )
+        .run();
+    }
+    personalSeededDbs.add(env.DB);
+    return true;
+  } catch (err) {
+    console.warn("[PersonalCreatorSeed Warning]", err && err.message ? err.message : err);
+    return false;
+  }
+}
+
+async function resolveTikTokDirectFallback(postRef, seedMeta = {}) {
+  try {
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 7000) : null;
+    const res = await fetch(postRef, {
+      headers: { "User-Agent": BROWSER_UA, Accept: "text/html" },
+      signal: ctrl ? ctrl.signal : undefined,
+    });
+    if (timer) clearTimeout(timer);
+    if (!res.ok) return null;
+
+    const setCookies = typeof res.headers.getSetCookie === "function"
+      ? res.headers.getSetCookie()
+      : [res.headers.get("set-cookie")].filter(Boolean);
+    const cookieStr = setCookies.map((c) => String(c || "").split(";")[0]).filter(Boolean).join("; ");
+
+    const html = await res.text();
+    const m = html.match(/<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/);
+    if (!m) return null;
+    const parsed = JSON.parse(m[1]);
+    const item = parsed && parsed.__DEFAULT_SCOPE__ && parsed.__DEFAULT_SCOPE__["webapp.video-detail"] && parsed.__DEFAULT_SCOPE__["webapp.video-detail"].itemInfo && parsed.__DEFAULT_SCOPE__["webapp.video-detail"].itemInfo.itemStruct;
+    if (!item || !item.video || item.isAd) return null;
+
+    const rawCaption = String(item.desc || seedMeta.fallbackCaption || "").trim();
+    const authorNick = (item.author && item.author.nickname) || seedMeta.fallbackAuthor || "";
+    const authorHandle = (item.author && item.author.uniqueId) || "";
+    if (isCorporateOrAdVideo({ isAd: !!item.isAd, caption: rawCaption, authorName: authorNick, handle: authorHandle })) {
+      return null;
+    }
+
+    const durationSec = Math.round(Number(item.video.duration) || Number(seedMeta.knownDurationSec) || 15);
+    const infos = Array.isArray(item.video.bitrateInfo) ? item.video.bitrateInfo : [];
+    let hdUrl = "";
+    let hdW = Number(item.video.width) || Number(seedMeta.knownWidth) || 0;
+    let hdH = Number(item.video.height) || Number(seedMeta.knownHeight) || 0;
+    let hdSize = 0;
+    let lowUrl = "";
+
+    for (const bi of infos) {
+      const urlList = bi && bi.PlayAddr && Array.isArray(bi.PlayAddr.UrlList) ? bi.PlayAddr.UrlList : [];
+      const candUrl = urlList.find((u) => isValidHttpsUrl(u)) || "";
+      const bw = Number(bi && bi.PlayAddr && bi.PlayAddr.Width) || hdW;
+      const bh = Number(bi && bi.PlayAddr && bi.PlayAddr.Height) || hdH;
+      const bSize = Number(bi && bi.PlayAddr && bi.PlayAddr.DataSize) || 0;
+      const codec = String((bi && bi.CodecType) || "").toLowerCase();
+      if (!candUrl || Math.min(bw, bh) < MIN_DISCOVER_VIDEO_SHORT_EDGE) continue;
+      if (!hdUrl || Math.min(bw, bh) > Math.min(hdW, hdH) || bSize > hdSize) {
+        hdUrl = candUrl;
+        hdW = bw;
+        hdH = bh;
+        hdSize = bSize;
+      }
+      if (!lowUrl || codec.includes("h264")) {
+        lowUrl = candUrl;
+      }
+    }
+
+    if (!hdUrl && isValidHttpsUrl(item.video.playAddr) && Math.min(hdW, hdH) >= MIN_DISCOVER_VIDEO_SHORT_EDGE) {
+      hdUrl = item.video.playAddr;
+    }
+    const thumbUrl = isValidHttpsUrl(item.video.originCover)
+      ? item.video.originCover
+      : (isValidHttpsUrl(item.video.cover) ? item.video.cover : "");
+    if (!hdUrl || !thumbUrl) return null;
+
+    if (!meetsHighQualityStandard({ width: hdW, height: hdH, durationSec, hdSizeBytes: hdSize, videoUrl: hdUrl })) {
+      return null;
+    }
+
+    const vidIdMatch = /\/video\/(\d+)/.exec(postRef);
+    const idSuffix = (vidIdMatch && vidIdMatch[1]) || String(item.id || "").trim();
+    if (!idSuffix) return null;
+
+    const cleanCaption = cleanPersonalCreatorCaption(rawCaption, seedMeta.fallbackCaption || "Personal creator moment");
+    const cleanAuthor = cleanPersonalCreatorName(authorNick || authorHandle, seedMeta.fallbackAuthor || "Independent Creator");
+    const category = seedMeta.category || inferCategoryFromCreatorText(cleanCaption);
+    const location = seedMeta.location || "Global Creator";
+    const upstreamHeaders = cookieStr
+      ? JSON.stringify({ Cookie: cookieStr, Referer: "https://www.tiktok.com/" })
+      : JSON.stringify({ Referer: "https://www.tiktok.com/" });
+
+    return {
+      id: `creator_soc_tt_${idSuffix}`,
+      sourceProvider: "creator_personal",
+      sourceUrl: postRef,
+      businessUrl: postRef,
+      caption: cleanCaption,
+      category,
+      location,
+      width: hdW,
+      height: hdH,
+      durationSec: Math.max(5, durationSec || 15),
+      author: cleanAuthor,
+      businessName: cleanAuthor,
+      businessCategory: category,
+      mimeType: "video/mp4",
+      licenseName: "Creator Feed",
+      licenseUrl: "https://procinity.app/discover",
+      verificationStatus: "verified",
+      verificationSource: "creator_personal_feed",
+      upstreamPlatform: "tiktok",
+      upstreamPostRef: postRef,
+      upstreamVideoUrl: hdUrl,
+      upstreamVideoUrlLow: lowUrl || hdUrl,
+      upstreamThumbUrl: thumbUrl,
+      upstreamHeaders,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function resolveTikTokPersonalVideo(postRef, seedMeta = {}) {
   if (!postRef) return null;
   try {
@@ -4017,10 +4268,10 @@ export async function resolveTikTokPersonalVideo(postRef, seedMeta = {}) {
       signal: ctrl ? ctrl.signal : undefined,
     });
     if (timer) clearTimeout(timer);
-    if (!res.ok) return null;
+    if (!res.ok) return await resolveTikTokDirectFallback(postRef, seedMeta);
     const json = await res.json().catch(() => null);
     const d = json && json.code === 0 ? json.data : null;
-    if (!d) return null;
+    if (!d) return await resolveTikTokDirectFallback(postRef, seedMeta);
 
     const durationSec = Math.round(Number(d.duration) || 0);
     const sizeBytes = Number(d.size) || 0;
@@ -4042,21 +4293,21 @@ export async function resolveTikTokPersonalVideo(postRef, seedMeta = {}) {
       return null;
     }
 
-    // Check actual resolution via TikTok itemStruct metadata if available
-    const dim = await fetchTikTokVideoDimensions(postRef);
+    const hasKnownDim = Number(seedMeta.knownWidth) >= MIN_DISCOVER_VIDEO_SHORT_EDGE && Number(seedMeta.knownHeight) >= MIN_DISCOVER_VIDEO_SHORT_EDGE;
+    const dim = hasKnownDim ? null : await fetchTikTokVideoDimensions(postRef);
     if (dim && dim.isAd) return null;
 
     const hdPlayUrl = isValidHttpsUrl(d.hdplay) ? d.hdplay.trim() : "";
     const stdPlayUrl = isValidHttpsUrl(d.play) ? d.play.trim() : "";
     const coverUrl = isValidHttpsUrl(d.origin_cover) ? d.origin_cover.trim() : (isValidHttpsUrl(d.cover) ? d.cover.trim() : "");
-    if ((!hdPlayUrl && !stdPlayUrl) || !coverUrl) return null;
+    if ((!hdPlayUrl && !stdPlayUrl) || !coverUrl) return await resolveTikTokDirectFallback(postRef, seedMeta);
 
     const hdBitrateOk = hdPlayUrl && (hdSizeBytes <= 0 || hdSizeBytes >= durationSec * MIN_PERSONAL_VIDEO_BYTES_PER_SEC);
     const playBitrateOk = stdPlayUrl && (sizeBytes <= 0 || sizeBytes >= durationSec * MIN_PERSONAL_VIDEO_BYTES_PER_SEC);
     if (!hdBitrateOk && !playBitrateOk) return null;
 
-    const hdW = (dim && dim.hdWidth) || 1080;
-    const hdH = (dim && dim.hdHeight) || 1920;
+    const hdW = Number(seedMeta.knownWidth) || (dim && dim.hdWidth) || 1080;
+    const hdH = Number(seedMeta.knownHeight) || (dim && dim.hdHeight) || 1920;
     const playW = (dim && dim.playWidth) || 720;
     const playH = (dim && dim.playHeight) || 1280;
 
@@ -4117,9 +4368,10 @@ export async function resolveTikTokPersonalVideo(postRef, seedMeta = {}) {
       upstreamVideoUrl: primaryUrl,
       upstreamVideoUrlLow: lowUrl,
       upstreamThumbUrl: coverUrl,
+      upstreamHeaders: "",
     };
   } catch {
-    return null;
+    return await resolveTikTokDirectFallback(postRef, seedMeta);
   }
 }
 
@@ -4246,14 +4498,14 @@ async function upsertPersonalCreatorVideo(env, rec) {
        thumbnail_url, video_url, video_url_low, mime_type, width, height, duration_sec,
        author, license_name, license_url, status, business_name, business_category, business_url,
        procinity_business_id, verification_status, verification_source,
-       upstream_platform, upstream_post_ref, upstream_video_url, upstream_video_url_low, upstream_thumb_url,
+       upstream_platform, upstream_post_ref, upstream_video_url, upstream_video_url_low, upstream_thumb_url, upstream_headers,
        failure_count, last_verified_at, created_at, updated_at)
      VALUES (?1, 'creator_personal', NULL, ?2, ?3, ?4, ?5, ?6,
              ?7, ?8, ?9, ?10, ?11, ?12, ?13,
              ?14, ?15, ?16, 'active', ?17, ?18, ?19,
              '', 'verified', 'creator_personal_feed',
-             ?20, ?21, ?22, ?23, ?24,
-             0, ?25, ?25, ?25)
+             ?20, ?21, ?22, ?23, ?24, ?25,
+             0, ?26, ?26, ?26)
      ON CONFLICT(id) DO UPDATE SET
        source_provider = 'creator_personal',
        source_title = excluded.source_title,
@@ -4282,6 +4534,7 @@ async function upsertPersonalCreatorVideo(env, rec) {
        upstream_video_url = excluded.upstream_video_url,
        upstream_video_url_low = excluded.upstream_video_url_low,
        upstream_thumb_url = excluded.upstream_thumb_url,
+       upstream_headers = excluded.upstream_headers,
        failure_count = 0,
        last_verified_at = excluded.last_verified_at,
        updated_at = excluded.updated_at`
@@ -4311,13 +4564,14 @@ async function upsertPersonalCreatorVideo(env, rec) {
       rec.upstreamVideoUrl,
       rec.upstreamVideoUrlLow || rec.upstreamVideoUrl,
       rec.upstreamThumbUrl,
+      rec.upstreamHeaders || "",
       now
     )
     .run();
   return true;
 }
 
-export function syncPersonalCreatorSocialVideos(env, { force = false, includeDiscovery = true } = {}) {
+export function syncPersonalCreatorSocialVideos(env, { force = false, includeDiscovery = true, maxItems = 6 } = {}) {
   if (!env || !env.DB) return Promise.resolve({ ok: false, synced: 0 });
   if (personalSocialSyncPromise) return personalSocialSyncPromise;
   const now = Date.now();
@@ -4326,35 +4580,53 @@ export function syncPersonalCreatorSocialVideos(env, { force = false, includeDis
   }
   lastPersonalSocialSyncAt = now;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const itemLimit = Math.max(1, Math.min(20, Number(maxItems) || 6));
 
   personalSocialSyncPromise = (async () => {
     try {
       await ensureDiscoverVideosSeeded(env);
+      await ensurePersonalCreatorSeeds(env);
 
       let synced = 0;
       const seenIds = new Set();
 
-      // 1. Custom env-supplied TikTok URLs + curated personal creator seeds (paced at 1.1s to honor API rate limit)
+      // Check existing rows so we prioritize uncached/stale videos first and stay well inside Worker limits
+      const existingRes = await env.DB.prepare(
+        "SELECT id, upstream_video_url, last_verified_at FROM discover_videos WHERE source_provider = 'creator_personal'"
+      ).all().catch(() => ({ results: [] }));
+      const existingById = new Map((existingRes.results || []).map((r) => [String(r.id), r]));
+      const staleCutoff = Date.now() - 2 * 60 * 60 * 1000;
+
+      // 1. Custom env-supplied TikTok URLs + curated personal creator seeds
       const extraUrls = String((env && env.CREATOR_TIKTOK_VIDEO_URLS) || "")
         .split(/[\s,]+/)
         .map((x) => x.trim())
         .filter((x) => /^https:\/\/(?:www\.)?tiktok\.com\/@[^/]+\/video\/\d+/i.test(x))
         .map((postRef) => ({ platform: "tiktok", postRef }));
 
-      const seedQueue = extraUrls.concat(PERSONAL_CREATOR_SEEDS);
-      for (let i = 0; i < seedQueue.length; i++) {
-        if (i > 0) await sleep(1100);
-        const seed = seedQueue[i];
+      const seedQueue = extraUrls.concat(PERSONAL_CREATOR_SEEDS).filter((seed) => {
+        const sid = `creator_soc_tt_${parseSeedPostId(seed.postRef)}`;
+        const ex = existingById.get(sid);
+        if (!ex) return true;
+        if (!isValidHttpsUrl(ex.upstream_video_url)) return true;
+        return Number(ex.last_verified_at || 0) < staleCutoff;
+      });
+
+      const batch = seedQueue.slice(0, itemLimit);
+      for (let i = 0; i < batch.length; i++) {
+        if (i > 0) await sleep(650);
+        const seed = batch[i];
         const rec = await resolveTikTokPersonalVideo(seed.postRef, seed);
         if (!rec || seenIds.has(rec.id)) continue;
         seenIds.add(rec.id);
         if (await upsertPersonalCreatorVideo(env, rec)) synced++;
       }
 
-      // 2. Discover fresh personal creator videos across lifestyle tags (non-corporate, high bitrate)
-      if (includeDiscovery) {
-        for (const { tag, category } of PERSONAL_CHALLENGE_TAGS) {
-          await sleep(1100);
+      // 2. Discover fresh personal creator videos across lifestyle tags when subrequest budget allows
+      if (includeDiscovery && synced < itemLimit) {
+        for (const { tag, category } of PERSONAL_CHALLENGE_TAGS.slice(0, 2)) {
+          if (synced >= itemLimit) break;
+          await sleep(650);
           const found = await discoverTikTokChallengeVideos(tag, category, 1);
           for (const rec of found) {
             if (!rec || seenIds.has(rec.id)) continue;
@@ -4381,14 +4653,30 @@ export function syncPersonalCreatorSocialVideos(env, { force = false, includeDis
   return personalSocialSyncPromise;
 }
 
+function parseUpstreamHeadersJson(raw) {
+  if (!raw || typeof raw !== "string") return {};
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return {};
+    const out = {};
+    if (typeof parsed.Cookie === "string" && parsed.Cookie) out.Cookie = parsed.Cookie;
+    if (typeof parsed.Referer === "string" && parsed.Referer) out.Referer = parsed.Referer;
+    return out;
+  } catch {
+    return {};
+  }
+}
+
 async function refreshUpstreamUrlsForRow(env, row) {
   if (!row || !row.id) return null;
   if (row.upstream_platform === "tiktok" && row.upstream_post_ref) {
+    const seedMatch = PERSONAL_CREATOR_SEEDS.find((s) => s.postRef === row.upstream_post_ref) || {};
     const refreshed = await resolveTikTokPersonalVideo(row.upstream_post_ref, {
-      category: row.category,
-      location: row.location,
-      fallbackAuthor: row.author,
-      fallbackCaption: row.caption,
+      ...seedMatch,
+      category: row.category || seedMatch.category,
+      location: row.location || seedMatch.location,
+      fallbackAuthor: row.author || seedMatch.fallbackAuthor,
+      fallbackCaption: row.caption || seedMatch.fallbackCaption,
     });
     if (refreshed) {
       await upsertPersonalCreatorVideo(env, refreshed);
@@ -4396,6 +4684,7 @@ async function refreshUpstreamUrlsForRow(env, row) {
         videoUrl: refreshed.upstreamVideoUrl,
         videoUrlLow: refreshed.upstreamVideoUrlLow || refreshed.upstreamVideoUrl,
         thumbUrl: refreshed.upstreamThumbUrl,
+        headers: parseUpstreamHeadersJson(refreshed.upstreamHeaders),
       };
     }
   } else if (row.upstream_platform === "instagram" && row.upstream_post_ref && env.IG_ACCESS_TOKEN) {
@@ -4411,7 +4700,7 @@ async function refreshUpstreamUrlsForRow(env, row) {
           )
             .bind(row.id, d.media_url, thumb || "", Date.now())
             .run();
-          return { videoUrl: d.media_url, videoUrlLow: d.media_url, thumbUrl: thumb };
+          return { videoUrl: d.media_url, videoUrlLow: d.media_url, thumbUrl: thumb, headers: {} };
         }
       }
     } catch {}
@@ -4443,9 +4732,12 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
     return new Response("Not found", { status: 404 });
   }
   await ensureDiscoverVideosSeeded(env);
+  if (vid.startsWith("creator_soc_")) {
+    await ensurePersonalCreatorSeeds(env);
+  }
   const row = await env.DB.prepare(
     `SELECT id, category, location, author, caption, status,
-            upstream_platform, upstream_post_ref, upstream_video_url, upstream_video_url_low, upstream_thumb_url
+            upstream_platform, upstream_post_ref, upstream_video_url, upstream_video_url_low, upstream_thumb_url, upstream_headers
      FROM discover_videos
      WHERE id = ?1`
   )
@@ -4471,6 +4763,7 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
     videoUrl: row.upstream_video_url || "",
     videoUrlLow: row.upstream_video_url_low || row.upstream_video_url || "",
     thumbUrl: row.upstream_thumb_url || "",
+    headers: parseUpstreamHeadersJson(row.upstream_headers),
   };
 
   let targetUrl = pickTargetUrl(currentUrls);
@@ -4487,18 +4780,21 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
 
   const reqMethod = request.method === "HEAD" ? "HEAD" : "GET";
   const incomingRange = request.headers.get("range");
-  const fetchHeaders = { "User-Agent": BROWSER_UA };
-  if (kind === "video" && reqMethod === "GET") {
-    fetchHeaders["Range"] = incomingRange ? capRangeHeader(incomingRange) : `bytes=0-${2 * 1024 * 1024 - 1}`;
-  }
 
-  const doFetch = async (u) => {
+  const doFetch = async (u, extraHeaders = {}) => {
     const ctrl = typeof AbortController === "function" ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), 10000) : null;
+    const baseHeaders = { "User-Agent": BROWSER_UA, ...extraHeaders };
+    const hdrs =
+      kind === "video"
+        ? (reqMethod === "HEAD"
+            ? { ...baseHeaders, Range: "bytes=0-1" }
+            : { ...baseHeaders, Range: incomingRange ? capRangeHeader(incomingRange) : `bytes=0-${2 * 1024 * 1024 - 1}` })
+        : baseHeaders;
     try {
       const r = await fetch(u, {
         method: reqMethod === "HEAD" && kind === "video" ? "GET" : reqMethod,
-        headers: reqMethod === "HEAD" && kind === "video" ? { "User-Agent": BROWSER_UA, Range: "bytes=0-1" } : fetchHeaders,
+        headers: hdrs,
         signal: ctrl ? ctrl.signal : undefined,
       });
       return r;
@@ -4509,7 +4805,7 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
 
   let upRes = null;
   try {
-    upRes = await doFetch(targetUrl);
+    upRes = await doFetch(targetUrl, currentUrls.headers);
   } catch {
     upRes = null;
   }
@@ -4521,7 +4817,7 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
       const retryUrl = pickTargetUrl(refreshed);
       if (isValidHttpsUrl(retryUrl)) {
         try {
-          upRes = await doFetch(retryUrl);
+          upRes = await doFetch(retryUrl, refreshed.headers);
         } catch {
           upRes = null;
         }
@@ -4573,17 +4869,7 @@ export async function getDiscoverVideosPayload(
   if (env && env.DB) {
     await ensureDiscoverVideosSeeded(env);
     if (syncPersonal) {
-      try {
-        const cntRow = await env.DB.prepare(
-          "SELECT COUNT(*) AS c FROM discover_videos WHERE status = 'active' AND source_provider = 'creator_personal'"
-        ).first();
-        if (!cntRow || Number(cntRow.c || 0) === 0) {
-          await Promise.race([
-            syncPersonalCreatorSocialVideos(env, { force: true, includeDiscovery: true }),
-            new Promise((r) => setTimeout(r, 3800)),
-          ]).catch(() => {});
-        }
-      } catch {}
+      await ensurePersonalCreatorSeeds(env);
     }
   }
 

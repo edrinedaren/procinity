@@ -355,3 +355,50 @@ test("Personal creator videos mix alongside existing sources with zero leaked fi
   }
 });
 
+test("Cold fresh DB immediately seeds personal creator videos without blocking and selects them alongside existing sources", async () => {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(fs.readFileSync(path.resolve("migrations/0013_discover_videos.sql"), "utf-8"));
+
+  const d1 = {
+    prepare(sql) {
+      let args = [];
+      return {
+        bind(...a) {
+          args = a.map((x) => (x === undefined ? null : x));
+          return this;
+        },
+        async first(col) {
+          const row = sqlite.prepare(sql).get(...args);
+          return row ? (col ? row[col] : row) : null;
+        },
+        async all() {
+          return { results: sqlite.prepare(sql).all(...args), success: true };
+        },
+        async run() {
+          const info = sqlite.prepare(sql).run(...args);
+          return { success: true, meta: { changes: info.changes } };
+        },
+      };
+    },
+  };
+
+  const t0 = Date.now();
+  const payload = await getDiscoverVideosPayload(
+    { DB: d1 },
+    { nonVideoCount: 100, includePool: true, syncPersonal: true, origin: "https://procinity.app" }
+  );
+  const elapsed = Date.now() - t0;
+
+  assert.strictEqual(payload.ok, true);
+  assert.ok(elapsed < 1500, `Cold fresh DB response should return quickly without blocking (${elapsed}ms)`);
+  const personalInPool = payload.pool.filter((v) => v.sourceProvider === "creator_personal");
+  const personalInBatch = payload.videos.filter((v) => v.sourceProvider === "creator_personal");
+  assert.ok(personalInPool.length >= 10, `Expected >=10 personal creator videos in fresh DB pool, got ${personalInPool.length}`);
+  assert.ok(personalInBatch.length >= 2, `Expected >=2 personal creator videos in feed batch, got ${personalInBatch.length}`);
+  assert.ok(
+    personalInPool.every((v) => /^https:\/\/procinity\.app\/api\/discover\/videos\/media\//.test(v.videoUrl)),
+    "Personal creator videoUrl must stay proxied through Procinity"
+  );
+});
+
+
