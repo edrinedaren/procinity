@@ -104,18 +104,27 @@ class MockNode {
   matches(selector) {
     const parts = selector.split(',').map(s => s.trim());
     for (const part of parts) {
-      if (part.startsWith('#') && (this.id === part.slice(1) || this.getAttribute('id') === part.slice(1))) return true;
-      if (part.startsWith('.') && this.classList.has(part.slice(1))) return true;
-      if (part.startsWith('[')) {
-        const inside = part.slice(1, -1);
-        if (inside.includes('=')) {
-          const eqIdx = inside.indexOf('=');
-          const k = inside.slice(0, eqIdx).trim();
-          const v = inside.slice(eqIdx + 1).replace(/^["']|["']$/g, '');
-          if (this.getAttribute(k) === v) return true;
-        } else if (this.hasAttribute(inside)) return true;
+      const tokens = part.match(/(#[a-z0-9_-]+|\.[a-z0-9_-]+|\[[^\]]+\]|^[a-z0-9]+)/gi);
+      if (!tokens || !tokens.length) continue;
+      let allMatch = true;
+      for (const tok of tokens) {
+        if (tok.startsWith('#')) {
+          if (this.id !== tok.slice(1) && this.getAttribute('id') !== tok.slice(1)) { allMatch = false; break; }
+        } else if (tok.startsWith('.')) {
+          if (!this.classList.has(tok.slice(1))) { allMatch = false; break; }
+        } else if (tok.startsWith('[')) {
+          const inside = tok.slice(1, -1);
+          if (inside.includes('=')) {
+            const eqIdx = inside.indexOf('=');
+            const k = inside.slice(0, eqIdx).trim();
+            const v = inside.slice(eqIdx + 1).replace(/^["']|["']$/g, '');
+            if (this.getAttribute(k) !== v) { allMatch = false; break; }
+          } else if (!this.hasAttribute(inside)) { allMatch = false; break; }
+        } else {
+          if (this.tagName.toLowerCase() !== tok.toLowerCase()) { allMatch = false; break; }
+        }
       }
-      if (this.tagName.toLowerCase() === part.toLowerCase()) return true;
+      if (allMatch) return true;
     }
     return false;
   }
@@ -199,6 +208,25 @@ const mockDoc = {
   documentElement: { clientHeight: 800, scrollHeight: 0 }
 };
 
+let nextTimerId = 1;
+const pendingTimers = new Map();
+function fakeSetTimeout(fn, ms) {
+  const id = nextTimerId++;
+  pendingTimers.set(id, { fn, ms: Number(ms) || 0 });
+  return id;
+}
+function fakeClearTimeout(id) {
+  pendingTimers.delete(id);
+}
+function advanceFakeTimers(minMs = 0) {
+  for (const [id, entry] of Array.from(pendingTimers.entries())) {
+    if (entry.ms >= minMs) {
+      pendingTimers.delete(id);
+      entry.fn();
+    }
+  }
+}
+
 const sandbox = {
   window: null,
   document: mockDoc,
@@ -207,7 +235,9 @@ const sandbox = {
   fmtCountdown: (s) => `${Math.floor(s/60)}:${('0'+(s%60)).slice(-2)}`,
   fmtElapsed: (s) => `00:${('0'+s).slice(-2)}`,
   fmtDuration: (s) => `0:${('0'+s).slice(-2)}`,
-  Math, Number, String, Array, Object, RegExp, isFinite, Promise, console
+  setTimeout: fakeSetTimeout,
+  clearTimeout: fakeClearTimeout,
+  Map, WeakMap, Math, Number, String, Array, Object, RegExp, isFinite, Promise, console
 };
 sandbox.window = sandbox;
 
@@ -386,36 +416,79 @@ assert(timeBadge, '#dpmTimeBadge exists');
 let controlsBar = m.querySelector('#dpmControlsBar');
 assert(controlsBar && controlsBar.querySelector('#dpmTimeBadge'), '#dpmTimeBadge must be in bottom controls bar');
 
-// Scenario 5: Test pause, resume, center play button, mute/unmute
-console.log('Testing Scenario 5: Tapping video pauses/resumes, center play button appears when paused...');
+// Scenario 5: Detailed view opens with playback options visible for 3s then disappears; tap reveals for 3s; second tap hides immediately; pause keeps play button
+console.log('Testing Scenario 5: Detailed view 3s auto-hide on open, tap-to-reveal 3s, immediate tap-to-dismiss, persistent play button...');
 let centerPlayBtn = m.querySelector('#dpmCenterPlayBtn');
 let muteBtn = m.querySelector('#dpmMuteBtn');
 let wrapEl = m.querySelector('#dpmVideoWrap');
-assert(centerPlayBtn, 'Center play button must exist');
-assert.equal(centerPlayBtn.style.display, 'none', 'Center play button must be hidden while playing');
+let settingsBtnInit = m.querySelector('#dpmSettingsBtn');
+let progressBarInit = m.querySelector('#dpmProgressBar');
+assert(centerPlayBtn, 'Center play/pause button must exist');
+assert.equal(centerPlayBtn.style.display, 'flex', 'Center pause button must be visible initially when entering detailed view');
+assert.equal(centerPlayBtn.getAttribute('aria-label'), 'Pause video', 'Center button shows Pause video while playing');
+assert.equal(controlsBar.style.display, 'flex', 'Controls bar must be visible initially when entering detailed view');
+assert.equal(settingsBtnInit.style.display, 'inline-flex', 'Settings button must be visible initially when entering detailed view');
+assert.equal(progressBarInit.style.display, 'flex', 'Progress bar must be visible initially when entering detailed view');
+assert(Array.from(pendingTimers.values()).some(t => t.ms === 3000), '3000ms auto-hide timer must be scheduled on detailed view entry');
 
-// Test tapping video pauses playback and reveals center play button
+// 5a: After 3 seconds in detailed view, initial playback options disappear automatically
+advanceFakeTimers(3000);
+assert.equal(vidEl.paused, false, 'Video continues playing after initial controls auto-hide');
+assert.equal(centerPlayBtn.style.display, 'none', 'Center button disappears after 3 seconds of entering detailed view');
+assert.equal(controlsBar.style.display, 'none', 'Controls bar disappears after 3 seconds of entering detailed view');
+assert.equal(settingsBtnInit.style.display, 'none', 'Settings button disappears after 3 seconds of entering detailed view');
+assert.equal(progressBarInit.style.display, 'none', 'Progress bar disappears after 3 seconds of entering detailed view');
+
+// 5b: Tapping video screen reveals playback options (including pause button) WITHOUT pausing video
 wrapEl.onclick({ target: wrapEl, stopPropagation: () => {} });
-assert.equal(vidEl.paused, true, 'Video must pause when tapped');
-assert.equal(centerPlayBtn.style.display, 'flex', 'Play button must appear in the middle of the screen when paused');
+assert.equal(vidEl.paused, false, 'Video must NOT pause immediately when tapped');
+assert.equal(centerPlayBtn.style.display, 'flex', 'Pause button must appear in the middle of the screen');
+assert.equal(centerPlayBtn.getAttribute('aria-label'), 'Pause video', 'Center button must be in pause state while playing');
+assert.equal(controlsBar.style.display, 'flex', 'Controls bar must appear on tap');
+assert.equal(settingsBtnInit.style.display, 'inline-flex', 'Settings button must appear on tap');
+assert.equal(progressBarInit.style.display, 'flex', 'Progress bar must appear on tap');
 
-// Test tapping center play button resumes playback and hides center play button
+// 5c: Tapping anywhere on video screen without a button hides playback options immediately (without waiting 3s)
+wrapEl.onclick({ target: wrapEl, stopPropagation: () => {} });
+assert.equal(vidEl.paused, false, 'Video keeps playing when dismissing playback options');
+assert.equal(centerPlayBtn.style.display, 'none', 'Center button disappears immediately on second tap');
+assert.equal(controlsBar.style.display, 'none', 'Controls bar disappears immediately on second tap');
+assert.equal(settingsBtnInit.style.display, 'none', 'Settings button disappears immediately on second tap');
+assert.equal(progressBarInit.style.display, 'none', 'Progress bar disappears immediately on second tap');
+
+// 5d: Tapping video reveals playback options for 3 seconds then they automatically disappear
+wrapEl.onclick({ target: wrapEl, stopPropagation: () => {} });
+assert.equal(centerPlayBtn.style.display, 'flex', 'Playback options appear on tap');
+assert(Array.from(pendingTimers.values()).some(t => t.ms === 3000), '3000ms auto-hide timer must be scheduled');
+advanceFakeTimers(3000);
+assert.equal(centerPlayBtn.style.display, 'none', 'Center button disappears after 3 seconds');
+assert.equal(controlsBar.style.display, 'none', 'Controls bar disappears after 3 seconds');
+assert.equal(settingsBtnInit.style.display, 'none', 'Settings button disappears after 3 seconds');
+assert.equal(progressBarInit.style.display, 'none', 'Progress bar disappears after 3 seconds');
+
+// 5e: Tap video to show pause button, then tap pause button -> pauses video and play button remains on screen
+wrapEl.onclick({ target: wrapEl, stopPropagation: () => {} });
+assert.equal(centerPlayBtn.getAttribute('aria-label'), 'Pause video', 'Pause button is shown');
+centerPlayBtn.onclick({ stopPropagation: () => {} });
+assert.equal(vidEl.paused, true, 'Video pauses when pause button is tapped');
+assert.equal(centerPlayBtn.getAttribute('aria-label'), 'Play video', 'Center button switches to Play icon');
+assert.equal(centerPlayBtn.style.display, 'flex', 'Play button must remain on the screen when paused');
+advanceFakeTimers(3000);
+assert.equal(centerPlayBtn.style.display, 'flex', 'Play button must remain on screen even after 3 seconds while paused');
+
+// 5f: Tapping center play button resumes playback and hides playback options
 centerPlayBtn.onclick({ stopPropagation: () => {} });
 assert.equal(vidEl.paused, false, 'Video must resume playback when center play button tapped');
-assert.equal(centerPlayBtn.style.display, 'none', 'Center play button must hide when playing');
+assert.equal(centerPlayBtn.style.display, 'none', 'Center play button must hide when resumed');
 
-// Test tapping video again pauses
+// 5g: Test mute toggle while controls revealed
 wrapEl.onclick({ target: wrapEl, stopPropagation: () => {} });
-assert.equal(vidEl.paused, true, 'Video pauses on tap');
-assert.equal(centerPlayBtn.style.display, 'flex', 'Center play button visible when paused');
-
-// Test mute toggle
 muteBtn.onclick({ stopPropagation: () => {} });
 assert.equal(vidEl.muted, false, 'Video unmutes when mute button tapped');
 muteBtn.onclick({ stopPropagation: () => {} });
 assert.equal(vidEl.muted, true, 'Video mutes when mute button tapped again');
 
-console.log('PASS: Scenario 4 & 5 - Video taps toggle play/pause, center play button shows only when paused, and time is below.');
+console.log('PASS: Scenario 4 & 5 - Detailed view opens with 3s controls, tap reveals for 3s, immediate second-tap dismisses, pause/play buttons behave as requested.');
 
 // Scenario 6: Navigate back to feed and open another video
 console.log('Testing Scenario 6: Back navigation and modal teardown...');
@@ -636,5 +709,136 @@ assert(!origLink.textContent.includes('Watch original video'), 'Link must not di
 mPers.remove();
 console.log('PASS: Scenario 10 - Shared by card removed and original creator video link rendered.');
 
-console.log('\nALL 10 VERIFICATION SCENARIOS PASSED SUCCESSFULLY!');
+// Scenario 11: Discover initial view keeps pause, unmute, and time visible; tapping video opens Detailed View where playback options disappear after 3s
+console.log('Testing Scenario 11: Discover initial view visible controls & 1-tap opening Detailed View with 3s auto-hide...');
+const playbackBlock = extractBlock('if(!window._discVideoPlayback){', 'window._discPauseAllVideos=function(){if(window._discVideoPlayback)window._discVideoPlayback.pauseAll();};\n  }');
+const cardBindStart = html.indexOf('if(!window._discBindDiscoverCardHandlers){');
+const cardBindEnd = html.indexOf('if(!window.openDiscoverPostModal){', cardBindStart);
+const cardBindBlock = html.slice(cardBindStart, cardBindEnd);
+
+const discSandbox = {
+  window: null,
+  document: {
+    ...mockDoc,
+    visibilityState: 'visible',
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+  },
+  navigator: { onLine: true },
+  S: { tab: 'discover' },
+  BIZ: [],
+  esc: sandbox.esc,
+  fmtCountdown: sandbox.fmtCountdown,
+  setTimeout: fakeSetTimeout,
+  clearTimeout: fakeClearTimeout,
+  Map, WeakMap, Math, Number, String, Array, Object, RegExp, isFinite, Promise, console,
+  openDiscoverVideoModal: (...args) => {
+    discSandbox._openedModal = true;
+    sandbox.openDiscoverVideoModal(...args);
+  },
+  _discVideoMgr: sandbox._discVideoMgr
+};
+discSandbox.window = discSandbox;
+vm.runInNewContext(playbackBlock, discSandbox);
+vm.runInNewContext(cardBindBlock, discSandbox);
+
+const initCard = new MockNode('div');
+initCard.classList.add('card');
+initCard.setAttribute('data-disc-id', 'ext_vid_vid_test_1');
+initCard.setAttribute('data-disc-type', 'video');
+initCard.setAttribute('data-disc-video-id', 'vid_test_1');
+initCard.setAttribute('data-vid-duration', '25');
+
+const initCover = new MockNode('div');
+initCover.classList.add('cover');
+initCard.appendChild(initCover);
+
+const initThumb = new MockNode('img');
+initThumb.classList.add('disc-vid-thumb');
+initCover.appendChild(initThumb);
+
+const initVid = new MockNode('video');
+initVid.classList.add('disc-vid-el');
+initVid.setAttribute('data-src', 'https://example.com/video1.mp4');
+initCover.appendChild(initVid);
+
+const initGrad = new MockNode('div');
+initGrad.classList.add('disc-vid-grad');
+initGrad.style.display = 'block';
+initCover.appendChild(initGrad);
+
+const initDur = new MockNode('span');
+initDur.classList.add('disc-vid-dur');
+initDur.style.display = 'block';
+initDur.textContent = '0:25';
+initCover.appendChild(initDur);
+
+const initPlayBtn = new MockNode('button');
+initPlayBtn.setAttribute('data-vid-play', '1');
+initPlayBtn.style.display = 'flex';
+initCover.appendChild(initPlayBtn);
+
+const initMuteBtn = new MockNode('button');
+initMuteBtn.setAttribute('data-vid-mute', '1');
+initMuteBtn.style.display = 'flex';
+initCover.appendChild(initMuteBtn);
+
+const initPad = new MockNode('div');
+initPad.classList.add('pad');
+const initCap = new MockNode('p');
+initCap.textContent = 'Sample video';
+initPad.appendChild(initCap);
+initCard.appendChild(initPad);
+
+discSandbox._discBindDiscoverCardHandlers(initCard);
+
+// Simulate card playing in Discover initial view
+initCard.dataset.playing = '1';
+initVid.paused = false;
+discSandbox._discVideoPlayback.syncCardUI(initCard);
+
+assert.equal(initPlayBtn.style.display, 'flex', 'Discover initial view pause/play button must be visible');
+assert.equal(initPlayBtn.getAttribute('aria-label'), 'Pause video', 'Discover initial view shows Pause video while playing');
+assert.equal(initMuteBtn.style.display, 'flex', 'Discover initial view unmute/mute button must be visible');
+assert.equal(initMuteBtn.getAttribute('aria-label'), 'Unmute video', 'Discover initial view shows Unmute video');
+assert.equal(initDur.style.display, 'block', 'Discover initial view countdown time must be visible');
+assert.equal(initGrad.style.display, 'block', 'Discover initial view gradient scrim must be visible');
+
+// Tapping in-feed pause button pauses video and switches to Play video without opening modal
+initPlayBtn.onclick({ stopPropagation: () => {} });
+assert.equal(initVid.paused, true, 'Discover card video pauses when pause button tapped');
+assert.equal(initPlayBtn.getAttribute('aria-label'), 'Play video', 'Button switches to Play video');
+assert.equal(initPlayBtn.style.display, 'flex', 'Play button remains visible when paused');
+assert(!discSandbox._openedModal, 'Tapping pause button does not open modal');
+
+// Resume and toggle mute in-feed
+initPlayBtn.onclick({ stopPropagation: () => {} });
+assert.equal(initVid.paused, false, 'Discover card video resumes when play button tapped');
+initMuteBtn.onclick({ stopPropagation: () => {} });
+assert.equal(initVid.muted, false, 'Discover card video unmutes when unmute button tapped');
+assert.equal(initMuteBtn.getAttribute('aria-label'), 'Mute video', 'Mute button label updates to Mute video');
+
+// Tapping the video in Discover initial view opens Detailed View with playback options visible for 3s then disappearing
+initCard.onclick({ target: initVid, stopPropagation: () => {} });
+assert.equal(discSandbox._openedModal, true, 'Tapping video in Discover initial view immediately opens Detailed View');
+const openedModal = mockDoc.getElementById('discPostModal');
+assert(openedModal, 'Detailed View modal must exist after tapping Discover video');
+const openedCenterBtn = openedModal.querySelector('#dpmCenterPlayBtn');
+const openedControlsBar = openedModal.querySelector('#dpmControlsBar');
+const openedSettingsBtn = openedModal.querySelector('#dpmSettingsBtn');
+const openedProgressBar = openedModal.querySelector('#dpmProgressBar');
+assert.equal(openedCenterBtn.style.display, 'flex', 'Detailed view pause button visible on entry');
+assert.equal(openedControlsBar.style.display, 'flex', 'Detailed view mute and time bar visible on entry');
+assert.equal(openedSettingsBtn.style.display, 'inline-flex', 'Detailed view settings button visible on entry');
+assert.equal(openedProgressBar.style.display, 'flex', 'Detailed view progress bar visible on entry');
+advanceFakeTimers(3000);
+assert.equal(openedCenterBtn.style.display, 'none', 'Detailed view pause button disappears after 3 seconds');
+assert.equal(openedControlsBar.style.display, 'none', 'Detailed view mute and time bar disappear after 3 seconds');
+assert.equal(openedSettingsBtn.style.display, 'none', 'Detailed view settings button disappears after 3 seconds');
+assert.equal(openedProgressBar.style.display, 'none', 'Detailed view progress bar disappears after 3 seconds');
+openedModal.remove();
+
+console.log('PASS: Scenario 11 - Discover initial view shows pause, unmute, and time; tapping opens Detailed View with 3s auto-hide.');
+console.log('\nALL 11 VERIFICATION SCENARIOS PASSED SUCCESSFULLY!');
+
 

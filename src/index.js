@@ -850,10 +850,13 @@ function publicBusiness(b, viewer) {
   };
 }
 function publicProduct(p, viewer) {
+  const ownerId = p.user_id || p.business_user_id || "";
   return {
     id: p.id,
     business_id: p.business_id,
-    user_id: p.user_id,
+    user_id: ownerId,
+    owner_name: p.owner_name || "",
+    owner_handle: p.owner_handle || "",
     name: p.name || "",
     description: p.description || "",
     price: Number(p.price),
@@ -865,7 +868,7 @@ function publicProduct(p, viewer) {
     business_name: p.business_name || "",
     business_category: p.business_category || "",
     business_location: p.business_location || "",
-    is_owner: !!(viewer && viewer.id === p.user_id),
+    is_owner: !!(viewer && ownerId && viewer.id === ownerId),
     created_at: p.created_at,
     updated_at: p.updated_at,
   };
@@ -1944,8 +1947,10 @@ async function handle(request, env, url, ctx = null) {
       binds.push(pat, pat, pat, pat);
     }
     const sql =
-      "SELECT p.*, b.name AS business_name, b.category AS business_category, b.location AS business_location " +
-      "FROM products p INNER JOIN businesses b ON b.id=p.business_id WHERE " +
+      "SELECT p.*, b.user_id AS business_user_id, b.name AS business_name, b.category AS business_category, b.location AS business_location, " +
+      "u.name AS owner_name, u.handle AS owner_handle " +
+      "FROM products p INNER JOIN businesses b ON b.id=p.business_id " +
+      "LEFT JOIN users u ON u.id=COALESCE(NULLIF(p.user_id,''), b.user_id) WHERE " +
       where.join(" AND ") +
       " ORDER BY p.created_at DESC LIMIT 200";
     const r = await env.DB.prepare(sql).bind(...binds).all();
@@ -1957,11 +1962,14 @@ async function handle(request, env, url, ctx = null) {
   if (prodPublicMatch && prodPublicMatch[1] !== "my" && method === "GET") {
     const id = decodeURIComponent(prodPublicMatch[1]);
     const row = await env.DB.prepare(
-      "SELECT p.*, b.name AS business_name, b.category AS business_category, b.location AS business_location " +
-      "FROM products p INNER JOIN businesses b ON b.id=p.business_id WHERE p.id=?"
+      "SELECT p.*, b.user_id AS business_user_id, b.name AS business_name, b.category AS business_category, b.location AS business_location, " +
+      "u.name AS owner_name, u.handle AS owner_handle " +
+      "FROM products p INNER JOIN businesses b ON b.id=p.business_id " +
+      "LEFT JOIN users u ON u.id=COALESCE(NULLIF(p.user_id,''), b.user_id) WHERE p.id=?"
     ).bind(id).first();
     const viewer = await currentUser(env, request);
-    if (!row || (!row.published && (!viewer || viewer.id !== row.user_id))) {
+    const ownerId = row && (row.user_id || row.business_user_id);
+    if (!row || (!row.published && (!viewer || viewer.id !== ownerId))) {
       throw bad("Product not found.", 404);
     }
     return json({ product: publicProduct(row, viewer) });
@@ -5822,7 +5830,101 @@ async function handle(request, env, url, ctx = null) {
     return json({ ok: true, unblocked: true });
   }
 
-  // ===== direct messaging & conversations =====
+  // ===== direct messaging & user lookup =====
+  function messagingPublicUser(u) {
+    if (!u) return null;
+    return {
+      id: u.id,
+      name: u.name || "",
+      handle: u.handle || "",
+      avatar: (u.avatar && typeof u.avatar === "string" && u.avatar.startsWith("/api/images/")) ? u.avatar : "",
+      headline: u.headline || "",
+      location: u.location || "",
+    };
+  }
+  function parseMessagingPrivacy(stateStr) {
+    let st = {};
+    try { st = JSON.parse(stateStr || "{}"); } catch {}
+    const priv = (st && typeof st.priv === "object" && st.priv) ? st.priv : {};
+    return {
+      vis: Number(priv.vis || 0),
+      msg: Number(priv.msg || 0),
+    };
+  }
+  async function isMessagingBlocked(userA, userB) {
+    await ensureSavedAndBlockedTables(env);
+    const aKeys = [userA, "usr_" + userA, "ep_" + userA, "ep_usr_" + userA];
+    const bKeys = [userB, "usr_" + userB, "ep_" + userB, "ep_usr_" + userB];
+    const hit = await env.DB.prepare(
+      "SELECT 1 FROM blocked_entities WHERE " +
+      "(user_id=? AND (entity_id IN (?,?,?,?) OR entity_key IN (?,?,?,?))) OR " +
+      "(user_id=? AND (entity_id IN (?,?,?,?) OR entity_key IN (?,?,?,?))) LIMIT 1"
+    ).bind(userA, ...bKeys, ...bKeys, userB, ...aKeys, ...aKeys).first();
+    return !!hit;
+  }
+  async function isFollowingForMessaging(senderUser, recipientId, businessId) {
+    const rKeys = [recipientId, "usr_" + recipientId, "ep_" + recipientId, "ep_usr_" + recipientId];
+    if (businessId) rKeys.push(businessId, "biz_" + businessId);
+    try {
+      const st = JSON.parse((senderUser && senderUser.state) || "{}");
+      if (st && st.follow && typeof st.follow === "object") {
+        for (const k of rKeys) {
+          if (st.follow[k]) return true;
+        }
+      }
+    } catch {}
+    try {
+      const ph = rKeys.map(() => "?").join(",");
+      const row = await env.DB.prepare(
+        `SELECT 1 FROM user_follows WHERE user_id=? AND (target_id IN (${ph}) OR target_key IN (${ph})) LIMIT 1`
+      ).bind(senderUser.id, ...rKeys, ...rKeys).first();
+      if (row) return true;
+    } catch {}
+    return false;
+  }
+
+  if (path === "users/lookup" && method === "GET") {
+    await ensureModerationTables(env);
+    await ensureSavedAndBlockedTables(env);
+    await limit(env, "users_lookup:" + user.id, 120, 60);
+    const rawQ = cleanText(url.searchParams.get("q") || "", 80, "Search");
+    const qNorm = rawQ.replace(/^@/, "").trim().toLowerCase();
+    const idLookup = qNorm.replace(/^usr_/, "");
+    const selfKeys = [user.id, "usr_" + user.id, "ep_" + user.id, "ep_usr_" + user.id];
+    const blockFilterSql =
+      "NOT EXISTS (SELECT 1 FROM blocked_entities be WHERE " +
+      "((be.user_id=? AND (be.entity_id IN (u.id, 'usr_'||u.id, 'ep_'||u.id, 'ep_usr_'||u.id) OR be.entity_key IN (u.id, 'usr_'||u.id, 'ep_'||u.id, 'ep_usr_'||u.id))) OR " +
+      "(be.user_id=u.id AND (be.entity_id IN (?,?,?,?) OR be.entity_key IN (?,?,?,?)))))";
+
+    let rowsRes;
+    if (qNorm) {
+      const pat = "%" + qNorm.replace(/[!%_]/g, "!$&") + "%";
+      rowsRes = await env.DB.prepare(
+        "SELECT u.id, u.name, u.handle, u.avatar, u.headline, u.location, u.state " +
+        "FROM users u LEFT JOIN user_moderation_status ums ON ums.user_id=u.id " +
+        "WHERE u.id<>? AND COALESCE(ums.is_banned,0)=0 AND " + blockFilterSql + " AND " +
+        "(u.id=? OR LOWER(u.handle) LIKE ? ESCAPE '!' OR LOWER(u.name) LIKE ? ESCAPE '!' OR LOWER(u.headline) LIKE ? ESCAPE '!') " +
+        "ORDER BY CASE WHEN LOWER(u.handle)=? OR u.id=? THEN 0 ELSE 1 END, u.updated_at DESC LIMIT 30"
+      ).bind(user.id, user.id, ...selfKeys, ...selfKeys, idLookup, pat, pat, pat, qNorm, idLookup).all();
+    } else {
+      rowsRes = await env.DB.prepare(
+        "SELECT u.id, u.name, u.handle, u.avatar, u.headline, u.location, u.state " +
+        "FROM users u LEFT JOIN user_moderation_status ums ON ums.user_id=u.id " +
+        "WHERE u.id<>? AND COALESCE(ums.is_banned,0)=0 AND " + blockFilterSql + " " +
+        "ORDER BY u.updated_at DESC, u.created_at DESC LIMIT 30"
+      ).bind(user.id, user.id, ...selfKeys, ...selfKeys).all();
+    }
+
+    const users = [];
+    for (const u of (rowsRes.results || [])) {
+      const priv = parseMessagingPrivacy(u.state);
+      if (priv.msg === 2 || priv.vis === 2) continue;
+      users.push(messagingPublicUser(u));
+      if (users.length >= 15) break;
+    }
+    return json({ ok: true, users });
+  }
+
   if (path === "conversations" && method === "GET") {
     await ensureConversationsTables(env);
     await limit(env, "conversations_list:" + user.id, 120, 60);
@@ -5846,7 +5948,7 @@ async function handle(request, env, url, ctx = null) {
         `SELECT id, name, handle, avatar, headline, location FROM users WHERE id IN (${placeholders})`
       ).bind(...Array.from(otherUserIds)).all();
       for (const u of (uRows.results || [])) {
-        userMap.set(u.id, publicUser(u));
+        userMap.set(u.id, messagingPublicUser(u));
       }
     }
 
@@ -5875,17 +5977,35 @@ async function handle(request, env, url, ctx = null) {
 
   if (path === "conversations" && method === "POST") {
     await ensureConversationsTables(env);
+    await ensureModerationTables(env);
     await limit(env, "conversations_create:" + user.id, 60, 60);
     const b = await body();
-    let recipientId = cleanText(b.recipient_id || "", 120, "Recipient ID");
-    recipientId = recipientId.replace(/^usr_/, "").trim();
-    if (!recipientId) throw bad("Recipient ID is required.", 400);
+    const rawRecipient = cleanText(b.recipient_id || b.recipient || b.handle || "", 120, "Recipient ID").trim();
+    if (!rawRecipient) throw bad("Recipient ID is required.", 400);
+    const strippedId = rawRecipient.replace(/^usr_/, "").trim();
+    const strippedHandle = rawRecipient.replace(/^@/, "").trim().toLowerCase();
+    if (!strippedId && !strippedHandle) throw bad("Recipient ID is required.", 400);
+    if (strippedId === user.id || (user.handle && strippedHandle && strippedHandle === String(user.handle).toLowerCase())) {
+      throw bad("Cannot message your own account.", 400);
+    }
+
+    let recipient = await env.DB.prepare(
+      "SELECT u.id, u.name, u.handle, u.avatar, u.headline, u.location, u.state, COALESCE(ums.is_banned,0) AS is_banned " +
+      "FROM users u LEFT JOIN user_moderation_status ums ON ums.user_id=u.id WHERE u.id=?"
+    ).bind(strippedId).first();
+    if (!recipient && strippedHandle && rawRecipient.indexOf("usr_") !== 0) {
+      recipient = await env.DB.prepare(
+        "SELECT u.id, u.name, u.handle, u.avatar, u.headline, u.location, u.state, COALESCE(ums.is_banned,0) AS is_banned " +
+        "FROM users u LEFT JOIN user_moderation_status ums ON ums.user_id=u.id WHERE LOWER(u.handle)=LOWER(?)"
+      ).bind(strippedHandle).first();
+    }
+    if (!recipient || Number(recipient.is_banned || 0) === 1) throw bad("Recipient user not found.", 404);
+    const recipientId = recipient.id;
     if (recipientId === user.id) throw bad("Cannot message your own account.", 400);
 
-    const recipient = await env.DB.prepare(
-      "SELECT id, name, handle, avatar, headline, location FROM users WHERE id=?"
-    ).bind(recipientId).first();
-    if (!recipient) throw bad("Recipient user not found.", 404);
+    if (await isMessagingBlocked(user.id, recipientId)) {
+      throw bad("Messaging is unavailable for this account.", 403);
+    }
 
     const [u1, u2] = user.id < recipientId ? [user.id, recipientId] : [recipientId, user.id];
     let conv = await env.DB.prepare(
@@ -5894,6 +6014,18 @@ async function handle(request, env, url, ctx = null) {
 
     const now = Date.now();
     const businessId = cleanText(b.business_id || "", 120, "Business ID") || null;
+    if (!conv) {
+      const priv = parseMessagingPrivacy(recipient.state);
+      if (priv.msg === 2) {
+        throw bad("This user does not accept direct messages.", 403);
+      }
+      if (priv.msg === 1) {
+        const follows = await isFollowingForMessaging(user, recipientId, businessId);
+        if (!follows) {
+          throw bad("Only followers can start a chat with this user.", 403);
+        }
+      }
+    }
     let initialMessage = cleanText(b.initial_message || b.message || b.text || "", 2000, "Message");
 
     if (!conv) {
@@ -5943,7 +6075,7 @@ async function handle(request, env, url, ctx = null) {
     return json({
       ok: true,
       conversation: conv,
-      recipient: publicUser(recipient),
+      recipient: messagingPublicUser(recipient),
       messages: msgsRes.results || [],
     }, 201);
   }
@@ -5978,7 +6110,7 @@ async function handle(request, env, url, ctx = null) {
     return json({
       ok: true,
       conversation: conv,
-      recipient: recipient ? publicUser(recipient) : { id: otherId, name: "Procinity User", handle: "", avatar: "" },
+      recipient: recipient ? messagingPublicUser(recipient) : { id: otherId, name: "Procinity User", handle: "", avatar: "" },
       messages: msgsRes.results || [],
     });
   }
@@ -6001,6 +6133,9 @@ async function handle(request, env, url, ctx = null) {
     if (!text) throw bad("Message cannot be empty.", 400);
 
     const otherId = conv.user1_id === user.id ? conv.user2_id : conv.user1_id;
+    if (await isMessagingBlocked(user.id, otherId)) {
+      throw bad("Messaging is unavailable for this conversation.", 403);
+    }
     const now = Date.now();
     const msgId = "msg_" + crypto.randomUUID();
 

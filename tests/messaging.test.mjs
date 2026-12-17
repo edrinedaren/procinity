@@ -288,10 +288,546 @@ test("Client-side Contact Dispatcher & Helpers (via node:vm sandbox)", () => {
 test("Frontend Code Verification: openConversation and openMessages exist and are wired", () => {
   assert.ok(html.includes("window.openConversation=function("), "openConversation must be defined on window");
   assert.ok(html.includes("window.openMessages=function("), "openMessages must be defined on window");
+  assert.ok(html.includes("window.openCompose=function("), "openCompose must be defined on window");
+  assert.ok(html.includes("window.pxOpenShoppingMessage=function("), "pxOpenShoppingMessage must be defined on window");
   assert.ok(html.includes("fetch(\"/api/conversations\""), "openMessages must fetch /api/conversations");
+  assert.ok(html.includes("/api/users/lookup"), "openMessages compose must query /api/users/lookup");
   assert.ok(html.includes("data-m-proc=\"1\""), "Personnel cards must maintain data-m-proc marker");
   assert.ok(html.includes("data-m-external=\"1\""), "Personnel cards must maintain data-m-external marker");
   assert.ok(html.includes("pxHandleMessageAction(target,b)"), "[data-m] click handler must route to pxHandleMessageAction");
   assert.ok(html.includes("id=\"bpPubMsg\""), "Registered business page must have Message button");
-  assert.ok(html.includes("pxHandleMessageAction(b, this)"), "Registered business Message button must route to pxHandleMessageAction");
+  assert.ok(html.includes("pxHandleMessageAction(b, this)"), "Contact Business action must remain wired");
+  assert.ok(html.includes("pxOpenShoppingMessage(b)"), "Registered business Message button must route to pxOpenShoppingMessage");
+  assert.ok(html.includes("pxOpenShoppingMessage(target)"), "Product Message buttons must route to pxOpenShoppingMessage");
 });
+
+test("Messaging API: User Lookup, @handle Resolution, Privacy/Block Guards, and Product Owner Exposure", async () => {
+  const { env } = createTestEnv();
+
+  const alice = await apiCall(env, "POST", "auth/signup", {
+    email: "alice2@example.com",
+    password: "Password123!",
+    name: "Alice Two",
+  });
+  const bob = await apiCall(env, "POST", "auth/signup", {
+    email: "bob2@example.com",
+    password: "Password123!",
+    name: "Bob Seller",
+  });
+  const charlie = await apiCall(env, "POST", "auth/signup", {
+    email: "charlie2@example.com",
+    password: "Password123!",
+    name: "Charlie Private",
+  });
+  assert.equal(alice.status, 200);
+  assert.equal(bob.status, 200);
+  assert.equal(charlie.status, 200);
+
+  // Set distinct handles
+  await apiCall(env, "PATCH", "me", { handle: "bobseller" }, bob.cookie);
+  await apiCall(env, "PATCH", "me", { handle: "charliepriv" }, charlie.cookie);
+
+  // 1. Unauthenticated lookup rejected
+  const unauthLookup = await apiCall(env, "GET", "users/lookup?q=bob");
+  assert.equal(unauthLookup.status, 401);
+
+  // 2. Lookup finds Bob by handle/name and does NOT leak private fields (email, phone, pw_hash, state)
+  const lookupBob = await apiCall(env, "GET", "users/lookup?q=@bobseller", undefined, alice.cookie);
+  assert.equal(lookupBob.status, 200);
+  assert.equal(lookupBob.data.ok, true);
+  assert.equal(lookupBob.data.users.length, 1);
+  assert.equal(lookupBob.data.users[0].id, bob.data.user.id);
+  assert.equal(lookupBob.data.users[0].handle, "bobseller");
+  assert.equal(lookupBob.data.users[0].email, undefined);
+  assert.equal(lookupBob.data.users[0].phone, undefined);
+  assert.equal(lookupBob.data.users[0].state, undefined);
+
+  // 3. Create conversation by @handle & deduplicate with user ID
+  const byHandle = await apiCall(env, "POST", "conversations", { recipient_id: "@bobseller" }, alice.cookie);
+  assert.equal(byHandle.status, 201);
+  assert.equal(byHandle.data.recipient.id, bob.data.user.id);
+  assert.equal(byHandle.data.recipient.email, undefined);
+
+  const byId = await apiCall(env, "POST", "conversations", { recipient_id: bob.data.user.id }, alice.cookie);
+  assert.equal(byId.status, 201);
+  assert.equal(byId.data.conversation.id, byHandle.data.conversation.id, "Handle and ID lookups must resolve to the same conversation");
+
+  // 4. Privacy: Charlie sets priv.msg = 2 (No one) -> lookup hides Charlie and POST /api/conversations returns 403
+  await apiCall(env, "PUT", "state", { state: { priv: { vis: 0, msg: 2 } } }, charlie.cookie);
+  const lookupPrivate = await apiCall(env, "GET", "users/lookup?q=charlie", undefined, alice.cookie);
+  assert.equal(lookupPrivate.status, 200);
+  assert.equal(lookupPrivate.data.users.length, 0, "Users with priv.msg=2 must be excluded from suggestions");
+
+  const msgPrivate = await apiCall(env, "POST", "conversations", { recipient_id: "@charliepriv" }, alice.cookie);
+  assert.equal(msgPrivate.status, 403, "Messaging user with priv.msg=2 must be blocked");
+
+  // 5. Privacy: Charlie sets priv.msg = 1 (Followers) -> 403 until Alice follows Charlie
+  await apiCall(env, "PUT", "state", { state: { priv: { vis: 0, msg: 1 } } }, charlie.cookie);
+  const msgFollowersOnly = await apiCall(env, "POST", "conversations", { recipient_id: charlie.data.user.id }, alice.cookie);
+  assert.equal(msgFollowersOnly.status, 403, "Followers-only user rejects non-follower");
+
+  await apiCall(env, "POST", "social/follow", {
+    target_key: "ep_usr_" + charlie.data.user.id,
+    target_type: "person",
+    target_id: charlie.data.user.id,
+    follow: true,
+  }, alice.cookie);
+  const msgFollowerAllowed = await apiCall(env, "POST", "conversations", { recipient_id: charlie.data.user.id }, alice.cookie);
+  assert.equal(msgFollowerAllowed.status, 201, "Follower can start conversation");
+
+  // 6. Blocking prevents creating/sending messages
+  await apiCall(env, "POST", "blocks", {
+    entity_type: "user",
+    entity_id: alice.data.user.id,
+    name: "Alice Two",
+  }, charlie.cookie);
+  const sendBlocked = await apiCall(env, "POST", "conversations/" + msgFollowerAllowed.data.conversation.id + "/messages", {
+    text: "Should be blocked",
+  }, alice.cookie);
+  assert.equal(sendBlocked.status, 403, "Blocked user cannot send message");
+
+  // 7. Business with NO phone/email + product exposes owner user_id, owner_name, owner_handle
+  await env.DB.prepare(
+    "INSERT INTO businesses(id, user_id, name, category, location, phone, email, description, images, created_at, updated_at) " +
+    "VALUES(?,?,?,?,?,?,?,?,?,?,?)"
+  ).bind("biz_mint_1", bob.data.user.id, "Mint Goods Co", "Shops", "Kampala", "", "", "No phone needed.", "[]", Date.now(), Date.now()).run();
+
+  const bizGet = await apiCall(env, "GET", "businesses/biz_mint_1");
+  assert.equal(bizGet.status, 200);
+  assert.equal(bizGet.data.business.user_id, bob.data.user.id);
+  assert.equal(bizGet.data.business.phone, "");
+  assert.equal(bizGet.data.business.email, "");
+
+  // Direct D1 product insert to verify publicProduct & GET /api/products/:id return owner_name & owner_handle
+  await env.DB.prepare(
+    "INSERT INTO products(id, business_id, user_id, name, description, price, currency, category, condition, images, published, created_at, updated_at) " +
+    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)"
+  ).bind("prod_mint_1", "biz_mint_1", bob.data.user.id, "Mint Bag", "Handmade", 45, "USD", "Apparel", "New", "[]", 1, Date.now(), Date.now()).run();
+
+  const prodGet = await apiCall(env, "GET", "products/prod_mint_1");
+  assert.equal(prodGet.status, 200);
+  assert.equal(prodGet.data.product.user_id, bob.data.user.id);
+  assert.equal(prodGet.data.product.owner_handle, "bobseller");
+});
+
+test("Messaging UI & Navigation (node:vm): Compose in Messages, Shopping Message Routing, Missing Owner Notice, Back Navigation & Mobile Layout", async () => {
+  function createMockDom() {
+    class MockEl {
+      constructor(tag, doc) {
+        this.tagName = String(tag || "div").toUpperCase();
+        this.nodeType = 1;
+        this._doc = doc;
+        this.id = "";
+        this.className = "";
+        this.classList = {
+          add: (...c) => {
+            const cur = new Set(this.className.split(/\s+/).filter(Boolean));
+            c.forEach((x) => cur.add(x));
+            this.className = Array.from(cur).join(" ");
+          },
+          remove: (...c) => {
+            const rm = new Set(c);
+            this.className = this.className.split(/\s+/).filter((x) => x && !rm.has(x)).join(" ");
+          },
+          contains: (c) => this.className.split(/\s+/).filter(Boolean).includes(c),
+        };
+        this.children = [];
+        this.parentNode = null;
+        this.dataset = {};
+        this._attrs = {};
+        this._styleText = "";
+        this.style = { cssText: "" };
+        this._innerHTML = "";
+        this._text = "";
+        this.value = "";
+        this.disabled = false;
+        this.scrollTop = 0;
+        this.scrollHeight = 100;
+        this.clientHeight = 100;
+        this.onclick = null;
+        this.oninput = null;
+        this.onkeydown = null;
+        this.onsubmit = null;
+        this._listeners = {};
+      }
+      get textContent() {
+        if (!this.children.length) return this._text;
+        return this._text + this.children.map((c) => c.textContent).join("");
+      }
+      set textContent(v) {
+        this._text = String(v ?? "");
+      }
+      get isConnected() {
+        let cur = this;
+        while (cur) {
+          if (cur === this._doc.body) return true;
+          cur = cur.parentNode;
+        }
+        return false;
+      }
+      contains(el) {
+        let cur = el;
+        while (cur) {
+          if (cur === this) return true;
+          cur = cur.parentNode;
+        }
+        return false;
+      }
+      setAttribute(k, v) {
+        this._attrs[k] = String(v);
+        if (k === "id") this.id = String(v);
+        if (k.startsWith("data-")) {
+          const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+          this.dataset[camel] = String(v);
+        }
+      }
+      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; }
+      addEventListener(ev, fn) { (this._listeners[ev] = this._listeners[ev] || []).push(fn); }
+      dispatchEvent(evObj) {
+        const list = this._listeners[evObj.type] || [];
+        for (const fn of list) fn(evObj);
+      }
+      appendChild(child) {
+        if (child.parentNode) child.parentNode.removeChild(child);
+        child.parentNode = this;
+        this.children.push(child);
+        this._doc._onDomMutate(this);
+        return child;
+      }
+      removeChild(child) {
+        const i = this.children.indexOf(child);
+        if (i > -1) {
+          this.children.splice(i, 1);
+          child.parentNode = null;
+          this._doc._onDomMutate(this);
+        }
+      }
+      remove() {
+        if (this.parentNode) this.parentNode.removeChild(this);
+      }
+      focus() {}
+      getBoundingClientRect() { return { top: 0, bottom: 40, left: 0, right: 320, width: 320, height: 40 }; }
+      set innerHTML(str) {
+        this._innerHTML = String(str || "");
+        this.children = [];
+        parseHtmlInto(this._innerHTML, this, this._doc);
+      }
+      get innerHTML() { return this._innerHTML; }
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+      querySelectorAll(sel) {
+        const out = [];
+        const match = (el) => {
+          if (sel.startsWith("#")) return el.id === sel.slice(1);
+          const mAttr = sel.match(/^\[([a-z0-9_-]+)(?:="([^"]*)")?\]$/i);
+          if (mAttr) {
+            const val = el.getAttribute(mAttr[1]);
+            return mAttr[2] !== undefined ? val === mAttr[2] : val !== null;
+          }
+          return el.tagName === sel.toUpperCase();
+        };
+        const walk = (node) => {
+          for (const ch of node.children) {
+            if (match(ch)) out.push(ch);
+            walk(ch);
+          }
+        };
+        walk(this);
+        return out;
+      }
+    }
+
+    function decodeEntities(s) {
+      return String(s || "").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+    }
+
+    function parseHtmlInto(raw, parent, doc) {
+      // Lightweight HTML tree parser sufficient for element structure, IDs, data-* attrs, style, value, placeholder, text
+      const tagRe = /<\/?([a-z0-9-]+)([^>]*)>/gi;
+      const stack = [parent];
+      let lastIdx = 0;
+      let m;
+      const voidTags = new Set(["input", "img", "br", "hr", "path", "circle", "rect", "polygon", "line", "polyline"]);
+      while ((m = tagRe.exec(raw))) {
+        const txt = raw.slice(lastIdx, m.index);
+        if (txt && stack.length) stack[stack.length - 1].textContent += decodeEntities(txt);
+        lastIdx = tagRe.lastIndex;
+        const isClose = m[0][1] === "/";
+        const tag = m[1].toLowerCase();
+        const attrsStr = m[2] || "";
+        const selfClose = attrsStr.trim().endsWith("/") || voidTags.has(tag);
+        if (isClose) {
+          for (let i = stack.length - 1; i >= 1; i--) {
+            if (stack[i].tagName.toLowerCase() === tag) { stack.length = i; break; }
+          }
+          continue;
+        }
+        const el = new MockEl(tag, doc);
+        const attrRe = /([a-z0-9_:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/gi;
+        let am;
+        while ((am = attrRe.exec(attrsStr))) {
+          const k = am[1];
+          const v = decodeEntities(am[2] ?? am[3] ?? am[4] ?? "");
+          if (k === "id") el.id = v;
+          else if (k === "class") el.className = v;
+          else if (k === "style") el.style.cssText = v;
+          else if (k === "value") el.value = v;
+          else el.setAttribute(k, v);
+        }
+        const curParent = stack[stack.length - 1];
+        el.parentNode = curParent;
+        curParent.children.push(el);
+        if (!selfClose) stack.push(el);
+      }
+      const tail = raw.slice(lastIdx);
+      if (tail && stack.length) stack[stack.length - 1].textContent += decodeEntities(tail);
+    }
+
+    const observers = [];
+    const doc = {
+      body: null,
+      _observers: observers,
+      _onDomMutate: (target) => {
+        for (const obs of observers) {
+          if (obs.target === target && obs.opts && obs.opts.childList) obs.cb([{ target }]);
+        }
+      },
+      createElement: (tag) => new MockEl(tag, doc),
+      getElementById: (id) => doc.body.querySelector("#" + id),
+      querySelector: (sel) => doc.body.querySelector(sel),
+      querySelectorAll: (sel) => doc.body.querySelectorAll(sel),
+    };
+    doc.body = new MockEl("body", doc);
+    const modal = new MockEl("div", doc);
+    modal.id = "modal";
+    const sheet = new MockEl("div", doc);
+    sheet.id = "sheet";
+    modal.appendChild(sheet);
+    doc.body.appendChild(modal);
+    return { doc, observers };
+  }
+
+  const { doc, observers } = createMockDom();
+  const winListeners = {};
+  const histEntries = [{ _pxDepth: 0 }];
+  let histIdx = 0;
+  const fetchCalls = [];
+  const toastCalls = [];
+  let signedIn = true;
+  let pendingAuthCb = null;
+
+  const sandbox = {
+    document: doc,
+    window: null,
+    $: (id) => doc.getElementById(id),
+    S: { tab: "me", mt: "", from: "", likes: {}, cart: [], follow: {}, blocked: {} },
+    render: () => {},
+    history: {
+      get state() { return histEntries[histIdx]; },
+      replaceState: (st) => { histEntries[histIdx] = st; },
+      pushState: (st) => {
+        histEntries.splice(histIdx + 1);
+        histEntries.push(st);
+        histIdx = histEntries.length - 1;
+      },
+      go: (delta) => {
+        const nextIdx = Math.max(0, Math.min(histEntries.length - 1, histIdx + delta));
+        if (nextIdx !== histIdx) {
+          histIdx = nextIdx;
+          const st = histEntries[histIdx];
+          (winListeners.popstate || []).forEach((fn) => fn({ state: st }));
+        }
+      },
+      back: () => { sandbox.history.go(-1); },
+    },
+    MutationObserver: class {
+      constructor(cb) { this.cb = cb; }
+      observe(target, opts) { this.target = target; this.opts = opts; observers.push(this); }
+    },
+    addEventListener: (ev, fn) => { (winListeners[ev] = winListeners[ev] || []).push(fn); },
+    scrollTo: () => {},
+    location: { origin: "https://procinity.test", href: "https://procinity.test/", pathname: "/", search: "", hash: "" },
+    PX: {
+      get u() { return signedIn ? { id: "alice_1", name: "Alice", handle: "alice" } : null; },
+    },
+    authRun: (_msg, fn) => {
+      if (signedIn) { if (typeof fn === "function") fn(); return true; }
+      pendingAuthCb = fn;
+      return false;
+    },
+    openModal: (h) => {
+      const sh = doc.getElementById("sheet");
+      const md = doc.getElementById("modal");
+      sh.innerHTML = h;
+      md.className = "show";
+      if (sandbox.window._nav) sandbox.window._nav.sync();
+    },
+    closeModal: () => { doc.getElementById("modal").className = ""; },
+    toast: (m) => { toastCalls.push(m); },
+    esc: (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])),
+    socAgo: () => "1m",
+    _soc: {
+      persProfiles: [
+        { id: "usr_bob_1", user_id: "bob_1", name: "Bob Maker", handle: "bobmaker", role: "Designer", is_procinity_user: true },
+      ],
+    },
+    _biz: {
+      dir: [
+        { id: "biz_1", user_id: "owner_1", name: "Kampala Tech Shop", owner_name: "Sarah K", owner_handle: "sarahk", logo: "" },
+      ],
+    },
+    _bizTrackEvent: () => {},
+    fetch: (url, opts) => {
+      fetchCalls.push({ url, opts });
+      if (url.startsWith("/api/users/lookup")) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ ok: true, users: [{ id: "dave_1", name: "Dave Craft", handle: "davecraft", headline: "Tailor" }] }),
+        });
+      }
+      if (url === "/api/conversations" && opts && opts.method === "POST") {
+        const body = JSON.parse(opts.body || "{}");
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({
+            ok: true,
+            conversation: { id: "conv_" + body.recipient_id, user1_id: "alice_1", user2_id: body.recipient_id, business_id: body.business_id || null },
+            recipient: { id: body.recipient_id, name: body.recipient_id === "owner_1" ? "Sarah K" : "Bob Maker", handle: "" },
+            messages: [],
+          }),
+        });
+      }
+      if (url === "/api/conversations") {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true, conversations: [] }) });
+      }
+      return Promise.resolve({ ok: false, json: () => Promise.resolve({ ok: false }) });
+    },
+    openPrivacy: () => {},
+    setTimeout: (fn) => { fn(); return 1; },
+    clearTimeout: () => {},
+    setInterval: () => 1,
+    clearInterval: () => {},
+    queueMicrotask: (fn) => Promise.resolve().then(fn),
+    URL, Math, Date, Number, String, Array, Object, JSON, RegExp, Promise, encodeURIComponent, isFinite,
+  };
+  sandbox.window = sandbox;
+
+  // Evaluate window._nav and messaging/compose functions directly from public/index.html
+  const navStart = html.indexOf("(function(){\n  var H=window.history;");
+  const navEnd = html.indexOf("// simple “algorithm”");
+  assert.ok(navStart > 0 && navEnd > navStart, "Must locate window._nav block");
+  vm.runInNewContext(html.slice(navStart, navEnd), sandbox);
+
+  const msgStart = html.indexOf("window.openConversation=function(");
+  const msgEnd = html.indexOf("window.listItem=function(");
+  assert.ok(msgStart > 0 && msgEnd > msgStart, "Must locate messaging block");
+  vm.runInNewContext(html.slice(msgStart, msgEnd), sandbox);
+
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  // TEST 1: Me -> openMessages() -> Compose (#mgNew) renders INSIDE #msgPage (no modal overlay)
+  sandbox.S.tab = "me";
+  sandbox.openMessages();
+  await flush();
+  const msgPage = doc.getElementById("msgPage");
+  assert.ok(msgPage && msgPage.isConnected, "#msgPage should open");
+  assert.equal(doc.getElementById("modal").className, "", "Modal must NOT open for Messages");
+
+  // Mobile & layering assertions
+  assert.ok(msgPage.style.cssText.includes("z-index:52"), "#msgPage z-index must render above Shopping product/business overlays");
+  assert.ok(msgPage.innerHTML.includes("max-width:520px;width:100%"), "#msgPage wrapper must be responsive on mobile & desktop");
+
+  doc.getElementById("mgNew").onclick();
+  await flush();
+  assert.equal(doc.getElementById("modal").className, "", "Compose must NOT open a modal overlay over Me/Messages");
+  assert.ok(doc.getElementById("mgCompose"), "New Message UI must render inside #msgPage");
+  assert.ok(doc.getElementById("newMsgTarget"), "Compose recipient input must exist inside #msgPage");
+  assert.ok(doc.getElementById("newMsgTarget").style.cssText.includes("min-width:0"), "Compose input must not overflow mobile");
+  assert.ok(doc.getElementById("newMsgGo"), "Start Chat button must exist inside #msgPage");
+  assert.ok(msgPage.querySelectorAll("[data-new-uid]").length >= 1, "Suggested members must render inside #msgPage");
+
+  // Browser Back from Compose returns to #msgPage Inbox (still inside #msgPage)
+  sandbox.history.back();
+  await flush();
+  assert.ok(doc.getElementById("msgPage") && doc.getElementById("msgPage").isConnected, "#msgPage stays open when backing out of Compose");
+  assert.equal(doc.getElementById("mgCompose"), null, "Compose closes back to Inbox");
+  assert.ok(doc.getElementById("mgNew"), "Inbox New Message button restored");
+
+  // Re-open Compose and start a chat -> opens #convPage while keeping #msgPage Inbox underneath
+  doc.getElementById("mgNew").onclick();
+  await flush();
+  doc.getElementById("newMsgTarget").value = "@bobmaker";
+  doc.getElementById("newMsgGo").onclick();
+  await flush();
+  const convPage = doc.getElementById("convPage");
+  assert.ok(convPage && convPage.isConnected, "#convPage should open");
+  assert.ok(convPage.style.cssText.includes("z-index:56"), "#convPage z-index must render above #msgPage");
+  assert.ok(doc.getElementById("cvInput").style.cssText.includes("min-width:0"), "#cvInput must prevent mobile overflow");
+  assert.ok(doc.getElementById("msgPage") && doc.getElementById("msgPage").isConnected, "#msgPage must remain underneath #convPage for Back navigation");
+
+  // Browser Back closes #convPage -> #msgPage -> Me
+  sandbox.history.back();
+  await flush();
+  assert.equal(doc.getElementById("convPage"), null, "First Back closes #convPage");
+  assert.ok(doc.getElementById("msgPage") && doc.getElementById("msgPage").isConnected, "Lands back on #msgPage Inbox");
+  sandbox.history.back();
+  await flush();
+  assert.equal(doc.getElementById("msgPage"), null, "Second Back returns cleanly to Me");
+
+  // TEST 2 & 3: Shopping business/product WITH Procinity owner (no phone/WhatsApp) navigates to internal chat & preserves recipient
+  fetchCalls.length = 0;
+  sandbox.S.tab = "market";
+  const shopOverlay = doc.createElement("div");
+  shopOverlay.id = "itemPage";
+  doc.body.appendChild(shopOverlay);
+  await flush();
+
+  // Pass BOTH id="prod_999" and user_id="owner_1" to verify openConversation doesn't let prod/biz id override owner user_id
+  sandbox.pxOpenShoppingMessage({
+    id: "prod_999",
+    business_id: "biz_1",
+    user_id: "owner_1",
+    name: "Kampala Tech Shop",
+    product_name: "USB-C Hub",
+  });
+  await flush();
+  assert.equal(doc.getElementById("modal").className, "", "Shopping Message must NOT show popup modal over Shopping");
+  assert.ok(doc.getElementById("msgPage") && doc.getElementById("convPage"), "Shopping Message opens #msgPage and #convPage");
+  const createCall = fetchCalls.find((c) => c.url === "/api/conversations" && c.opts && c.opts.method === "POST");
+  assert.ok(createCall, "Must call POST /api/conversations");
+  assert.equal(JSON.parse(createCall.opts.body).recipient_id, "owner_1", "Must target owner_1 rather than listing/business ID");
+
+  // Clean back navigation: #convPage -> #msgPage -> #itemPage
+  sandbox.history.back();
+  await flush();
+  assert.equal(doc.getElementById("convPage"), null);
+  assert.ok(doc.getElementById("msgPage"));
+  sandbox.history.back();
+  await flush();
+  assert.equal(doc.getElementById("msgPage"), null);
+  assert.ok(doc.getElementById("itemPage"), "Back returns to #itemPage on Shopping");
+  shopOverlay.remove();
+  await flush();
+
+  // TEST 3b: Signed-out Shopping Message preserves recipient across login
+  signedIn = false;
+  pendingAuthCb = null;
+  sandbox.pxOpenShoppingMessage({ business_id: "biz_1", user_id: "owner_1", name: "Kampala Tech Shop" });
+  await flush();
+  assert.ok(doc.getElementById("mgShopSignIn"), "Signed-out state shows preserved recipient sign-in card inside #msgPage");
+  assert.ok(typeof pendingAuthCb === "function", "authRun captures callback");
+  signedIn = true;
+  pendingAuthCb();
+  await flush();
+  assert.ok(doc.getElementById("convPage"), "Signing in immediately opens conversation with preserved Shopping recipient");
+  doc.getElementById("convPage")._navClose();
+  doc.getElementById("msgPage")._navClose();
+  await flush();
+
+  // TEST 4: Shopping business/product with NO identifiable owner shows inline explanation inside #msgPage (not modal over Shopping)
+  sandbox.pxOpenShoppingMessage({ name: "Unclaimed Corner Stall", product_name: "Handmade Basket" });
+  await flush();
+  assert.equal(doc.getElementById("modal").className, "", "No contact details modal must NOT open");
+  assert.ok(doc.getElementById("msgPage") && doc.getElementById("mgUnavailCard"), "Unavailable notice must render inside #msgPage");
+  assert.ok(doc.getElementById("mgUnavailCard").textContent.includes("Unclaimed Corner Stall"), "Explanation names the business/listing");
+});
+
