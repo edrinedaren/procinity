@@ -2,7 +2,9 @@
 // Source: Wikimedia Commons MediaWiki API (CC0, Public domain, CC BY, CC BY-SA with creator attribution).
 // All catalog entries are verified commercial businesses/venues at >=720p HD resolution.
 
-export const DEFAULT_RECENT_WINDOW = 56;
+import { TIKTOK_CREATOR_SEEDS } from "./tiktokCreatorsData.js";
+
+export const DEFAULT_RECENT_WINDOW = 120;
 export const RECENT_HISTORY_TTL_MS = 6 * 60 * 60 * 1000;
 export const DISCOVER_VIDEO_MIN_NON_VIDEO_ITEMS = 3;
 export const DISCOVER_VIDEO_MIN_RATIO = 0.20;
@@ -3041,7 +3043,7 @@ const SYNC_VERIFY_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const PERSONAL_SOCIAL_SYNC_INTERVAL_MS = 30 * 60 * 1000;
 const MIN_PERSONAL_VIDEO_BYTES_PER_SEC = 135000; // ~1.08 Mbps floor to reject blurry/soft clips
 
-export const PERSONAL_CREATOR_SEEDS = [
+const BASE_PERSONAL_CREATOR_SEEDS = [
   {
     platform: "tiktok",
     postRef: "https://www.tiktok.com/@mariehilbertt/video/7633858424475880734",
@@ -3693,6 +3695,8 @@ export const PERSONAL_CREATOR_SEEDS = [
   },
 ];
 
+export const PERSONAL_CREATOR_SEEDS = BASE_PERSONAL_CREATOR_SEEDS.concat(TIKTOK_CREATOR_SEEDS);
+
 export const PERSONAL_CHALLENGE_TAGS = [
   { tag: "lusaniya", category: "Restaurants" },
   { tag: "pilao", category: "Restaurants" },
@@ -3880,7 +3884,13 @@ export function sanitizeVideoRecord(raw) {
       origPostUrl ||
       (isPersonalCreator ? origPostUrl || "https://procinity.app/discover" : (isBizVideo ? videoUrl : ""))
   ).trim();
-  const rawThumb = String(raw.thumbnailUrl || raw.thumbnail_url || "").trim();
+  let rawThumb = String(raw.thumbnailUrl || raw.thumbnail_url || "").trim();
+  if (/thumb\.wikimedia\.org/i.test(rawThumb)) {
+    rawThumb = rawThumb.replace(/\/[0-9]+px-/i, "/1920px-");
+  } else if (/static\.wixstatic\.com/i.test(rawThumb)) {
+    rawThumb = rawThumb.replace(/\/w_\d+,h_\d+/g, "/w_1920,h_1080").replace(/\/q_\d+/g, "/q_100");
+  }
+  const thumbnailUrl = rawThumb;
   const status = String(raw.status || "active").trim().toLowerCase();
   const verificationStatus = String(raw.verificationStatus || raw.verification_status || "unverified").trim().toLowerCase();
   const rawBusinessName = String(
@@ -3905,34 +3915,27 @@ export function sanitizeVideoRecord(raw) {
     if (
       isPlatformLeakText(videoUrl) ||
       isPlatformLeakText(videoUrlLow) ||
-      isPlatformLeakText(rawThumb)
+      isPlatformLeakText(thumbnailUrl)
     ) {
       return null;
     }
     if (!isValidHttpsUrl(videoUrl) && !isValidDiscoverProxyMediaUrl(videoUrl)) return null;
-    if (!isValidHttpsUrl(rawThumb) && !isValidDiscoverProxyThumbUrl(rawThumb)) return null;
+    if (!isValidHttpsUrl(thumbnailUrl) && !isValidDiscoverProxyThumbUrl(thumbnailUrl)) return null;
     if (isLowResWikimediaTranscode(videoUrl)) return null;
   } else if (isBizVideo) {
     if (!procinityBusinessId && !isValidHttpsUrl(rawBusinessUrl)) return null;
     if (!isValidHttpsUrl(videoUrl) && !isValidLocalVideoUrl(videoUrl)) return null;
-    if (rawThumb && !isValidThumbOrImageUrl(rawThumb)) return null;
+    if (thumbnailUrl && !isValidThumbOrImageUrl(thumbnailUrl)) return null;
   } else {
     if (!isValidHttpsUrl(rawBusinessUrl) && !procinityBusinessId) return null;
     if (!isValidHttpsUrl(videoUrl) || isLowResWikimediaTranscode(videoUrl)) return null;
-    if (!isValidHttpsUrl(rawThumb) || !isValidHttpsUrl(rawSourceUrl)) return null;
+    if (!isValidHttpsUrl(thumbnailUrl) || !isValidHttpsUrl(rawSourceUrl)) return null;
   }
 
   const catalogRef = curatedById.get(id);
-  const thumbnailUrl = rawThumb;
   const sourceUrl = isPersonalCreator ? (origPostUrl || rawSourceUrl || "https://procinity.app/discover") : (rawSourceUrl || videoUrl);
   const businessUrl = isPersonalCreator ? (origPostUrl || rawBusinessUrl || sourceUrl) : rawBusinessUrl;
-  const safeVideoLow =
-    !isLowResWikimediaTranscode(videoUrlLow) &&
-    (isValidHttpsUrl(videoUrlLow) ||
-      (isBizVideo && isValidLocalVideoUrl(videoUrlLow)) ||
-      (isPersonalCreator && isValidDiscoverProxyMediaUrl(videoUrlLow)))
-      ? videoUrlLow
-      : videoUrl;
+  const safeVideoLow = videoUrl;
   const licenseName = String(
     raw.licenseName || raw.license_name || (isPersonalCreator ? "Creator Feed" : (isBizVideo ? "Business Video" : "CC BY-SA"))
   ).trim();
@@ -3953,6 +3956,9 @@ export function sanitizeVideoRecord(raw) {
     ? cleanPersonalCreatorCaption(rawCaption, "Personal creator moment")
     : (rawCaption || "Featured business showcase");
 
+  const rawHandleMatch = String(raw.handle || origPostUrl || rawSourceUrl || "").match(/@([a-zA-Z0-9._-]+)/);
+  const handle = isPersonalCreator && rawHandleMatch ? `@${rawHandleMatch[1]}` : String(raw.handle || "").trim();
+
   return {
     id,
     sourceProvider,
@@ -3970,6 +3976,7 @@ export function sanitizeVideoRecord(raw) {
     height,
     durationSec: Math.min(1800, Math.max(1, Number(raw.durationSec ?? raw.duration_sec ?? 15) || 15)),
     author,
+    handle,
     licenseName,
     licenseUrl: isPersonalCreator
       ? "https://procinity.app/discover"
@@ -4021,12 +4028,17 @@ export function seededShuffle(arr, seed) {
   const out = arr.slice();
   let s = Number(seed);
   if (!Number.isFinite(s) || s <= 0) {
-    s = Math.floor(Math.random() * 1000000) + 1;
+    s = Math.floor(Math.random() * 1000000000) + 1;
+  }
+  let state = (Math.floor(s) ^ 0x9e3779b9) >>> 0;
+  function nextRand() {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
   for (let i = out.length - 1; i > 0; i--) {
-    const x = Math.sin((s + i * 97) * 12.9898) * 43758.5453;
-    const r = x - Math.floor(x);
-    const j = Math.floor(r * (i + 1));
+    const j = Math.floor(nextRand() * (i + 1));
     const tmp = out[i];
     out[i] = out[j];
     out[j] = tmp;
@@ -4427,12 +4439,19 @@ export async function getActiveDiscoverVideoPool(env, { origin = "" } = {}) {
               thumbnail_url, video_url, video_url_low, mime_type, width, height, duration_sec,
               author, license_name, license_url, status,
               business_name, business_category, business_url, procinity_business_id,
-              verification_status, verification_source, owner_user_id
+              verification_status, verification_source, owner_user_id,
+              upstream_post_ref AS _raw_post_ref
        FROM discover_videos
        WHERE status = 'active'
        ORDER BY created_at DESC, id ASC`
     ).all();
-    const rows = Array.isArray(res && res.results) ? res.results : [];
+    const rows = (Array.isArray(res && res.results) ? res.results : []).map((r) => {
+      if (!r || !r._raw_post_ref) return r;
+      const hm = String(r._raw_post_ref).match(/@([a-zA-Z0-9._-]+)/);
+      const out = { ...r, handle: hm ? `@${hm[1]}` : "" };
+      delete out._raw_post_ref;
+      return out;
+    });
     return deduplicateVideoPool(rows).map((item) => applyClientMediaOrigin(item, origin));
   } catch (err) {
     console.warn("[DiscoverVideos DB Read Warning]", err && err.message ? err.message : err);

@@ -8547,11 +8547,17 @@ window._discNormalizeRealItem=function(item){
 };
 window._discShuffleArray=function(arr,seedNum){
   var out=arr.slice();
-  var s=Number(seedNum)||Math.floor(Math.random()*1000000)+1;
+  var s=Number(seedNum);
+  if(!isFinite(s)||s<=0)s=Math.floor(Math.random()*1000000000)+1;
+  var st=(Math.floor(s)^0x9e3779b9)>>>0;
+  function nextR(){
+    st=(st+0x6d2b79f5)|0;
+    var t=Math.imul(st^(st>>>15),1|st);
+    t=(t+Math.imul(t^(t>>>7),61|t))^t;
+    return ((t^(t>>>14))>>>0)/4294967296;
+  }
   for(var i=out.length-1;i>0;i--){
-    var x=Math.sin((s+i*97)*12.9898)*43758.5453;
-    var r=x-Math.floor(x);
-    var j=Math.floor(r*(i+1));
+    var j=Math.floor(nextR()*(i+1));
     var tmp=out[i]; out[i]=out[j]; out[j]=tmp;
   }
   return out;
@@ -9423,10 +9429,10 @@ if(!window._discConnListenersBound){
   },0);
 }
 window._discVideoMgr=(function(){
-  var RECENT_LIMIT=56;
+  var RECENT_LIMIT=120;
   var RECENT_TTL_MS=6*3600*1000;
   var BROKEN_TTL_MS=24*3600*1000;
-  var POOL_CACHE_KEY="procinity_disc_vid_pool_v8";
+  var POOL_CACHE_KEY="procinity_disc_vid_pool_v11";
   var GUEST_KEY="procinity_disc_vid_guest_v1";
   var HIST_PREFIX="procinity_disc_vid_hist_v1_";
   var HIDDEN_KEY="procinity_disc_vid_hidden_v1";
@@ -12263,6 +12269,212 @@ window._discVideoMgr=(function(){
   }
 ];
 
+  function _build100TikTokSeeds(){
+    var cReal=[
+      ["creator_soc_tt_7717891768032791838","Gwyneth • グウェネス","Resorts","United States","a very good surprise for anyone who stays till the end 🫣",1080,1920,109,"@gwynethyuma"],
+      ["creator_soc_tt_7151387667182144773","Rahim Foods","Restaurants","GB","Kalo. President’s orders. Museveni. Ugandan food uganda kampala Rahimfoods ugandanfood Best restaurant in Kampala Uganda. Kampala restaurant. Kampala best places. Kampala city. Kampala. Uganda. President Museveni",1080,1920,9,"@rahimfoods"],
+      ["creator_soc_tt_7152816401550511366","Rahim Foods","Restaurants","GB","Eating Lusaniya. Ugandan food rahimfoodslusaniya uganda kampala Rahimfoods ugandanfood Best restaurant in Kampala Uganda. Matooke. lusaniya Kampala restaurant. Kampala city. Kampala. Uganda. Uganda",1080,1920,10,"@rahimfoods"],
+      ["creator_soc_tt_7231626430856072490","Grillin With Dad","Restaurants","US","Who wants chicken?",1080,1920,54,"@grillinwithdad"],
+      ["creator_soc_tt_7234137172037700866","Eatsbyteks","Restaurants","AU","This recipe will give you 10pieces. You will need; -3&1/2 cup of Ap flour -1&1/2 cup of warm water -2tbs sugar -1tsp salt -generous amount of vegetable oil Knead the dough until its soft and no-longer sticks to your hand",1080,1920,63,"@eatsbyteks"],
+      ["creator_soc_tt_7235334504724843822","Bite of Joy","Bakeries","US","Puff Pastry Ideas",1080,1920,15,"@bite_of_joy"],
+      ["creator_soc_tt_7252336316946402587","Rahim Foods","Restaurants","GB","Nyama 😋😋 Ugandan food uganda kampala Rahimfoods ugandanfood Kampala city. Best restaurant in Kampala Uganda. Kampala. Uganda",1080,1920,27,"@rahimfoods"],
+      ["creator_soc_tt_7291311783682329888","ecoleducasse.com","Bakeries","GB","Spot on since the 17th century!🕰️💛 Would you like another slice of mille-feuille? 🍰 video credit: (IG) @tiramisutroll ---------- Toujours dans le mille, depuis le 17ème siècle !🕰️💛 Le mille-feuille, vous en reprendr",1080,1920,9,"@ecole_ducasse"],
+      ["creator_soc_tt_7307982041604246816","Rahim Foods","Restaurants","GB","Nyama perfection in every bite 🥰❤️ rahimfoods TheSecretIsRoyco Ugandan food uganda kampala nougandanfood Kampala city. Best restaurant in Kampala Uganda. Kampala. Uganda",1080,1920,68,"@rahimfoods"],
+      ["creator_soc_tt_7319569160902659370","Caroline McFadden","Shops","US","This is a great project if you have scrap yarn lying around! DIY handmade cooking crochet freeformcrochet art crochettok",1080,1920,31,"@carolinemcfaddenart"],
+      ["creator_soc_tt_7322166403191098657","balanceyourpalate","Restaurants","GB","SOFTEST CHAPATI’s at home Quick and simple chapati recipe to accompany any veggies or curry. Follow this tutorial to learn how to make it with just 4 basic ingredients! Makes 6-8 chapatis: 🔶2 cups wholewheat flour – ext",1080,1920,50,"@balanceyourpalate"],
+      ["creator_soc_tt_7380197123549039914","Silverliningceramics","Shops","US","How to make a pink rainbow glitter inlay mug from start to finish! 🩷🌈✨ Every piece I make is meticulously crafted from custom blended clay, glaze, and glitter! Adorned with real 22kt gold! These pieces are truly a labo",1080,1920,60,"@silverliningceramics"],
+      ["creator_soc_tt_7393901752472505605","Bilal Bhatti","Restaurants","CA","Replying to @men_department Let me know in the comments if your culture has something similar to this. No meal is complete without roti and African's already knoooow what's good. 🇹🇿 @Melanated Safaris LTD. roti chapati",1080,1920,79,"@goldengully"],
+      ["creator_soc_tt_7399748177533930783","Healthy Viral Recipes","Restaurants","US","Need a go-to chicken recipe? No problem! - - This spiced yogurt grilled chicken breast by @Lorraine is packed with flavor and protein!😍🍗 - - INGREDIENTS: 100g Natural/Greek Yogurt 3/4 Chicken Breasts 1 Tsp Garlic Granu",1080,1924,20,"@healthfood"],
+      ["creator_soc_tt_7463629394515463466","Jen","Bakeries","US","Strawberry cheese danish🍓🍰✨ Recipe: Ingredients Strawberry jam -2 cups strawberries (fresh or frozen) (340g) -1/4 cup granulated sugar (50g) -2 tsp lemon juice -1/2 Tbsp cornstarch + 1 Tbsp water Cheese danish -1 box p",1080,1920,60,"@_jenperezz"],
+      ["creator_soc_tt_7498385716540460334","ivy | IG: SWEETHEARTSREVENGE","Shops","US","G.I.R.L.S (god I love sewing)",1080,1920,76,"@ivyconnivy"],
+      ["creator_soc_tt_7506594779908607263","Kathleen Ashmore","Restaurants","US","The Ultimate Grilled Chicken Marinade - recipe on my site as always 💫",1080,1920,65,"@katcancook"],
+      ["creator_soc_tt_7511057895954517294","Brooke","Bakeries","US","Rainy morning coffee vlog☕️🕯️☀️🫧🧼🎀🧸🫶🌷🌸",1080,1920,31,"@brookee.garrett"],
+      ["creator_soc_tt_7582290456126622999","mya","Restaurants","GB","fulab/fulaw/pilau call it whatever you like :) bengalifood EasyRecipes halalrecipes pilau",1080,1920,40,"@myaaa.xa"],
+      ["creator_soc_tt_7586409302588493111","Sue 🍞 Little Bbang House","Bakeries","US","Honey Butter Croissant Toast 🍯🥐🍞 crispy, crunchy, sweet, and buttery…probably the best way to eat honey butter toast! I tried two different ways to make this toast. I think my favorite is the flat version! Makes about",1080,1920,84,"@littlebbanghouse"],
+      ["creator_soc_tt_7593163759171095811","Wired","Restaurants","GB","grilledchicken",1080,1920,57,"@a4effort0"],
+      ["creator_soc_tt_7598108209903127829","biteswithlily","Restaurants","AU","Everything I ate at the Train Night Market in Bangkok! 🚂🍜🔥 📍Train Night Market Srinagarindra, Bangkok, Thailand 🇹🇭",1080,1920,69,"@biteswithlily"],
+      ["creator_soc_tt_7599817496643882262","Connor Dukes","Shops","GB","Do This Sidehustle In 2026 .",1080,1920,87,"@byconnordukes"],
+      ["creator_soc_tt_7600585120814320926","dashofsarah","Restaurants","US","Add this easy grilled chicken recipe to your weekly rotation. 🪄",1080,1920,38,"@dashofsarah"],
+      ["creator_soc_tt_7605276076641701134","Jon Barr","Restaurants","US","Eating NYC Street Food With Zero Customers for 24 Hours. Location: Jackson Heights, Queens. 1) Shopping Cart BBQ Approx- 38-10 Junction Blvd 2) Onigiri Cart- @specialty_rice_balls 103-95 Roosevelt Ave 3)Tlayuda Oaxaqueña",1080,1920,62,"@herebebarr"],
+      ["creator_soc_tt_7605620514387709214","Marie","Bakeries","US","Grab coffee with me🤭☕️🌟💓",1080,1920,9,"@mariehilbertt"],
+      ["creator_soc_tt_7606369440627821838","Ly","Restaurants","US","Chapati za design /parantha🇰🇪🇺🇸‼️ Recipe: -add 2 cups of All purpose flour - 1/2 tsp salt - mix the dry ingredients together until evenly combined - then add 1 tsp cowboy (cooking oil) - 1 cup warm water (slowly add",1080,1920,31,"@lynvix_achy_22"],
+      ["creator_soc_tt_7607138166998355222","samisavor1","Bakeries","GB","Have you tried Nutella buttercream filled croissants before? 😍🍫 Ingredients: For the buttercream: 1/2 cup unsalted butter, softened to room temperature 1½ cups icing sugar 2 tbsp Nutella 1/2 tbsp cocoa powder 1 tsp van",1080,1920,63,"@samisavor1"],
+      ["creator_soc_tt_7608326243590622477","Kirks Cooking And Cocktails","Restaurants","US","Easy Marinated Chicken - Save for Summer! It’s feeling a lot like spring here in Wisconsin so we are taking advantage and grilling some delicious Chicken! This is one of my go-to marinades for breasts, thighs, or wings!",1080,1922,35,"@kirkscookingandcocktails"],
+      ["creator_soc_tt_7616139458445921566","Lauren Ogurek","Bakeries","US","Sourdough Bagels!! Seems difficult but honestly I think bagels are so much easier to make than a typical sourdough loaf. This recipe is so simple and fun to make! *Important tip to start in the morning because it takes a",1080,1920,72,"@laurenogurek"],
+      ["creator_soc_tt_7621684169382366495","Cookwithhali","Bakeries","US","Same Day Sourdough Pizza (No Knead!) Ingredients: • 260g flour (2 cups) • 210g water (¾ cup + 2 tbsp) • 80g active starter (⅓ cup) • 2 tbsp olive oil • 1 tsp salt ⸻ Instructions: 1. In a bowl mix water + starter + flour.",1080,1920,65,"@cookwithhali"],
+      ["creator_soc_tt_7625949891050638614","shezcooks","Restaurants","GB","Rice & Peas - Mattar Pilau Recipe 😋",1080,1920,61,"@shezcooks"],
+      ["creator_soc_tt_7633555594498067743","Cookwithhali","Bakeries","US","Croissants Ingredients * 330g flour (2⅔ cups) * 1 tsp yeast * 30g sugar (2 tbsp) * 1 tsp salt * 20g butter (1½ tbsp, softened) * 170g lukewarm water (⅔ cup) * 150g butter (for laminating) ⸻ Instructions 1 In a bowl mix w",720,1280,66,"@cookwithhali"],
+      ["creator_soc_tt_7638357880130850079","Home Cooks World","Restaurants","US","Grilled chicken with cilantro rice & mango salsa by @cookitupqdaddy 4 servings | 40 minutes • 2 pounds/900 grams boneless chicken thighs • 2 tablespoons garlic confit oil or olive oil • 1 teaspoon smoked paprika • 1 teas",1080,1920,46,"@homecooksworld"],
+      ["creator_soc_tt_7640230096145534239","Timeless Vixen","Boutiques","US","This alluring 1950's 'Don Miguel of California' navy blue silk & blush pink tulle strapless party dress showcases everything we love about 'Old Hollywood' fashion. Don Miguel built his reputation on unique, sculpted even",1080,1920,18,"@timelessvixen"],
+      ["creator_soc_tt_7640891091662818591","Streetvibe","Restaurants","US","indianfood streetfood",1080,1920,96,"@durian6870"],
+      ["creator_soc_tt_7643110202782403870","Cookwithhali","Bakeries","US","Classic Croissant Ingredients * 300 g flour (≈ 2 1/2 cups) * 150 g milk + water mix, cold (≈ 2/3 cup) * 25 g egg (≈ 1/2 large egg) * 35 g sugar (≈ 3 tbsp) * 25 g butter, softened (≈ 2 tbsp) * 4 g instant yeast (≈ 1 tsp)",1080,1920,61,"@cookwithhali"],
+      ["creator_soc_tt_7644975383892331790","CookWhatYouGot | Cheap Eats","Restaurants","US","Authentic Pollo Asado on the Grill: Using Mayan Achiote Paste & Citrus Marinade for Perfect Chicken",1080,1920,116,"@cookwhatyougot_"],
+      ["creator_soc_tt_7651005783332670734","JL Patisserie","Bakeries","US","Took a lot to get where we are now but safe to say we are proud of the result and continue to learn and apply to our craft every day 🥐💪",720,1280,116,"@jlpatisserie"],
+      ["creator_soc_tt_7655239956872367390","Viewpoint Science","Restaurants","US","Why Are Thais Eating Raw Vegetables With Their Noodles?",1080,1920,63,"@otteragust18"],
+      ["creator_soc_tt_7656110056164838669","Hidden Paradise","Resorts","US","You don't need a 20-hour flight to experience the Maldives. This hidden overwater paradise is right in your backyard.🌊✨",720,1280,65,"@hidden.paradise.us"],
+      ["creator_soc_tt_7660908322333199630","Ly","Restaurants","US","Pilau ya nyama, pilau every week is mandatory in my house..recipe: I bowl rice 1 bowl beef broth (add half one if you adding potatoes) Pilau masala seasoning (Cumin, cardamom, cinnamon, cloves & black pepper) 2 onions Gi",1080,1920,22,"@lynvix_achy_22"],
+      ["creator_soc_tt_7666205785550048542","Cookwithhali","Bakeries","US","Classic Chocolate Chip Croissants Ingredients * 315 g flour (≈ 2⅔ cups) * 150 g cold milk + water mix (≈ ⅔ cup) * 25 g egg (≈ ½ large egg) * 35 g sugar (≈ 3 tbsp) * 25 g softened butter (≈ 2 tbsp) * 4 g instant yeast (≈",1080,1920,63,"@cookwithhali"],
+      ["creator_soc_tt_7667303039329389854","reekventures","Resorts","US","Magical luxury resort right here in the USA 😱would you stay here?",1080,1920,112,"@reekventures"],
+      ["creator_soc_tt_7667577633718226190","julia dali","Bakeries","US","starting a new series trying coffee shops around portland ☕️💕😌",1080,1920,40,"@juliadali"],
+      ["creator_soc_tt_7669514212384820510","Silent Roots","Shops","US","Inside bottle art. artwork handmade",720,1280,41,"@silentroots7"],
+      ["creator_soc_tt_7672199028901235982","micah.made","Shops","US","pottery",720,1280,9,"@micah.made"],
+      ["creator_soc_tt_7673179334126947606","Street.Food","Restaurants","GB","12 yuan for braised pork rice, but somehow it turns into three full boxes plus rice. Cold sides, hot dishes, braised pork, free chili — honestly, this feels like enough food for two meals",1080,1920,88,"@street.food.1610"],
+      ["creator_soc_tt_7675864776655817998","Travel Inspo + Luxury Stays","Resorts","US","TAP ON GREEN LOCATION PIN ABOVE FOR BOOKING INFO 📍✅ One of Virginia’s Most Luxurious Hidden Gem Resorts ✨📍ONLY 2 HOURS FROM DC",1080,1920,43,"@staysandgetaways"],
+      ["creator_soc_tt_7681805479697239309","builditright3","Shops","US","diyproject",1080,1920,60,"@builditright3"],
+      ["creator_soc_tt_7682841605421796640","tinkerbellskitchen","Bakeries","DE","Jellycat Chocolate Croissants 🥐🤍🍫 CUP measurements ⬇️ RECIPE 🥐 dough 100ml warm heavy cream (1/3 cup + 1 tbsp) 80ml warm water (1/3 cup) 7g dried yeast (2 1/4 tsp) 4 tbsp sugar 1 tsp salt • cover & let it rise for 10",1080,1920,65,"@tinkerbellskitchen"],
+      ["creator_soc_tt_7683548668678393118","Megan Berger","Bakeries","US","Pastry Cream 101: Crème Pâtissière, Crème Diplomate, & Crème Mousseline 🥐 All three recipes are at the website in my bio!",720,1280,67,"@thebergerfeed"],
+      ["creator_soc_tt_7686845674679291167","DIY Skills","Shops","US","Beautiful Diy Unique Hadmande Using bamboo products deepky inspired DIY handmade craft",1080,1920,14,"@diyskills11"],
+      ["creator_soc_tt_7687528088820813087","Trip Picks⭐","Resorts","US","AlilaVentanaBigSur",1080,1920,35,"@ddcxxfd"],
+      ["creator_soc_tt_7688849889400294670","Mollie Daniela","Bakeries","US","Had to wait until Fall to have my first PSL 🍁☕️🎃",1080,1920,31,"@molliedaniela"],
+      ["creator_soc_tt_7689243203102461197","Kendall Ferrari🧚🏼","Bakeries","US","my tried & true sourdough method!! 🍞🤎 I promise sourdough is SO much more forgiving than the internet can make it seem!! there’s definitely a learning curve, but you do not need to have the perfect schedule or exact ti",1080,1920,103,"@kendallferrari"],
+      ["creator_soc_tt_7689577344415141134","Virginia Chamlee","Boutiques","US","Before you pass over the “old plastic” bin at the thrift store, take a second look. 👀 Bakelite turns up in chunky bangles, but it was also used for pot handles, telephones, and even salt and pepper shakers. And collecto",720,1280,56,"@virginiachamlee"],
+      ["creator_soc_tt_7690177742633045270","Street.Food","Restaurants","GB","For just 12 yuan (about $1.79), this Harbin boxed lunch comes loaded with rice, pork, vegetables, pickles, and garlic—plus a free bottle of water",1080,1920,90,"@street.food.1610"],
+      ["creator_soc_tt_7691410847502978318","Ainsley Durose","Bakeries","US","Recipe below! I’ve linked everything I’m using in my linktree link in my bio, including my kitchen scale, similar vintage bowls, & my outfit! And if you want to learn how I make my rough puff pastry, I have a full step-b",1080,1920,58,"@ainsleydurose"],
+      ["creator_soc_tt_7692925537315999007","Nish","Shops","US","DIYCrafts",1080,1920,65,"@nish19sss"],
+      ["creator_soc_tt_7696128403295964438","GLOBAL BITES","Restaurants","KR","This Chef Just Turned 100 Eggs & Parotta Into a Street Food MASTERPIECE! 🤯🔥",720,1280,112,"@globalbites11"],
+      ["creator_soc_tt_7706306626864598302","Cookwithhali","Bakeries","US","Homemade Pain au Chocolat (Chocolate Croissants) Ingredients * 300 g flour (≈ 2½ cups) * 150 g cold milk + water mixture (≈ ⅔ cup) * 25 g egg (≈ ½ egg) * 35 g sugar (≈ 3 tbsp) * 25 g softened butter (≈ 2 tbsp) * 3.5 g in",1080,1920,61,"@cookwithhali"],
+      ["creator_soc_tt_7710265968215215382","Street.Food","Restaurants","GB","This overflowing bowl of Northeastern malatang has every topping plus chicken for just 13 yuan (about $1.95) 🤯FoodTok",1080,1920,96,"@street.food.1610"],
+      ["creator_soc_tt_7710344662376008991","Coco | Bakery Owner + Creator","Bakeries","US","We can’t wait to welcome you in! 🤗🫶🏾",720,1280,78,"@lipsmackingcupcakes"],
+      ["creator_soc_tt_7710402031218986271","Yaz ✨ 🧿","Boutiques","US","I need to find this jacket in my size cause i fear it’s getting too big but i love it so much 😭😭😭",720,1280,105,"@painfully_frugal"],
+      ["creator_soc_tt_7710441221981801741","marko cortez","Boutiques","US","nah this was a crazy one on a late day at the thrift",720,1280,88,"@markocortezz"],
+      ["creator_soc_tt_7711514080565153055","Cookwithhali","Bakeries","US","Nutella Croissants Ingredients * 300 g flour (≈ 2½ cups) * 150 g cold milk + water mixture (≈ ⅔ cup) * 25 g egg (≈ ½ egg) * 35 g sugar (≈ 3 tbsp) * 25 g softened butter (≈ 2 tbsp) * 3.5 g instant yeast (≈ 1 tsp) * 1 tsp",1080,1920,63,"@cookwithhali"],
+      ["creator_soc_tt_7711579631576452365","Braden","Shops","US","How I nail shaping everytime on the potter’s wheel!",720,1280,89,"@bradendiauto"],
+      ["creator_soc_tt_7714159827701828877","mrandmrseats","Bakeries","US","TINY FAMILY OWNED NEIGHBORHOOD BAKERY IN BROWARD When Dawn a firefighter brought her cakes to work she was persuaded to start a bakery and here is the magic of Beach Buns by the Sea! This bakery is a full family affair w",1080,1920,27,"@mrandmrseats_"],
+      ["creator_soc_tt_7714495189229833485","Mis.shelly","Bakeries","US","📍 Chiacakes | Duluth, GA Found a super cute Venezuelan-inspired bakery in Duluth, GA! Chiacakes is a family-owned bakery with beautiful pastries, specialty drinks, and oversized sweet treats. @sagar.eats found this plac",720,1280,48,"@mis.shelly"],
+      ["creator_soc_tt_7715125452385357087","Vibe Map","Resorts","US","The All-Inclusive Beach Gem Where You Never Reach for Your Wallet.",1080,1920,63,"@vibe.map8"],
+      ["creator_soc_tt_7715172545187663135","Kesaruva App","Boutiques","US","African fashion is all over your feed. Now you have a place to shop it. 🧡 Discover African and Black-owned brands on Kesaruva, browse by country, and shop directly from the designers behind the looks you love. Download",1080,1920,102,"@kesaruva"],
+      ["creator_soc_tt_7715365999163264270","Ly","Restaurants","US","Pilau X Biriani Ingredients: Cooking oil Diced Onions Lamb /any meat of your choice Pilau masala Biriani masala Salt to taste Beef cube Rice Nb: When boiling your meat make sure it’s tender, you can add as much water as",1080,1920,33,"@lynvix_achy_22"],
+      ["creator_soc_tt_7715402085998578975","Alex Travel","Resorts","US","Brand new and absolutely stunning – the perfect modern weekend escape! ✨ Wind Creek Chicago Southland Casino and Hotel. Opened in April 2025! We stayed in a Deluxe King room (super spacious) with a 55-inch TV and Keurig.",1080,1920,17,"@alex.travel58"],
+      ["creator_soc_tt_7715856946724637982","Cookwithhali","Bakeries","US","Chocolate Chip Cookie Croissants (Crookies) Ingredients * 75 g butter (⅓ cup, before browning) * 57 g granulated sugar (¼ cup + 2 tsp) * 32 g brown sugar (2½ tbsp, packed) * ½ egg (about 25 g) * 1 tsp vanilla extract * 1",1080,1920,23,"@cookwithhali"],
+      ["creator_soc_tt_7715869468588576022","Global Horizons","Resorts","US","Would You Trade Your Everyday Life for a Stay at This Breathtaking Cancun Paradise?",1080,1920,62,"@deenwithyourbro"],
+      ["creator_soc_tt_7715936615197117710","Lauren | Life &Little Luxuries","Bakeries","US","Only here can every day feel like Sunday morning. dmvfoodie coffeeshop bakery tysonscorner",1080,1920,61,"@journeywithlo"],
+      ["creator_soc_tt_7716149041901407519","Discover USA","Resorts","US","This Might Be the Most Beautiful AND Cheapest Resort in America! 😱🏝️",1080,1920,76,"@discover.usa42"],
+      ["creator_soc_tt_7716185931090332958","Travel Tap🇺🇲","Resorts","US","Escape to paradise at Isla Bella Beach Resort🌴🌊 Where turquoise waters, swaying palms, and luxurious beachfront living come together to create the perfect island getaway. ✨☀️",720,1280,62,"@travel.tap5"],
+      ["creator_soc_tt_7716393180513570061","Denika Gallegos","Bakeries","US","Finally feeling like me again 🥹🥹 Flu A really got me coffee sanjose thebay coffeevlog Vlog @Playback Coffee",1080,1920,70,"@denikaagallegos"],
+      ["creator_soc_tt_7716652714041658637","chloebenyamin","Boutiques","US","A fabulous cape for an upper east side day",1080,1920,76,"@chloebenyamin"],
+      ["creator_soc_tt_7716978854337744142","Circo’s Pastry Shop","Bakeries","US","What happens to all the “Crooked” Christmas cookies at Circos Pastry Shop?🎄🍪 “Quality Control” according to Nonno Nino! 😂",1080,1920,76,"@circospastryshop1945"],
+      ["creator_soc_tt_7716988641188318503","fabulouskitchen","Bakeries","FR","Croissants Saumon 🥐 Ingrédients : - 1 pâte feuilletée - 2 tranches de saumon - 1 jaune d’oeuf - graines de sésame - Fromage frais - Oeufs de truite (optionnel) Pour les croissants c’est 20 min à 180 degrés 👌",1080,1920,18,"@fabulouskitchen_"],
+      ["creator_soc_tt_7717042173342010654","PLANET HANNAH","Boutiques","US","Ancient arcane knowledge because I love you",1080,1920,83,"@hannahcorallo"],
+      ["creator_soc_tt_7717112362758573325","Grant | Pastry Rascal","Bakeries","US","How to Make Croissants - A not so in-depth guide🥐 If me telling you to \"make the dough\" made you say anything more than \"okay\" we need more practice before trying this.. no offense And yes, if you split the dough into t",720,1280,112,"@bakingbygrant"],
+      ["creator_soc_tt_7717302735296580897","the little bite diary","Restaurants","GB","Ingredients: 3 onions 2 ginger garlic cubes 1 medium chicken 1 tbsp cumin powder 1 tbsp garam masala 1/2 tsp chilli powder 2 green chillies 2 tbsp salt 2 cups rice 4 cups of boiling water",1080,1920,59,"@thelittlebitediary"],
+      ["creator_soc_tt_7717423999441046798","Gabby Matthews","Boutiques","US","Welcome to my new series of thrifting everything for our home! 🏠I am furnishing our 1950s cottage all secondhand! ✨ would you bundle up for an outdoor thrift store?",1080,1920,112,"@itsgabbymatthews"],
+      ["creator_soc_tt_7717709124955458819","Emma Louise","Bakeries","GB","Day 2 of puff pastry recipes and on the menu today it’s sausage, bacon and cheese pinwheels. Ingredients used… •puff pastry •cheese •streaky bacon •sausages or sausage meat • 1 egg • dried thyme (optional) 180 for 40 min",1080,1920,66,"@emmalouiseathome"],
+      ["creator_soc_tt_7717710360916020502","ParadiseCancun 17","Resorts","US","🌴✨ Experience Luxury at Riu Cancun, Mexico 🇲🇽 | Beautiful Ocean Views, Luxury Rooms & Paradise Vibes! 🏖️❤️",1080,1920,75,"@paradisecancun17"],
+      ["creator_soc_tt_7717768427850583310","Elliot Duprey","Boutiques","US","The unparalleled feeling of the perfect tie with the perfect suit…Ties are affordable, fun, and powerful so wield them well",1080,1920,70,"@elliot_duprey"],
+      ["creator_soc_tt_7717789585706732814","Gabby Matthews","Boutiques","US","Welcome to my new series of thrifting everything for our home! 🏡I am furnishing our 1950s cottage all secondhand! ✨Which item from this thrift haul was your tavorite?😍 thrifting thriftstorefinds thrift vintagestyle sec",720,1280,104,"@itsgabbymatthews"],
+      ["creator_soc_tt_7717795265519930655","peterwhenpeter","Boutiques","US","back to the og series",1080,1920,103,"@peterwhenpeter"],
+      ["creator_soc_tt_7717847843662351630","Grant | Pastry Rascal","Bakeries","US","eg. for pico than cut chocolate for 10 minutes hand to god But thanks so much for watchin and I love you guys!!",720,1280,101,"@bakingbygrant"],
+      ["creator_soc_tt_7718004564883983638","Nabeeha’s Kitchen","Restaurants","GB","Only my 3rd attempt at gosht pilau 😅 we won’t talk about the first 2 attempts but I think I nailed it this time. Gosht pilau (2 cups rice and 1kg lamb) - clean and wash your meat, removing as much fat as possible. - Put",1080,1920,57,"@nabeehaskitchen"],
+      ["creator_soc_tt_7718020821578485014","Flabs","Bakeries","GB","Kent’s best bakery guide (part one) 🥐 🎂 @artisserie_patisserie 🍰 @crumbandgetit.bakery 🧁 @staple_stores Part two… coming soon 😉 so don’t forget to follow us @flabssometimesabs for more ♥️",1080,1920,56,"@flabssometimesabs"],
+      ["creator_soc_tt_7718445763616984333","SHAY PAZ","Bakeries","US","My classic sourdough loaf recipe below!⬇️ CLASSIC SOURDOUGH LOAF 🤍 Ingredients: • 100g active sourdough starter • 325g water • 500g bread flour • 10g salt • 8g olive oil (optional, for softer crumb) Instructions: 1. Mix",1080,1920,71,"@shayypaz"],
+      ["creator_soc_tt_7718528120885628174","Crystal Riha","Shops","US","Handmade Christmas gifts 🎁",1080,1920,73,"@crystalriha.creations"],
+      ["creator_soc_tt_7718599389010332950","MapFusion","Resorts","US","This Luxury Beach Resort Is Hiding in Alabama?! 😳🌊",1080,1920,67,"@mapfusion1"],
+      ["creator_soc_tt_7718908881526689038","Gabby Matthews","Boutiques","US","Welcome to my new series of thrifting everything for our home!🏡 I am furnishing our 1950s cottage all secondhand! ✨What would you have grabbed for free from this thrift store? 😍thrifting",1080,1920,100,"@itsgabbymatthews"],
+      ["creator_soc_tt_7718947504951250189","Mamabear Brand","Bakeries","US","These cinnamon rolls are 10/10 Dc: @Broma Bakery",1080,1920,116,"@mamabear.brand"],
+      ["creator_soc_tt_7718969191805521165","Hive Bakery","Bakeries","US","Cinnamon Rolls for pre order are online now‼️‼️ This is how you’ll make them when you wake up Christmas morning🤩 hivebakery bakery Christmas buttercream",1080,1920,100,"@hivebakery"],
+      ["creator_soc_tt_7719226986710797581","The Cape Cod Co.","Bakeries","US","There's a new gluten-free bakery in Yarmouth 🍪 Nannarella is a dedicated gluten free bakery, which means they don’t just have options — EVERYTHING in the bakery is gluten free! Nannarella just opened in October but the",720,1280,33,"@thecapecodco"],
+      ["creator_soc_tt_7719250024210697503","Junior matus","Bakeries","US","biasbakery",720,1280,69,"@bluefenix0227"],
+      ["creator_soc_tt_7719266885551820045","Lubia Luxe","Boutiques","US","Women’s retro plaid jacket 🤎 A timeless design with vintage charm and modern elegance. The perfect statement piece to elevate your winter wardrobe. Chaqueta retro para mujer, elegante, versátil y con un encanto vintage.",1080,1920,97,"@lubia_13"],
+      ["creator_soc_tt_7719345943329459469","jennie","Bakeries","US","Day four of kneading therapy!! (the last one was day 3 and I accidentally put 4 sorry) 😭 today is a Christmas cinnamon roll focaccia bread 🎄 so easy to make and tastes amazing! Dough: * 500g bread flour * 390g water *",1080,1920,68,"@jenniesuk"],
+      ["creator_soc_tt_7719594817918881038","JL Patisserie","Bakeries","US","Which one are you trying? 🤎Gingerbread Cheesecake Cruffin: dipped in morning bun sugar filled with cheesecake mousse and gingerbread caramel topped with a mini gingerbread man. Available 12/18-12/24 ♥️Cinnamon Red Curra",1080,1920,13,"@jlpatisserie"],
+      ["creator_soc_tt_7719598387162533134","World Luxury Tour","Resorts","US","This Overwater Resort in Mexico Feels Like the Caribbean Version of the Maldives Magic of Palafitos Overwater Bungalows 🌊🇲🇽LuxuryTravel",1080,1920,75,"@worldtuxurytour01"],
+      ["creator_soc_tt_7719781546596584717","Jarrel / 🍹HallMark Travels🌴","Resorts","US","48 HOURS IN ASPEN, COLORADO 🏔️❄️ A luxury ski getaway with the group! Imagine waking up steps away from the slopes, enjoying a beautiful ski-in/ski-out resort, mountain views, and two unforgettable days in Aspen. ✨ Luxu",1080,1920,12,"@hallmarktravels"],
+      ["creator_soc_tt_7720080259718122782","Kirtyyy","Bakeries","US","Gotta get back on my sourdough grind!",1080,1920,108,"@kirtyyys"],
+      ["creator_soc_tt_7720099368774208781","Rachel’s Sourdoupamine 🖤","Bakeries","US","Keeping your starter warm is crucial in keeping it healthy during the winter months! sourdough sourdoughstarter sourdoughbread",1080,1920,38,"@rachelbobachel3"],
+      ["creator_soc_tt_7720236341870529806","kassiesfooddiaries","Bakeries","US","the sounds of being home for the holidays 🩷",1080,1920,55,"@kassiesfooddiaries"],
+      ["creator_soc_tt_7681562721787153677","Ly","Restaurants","United States","Chapati ya kitungu! Tamu sana - add 3 cups of All purpose flour - 1/2 tsp salt - 2tbsp sugar - mix the dry ingredients together until evenly combined - Fried onions mixed with like 1tbsp oil - 1 cup warm water - After kn",1080,1920,41,"@lynvix_achy_22"],
+      ["creator_soc_tt_7116101688720674053","Imella_ke001","Restaurants","East Africa","beefpilau so delicious 😋",1080,1920,63,"@imella85"],
+      ["creator_soc_tt_7132486916972367109","Mama’s Plate","Restaurants","East Africa","Beef Pilau",1080,1920,31,"@mamas.plate"],
+      ["creator_soc_tt_7207067195153730821","Kagz Kitchen","Restaurants","East Africa","Chapati Recipe 🫓",1080,1920,125,"@kagz_kitchen"],
+      ["creator_soc_tt_7214134799227768070","Kagz Kitchen","Restaurants","East Africa","Chicken Pilau 🤤",1080,1920,96,"@kagz_kitchen"],
+      ["creator_soc_tt_7248588816552889605","Chefsandra47","Restaurants","Kampala, Uganda","ugandanrolex rolex chefsandra47 chefsandra47recipes chapattis How many eggs & chapatti can you finish ??😜",1080,1920,60,"@chefsandra47"],
+      ["creator_soc_tt_7296828095103913221","Christella’s kitchen👩‍🍳","Restaurants","Kampala, Uganda","Do you love beef pilau just like me🌚 Then you’ll love this recipe",1080,1920,117,"@christellaskitchen"],
+      ["creator_soc_tt_7312087185098886431","DEVOURPOWER","Restaurants","Global Creator","“THE BIRD” FRIED CHICKEN PLATTER from Blue Ribbon Fried Chicken in NYC! 🍗🍗🍗🤤🤤🤤 Absolutely LOVE this spot. Have you been?",1080,1920,21,"@devourpower"],
+      ["creator_soc_tt_7335827023090240773","amuzzcuisine","Restaurants","Kampala, Uganda","Kikomando (chapati and beans). One of the most popular Ugandan street foods. beansrecipe ugandanstreetfood",1080,1920,57,"@amuzzcuisine"],
+      ["creator_soc_tt_7345058255141342469","Christella’s kitchen👩‍🍳","Restaurants","Kampala, Uganda","So did you indeed miss me🌚 well heres to an amazing week and im here with another beautiful recipe…try this katogo recipe and tell me how it goes 🥰",1080,1920,98,"@christellaskitchen"],
+      ["creator_soc_tt_7369092148530122017","International Foodie","Restaurants","Kampala, Uganda","Rolex🇺🇬 is a popular Ugandan street food made from Chapati and omelette rolex ugandanstreetfood chapati breakfastideas 📷travelandmunchies",1080,1920,29,"@international.foodie"],
+      ["creator_soc_tt_7379250082874543402","Carolina Salazar","Restaurants","United States","my tricks to ✨perfect, tender grilled chicken✨ hope this helps everyone out there who feels scared to make bland chicken or undercook it 🙌🏼",1080,1920,35,"@thecarolinalifestyle"],
+      ["creator_soc_tt_7381089381106388225","Eatsbyteks","Restaurants","East Africa","Finally we making Kenyan Pilau. This is how you get the perfect pilau. Its delicious and full of aromatics. Find the Recipe linked on my bio under: Mains",1080,1920,79,"@eatsbyteks"],
+      ["creator_soc_tt_7401606628820225311","Claire Hodgins","Restaurants","Global Creator","How to make PERFECT juicy grilled chicken! 🍗🔥 This has been my staple grilled chicken recipe for a few months now… it turns out perfectly juicy & tender every single time and has SO much flavor! I like to grill up a bi",1080,1920,37,"@clairehodginss"],
+      ["creator_soc_tt_7437541547278650679","tastysahani","Restaurants","East Africa","Chicken pilau recipe. Ingredients. Chicken. 3Tbspn Pilau masala. Salt. Crushed garlic and ginger. 4 cups Chicken broth (from the boiled chicken) 1Tbspn Tomato paste. Chicken cube. Onions. 2 cups Basmati Rice. Oil. * Boil",1080,1920,72,"@tastysahani"],
+      ["creator_soc_tt_7439787408838741303","EMMA MUCHOMO","Restaurants","Kampala, Uganda","Emma much over herebeef",1080,1920,95,"@emma_muchomo_uganda"],
+      ["creator_soc_tt_7451561284627205382","Mama’s Plate","Restaurants","East Africa","Mbuzi Choma is a staple Christmas table show stopper and this ja how I make it at home without needing a grill. You’ll need: - Minced Garlic - Nyama Choma Spice - Spice for Wet and Dry fry - Royco Chilli Cubes - Cooking ",1080,1920,48,"@mamas.plate"],
+      ["creator_soc_tt_7454757519978745134","haazsrestaurant","Restaurants","Global Creator","SATURDAY PLATTERDAY!!! Do you love HAAZ'S chicken over rice platter as much as Lauren and Esteban? Join them for our biggest New Years Special! Buy one get one free platters every Saturday for the whole month of January!",1080,1920,52,"@haazsrestaurant"],
+      ["creator_soc_tt_7467947695915666693","wandegeya birungo chicken 🍗","Restaurants","Kampala, Uganda","The big mix chicken Birungochicken Thebigmix wandegeyachicken masterschickenwandegeya fastfoodrestaurantsaroundkampala chickenlovers bikemasterugkampalastreetfood wandegeyastreetchicken wandegeyanumber1chicken sulabirung",1080,1920,59,"@masterschickenwandegeya2"],
+      ["creator_soc_tt_7479334063774453010","wandegeya birungo chicken 🍗","Restaurants","Kampala, Uganda","Try this special spicy chicken, carefully prepared, affordably priced and beautifully packaged @only ugx30,000 for full chicken with chips and 18k half with chips @Master'schickenwandegeya masterschickenwandegeya wandege",1080,1920,52,"@masterschickenwandegeya2"],
+      ["creator_soc_tt_7484014720953961733","UNCLE PEACE 🎥","Restaurants","Kampala, Uganda","The real RiceBall process🧑‍🍳 streetfood indianstreetfood ugandanstreetfood",1080,1920,35,"@igenmedia"],
+      ["creator_soc_tt_7507208188089879814","Cook and Bake with Favour","Restaurants","Kampala, Uganda","Save this fish stew recipe for your next lunch, thank me later 😋. What would you eat with this? Ingredients; Fish onions Green pepper coriander Egg plant Carrots Tomatoes Tomato paste Curry powder Fish masala Royco Enjo",1080,1920,102,"@cook.and.bake.wit"],
+      ["creator_soc_tt_7513714587892600069","𝙰𝙼𝙴𝙷 𝚃𝙴𝚄𝚁𝙰𝙽𝙶","Restaurants","Kampala, Uganda","Diserbu Pedagang Saat Mobil Berhenti! Street Food Uganda Bikin Ngiler 🔥🍗 Pernah makan enak langsung dari jendela mobil? Inilah Muchomo, street food legendaris dari Uganda yang wajib dicoba! Ayam panggang, ceker bakar, ",1080,1920,57,"@ameh.teurang"],
+      ["creator_soc_tt_7533426529313819927","Spater2566💙","Restaurants","Kampala, Uganda","Mukyala ntongo is the best we have in Germany🇩🇪 for the best Ugandan food tests. bookings contact her@ntongo ugandanrolex fastfoodstories cooking",720,1280,105,"@spater2566"],
+      ["creator_soc_tt_7536192211478777143","Foodie Lovers","Restaurants","Kampala, Uganda","Pushing stomach AND wallet limits in Uganda?! 🤯 See how far $100 goes with street food in Kampala. Hangover cure unlocked? 🤤",1080,1920,40,"@historicalcookingrecipes"],
+      ["creator_soc_tt_7538783179839212806","Miss Goat and Chicken","Restaurants","Kampala, Uganda","foodkampaladelivery",1080,1920,29,"@miss.goat.and.chi"],
+      ["creator_soc_tt_7543943928840555832","SimplyShirley","Restaurants","East Africa","The pilau hack no one told you about🤭..... For the recipe ingredients: Rice @worldofsunrice Pilau Mix Spices Onions Garlic Ginger Paste Salt Oil Beef",1080,1920,62,"@simplyshirley__"],
+      ["creator_soc_tt_7552243359906057528","Malik Lusaniya","Restaurants","Kampala, Uganda","chickenlusaniya chicken chickenlusaniya chickenlusaniya chickenlusaniya @Beautiful Mami🖤",1080,1920,19,"@malik_lusaniya"],
+      ["creator_soc_tt_7571406532806479160","Christella’s kitchen👩‍🍳","Restaurants","Kampala, Uganda","Katogo for lunch today 🌚",1080,1920,106,"@christellaskitchen"],
+      ["creator_soc_tt_7571795918756859150","Zubeda 💞🍲🍛","Restaurants","East Africa","Easiest beef pilau recipe. This is a East African dish made with aromatic spices. There’s different variations but this is one of the easiest ways to make it. Enjoy EasyRecipe beefpilau kenyanfood eastafrican",1080,1920,95,"@simplydeliciouscooks"],
+      ["creator_soc_tt_7571905269584727309","Musime’s Tasty Kitchen","Restaurants","East Africa","Let me show you how to make the best Swahili beef pilau! No tomatoes, no soy sauce, just pure, authentic flavour! 🍚🥩🔥",720,1280,69,"@musimestastykitchen"],
+      ["creator_soc_tt_7584737254736694539","EMMA MUCHOMO","Restaurants","Kampala, Uganda","OUR GOAT STIR FRY muchomo @LUXURY FOODS 🇺🇬☎️0756904487 @bigomuyilibi @TEAM EMMA MUCHOMO",1080,1920,53,"@emma_muchomo_uganda"],
+      ["creator_soc_tt_7598009187993488654","Josh Slavin","Restaurants","Seoul, South Korea","Everything I ate at Myeongdong Night Market in Seoul! 🇰🇷",1080,1920,73,"@slavinjoshua"],
+      ["creator_soc_tt_7602670201238310157","Ly","Restaurants","East Africa","Goat pilau for the win 🇰🇪🇺🇸‼️Ingredients: 2 cups of rice 3cups of broth 1kg beef 2 red onions Grate garlic&ginger 1tbsp pilau masala (cumin, cinnamon, cardamom, clovesblack pepper ) Salt to taste (1tsp) Nb:Do not be ",1080,1920,35,"@lynvix_achy_22"],
+      ["creator_soc_tt_7602747531629530382","nychalaleatsdurham","Restaurants","Global Creator","Chicken platter done right 🤌🏽🔥 You can get this right here at NYC Halal Eats 1013 W Main St, Durham, NC.",1080,1920,18,"@nyc_halaleatsnc"],
+      ["creator_soc_tt_7608519120614640904","Campusmama","Restaurants","East Africa","Pilau Series: Episode 7 - Chicken Pilau Welcome to yet another episode of my pilau series. Today we’re making chicken pilau. I used Kienyeji chicken for this recipe but broiler will work just as fine. I personally don’t ",1080,1920,60,"@campusmama"],
+      ["creator_soc_tt_7608543898981502216","plate and palate catering","Restaurants","Kampala, Uganda","We gonna try all sorts of katogo. This one is made with silver fishkatogo",1080,1920,21,"@plate_and_palatecatering"],
+      ["creator_soc_tt_7625192509496364308","The Rolex Guy","Restaurants","Kampala, Uganda","Over 16 types of Rolexes at th The Rolex Guy! 📍Entebbe | Bwebajja | Muyenga Details in bio❤️",1080,1920,23,"@therolexguy_ug"],
+      ["creator_soc_tt_7626824214229601544","JARDY","Restaurants","Kampala, Uganda","Lusaniya available every day",1080,1920,19,"@jaad035"],
+      ["creator_soc_tt_7632028129908870421","Chopstick Travel","Restaurants","Kampala, Uganda","I paid $1 for a Rolex in Uganda!! 😱",1080,1920,89,"@chopstick.travel"],
+      ["creator_soc_tt_7633858424475880734","Marie","Bakeries","United States","My fav day of the week is here🙂‍↕️☕️💓🌟 sipreport coffeevlog weekinmylife funcoffee coffeespots @La La Land Kind Cafe @sunshinecoffee @Pura Vida Miami @Blank Street @Summer Moon Coffee @Dunkin'",1080,1920,40,"@mariehilbertt"],
+      ["creator_soc_tt_7654165474082704647","Christella’s kitchen👩‍🍳","Restaurants","Kampala, Uganda","With the way I cook pilau at home almost every two days😂, I had to share my recipe with all of you🌚 pilau is the goat of rice man🔥🔥🔥",1080,1920,79,"@christellaskitchen"],
+      ["creator_soc_tt_7657610196595805458","lifewithlexima","Restaurants","Kampala, Uganda","You all kept asking me to make Ugandan Rolex after my Beef Stew and Matooke videos… so I finally did! 🇺🇬 I made the chapati completely from scratch and learnt that adding oil to the dough makes it so much softer and ea",1080,1920,58,"@lifewithlexima"],
+      ["creator_soc_tt_7658327398311611678","lindas.softlife🌸","Restaurants","Kampala, Uganda","Have you ever tried East African food from Uganda? 🇺🇬 try out Sentie’s Kitchen",1080,1920,62,"@lindas.softlife"],
+      ["creator_soc_tt_7709462754813431061","Nikita | BigBiteHalal Perth","Restaurants","Global Creator","🔥 CHARCOAL CHICKEN OSBORNE PARK 📍 6/240 Main St, Osborne Park WA 6017 🐔 Hand slaughtered chicken If you're looking for a late-night meaty feed with the juiciest charcoal chicken, look no further! @charcoal.chickenosbo",1080,1920,49,"@bigbitehalal"],
+      ["creator_soc_tt_7710311351784181005","Recipe Secrets🇺🇸","Restaurants","Global Creator","🔥 JUICY GRILLED CHICKEN BREAST WITH SEASONED BUTTER! 🍗🧈 Never serve boring, dry grilled chicken again! This charcoal-grilled chicken breast recipe is packed with smoky BBQ flavor, beautiful grill marks, and a buttery ",1080,1920,62,"@recipesecrets0"],
+      ["creator_soc_tt_7711819980844682509","emme zhou","Shops","Brooklyn, USA","WHICH COLOR should I choose?!! ✨💕🍯🪽 can’t wait to see how the charms look hehe pottery ceramics @Gisou",1080,1920,63,"@emmezhou"],
+      ["creator_soc_tt_7712463204009446669","Virginia Chamlee","Boutiques","United States","The next 8 weeks are the best time of year to thrift. Year-end donations for the tax write-off, holiday decluttering, and January’s clean-out-everything energy mean shelves are about to be full of good stuff. I’ll be sha",1080,1920,68,"@virginiachamlee"],
+      ["creator_soc_tt_7713013468986674446","thriftedbyeli","Boutiques","Portland, USA","Wait for the total bro 💀💀💀",1080,1920,81,"@thriftedbyeli"],
+      ["creator_soc_tt_7714797880241900822","Kyra Bruce","Restaurants","Kampala, Uganda","Ya gal is Ugandan and Jamaican and rediscovering my roots as an adult 🇺🇬🇯🇲 Starting with learning how to cook traditional Ugandan food so I can pass a little more of my culture down to my children. 🤎",1080,1920,58,"@kyrabrucek"],
+      ["creator_soc_tt_7715582002417716511","winnie 🧸","Resorts","Global Creator","a little day trip to florence from rome 🇮🇹 i wish i had more time to explore this beautiful city, but you’d be surprised by how much you can do in just one day! also, if there’s one thing you need to do in italy, it’s ",1080,1920,81,"@winniezhu"],
+      ["creator_soc_tt_7716379124134087949","Alina 🦢","Bakeries","Los Angeles, USA","Coffee Run: Yummy coffee and a photobooth? I’m in! 🫰🏼 $7 for two photo strips + you get to retake the photos and select the filter you want. I loved this photobooth 💖 coffee coffeerun photobooth coffeevlog girlythings",1080,1920,19,"@alinamm__"],
+      ["creator_soc_tt_7716533786439208212","ARZ Charcoal Chicken","Restaurants","Global Creator","🔥 Fresh off the charcoal, full of flavour! 🍗❤️ Real charcoal, real flavour, and chicken grilled to perfection. That's how we do it! 🔥",1080,1920,7,"@arzcharcoalchicken"],
+      ["creator_soc_tt_7717717236516982047","riickybby","Restaurants","United States","Ricotta Stuffed Pasta Shells 🍝 Cheesy, saucy, and SO good! These stuffed shells are easier to make than you’d think and are the perfect comfort meal. Definitely one you’ll want to save for your next pasta night! Ingredi",1080,1920,60,"@riickybby"],
+      ["creator_soc_tt_7717777787507182871","TheComfortKitchen","Restaurants","Kampala, Uganda","Nothing beats a warm, comforting plate of homemade chicken pilau on a cold day! 🤎 🛒 INGREDIENTS Oil (as needed) 2–3 onions, sliced 1 tablespoon ginger and garlic paste 1 teaspoon garam masala Black pepper (to your pref",1080,1920,78,"@_thecomfortkitchen"],
+      ["creator_soc_tt_7717989229061541126","Millennial Traveller","Restaurants","Kampala, Uganda","You can’t visit Uganda and leave without trying a Rolex! 🇺🇬😂 Chapati, eggs and a whole lot of Ugandan food culture. What started as a simple street snack has become one of Uganda’s most iconic bites, even earning a pl",720,1280,39,"@shakira_nabayaza"],
+      ["creator_soc_tt_7718131326251060511","Jordynn | Solo travel ✈️","Resorts","Granada, Nicaragua","gotta love a travel day with 4+ transports involved 🙂‍↕️",1080,1920,89,"@wheretonexttt__"],
+      ["creator_soc_tt_7718577709282004238","Audrey Peters🍒","Resorts","Aspen, USA","Soooo ready for après season 💅 travelvlog travelwithme",1080,1920,66,"@audreypeters"],
+      ["creator_soc_tt_7718694101281000734","biteswithlily","Restaurants","Leshan, China","This is everything I ate in Leshan, China 🍢🍓 sweet skin duck & spicy skewers! 📍 Zhanggongqiao Food Street (张公桥美食街), Leshan, Sichuan, China 🇨🇳",1080,1920,86,"@biteswithlily"],
+      ["creator_soc_tt_7719896823615229204","CRISPYLUSANIYAWANDEGEYA ✅","Restaurants","Kampala, Uganda","Hungry? Don’t just watch—ORDER! 🍗🔥 Crispy, spicy & loaded Lusaniya in Wandegeya 😋 📍 Wandegeya Market South Wing 📲 0745819998 / 0758341695 🚚 Delivery available around Kampala",1080,1920,22,"@crispychickenlusaniya"]
+    ];
+    return cReal.map(function(item){
+      var id=item[0];
+      return {
+        id:id,
+        sourceProvider:"creator_personal",
+        sourceUrl:"https://procinity.app/discover",
+        businessUrl:"https://procinity.app/discover",
+        caption:item[4],
+        category:item[2],
+        location:item[3],
+        thumbnailUrl:"/api/discover/videos/thumb/"+id,
+        videoUrl:"/api/discover/videos/media/"+id,
+        videoUrlLow:"/api/discover/videos/media/"+id+"?q=h264",
+        mimeType:"video/mp4",
+        width:item[5],
+        height:item[6],
+        durationSec:item[7],
+        author:item[1],
+        handle:item[8]||"",
+        businessName:item[1],
+        licenseName:"Creator Feed",
+        licenseUrl:"https://procinity.app/discover",
+        rightsBasis:"Curated personal creator moment displayed in Procinity Discover.",
+        status:"active",
+        procinityBusinessId:"",
+        verificationStatus:"verified",
+        verificationSource:"creator_personal_feed"
+      };
+    });
+  }
+  var SEED = SEED.concat(_build100TikTokSeeds());
+
   var _pool=null;
   var _syncStarted=false;
   var _sessionShownIds={};
@@ -12295,8 +12507,13 @@ window._discVideoMgr=(function(){
     var sp=String(v.sourceProvider||v.source_provider||"wikimedia_commons").trim();
     var isPersonal=(sp==="creator_personal");
     var tu=String(v.thumbnailUrl||v.thumbnail_url||"").trim();
+    if(/thumb\.wikimedia\.org/i.test(tu)){
+      tu=tu.replace(/\/[0-9]+px-/i,"/1920px-");
+    }else if(/static\.wixstatic\.com/i.test(tu)){
+      tu=tu.replace(/\/w_\d+,h_\d+/g,"/w_1920,h_1080").replace(/\/q_\d+/g,"/q_100");
+    }
     var vu=String(v.videoUrl||v.video_url||"").trim();
-    var vl=String(v.videoUrlLow||v.video_url_low||vu).trim();
+    var vl=vu;
     if(/upload\.wikimedia\.org/i.test(vu))vu=vu.split("?")[0];
     if(/upload\.wikimedia\.org/i.test(vl))vl=vl.split("?")[0];
     var origPost=String(v.upstreamPostRef||v.upstream_post_ref||"").trim();
@@ -12339,6 +12556,7 @@ window._discVideoMgr=(function(){
       height:Math.max(720,h||1080),
       durationSec:Math.max(1,Number(v.durationSec||v.duration_sec||15)||15),
       author:String(v.author||(isPersonal?bizName:"Wikimedia Commons Contributor")).trim(),
+      handle:String(v.handle||"").trim(),
       licenseName:String(v.licenseName||v.license_name||(isPersonal?"Creator Feed":"CC BY-SA")).trim(),
       licenseUrl:isPersonal?"https://procinity.app/discover":(_validUrl(v.licenseUrl||v.license_url)?String(v.licenseUrl||v.license_url).trim():"https://creativecommons.org/licenses/"),
       businessName:bizName,
@@ -12380,6 +12598,7 @@ window._discVideoMgr=(function(){
       var raw=JSON.parse(_lsGet(BROKEN_KEY)||"{}");
       if(raw&&typeof raw==="object"){
         Object.keys(raw).forEach(function(k){
+          if(/^creator_soc_tt_(?:78|79)0000/.test(k))return;
           if(raw[k]&&(now-Number(raw[k]))<BROKEN_TTL_MS)out[k]=Number(raw[k]);
         });
       }
@@ -12546,6 +12765,7 @@ window._discVideoMgr=(function(){
     return st;
   }
   function enforceDomVideoCap(){
+    if(window.S&&String(S.q||"").trim()!=="")return;
     var st=_getDiscoverDomStats();
     if(!st)return;
     var maxAllowed=Math.floor((3*st.nonVideoCount)/7);
@@ -12625,7 +12845,14 @@ window._discVideoMgr=(function(){
     }
     var pool=getPool();
     var cat=(opts.category!==undefined?opts.category:(window.S&&S.cat))||"";
-    var qStr=(opts.q!==undefined?opts.q:(window.S&&S.q))||"";
+    function _normText(s){
+      var t=String(s||"").replace(/[\u2018\u2019\u201A\u201B]/g,"'").replace(/[\u201C\u201D]/g,'"');
+      try{if(t.normalize)t=t.normalize("NFKD").replace(/[\u0300-\u036f]/g,"");}catch(e){}
+      return t.toLowerCase().replace(/\s+/g," ").trim();
+    }
+    var qStr=String((opts.q!==undefined?opts.q:(window.S&&S.q))||"").trim();
+    var normQ=_normText(qStr);
+    var qTokens=normQ?normQ.split(" ").filter(Boolean):[];
     if(cat==="Saved")return [];
     var excludeMap={};
     if(Array.isArray(opts.excludeIds)){
@@ -12634,21 +12861,46 @@ window._discVideoMgr=(function(){
     var filtered=pool.filter(function(v){
       if(excludeMap[v.id])return false;
       if(cat&&v.category!==cat)return false;
-      if(qStr){
-        var hay=(v.caption+" "+v.category+" "+v.location+" "+v.author+" "+(v.businessName||"")).toLowerCase();
-        if(hay.indexOf(String(qStr).toLowerCase())===-1)return false;
+      if(normQ){
+        var hay=_normText(v.caption+" "+v.category+" "+v.location+" "+v.author+" "+(v.businessName||"")+" "+(v.handle||"")+" "+(v.sourceTitle||""));
+        if(hay.indexOf(normQ)===-1){
+          var allTok=qTokens.length>0;
+          for(var ti=0;ti<qTokens.length;ti++){
+            if(hay.indexOf(qTokens[ti])===-1){allTok=false;break;}
+          }
+          if(!allTok)return false;
+        }
       }
       return true;
     });
+    if(normQ&&filtered.length>1){
+      filtered.sort(function(a,b){
+        function scoreV(x){
+          var au=_normText(x.author||""),ha=_normText((x.handle||"").replace(/^@/,"")),bn=_normText(x.businessName||""),ca=_normText(x.caption||"");
+          var nqClean=normQ.replace(/^@/,"");
+          if(au===normQ||au===nqClean||ha===nqClean||bn===normQ)return 100;
+          if(au.indexOf(normQ)===0||ha.indexOf(nqClean)===0||bn.indexOf(normQ)===0)return 75;
+          if(au.indexOf(normQ)!==-1||ha.indexOf(nqClean)!==-1||bn.indexOf(normQ)!==-1)return 50;
+          if(ca.indexOf(normQ)!==-1)return 25;
+          return 5;
+        }
+        return scoreV(b)-scoreV(a);
+      });
+    }
     var cumNonVideo=(opts.isAppend===true||_managedPass)?(_sessionNonVideo+nBatch):nBatch;
-    var targetCum=computeQuota(cumNonVideo);
-    var maxCum=Math.floor((3*cumNonVideo)/7);
     var baseVideoCount=(opts.isAppend===true||_managedPass)?_sessionVideo:0;
     var baseTikTokCount=(opts.isAppend===true||_managedPass)?_sessionTikTok:0;
-    var deltaQuota=Math.max(0,Math.min(targetCum,maxCum)-baseVideoCount);
-    if(opts.isAppend===true){
-      if(nBatch<2)deltaQuota=0;
-      else deltaQuota=Math.min(deltaQuota,Math.max(1,Math.floor(nBatch/2)));
+    var deltaQuota=0;
+    if(normQ){
+      deltaQuota=opts.isAppend===true?0:Math.min(filtered.length,150);
+    }else{
+      var targetCum=computeQuota(cumNonVideo);
+      var maxCum=Math.floor((3*cumNonVideo)/7);
+      deltaQuota=Math.max(0,Math.min(targetCum,maxCum)-baseVideoCount);
+      if(opts.isAppend===true){
+        if(nBatch<2)deltaQuota=0;
+        else deltaQuota=Math.min(deltaQuota,Math.max(1,Math.floor(nBatch/2)));
+      }
     }
     if(deltaQuota<=0||!filtered.length){
       if(opts.isAppend===true||_managedPass){
@@ -12660,7 +12912,7 @@ window._discVideoMgr=(function(){
       }
       return [];
     }
-    var nonSess=filtered.filter(function(v){return !_sessionShownIds[v.id];});
+    var nonSess=(normQ&&!opts.isAppend)?filtered:filtered.filter(function(v){return !_sessionShownIds[v.id];});
     if(!nonSess.length){
       if(opts.isAppend===true||_managedPass){
         _sessionNonVideo=cumNonVideo;
@@ -12674,7 +12926,19 @@ window._discVideoMgr=(function(){
     var ttAll=nonSess.filter(_isTikTokSource);
     var otAll=nonSess.filter(function(v){return !_isTikTokSource(v);});
     var ttTarget=0,otTarget=0;
-    if(ttAll.length>0&&otAll.length>0){
+    if(normQ){
+      if(ttAll.length+otAll.length<=deltaQuota){
+        ttTarget=ttAll.length;
+        otTarget=otAll.length;
+      }else if(ttAll.length>0&&otAll.length>0){
+        ttTarget=Math.min(ttAll.length,Math.round(deltaQuota*(ttAll.length/nonSess.length)));
+        otTarget=Math.min(otAll.length,Math.max(0,deltaQuota-ttTarget));
+      }else if(ttAll.length>0){
+        ttTarget=Math.min(ttAll.length,deltaQuota);
+      }else{
+        otTarget=Math.min(otAll.length,deltaQuota);
+      }
+    }else if(ttAll.length>0&&otAll.length>0){
       var cumTotalVid=baseVideoCount+deltaQuota;
       var targetCumTt=Math.round(cumTotalVid*0.60);
       ttTarget=Math.max(0,Math.min(ttAll.length,deltaQuota,targetCumTt-baseTikTokCount));
@@ -12691,10 +12955,11 @@ window._discVideoMgr=(function(){
       otTarget=Math.min(otAll.length,deltaQuota);
     }
 
-    var recentList=getRecentHistory();
+    var recentList=normQ?[]:getRecentHistory();
     var recentMap={};
     recentList.forEach(function(r,idx){recentMap[r.id]=idx;});
     function buildBucket(items,minNeed){
+      if(normQ)return items.slice();
       var out=items.filter(function(v){return recentMap[v.id]===undefined;});
       if(out.length<minNeed){
         var hm={};
@@ -12708,44 +12973,37 @@ window._discVideoMgr=(function(){
       return out;
     }
     var seedNum=Number(opts.seed||(window.S&&S.seed))||Math.floor(Math.random()*1000000)+1;
-    var catPriority={Boutiques:1,Restaurants:2,Bakeries:2,Shops:3,Resorts:4,Supermarkets:5,Butchers:5,Services:5};
-    var ttQueue=window._discShuffleArray(buildBucket(ttAll,ttTarget),seedNum+17);
-    var otQueue=window._discShuffleArray(buildBucket(otAll,otTarget),seedNum+53);
+    var ttQueue=normQ?buildBucket(ttAll,ttTarget):window._discShuffleArray(buildBucket(ttAll,ttTarget),seedNum+17);
+    var otQueue=normQ?buildBucket(otAll,otTarget):window._discShuffleArray(buildBucket(otAll,otTarget),seedNum+53);
 
-    var picked=[],usedBiz={},usedCountries={},usedRegions={},usedProviders={},ttPicked=0,otPicked=0;
+    var picked=[],usedBiz={},usedCountries={},usedRegions={},usedProviders={},ttPicked=0,otPicked=0,topTierPicked=0;
+    function _isTopTierCat(c){return c==="Boutiques"||c==="Restaurants"||c==="Bakeries";}
     function pickFromBucket(queue,allowRepBiz,allowRepCat,preferCat){
       if(!queue||!queue.length)return null;
       var lastCat=picked.length?picked[picked.length-1].category:"";
-      var lastCountry=picked.length?_extractCountryKey(picked[picked.length-1].location):"";
-      var lastRegion=picked.length?_extractMacroRegion(lastCountry):"";
-      var bestIdx=-1,bestScore=1e9;
-      for(var qi=0;qi<queue.length;qi++){
-        var cand=queue[qi];
-        if(preferCat&&cand.category!==preferCat)continue;
-        var bk=(cand.businessName||cand.author||"").toLowerCase();
-        if(!allowRepBiz&&usedBiz[bk])continue;
-        if(!allowRepCat&&lastCat&&cand.category===lastCat)continue;
-        var country=_extractCountryKey(cand.location);
-        var region=_extractMacroRegion(country);
-        var prov=String(cand.sourceProvider||"wikimedia_commons");
-        var pen=(catPriority[cand.category]||6)*3+(usedCountries[country]||0)*12+(usedRegions[region]||0)*6+(usedProviders[prov]||0)*4;
-        if(lastCat&&cand.category===lastCat)pen+=1000;
-        if(country===lastCountry)pen+=25;
-        if(region===lastRegion)pen+=5;
-        if(!picked.length&&cand.category==="Boutiques")pen-=500;
-        if(!picked.length&&region==="africa")pen-=2;
-        if(pen<bestScore){
-          bestScore=pen;
-          bestIdx=qi;
+      var enforceTop=(!normQ&&!preferCat&&picked.length>=2&&topTierPicked<Math.ceil((picked.length+1)*0.50));
+      function findIdx(reqTop){
+        for(var qi=0;qi<queue.length;qi++){
+          var cand=queue[qi];
+          if(preferCat&&cand.category!==preferCat)continue;
+          if(reqTop&&!_isTopTierCat(cand.category))continue;
+          var bk=(cand.businessName||cand.author||cand.id||"").toLowerCase();
+          if(!allowRepBiz&&usedBiz[bk])continue;
+          if(!allowRepCat&&lastCat&&cand.category===lastCat)continue;
+          return qi;
         }
+        return -1;
       }
+      var bestIdx=enforceTop?findIdx(true):-1;
+      if(bestIdx<0)bestIdx=findIdx(false);
       return bestIdx>=0?queue.splice(bestIdx,1)[0]:null;
     }
     function _markPick(itm){
       picked.push(itm);
+      if(_isTopTierCat(itm.category))topTierPicked++;
       if(_isTikTokSource(itm))ttPicked++;
       else otPicked++;
-      usedBiz[(itm.businessName||itm.author||"").toLowerCase()]=true;
+      usedBiz[(itm.businessName||itm.author||itm.id||"").toLowerCase()]=true;
       var c=_extractCountryKey(itm.location),r=_extractMacroRegion(c),p=String(itm.sourceProvider||"wikimedia_commons");
       usedCountries[c]=(usedCountries[c]||0)+1;
       usedRegions[r]=(usedRegions[r]||0)+1;
@@ -12754,12 +13012,11 @@ window._discVideoMgr=(function(){
 
     while(picked.length<deltaQuota&&(ttQueue.length>0||otQueue.length>0)){
       var pickedItem=null;
-      if(!picked.length){
-        pickedItem=
-          (otTarget>0?pickFromBucket(otQueue,false,true,"Boutiques"):null)||
-          (ttTarget>0?pickFromBucket(ttQueue,false,true,"Boutiques"):null)||
-          pickFromBucket(otQueue,false,true,"Boutiques")||
-          pickFromBucket(ttQueue,false,true,"Boutiques");
+      if(!picked.length&&!normQ){
+        var firstPrefersTt=ttTarget>0&&((seedNum%5)<3||otTarget<=0);
+        pickedItem=firstPrefersTt
+          ?(pickFromBucket(ttQueue,false,true,"Boutiques")||pickFromBucket(otQueue,false,true,"Boutiques"))
+          :(pickFromBucket(otQueue,false,true,"Boutiques")||pickFromBucket(ttQueue,false,true,"Boutiques"));
       }
       if(!pickedItem){
         var ttRem=Math.max(0,ttTarget-ttPicked);
@@ -12793,7 +13050,7 @@ window._discVideoMgr=(function(){
       _activePassVideos=picked.slice();
       _activePassNonVideo=nBatch;
     }
-    addRecentHistory(picked.map(function(v){return v.id;}));
+    if(!normQ)addRecentHistory(picked.map(function(v){return v.id;}));
     return picked;
   }
   function markUnavailable(videoId, reason){
@@ -18440,18 +18697,24 @@ function render(){
       }
       interleaved=dedupedInterleaved;
       var pickedVideos=(window._discVideoMgr&&!buildOpts.noVideos)?window._discVideoMgr.selectVideosForFeed(interleaved.length,buildOpts):[];
-      if(pickedVideos&&pickedVideos.length&&interleaved.length>0){
-        var baseCount=interleaved.length;
-        var vLen=pickedVideos.length;
-        var offsetAcc=0;
-        for(var vi=0;vi<vLen;vi++){
-          var baseSlot=Math.floor(((vi+1)*baseCount)/(vLen+1));
-          var insertAt=Math.min(interleaved.length,Math.max(1,baseSlot+offsetAcc));
-          if(insertAt>0&&interleaved[insertAt-1]&&interleaved[insertAt-1].indexOf('data-disc-type="video"')!==-1){
-            insertAt=Math.min(interleaved.length,insertAt+1);
+      if(pickedVideos&&pickedVideos.length){
+        if(interleaved.length>0){
+          var baseCount=interleaved.length;
+          var vLen=pickedVideos.length;
+          var offsetAcc=0;
+          for(var vi=0;vi<vLen;vi++){
+            var baseSlot=Math.floor(((vi+1)*baseCount)/(vLen+1));
+            var insertAt=Math.min(interleaved.length,Math.max(1,baseSlot+offsetAcc));
+            if(insertAt>0&&interleaved[insertAt-1]&&interleaved[insertAt-1].indexOf('data-disc-type="video"')!==-1){
+              insertAt=Math.min(interleaved.length,insertAt+1);
+            }
+            interleaved.splice(insertAt,0,videoCardHTML(pickedVideos[vi]));
+            offsetAcc+=1;
           }
-          interleaved.splice(insertAt,0,videoCardHTML(pickedVideos[vi]));
-          offsetAcc+=1;
+        }else{
+          for(var vi=0;vi<pickedVideos.length;vi++){
+            interleaved.push(videoCardHTML(pickedVideos[vi]));
+          }
         }
       }
       return interleaved;
@@ -19378,8 +19641,7 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
       o.style.cssText="position:fixed;inset:0;z-index:70;background:var(--bg);overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:0 0 calc(28px + env(safe-area-inset-bottom,0px))";
       var mgr=window._discVideoMgr;
       var isPersonal=(v.sourceProvider==="creator_personal");
-      var preferH264=!!(v.videoUrlLow&&v.videoUrlLow!==v.videoUrl&&v.videoUrl.indexOf("/api/discover/videos/media/")!==-1&&mgr&&mgr.supportsHevc&&!mgr.supportsHevc());
-      var srcUrl=(preferH264||(mgr&&mgr.isDataSaver&&mgr.isDataSaver()))?(v.videoUrlLow||v.videoUrl):v.videoUrl;
+      var srcUrl=v.videoUrl;
       var unmuted=!!startUnmuted;
       var initialDur=Number(v.durationSec)||15;
       var initWatchedPct=(typeof startTime==="number"&&startTime>0&&initialDur>0)?Math.min(100,Math.max(0,(startTime/initialDur)*100)):0;
@@ -20264,7 +20526,7 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
 var RAT=[4.7,4.9,4.5,4.6,4.4,4.8];
 var IC={discover:'<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></svg>',market:'<svg viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg>',people:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14c2.5 0 4.5 2 4.5 4.5"/></svg>',me:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>',meFill:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg>'};
 $("nav").innerHTML=[["discover","🏠","Discover"],["market","🏷️","Shopping"],["me","👤","Social"],["profile","🙂","Me"]].map(function(t){return '<button data-t="'+t[0]+'"><b>'+IC[{people:"me",me:"people",profile:"meFill"}[t[0]]||t[0]]+'</b>'+t[2]+'</button>'}).join("");
-Array.prototype.forEach.call($("nav").children,function(b){b.onclick=function(){if(window._discPauseAllVideos)window._discPauseAllVideos();if(window._socVideoPlayback)window._socVideoPlayback.pauseAll();if(b.dataset.t==="discover"&&S.tab==="discover"&&window._discVideoMgr)window._discVideoMgr.resetRotation();if(S.tab!==b.dataset.t){S.q="";$("q").value=""}if(b.dataset.t==="profile"||S.from){S.from="";if(b.dataset.t==="profile"||b.dataset.t==="me")S.mt=""}S.tab=b.dataset.t;window.scrollTo(0,0);render()}});
+Array.prototype.forEach.call($("nav").children,function(b){b.onclick=function(){if(window._discPauseAllVideos)window._discPauseAllVideos();if(window._socVideoPlayback)window._socVideoPlayback.pauseAll();if(b.dataset.t==="discover"&&S.tab==="discover"){S.seed=Math.floor(Date.now()+Math.random()*1000000);if(window._discLive)window._discLive.renderSeed=S.seed;if(window._discVideoMgr)window._discVideoMgr.resetRotation();if(window._discViewState){window._discViewState.dirty=true;window._discViewState.preservedFrag=null;}}if(S.tab!==b.dataset.t){S.q="";$("q").value=""}if(b.dataset.t==="profile"||S.from){S.from="";if(b.dataset.t==="profile"||b.dataset.t==="me")S.mt=""}S.tab=b.dataset.t;window.scrollTo(0,0);render()}});
 window.hasValidCoords=function(b){if(!b)return false;var lat=b.latitude,lng=b.longitude;if(lat==null||lat===""||lng==null||lng==="")return false;lat=Number(lat);lng=Number(lng);return isFinite(lat)&&isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180};
 window.buildGoogleMapsDirectionsUrl=function(b){
   if(!b)return "";
