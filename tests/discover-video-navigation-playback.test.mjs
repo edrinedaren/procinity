@@ -773,11 +773,6 @@ initDur.style.display = 'block';
 initDur.textContent = '0:25';
 initCover.appendChild(initDur);
 
-const initPlayBtn = new MockNode('button');
-initPlayBtn.setAttribute('data-vid-play', '1');
-initPlayBtn.style.display = 'flex';
-initCover.appendChild(initPlayBtn);
-
 const initMuteBtn = new MockNode('button');
 initMuteBtn.setAttribute('data-vid-mute', '1');
 initMuteBtn.style.display = 'flex';
@@ -797,23 +792,13 @@ initCard.dataset.playing = '1';
 initVid.paused = false;
 discSandbox._discVideoPlayback.syncCardUI(initCard);
 
-assert.equal(initPlayBtn.style.display, 'flex', 'Discover initial view pause/play button must be visible');
-assert.equal(initPlayBtn.getAttribute('aria-label'), 'Pause video', 'Discover initial view shows Pause video while playing');
+assert.equal(initCard.querySelector('[data-vid-play]'), null, 'Discover initial view must not have play/pause button');
 assert.equal(initMuteBtn.style.display, 'flex', 'Discover initial view unmute/mute button must be visible');
 assert.equal(initMuteBtn.getAttribute('aria-label'), 'Unmute video', 'Discover initial view shows Unmute video');
 assert.equal(initDur.style.display, 'block', 'Discover initial view countdown time must be visible');
 assert.equal(initGrad.style.display, 'block', 'Discover initial view gradient scrim must be visible');
 
-// Tapping in-feed pause button pauses video and switches to Play video without opening modal
-initPlayBtn.onclick({ stopPropagation: () => {} });
-assert.equal(initVid.paused, true, 'Discover card video pauses when pause button tapped');
-assert.equal(initPlayBtn.getAttribute('aria-label'), 'Play video', 'Button switches to Play video');
-assert.equal(initPlayBtn.style.display, 'flex', 'Play button remains visible when paused');
-assert(!discSandbox._openedModal, 'Tapping pause button does not open modal');
-
-// Resume and toggle mute in-feed
-initPlayBtn.onclick({ stopPropagation: () => {} });
-assert.equal(initVid.paused, false, 'Discover card video resumes when play button tapped');
+// Toggle mute in-feed
 initMuteBtn.onclick({ stopPropagation: () => {} });
 assert.equal(initVid.muted, false, 'Discover card video unmutes when unmute button tapped');
 assert.equal(initMuteBtn.getAttribute('aria-label'), 'Mute video', 'Mute button label updates to Mute video');
@@ -838,7 +823,7 @@ assert.equal(openedSettingsBtn.style.display, 'none', 'Detailed view settings bu
 assert.equal(openedProgressBar.style.display, 'none', 'Detailed view progress bar disappears after 3 seconds');
 openedModal.remove();
 
-console.log('PASS: Scenario 11 - Discover initial view shows pause, unmute, and time; tapping opens Detailed View with 3s auto-hide.');
+console.log('PASS: Scenario 11 - Discover initial view has no play/pause button (unmute and time retained); tapping opens Detailed View with 3s auto-hide.');
 console.log('\nALL 11 VERIFICATION SCENARIOS PASSED SUCCESSFULLY!');
 
 

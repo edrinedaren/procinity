@@ -60,7 +60,7 @@ test('Discover Commercial Showcase - Mobile Viewport Layout & Touch Targets (360
 
   assert(html.includes('data-vid-biz='), 'Card must have direct business interaction button');
   assert(html.includes('min-height:44px'), 'Action buttons must satisfy >= 44px mobile touch hitbox');
-  assert(html.includes('data-vid-play="1"'), 'Card must have play button');
+  assert(!vcSnippet.includes('data-vid-play="1"'), 'Discover video card must not have play button in initial view');
   assert(html.includes('data-vid-mute="1"'), 'Card must have mute button');
   assert(!vcSnippet.includes('disc-showcase-badge'), 'Discover video card must not include showcase category badge overlay');
   assert(!vcSnippet.includes('Commercial Showcase') && !vcSnippet.includes('Boutique Showcase'), 'Discover video card must not include Commercial/Boutique Showcase overlay labels');
