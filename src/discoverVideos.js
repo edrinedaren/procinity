@@ -3781,6 +3781,10 @@ export function cleanPersonalCreatorName(rawName, fallback = "Independent Creato
   return s.slice(0, 64);
 }
 
+export function isHowToOrTutorialVideo(caption = "") {
+  return /\b(how\s*to\b|recipe|recipes|ingredients|tutorial|step\s*by\s*step|diy\b|guide\s*to\s*make|how\s*i\s*make|cook\s*with\s*me\s*recipe|easy\s*recipe|homemade\s*recipe)/i.test(String(caption || ""));
+}
+
 export function isCorporateOrAdVideo({
   isAd = false,
   commercialInfo = null,
@@ -3911,6 +3915,7 @@ export function sanitizeVideoRecord(raw) {
   if (Math.min(width, height) < MIN_DISCOVER_VIDEO_SHORT_EDGE) return null;
 
   if (isPersonalCreator) {
+    if (isHowToOrTutorialVideo(raw.caption || raw.sourceTitle || "")) return null;
     // Keep media streams and thumbnails proxied to Procinity interface without raw CDN leaks
     if (
       isPlatformLeakText(videoUrl) ||
@@ -4923,6 +4928,7 @@ async function resolveTikTokDirectFallback(postRef, seedMeta = {}) {
     if (!item || !item.video || item.isAd) return null;
 
     const rawCaption = String(item.desc || seedMeta.fallbackCaption || "").trim();
+    if (isHowToOrTutorialVideo(rawCaption)) return null;
     const authorNick = (item.author && item.author.nickname) || seedMeta.fallbackAuthor || "";
     const authorHandle = (item.author && item.author.uniqueId) || "";
     if (isCorporateOrAdVideo({ isAd: !!item.isAd, caption: rawCaption, authorName: authorNick, handle: authorHandle })) {
@@ -5065,6 +5071,7 @@ export async function resolveTikTokPersonalVideo(postRef, seedMeta = {}) {
     const authorNick = (d.author && d.author.nickname) || seedMeta.fallbackAuthor || "";
     const authorHandle = (d.author && d.author.unique_id) || "";
     const rawCaption = String(d.title || seedMeta.fallbackCaption || "").trim();
+    if (isHowToOrTutorialVideo(rawCaption)) return null;
 
     if (
       isCorporateOrAdVideo({
