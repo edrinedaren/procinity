@@ -1134,8 +1134,8 @@ export const VERIFIED_DISCOVER_BIZ = [
     t: "Hardware store supplying power tools, electrical fittings, fencing wire, plumbing supplies, and construction equipment across Uganda.",
     logo: "https://buildmaxhardware.com/img/lo.png",
     logoBg: "#ffffff",
-    img: "https://buildmaxhardware.com/img/slide-4.jpg",
-    imgs: ["https://buildmaxhardware.com/img/slide-4.jpg"],
+    img: "https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&w=1200&q=80",
+    imgs: ["https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&w=1200&q=80"],
     contact: { website: "https://buildmaxhardware.com/" },
   },
   {
