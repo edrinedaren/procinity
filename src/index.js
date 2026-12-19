@@ -42,7 +42,7 @@ import {
   findVerifiedRestaurant,
   warmBookingsDirectory,
 } from "./bookingsProvider.js";
-import { getLiveDiscoverReal } from "./discoverProvider.js";
+import { getLiveDiscoverReal, VERIFIED_DISCOVER_BIZ } from "./discoverProvider.js";
 import {
   getDiscoverVideosPayload,
   proxyDiscoverVideoMedia,
@@ -93,6 +93,30 @@ function getFirebaseConfig(env) {
     ...merged,
     apiKey: envApiKey || cfgApiKey || "",
   };
+}
+
+let _searchBookingsDirCache = { ts: 0, map: null };
+async function getSearchBookingsDirectory(env) {
+  const now = Date.now();
+  if (_searchBookingsDirCache.map && now - _searchBookingsDirCache.ts < 60000) {
+    return _searchBookingsDirCache.map;
+  }
+  const map = {};
+  try {
+    const rows = await env.DB.prepare(
+      "SELECT bucket, items FROM bookings_directory WHERE bucket IN ('v4:services','v4:hotels','v4:rentals_A','v4:rentals_V','v4:restaurants','v4:trips')"
+    ).all();
+    for (const r of rows.results || []) {
+      try {
+        const parsed = JSON.parse(r.items || "[]");
+        if (Array.isArray(parsed)) map[r.bucket] = parsed;
+      } catch {}
+    }
+    _searchBookingsDirCache = { ts: now, map };
+  } catch {
+    return _searchBookingsDirCache.map || {};
+  }
+  return map;
 }
 
 const enc = new TextEncoder();
@@ -2666,6 +2690,944 @@ async function handle(request, env, url, ctx = null) {
   if (path === "social/placeholder-backup" && method === "GET") {
     const backup = await getSocialPlaceholderBackup(env);
     return json({ ok: true, ...backup });
+  }
+
+  if (path === "search" && method === "GET") {
+    const startedAt = Date.now();
+    const q = String(url.searchParams.get("q") || "").trim().slice(0, 100);
+    const category = String(url.searchParams.get("category") || "all").trim().toLowerCase();
+    const limitParam = Math.min(100, Math.max(1, parseInt(url.searchParams.get("limit") || "40", 10) || 40));
+    const offset = Math.max(0, parseInt(url.searchParams.get("offset") || "0", 10) || 0);
+
+    const emptyCounts = {
+      businesses: 0,
+      people: 0,
+      posts: 0,
+      products: 0,
+      services: 0,
+      bookings: 0,
+      communities: 0,
+      total: 0,
+    };
+    const emptyResults = {
+      businesses: [],
+      people: [],
+      posts: [],
+      products: [],
+      services: [],
+      bookings: [],
+      communities: [],
+    };
+
+    if (!q) {
+      return json({
+        ok: true,
+        query: "",
+        category,
+        results: emptyResults,
+        all: [],
+        counts: emptyCounts,
+        meta: { latencyMs: 0, source: "d1", category },
+      });
+    }
+
+    const qLower = q.toLowerCase();
+    const qClean = qLower.replace(/^[@#]+/, "").trim();
+    const qTokens = qClean
+      .split(/[\s,]+/)
+      .map((t) => t.replace(/^[@#]+/, "").trim())
+      .filter(Boolean);
+
+    if (!qClean || qTokens.length === 0) {
+      return json({
+        ok: true,
+        query: q,
+        category,
+        results: emptyResults,
+        all: [],
+        counts: emptyCounts,
+        meta: { latencyMs: Date.now() - startedAt, source: "d1", category },
+      });
+    }
+
+    function levenshteinBounded(a, b, maxDist = 1) {
+      if (Math.abs(a.length - b.length) > maxDist) return maxDist + 1;
+      if (a === b) return 0;
+      const al = a.length;
+      const bl = b.length;
+      let prev = new Array(bl + 1);
+      for (let j = 0; j <= bl; j++) prev[j] = j;
+      for (let i = 1; i <= al; i++) {
+        const cur = [i];
+        let rowMin = cur[0];
+        for (let j = 1; j <= bl; j++) {
+          const cost = a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1;
+          const v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+          cur.push(v);
+          if (v < rowMin) rowMin = v;
+        }
+        if (rowMin > maxDist) return maxDist + 1;
+        prev = cur;
+      }
+      return prev[bl];
+    }
+
+    function extractHashtagsText(...chunks) {
+      const seen = new Set();
+      const out = [];
+      for (const ch of chunks) {
+        if (!ch) continue;
+        const matches = String(ch).match(/#[a-z0-9_]{2,}/gi);
+        if (!matches) continue;
+        for (const m of matches) {
+          const lm = m.toLowerCase();
+          if (!seen.has(lm)) {
+            seen.add(lm);
+            out.push(m);
+          }
+        }
+      }
+      return out.join(" ");
+    }
+
+    function cleanHeadingTitle(rawTitle) {
+      return String(rawTitle || "")
+        .replace(/^File:/i, "")
+        .replace(/\.(webm|mp4|mov|jpg|jpeg|png|webp)$/i, "")
+        .replace(/_/g, " ")
+        .trim();
+    }
+
+    function matchScore(text, weight = 1) {
+      if (!text) return 0;
+      const tLower = String(text).toLowerCase();
+      if (!tLower) return 0;
+
+      const textWords = tLower.split(/[^a-z0-9_]+/i).filter(Boolean);
+
+      // Single-character searches (e.g. "J") match word/handle prefixes rather than random mid-word letters
+      if (qClean.length === 1) {
+        const ch = qClean;
+        if (tLower === ch) return Math.round(100 * weight);
+        if (tLower.startsWith(ch) || tLower.startsWith("@" + ch) || tLower.startsWith("#" + ch)) {
+          return Math.round(92 * weight);
+        }
+        for (let i = 0; i < textWords.length; i++) {
+          if (textWords[i].startsWith(ch)) {
+            return Math.round((i === 0 ? 88 : 74) * weight);
+          }
+        }
+        return 0;
+      }
+
+      if (tLower === qClean || tLower === "@" + qClean || tLower === "#" + qClean) {
+        return Math.round(100 * weight);
+      }
+      if (tLower.startsWith(qClean) || tLower.startsWith("@" + qClean) || tLower.startsWith("#" + qClean)) {
+        const nextIdx = tLower.startsWith(qClean) ? qClean.length : qClean.length + 1;
+        const nextCh = tLower.charAt(nextIdx);
+        const wholeStartWord = !nextCh || /[^a-z0-9_]/i.test(nextCh);
+        return Math.round((wholeStartWord ? 97 : 94) * weight);
+      }
+
+      // Differentiate standalone word / phrase match from substring inside a longer word
+      let hasWholeSingleWord = false;
+      if (qTokens.length === 1) {
+        for (let wi = 0; wi < textWords.length; wi++) {
+          if (textWords[wi] === qClean) {
+            hasWholeSingleWord = true;
+            break;
+          }
+        }
+      }
+      if (hasWholeSingleWord) {
+        return Math.round(93 * weight);
+      }
+      if (tLower.includes(qClean)) {
+        const idx = tLower.indexOf(qClean);
+        const before = idx === 0 ? " " : tLower.charAt(idx - 1);
+        const after = tLower.charAt(idx + qClean.length) || " ";
+        const wholePhrase = /[^a-z0-9_]/i.test(before) && /[^a-z0-9_]/i.test(after);
+        return Math.round((wholePhrase ? 92 : 85) * weight);
+      }
+
+      let matchedTokens = 0;
+      let exactWordHits = 0;
+      let fuzzyHits = 0;
+
+      for (const token of qTokens) {
+        if (!token) continue;
+        let hit = false;
+        let isExact = false;
+        if (token.length === 1) {
+          for (const tw of textWords) {
+            if (tw.startsWith(token)) {
+              hit = true;
+              if (tw === token) isExact = true;
+              break;
+            }
+          }
+        } else {
+          for (const tw of textWords) {
+            if (tw === token) {
+              hit = true;
+              isExact = true;
+              break;
+            }
+            if (tw.startsWith(token) || tw.includes(token)) {
+              hit = true;
+              break;
+            }
+            if (token.length >= 4 && tw.length >= 4 && tw.charCodeAt(0) === token.charCodeAt(0)) {
+              if (levenshteinBounded(tw, token, 1) <= 1) {
+                hit = true;
+                fuzzyHits++;
+                break;
+              }
+            }
+          }
+          if (!hit && tLower.includes(token)) {
+            hit = true;
+          }
+        }
+        if (hit) {
+          matchedTokens++;
+          if (isExact) exactWordHits++;
+        }
+      }
+
+      if (matchedTokens === 0) return 0;
+      if (qTokens.length > 1 && matchedTokens < qTokens.length) {
+        // Require all tokens when <= 2 words; allow partial high-signal match on 3+ words
+        if (qTokens.length <= 2) return 0;
+        const minNeeded = Math.max(2, Math.ceil(qTokens.length * 0.6));
+        if (matchedTokens < minNeeded) return 0;
+        return Math.round((46 + matchedTokens * 10 - fuzzyHits * 8) * weight);
+      }
+      if (qTokens.length > 1 && matchedTokens === qTokens.length) {
+        return Math.round((86 + Math.min(8, exactWordHits * 3) - fuzzyHits * 6) * weight);
+      }
+      return Math.round((76 + (exactWordHits ? 8 : 0) - fuzzyHits * 15) * weight);
+    }
+
+    function escapeSqlLike(s) {
+      return String(s || "").replace(/[!%_]/g, "!$&");
+    }
+
+    // Build pre-filter SQL LIKE predicates across tokens + short typo prefixes so multi-word and minor typo queries pass SQL fast
+    function buildSqlLikeCondition(cols) {
+      const expr = cols.map((c) => `LOWER(COALESCE(${c},''))`).join(" || ' ' || ");
+      const longTokens = qTokens.filter((t) => t.length >= 2);
+      const activeTokens = longTokens.length ? longTokens.slice(0, 4) : [qClean];
+      const parts = [];
+      const binds = [];
+      for (const tok of activeTokens) {
+        parts.push(`(${expr}) LIKE ? ESCAPE '!'`);
+        binds.push(`%${escapeSqlLike(tok)}%`);
+        if (tok.length >= 4) {
+          parts.push(`(${expr}) LIKE ? ESCAPE '!'`);
+          binds.push(`%${escapeSqlLike(tok.slice(0, 3))}%`);
+        }
+        if (activeTokens.length === 1 && tok.length >= 5) {
+          parts.push(`(${expr}) LIKE ? ESCAPE '!'`);
+          binds.push(`%${escapeSqlLike(tok[0])}%${escapeSqlLike(tok.slice(-2))}%`);
+        }
+      }
+      return {
+        sql: parts.length === 1 ? parts[0] : `(${parts.join(" OR ")})`,
+        binds,
+      };
+    }
+
+    function withTaskTimeout(promise, ms = 3000) {
+      return Promise.race([
+        promise,
+        new Promise((resolve) => setTimeout(() => resolve({ timedOut: true }), ms)),
+      ]);
+    }
+
+    const viewer = await currentUser(env, request).catch(() => null);
+    const viewerId = viewer && viewer.id ? String(viewer.id) : "";
+
+    const blockedIds = new Set();
+    const blockedKeys = new Set();
+    const followedUserIds = new Set();
+    const followedBizIds = new Set();
+
+    if (viewerId) {
+      await Promise.allSettled([
+        (async () => {
+          const rows = await env.DB.prepare(
+            "SELECT entity_id, entity_key FROM blocked_entities WHERE user_id=?"
+          ).bind(viewerId).all();
+          for (const r of rows.results || []) {
+            if (r.entity_id) blockedIds.add(String(r.entity_id));
+            if (r.entity_key) blockedKeys.add(String(r.entity_key));
+          }
+        })(),
+        (async () => {
+          const f = await getUserFollows(env, viewerId);
+          for (const u of f.followedUserIds || []) followedUserIds.add(String(u));
+          for (const b of f.followedBusinessIds || []) followedBizIds.add(String(b));
+        })(),
+      ]);
+    }
+
+    function isEntityBlocked(candidates) {
+      if (!blockedIds.size && !blockedKeys.size) return false;
+      for (const c of candidates) {
+        if (!c) continue;
+        const sc = String(c);
+        if (blockedIds.has(sc) || blockedKeys.has(sc)) return true;
+      }
+      return false;
+    }
+
+    function isUserVisibleToViewer(stateStr, targetUserId) {
+      if (viewerId && String(targetUserId) === viewerId) return true;
+      let st = {};
+      try { st = JSON.parse(stateStr || "{}"); } catch {}
+      const priv = (st && typeof st.priv === "object" && st.priv) ? st.priv : {};
+      const vis = Number(priv.vis || 0);
+      if (vis === 2) return false;
+      if (vis === 1 && !followedUserIds.has(String(targetUserId))) return false;
+      return true;
+    }
+
+    const want = (cat) => category === "all" || category === cat;
+
+    let businesses = [];
+    let people = [];
+    let posts = [];
+    let products = [];
+    let services = [];
+    let bookings = [];
+    let communities = [];
+
+    const tasks = [];
+
+    const catBudgetMs = category === "all" ? 2400 : 4000;
+    const postBudgetMs = 4000;
+
+    // 1. Registered Businesses
+    if (want("businesses")) {
+      tasks.push(withTaskTimeout((async () => {
+        const cond = buildSqlLikeCondition(["b.name", "b.description", "b.category", "b.location"]);
+        const res = await env.DB.prepare(
+          "SELECT b.id, b.user_id, b.name, b.description, b.category, b.location, b.logo, b.images " +
+          "FROM businesses b LEFT JOIN user_moderation_status ums ON ums.user_id=b.user_id " +
+          "WHERE COALESCE(ums.is_banned,0)=0 AND " + cond.sql + " ORDER BY b.updated_at DESC LIMIT 100"
+        ).bind(...cond.binds).all();
+        for (const b of res.results || []) {
+          if (isEntityBlocked([b.id, "biz_" + b.id, b.user_id, "usr_" + b.user_id])) continue;
+          let imgs = [];
+          try { imgs = JSON.parse(b.images || "[]"); } catch {}
+          businesses.push({
+            id: String(b.id),
+            name: b.name || "",
+            description: b.description || "",
+            category: b.category || "Business",
+            location: b.location || "",
+            image: b.logo || (Array.isArray(imgs) && imgs[0]) || "",
+            is_registered_business: true,
+            type: "business",
+          });
+        }
+      })().catch(() => {}), catBudgetMs));
+    }
+
+    // 2. Personnel (Registered Procinity users + active external_social_profiles)
+    if (want("people")) {
+      tasks.push(withTaskTimeout((async () => {
+        const cond = buildSqlLikeCondition(["u.name", "u.handle", "u.headline", "u.bio", "u.location"]);
+        const res = await env.DB.prepare(
+          "SELECT u.id, u.name, u.handle, u.headline, u.bio, u.location, u.avatar, u.state " +
+          "FROM users u LEFT JOIN user_moderation_status ums ON ums.user_id=u.id " +
+          "WHERE TRIM(COALESCE(u.name,''))<>'' AND COALESCE(ums.is_banned,0)=0 AND " + cond.sql + " " +
+          "ORDER BY u.updated_at DESC LIMIT 80"
+        ).bind(...cond.binds).all();
+        for (const u of res.results || []) {
+          const uid = String(u.id);
+          if (isEntityBlocked([uid, "usr_" + uid, "ep_usr_" + uid, u.handle ? "h:" + String(u.handle).toLowerCase() : ""])) continue;
+          if (!isUserVisibleToViewer(u.state, uid)) continue;
+          people.push({
+            id: "usr_" + uid,
+            user_id: uid,
+            name: u.name || "Procinity Member",
+            handle: u.handle || "",
+            username: u.handle || "",
+            avatar: (u.avatar && String(u.avatar).startsWith("/api/images/")) ? u.avatar : "",
+            bio: u.bio || u.headline || "",
+            headline: u.headline || "",
+            role: u.headline || u.bio || "Procinity Member",
+            location: u.location || "",
+            is_procinity_user: true,
+            followKey: "ep_usr_" + uid,
+            type: "person",
+          });
+        }
+      })().catch(() => {}), catBudgetMs));
+
+      tasks.push(withTaskTimeout((async () => {
+        const cond = buildSqlLikeCondition(["name", "handle", "profession", "role", "location"]);
+        const res = await env.DB.prepare(
+          "SELECT id, source_id, actor, name, handle, avatar, profession, role, location, profile_url " +
+          "FROM external_social_profiles " +
+          "WHERE status='active' AND COALESCE(moderation_status,'') NOT IN ('rejected','quarantined','blocked') " +
+          "AND " + cond.sql + " ORDER BY rowid ASC LIMIT 100"
+        ).bind(...cond.binds).all();
+        for (const p of res.results || []) {
+          if (isEntityBlocked([p.id, "ep_" + p.id, p.handle ? "h:" + String(p.handle).toLowerCase() : ""])) continue;
+          people.push({
+            id: String(p.id),
+            name: p.name || "",
+            handle: p.handle || p.actor || "",
+            username: p.handle || p.actor || "",
+            avatar: p.avatar || "",
+            bio: p.role || p.profession || "",
+            headline: p.role || "",
+            profession: p.profession || "",
+            role: p.role || "",
+            location: p.location || "",
+            profile_url: p.profile_url || "",
+            is_procinity_user: false,
+            followKey: "ep_" + String(p.id),
+            type: "person",
+          });
+        }
+      })().catch(() => {}), catBudgetMs));
+    }
+
+    // 3. Posts (ALL catalogues: business_posts + external_social_posts + social_videos + discover_videos + social_placeholder_backup + curated Discover posts)
+    if (want("posts")) {
+      tasks.push(withTaskTimeout((async () => {
+        const cond = buildSqlLikeCondition(["bp.content", "b.name", "b.category", "b.location"]);
+        const res = await env.DB.prepare(
+          "SELECT bp.id, bp.business_id, bp.user_id, bp.content, bp.image, bp.created_at, " +
+          "b.name AS business_name, b.category AS business_category, b.location AS business_location, b.logo AS business_logo, u.state AS owner_state " +
+          "FROM business_posts bp INNER JOIN businesses b ON b.id=bp.business_id " +
+          "LEFT JOIN users u ON u.id=bp.user_id " +
+          "LEFT JOIN user_moderation_status ums ON ums.user_id=bp.user_id " +
+          "WHERE COALESCE(bp.moderation_status,'active')='active' AND COALESCE(ums.is_banned,0)=0 AND " + cond.sql + " " +
+          "ORDER BY bp.created_at DESC LIMIT 120"
+        ).bind(...cond.binds).all();
+        for (const p of res.results || []) {
+          if (isEntityBlocked([p.id, "bp_" + p.id, p.business_id, "biz_" + p.business_id, p.user_id, "usr_" + p.user_id])) continue;
+          if (!isUserVisibleToViewer(p.owner_state, p.user_id)) continue;
+          const cap = p.content || "";
+          posts.push({
+            id: "bp_" + String(p.id),
+            raw_id: String(p.id),
+            business_id: p.business_id,
+            user_id: p.user_id,
+            author_name: p.business_name || "Procinity Business",
+            title: String(cap).split("\n")[0].slice(0, 120) || (p.business_name || "Post"),
+            heading: p.business_name || "",
+            caption: cap,
+            content: cap,
+            description: cap,
+            hashtags: extractHashtagsText(cap),
+            image_url: p.image || p.business_logo || "",
+            category: p.business_category || "",
+            location: p.business_location || "",
+            created_at: p.created_at,
+            source_kind: "business_post",
+            type: "post",
+          });
+        }
+      })().catch(() => {}), postBudgetMs));
+
+      tasks.push(withTaskTimeout((async () => {
+        const cond = buildSqlLikeCondition(["title", "content", "author_name", "author_handle", "topic", "source_name", "external_link_title", "extra_json"]);
+        const res = await env.DB.prepare(
+          "SELECT id, source_kind, source_name, author_name, author_handle, author_avatar, title, content, image_url, original_url, external_link_title, extra_json, published_ts, topic " +
+          "FROM external_social_posts " +
+          "WHERE status='active' AND COALESCE(moderation_status,'') NOT IN ('rejected','quarantined','blocked') " +
+          "AND " + cond.sql + " ORDER BY published_ts DESC LIMIT 250"
+        ).bind(...cond.binds).all();
+        for (const p of res.results || []) {
+          if (isEntityBlocked([p.id, p.author_handle, p.author_handle ? "h:" + String(p.author_handle).toLowerCase() : ""])) continue;
+          let extra = {};
+          try { if (p.extra_json) extra = JSON.parse(p.extra_json); } catch {}
+          const headingTxt = p.external_link_title || (extra && extra.community_name) || "";
+          const quoteTxt = (extra && (extra.quote_text || extra.alt_text)) || "";
+          const bodyTxt = p.content || p.title || headingTxt || "";
+          const primaryTitle = p.title || p.external_link_title || String(p.content || "").split("\n")[0].slice(0, 110) || (p.author_name || "Post");
+          posts.push({
+            id: String(p.id),
+            author_name: p.author_name || p.source_name || "",
+            author_handle: p.author_handle || "",
+            author_avatar: p.author_avatar || "",
+            title: primaryTitle,
+            heading: headingTxt,
+            caption: bodyTxt,
+            content: bodyTxt,
+            description: quoteTxt || bodyTxt,
+            hashtags: extractHashtagsText(primaryTitle, headingTxt, bodyTxt, quoteTxt),
+            image_url: p.image_url || "",
+            original_url: p.original_url || "",
+            topic: p.topic || (extra && extra.topic) || "",
+            created_at: Number(p.published_ts) || 0,
+            source_kind: p.source_kind || "external_post",
+            type: "post",
+          });
+        }
+      })().catch(() => {}), postBudgetMs));
+
+      tasks.push(withTaskTimeout((async () => {
+        const cond = buildSqlLikeCondition(["title", "caption", "author_name", "author_handle", "topic_category", "location"]);
+        const res = await env.DB.prepare(
+          "SELECT id, source_provider, title, caption, topic_category, location, thumbnail_url, video_url, author_name, author_handle, author_avatar, procinity_business_id, duration_sec, created_at " +
+          "FROM social_videos " +
+          "WHERE status='active' AND COALESCE(moderation_status,'approved')='approved' " +
+          "AND " + cond.sql + " ORDER BY created_at DESC LIMIT 200"
+        ).bind(...cond.binds).all();
+        for (const v of res.results || []) {
+          if (isEntityBlocked([v.id, v.author_handle, v.procinity_business_id])) continue;
+          const cap = v.caption || v.title || "";
+          posts.push({
+            id: String(v.id),
+            author_name: v.author_name || "",
+            author_handle: v.author_handle || "",
+            author_avatar: v.author_avatar || "",
+            title: v.title || String(v.caption || "").slice(0, 110) || "Video Post",
+            heading: v.title || "",
+            caption: cap,
+            content: cap,
+            description: cap,
+            hashtags: extractHashtagsText(v.title, cap),
+            image_url: v.thumbnail_url || "",
+            video_url: v.video_url || "",
+            topic: v.topic_category || "",
+            location: v.location || "",
+            created_at: Number(v.created_at) || 0,
+            source_kind: "social_video",
+            type: "post",
+          });
+        }
+      })().catch(() => {}), postBudgetMs));
+
+      tasks.push(withTaskTimeout((async () => {
+        const cond = buildSqlLikeCondition(["caption", "source_title", "business_name", "business_category", "category", "location", "author"]);
+        const res = await env.DB.prepare(
+          "SELECT id, source_provider, source_title, caption, category, location, thumbnail_url, video_url, author, business_name, business_category, business_url, procinity_business_id, duration_sec, license_name, source_url, created_at " +
+          "FROM discover_videos " +
+          "WHERE status='active' AND " + cond.sql + " ORDER BY created_at DESC LIMIT 250"
+        ).bind(...cond.binds).all();
+        for (const v of res.results || []) {
+          if (isEntityBlocked([v.id, v.procinity_business_id])) continue;
+          const cleanedHeading = cleanHeadingTitle(v.source_title);
+          const cap = v.caption || "";
+          const bizTitle = v.business_name || "";
+          posts.push({
+            id: String(v.id),
+            author_name: bizTitle || v.author || "",
+            business_name: bizTitle,
+            business_id: v.procinity_business_id || "",
+            title: bizTitle || cleanedHeading || String(cap).slice(0, 90) || "Discover Video",
+            heading: cleanedHeading && cleanedHeading !== bizTitle ? cleanedHeading : "",
+            caption: cap,
+            content: cap,
+            description: cap,
+            hashtags: extractHashtagsText(bizTitle, cleanedHeading, cap),
+            image_url: v.thumbnail_url || "",
+            video_url: v.video_url || "",
+            category: v.business_category || v.category || "",
+            location: v.location || "",
+            business_url: v.business_url || "",
+            source_url: v.source_url || "",
+            license_name: v.license_name || "",
+            duration_sec: v.duration_sec || 15,
+            created_at: Number(v.created_at) || 0,
+            source_kind: "discover_video",
+            type: "post",
+          });
+        }
+      })().catch(() => {}), postBudgetMs));
+
+      // Social placeholder backup posts (if present in D1 backup)
+      tasks.push(withTaskTimeout((async () => {
+        const bk = await getSocialPlaceholderBackup(env).catch(() => null);
+        if (!bk || !bk.payload) return;
+        const pObj = bk.payload;
+        const peopleList = Array.isArray(pObj.PEOPLE) ? pObj.PEOPLE : [];
+        if (Array.isArray(pObj.POSTS)) {
+          pObj.POSTS.forEach((pt, idx) => {
+            if (!pt || !pt.t) return;
+            const author = (typeof pt.p === "number" && peopleList[pt.p]) ? peopleList[pt.p] : {};
+            posts.push({
+              id: "bk_post_" + idx,
+              author_name: author.n || "Member",
+              title: String(pt.t).slice(0, 100),
+              heading: author.role || "",
+              caption: pt.t,
+              content: pt.t,
+              description: pt.t,
+              hashtags: extractHashtagsText(pt.t),
+              category: author.role || "",
+              location: author.loc || "",
+              source_kind: "placeholder_post",
+              type: "post",
+            });
+          });
+        }
+        if (Array.isArray(pObj.communityPosts)) {
+          pObj.communityPosts.forEach((cp, idx) => {
+            if (!cp || !cp.text) return;
+            posts.push({
+              id: "bk_comm_" + idx,
+              author_name: cp.authorName || cp.community || "Community Member",
+              title: String(cp.text).slice(0, 100),
+              heading: cp.community || "",
+              caption: cp.text,
+              content: cp.text,
+              description: cp.text,
+              hashtags: extractHashtagsText(cp.text),
+              category: cp.community || "",
+              source_kind: "placeholder_post",
+              type: "post",
+            });
+          });
+        }
+        if (Array.isArray(pObj.businessUpdates)) {
+          pObj.businessUpdates.forEach((bu, idx) => {
+            if (!bu || !bu.text) return;
+            posts.push({
+              id: "bk_bizu_" + idx,
+              author_name: bu.bizName || "Business",
+              title: bu.bizName || String(bu.text).slice(0, 100),
+              heading: bu.category || "",
+              caption: bu.text,
+              content: bu.text,
+              description: bu.text,
+              hashtags: extractHashtagsText(bu.text),
+              category: bu.category || "",
+              location: bu.loc || "",
+              source_kind: "placeholder_post",
+              type: "post",
+            });
+          });
+        }
+      })().catch(() => {}), 1500));
+
+      // Curated Discover business photo/showcase posts (rendered in Discover feed as posts)
+      if (Array.isArray(VERIFIED_DISCOVER_BIZ)) {
+        for (const vb of VERIFIED_DISCOVER_BIZ) {
+          if (!vb || !vb.n) continue;
+          const cap = vb.t || "";
+          posts.push({
+            id: "dpost_" + String(vb.id || vb.n),
+            author_name: vb.n,
+            business_name: vb.n,
+            title: vb.n,
+            heading: vb.c ? (vb.n + " · " + vb.c) : vb.n,
+            caption: cap,
+            content: cap,
+            description: cap,
+            hashtags: extractHashtagsText(cap),
+            image_url: vb.img || vb.cardImg || vb.logo || "",
+            category: vb.c || "Discover",
+            location: vb.loc || "",
+            source_kind: "discover_post",
+            raw_disc_post: vb,
+            type: "post",
+          });
+        }
+      }
+    }
+
+    // 4. Products
+    if (want("products")) {
+      tasks.push(withTaskTimeout((async () => {
+        const cond = buildSqlLikeCondition(["p.name", "p.description", "p.category", "p.condition", "b.name"]);
+        const res = await env.DB.prepare(
+          "SELECT p.id, p.business_id, p.user_id, p.name, p.description, p.price, p.currency, p.category, p.condition, p.images, b.name AS business_name " +
+          "FROM products p LEFT JOIN businesses b ON b.id=p.business_id " +
+          "LEFT JOIN user_moderation_status ums ON ums.user_id=p.user_id " +
+          "WHERE COALESCE(p.published,1)=1 AND COALESCE(ums.is_banned,0)=0 AND " + cond.sql + " " +
+          "ORDER BY p.updated_at DESC LIMIT 100"
+        ).bind(...cond.binds).all();
+        for (const prod of res.results || []) {
+          if (isEntityBlocked([prod.id, prod.business_id, "biz_" + prod.business_id, prod.user_id])) continue;
+          let imgs = [];
+          try { imgs = JSON.parse(prod.images || "[]"); } catch {}
+          products.push({
+            id: String(prod.id),
+            business_id: prod.business_id || "",
+            business_name: prod.business_name || "",
+            name: prod.name || "",
+            description: prod.description || "",
+            price: prod.price != null ? Number(prod.price) : 0,
+            currency: prod.currency || "USD",
+            category: prod.category || "General",
+            condition: prod.condition || "New",
+            image: (Array.isArray(imgs) && imgs[0]) || "",
+            images: Array.isArray(imgs) ? imgs : [],
+            is_registered_product: true,
+            type: "product",
+          });
+        }
+      })().catch(() => {}), catBudgetMs));
+    }
+
+    // 5. Communities
+    if (want("communities")) {
+      tasks.push(withTaskTimeout((async () => {
+        const cond = buildSqlLikeCondition(["name", "description", "topic", "source_platform"]);
+        const res = await env.DB.prepare(
+          "SELECT id, name, emoji, avatar, topic, description, members_count, members_label, community_url " +
+          "FROM external_social_communities " +
+          "WHERE status='active' AND COALESCE(moderation_status,'') NOT IN ('rejected','quarantined','blocked') " +
+          "AND " + cond.sql + " ORDER BY COALESCE(members_count,0) DESC LIMIT 60"
+        ).bind(...cond.binds).all();
+        for (const c of res.results || []) {
+          if (isEntityBlocked([c.id])) continue;
+          communities.push({
+            id: String(c.id),
+            name: c.name || "",
+            emoji: c.emoji || "💬",
+            description: c.description || "",
+            topic: c.topic || "",
+            avatar: c.avatar || "",
+            members_count: c.members_count != null ? Number(c.members_count) : null,
+            members_label: c.members_label || "",
+            community_url: c.community_url || "",
+            type: "community",
+          });
+        }
+      })().catch(() => {}), catBudgetMs));
+    }
+
+    // 6. Services & Bookings from cached SQLite bookings_directory (never block Businesses or Posts)
+    if (want("services") || want("bookings")) {
+      tasks.push(withTaskTimeout((async () => {
+        const dirRows = await getSearchBookingsDirectory(env);
+        if (want("services") && Array.isArray(dirRows["v4:services"])) {
+          for (const sv of dirRows["v4:services"]) {
+            if (!sv || !sv.name) continue;
+            services.push({
+              id: String(sv.id || ""),
+              name: sv.name || "",
+              provider: sv.provider || "",
+              type_label: sv.type || "",
+              description: sv.desc || sv.type || "",
+              category: sv.category || "Services",
+              destination: sv.destination || "",
+              location: sv.destination || "",
+              price: sv.price != null ? sv.price : null,
+              rating: sv.rating != null ? sv.rating : null,
+              reviews: sv.reviews != null ? sv.reviews : null,
+              icon: sv.icon || "🛠️",
+              images: Array.isArray(sv.images) ? sv.images : [],
+              image: (Array.isArray(sv.images) && sv.images[0]) || "",
+              amenities: Array.isArray(sv.amenities) ? sv.amenities : [],
+              bookingUrl: sv.bookingUrl || "",
+              source: sv.source || "",
+              verified: !!sv.verified,
+              type: "service",
+            });
+          }
+        }
+        if (want("bookings")) {
+          const bkBuckets = [
+            ["v4:hotels", "hotels", "Stay"],
+            ["v4:rentals_A", "rentals_A", "Apartment"],
+            ["v4:rentals_V", "rentals_V", "Vehicle"],
+            ["v4:restaurants", "restaurants", "Restaurant"],
+            ["v4:trips", "trips", "Trip"],
+          ];
+          for (const [bKey, bucketName, defaultSubtype] of bkBuckets) {
+            const arr = dirRows[bKey];
+            if (!Array.isArray(arr)) continue;
+            for (const item of arr) {
+              if (!item || !item.name) continue;
+              bookings.push({
+                id: String(item.id || ""),
+                name: item.name || item.title || "",
+                subtype: item.type || item.cuisine || item.category || defaultSubtype,
+                destination: item.destination || item.location || "",
+                location: item.destination || item.location || "",
+                description: item.desc || item.cuisine || item.type || "",
+                price: item.price != null ? item.price : null,
+                rating: item.rating != null ? item.rating : null,
+                image: (Array.isArray(item.images) && item.images[0]) || "",
+                images: Array.isArray(item.images) ? item.images : [],
+                booking_bucket: bucketName,
+                raw_item: item,
+                type: "booking",
+              });
+            }
+          }
+        }
+      })().catch(() => {}), catBudgetMs));
+    }
+
+    await Promise.allSettled(tasks);
+
+    function scoreFieldTuple(fieldsWithWeights) {
+      let best = 0;
+      for (const [txt, w] of fieldsWithWeights) {
+        if (!txt) continue;
+        const s = matchScore(txt, w);
+        if (s > best) best = s;
+      }
+      // Also score joined text so multi-word queries spanning title + heading + caption + hashtags match cleanly
+      const joined = fieldsWithWeights.map((x) => x[0]).filter(Boolean).join(" ");
+      if (joined) {
+        const js = matchScore(joined, 0.90);
+        if (js > best) best = js;
+      }
+      return best;
+    }
+
+    function processCategory(list, fieldsFn) {
+      const out = [];
+      for (const item of list) {
+        const s = scoreFieldTuple(fieldsFn(item));
+        if (s > 0) out.push({ ...item, score: s });
+      }
+      out.sort((a, b) => b.score - a.score || (Number(b.created_at || 0) - Number(a.created_at || 0)));
+      return out;
+    }
+
+    function dedupeMatchedPosts(list) {
+      const byCanon = new Map();
+      for (const p of list) {
+        const pid = String(p.id || "");
+        const baseId = pid.startsWith("svid_") ? pid.slice(5) : pid;
+        const textSig = (String(p.title || "").toLowerCase().trim() + "::" + String(p.caption || "").toLowerCase().trim().slice(0, 90));
+        const key = baseId || textSig;
+        const prev = byCanon.get(key);
+        if (!prev) {
+          byCanon.set(key, p);
+        } else {
+          // Prefer discover_video over mirrored svid_ copy and keep highest score
+          const pScore = Number(p.score || 0);
+          const prevScore = Number(prev.score || 0);
+          const preferNew = (p.source_kind === "discover_video" && prev.source_kind === "social_video") ||
+            (pScore > prevScore && !(prev.source_kind === "discover_video" && p.source_kind === "social_video"));
+          if (preferNew) {
+            byCanon.set(key, {
+              ...prev,
+              ...p,
+              score: Math.max(pScore, prevScore),
+            });
+          } else {
+            byCanon.set(key, {
+              ...p,
+              ...prev,
+              score: Math.max(pScore, prevScore),
+            });
+          }
+        }
+      }
+      return Array.from(byCanon.values()).sort(
+        (a, b) => b.score - a.score || (Number(b.created_at || 0) - Number(a.created_at || 0))
+      );
+    }
+
+    const matchedBiz = processCategory(businesses, (b) => [
+      [b.name, 1.1],
+      [b.category, 0.95],
+      [b.description, 0.9],
+      [b.location, 0.85],
+    ]);
+    const matchedPeople = processCategory(people, (p) => [
+      [p.name, 1.15],
+      [p.handle, 1.1],
+      [p.username, 1.1],
+      [p.role, 0.9],
+      [p.profession, 0.9],
+      [p.headline, 0.9],
+      [p.bio, 0.85],
+      [p.location, 0.8],
+    ]);
+    const matchedPosts = dedupeMatchedPosts(processCategory(posts, (p) => [
+      [p.title, 1.28],
+      [p.heading, 1.18],
+      [p.hashtags, 1.12],
+      [p.caption, 1.0],
+      [p.content, 0.98],
+      [p.description, 0.95],
+      [p.author_name, 0.92],
+      [p.author_handle, 0.9],
+      [p.topic, 0.85],
+      [p.category, 0.85],
+      [p.location, 0.8],
+    ]));
+    const matchedProds = processCategory(products, (pr) => [
+      [pr.name, 1.1],
+      [pr.category, 0.95],
+      [pr.description, 0.9],
+      [pr.business_name, 0.85],
+    ]);
+    const matchedSvc = processCategory(services, (s) => [
+      [s.name, 1.1],
+      [s.type_label, 1.05],
+      [s.category, 0.95],
+      [s.provider, 0.95],
+      [s.description, 0.9],
+      [s.destination, 0.85],
+    ]);
+    const matchedBk = processCategory(bookings, (bk) => [
+      [bk.name, 1.1],
+      [bk.subtype, 0.95],
+      [bk.destination, 0.9],
+      [bk.description, 0.85],
+    ]).map(({ raw_item, ...rest }) => ({ ...rest, booking_item: raw_item }));
+    const matchedComm = processCategory(communities, (c) => [
+      [c.name, 1.15],
+      [c.topic, 1.0],
+      [c.description, 0.9],
+    ]);
+
+    const allResults = [
+      ...matchedBiz.slice(0, 10),
+      ...matchedPeople.slice(0, 10),
+      ...matchedPosts.slice(0, 20),
+      ...matchedProds.slice(0, 10),
+      ...matchedSvc.slice(0, 10),
+      ...matchedComm.slice(0, 10),
+      ...matchedBk.slice(0, 10),
+    ].sort((a, b) => b.score - a.score || (Number(b.created_at || 0) - Number(a.created_at || 0)));
+
+    return json({
+      ok: true,
+      query: q,
+      category,
+      results: {
+        businesses: matchedBiz.slice(offset, offset + limitParam),
+        people: matchedPeople.slice(offset, offset + limitParam),
+        posts: matchedPosts.slice(offset, offset + limitParam),
+        products: matchedProds.slice(offset, offset + limitParam),
+        services: matchedSvc.slice(offset, offset + limitParam),
+        bookings: matchedBk.slice(offset, offset + limitParam),
+        communities: matchedComm.slice(offset, offset + limitParam),
+      },
+      all: allResults.slice(offset, offset + Math.max(limitParam, 45)),
+      counts: {
+        businesses: matchedBiz.length,
+        people: matchedPeople.length,
+        posts: matchedPosts.length,
+        products: matchedProds.length,
+        services: matchedSvc.length,
+        bookings: matchedBk.length,
+        communities: matchedComm.length,
+        total:
+          matchedBiz.length +
+          matchedPeople.length +
+          matchedPosts.length +
+          matchedProds.length +
+          matchedSvc.length +
+          matchedBk.length +
+          matchedComm.length,
+      },
+      meta: {
+        latencyMs: Date.now() - startedAt,
+        source: "d1",
+        category,
+      },
+    });
   }
 
   if (path === "social/mode" && method === "POST") {

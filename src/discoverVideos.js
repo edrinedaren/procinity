@@ -5545,10 +5545,21 @@ function capRangeHeader(rawRange) {
   return `bytes=${start}-${end}`;
 }
 
+const thumbNegCache = new Map();
+
 export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "video" } = {}) {
   const vid = String(videoId || "").trim();
   if (!vid || !/^[a-zA-Z0-9_-]+$/.test(vid) || !env || !env.DB) {
     return new Response("Not found", { status: 404 });
+  }
+  if (kind === "thumb") {
+    const negExp = thumbNegCache.get(vid);
+    if (negExp && Date.now() < negExp) {
+      return new Response("Thumbnail temporarily unavailable", {
+        status: 404,
+        headers: { "cache-control": "public, max-age=60" },
+      });
+    }
   }
   await ensureDiscoverVideosSeeded(env);
   if (vid.startsWith("creator_soc_")) {
@@ -5585,15 +5596,22 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
     headers: parseUpstreamHeadersJson(row.upstream_headers),
   };
 
+  const boundedRefresh = () => {
+    const p = refreshUpstreamUrlsForRow(env, row);
+    if (kind !== "thumb") return p;
+    return Promise.race([p, new Promise((resolve) => setTimeout(() => resolve(null), 1200))]);
+  };
+
   let targetUrl = pickTargetUrl(currentUrls);
   if (!isValidHttpsUrl(targetUrl)) {
-    const refreshed = await refreshUpstreamUrlsForRow(env, row);
+    const refreshed = await boundedRefresh();
     if (refreshed) {
       currentUrls = refreshed;
       targetUrl = pickTargetUrl(currentUrls);
     }
   }
   if (!isValidHttpsUrl(targetUrl)) {
+    if (kind === "thumb") thumbNegCache.set(vid, Date.now() + 60000);
     return new Response("Media unavailable", { status: 404 });
   }
 
@@ -5602,7 +5620,7 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
 
   const doFetch = async (u, extraHeaders = {}) => {
     const ctrl = typeof AbortController === "function" ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 10000) : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), kind === "thumb" ? 1800 : 10000) : null;
     const baseHeaders = { "User-Agent": BROWSER_UA, ...extraHeaders };
     const hdrs =
       kind === "video"
@@ -5631,7 +5649,7 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
 
   // If signed upstream CDN URL expired, refresh transparently from upstream_post_ref
   if (!upRes || (!upRes.ok && upRes.status !== 206)) {
-    const refreshed = await refreshUpstreamUrlsForRow(env, row);
+    const refreshed = await boundedRefresh();
     if (refreshed) {
       const retryUrl = pickTargetUrl(refreshed);
       if (isValidHttpsUrl(retryUrl)) {
@@ -5645,6 +5663,7 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
   }
 
   if (!upRes || (!upRes.ok && upRes.status !== 206)) {
+    if (kind === "thumb") thumbNegCache.set(vid, Date.now() + 60000);
     return new Response("Upstream media unavailable", { status: 502 });
   }
 
