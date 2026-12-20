@@ -594,3 +594,17 @@ CREATE TABLE IF NOT EXISTS user_moderation_status (
 );
 CREATE INDEX IF NOT EXISTS idx_user_mod_email ON user_moderation_status(email_normalized);
 
+CREATE TABLE IF NOT EXISTS shopping_message_destinations (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL UNIQUE,
+  phone_hash TEXT NOT NULL UNIQUE,
+  verified_by_user INTEGER NOT NULL DEFAULT 0,
+  verified_at INTEGER,
+  active INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_shopping_dest_active ON shopping_message_destinations(active, verified_by_user);
+CREATE INDEX IF NOT EXISTS idx_shopping_dest_phone_hash ON shopping_message_destinations(phone_hash);
+

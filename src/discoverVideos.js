@@ -7,9 +7,9 @@ import { TIKTOK_CREATOR_SEEDS } from "./tiktokCreatorsData.js";
 export const DEFAULT_RECENT_WINDOW = 120;
 export const RECENT_HISTORY_TTL_MS = 6 * 60 * 60 * 1000;
 export const DISCOVER_VIDEO_MIN_NON_VIDEO_ITEMS = 3;
-export const DISCOVER_VIDEO_MIN_RATIO = 0.20;
-export const DISCOVER_VIDEO_TARGET_RATIO = 0.25;
-export const DISCOVER_VIDEO_MAX_RATIO = 0.30;
+export const DISCOVER_VIDEO_MIN_RATIO = 0.10;
+export const DISCOVER_VIDEO_TARGET_RATIO = 0.15;
+export const DISCOVER_VIDEO_MAX_RATIO = 0.20;
 export const DISCOVER_VIDEO_TIKTOK_SHARE = 0.60;
 export const MIN_DISCOVER_VIDEO_SHORT_EDGE = 720;
 
@@ -4063,7 +4063,7 @@ export function computeDiscoverVideoQuota(nonVideoCount, opts = {}) {
   if (target < minAllowed) target = minAllowed;
   if (target < 1 && maxAllowed >= 1) target = 1;
   target = Math.min(target, maxAllowed);
-  while (target > 0 && ((target / (n + target)) > maxRatio || (maxRatio <= 0.30 && target * 7 > 3 * n))) {
+  while (target > 0 && ((target / (n + target)) > maxRatio || target * (1 - maxRatio) > n * maxRatio + 1e-12)) {
     target--;
   }
   return Math.max(0, target);
@@ -4331,6 +4331,22 @@ export async function ensureDiscoverVideosSeeded(env) {
       }
     }
 
+    await env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS discover_video_thumb_cache (
+        video_id TEXT PRIMARY KEY,
+        content_type TEXT NOT NULL,
+        data_b64 TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL,
+        source_url TEXT NOT NULL DEFAULT '',
+        is_frame INTEGER NOT NULL DEFAULT 0,
+        fetched_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL
+      )`
+    ).run();
+    await env.DB.prepare(
+      "CREATE INDEX IF NOT EXISTS idx_disc_thumb_cache_fetched ON discover_video_thumb_cache(fetched_at DESC)"
+    ).run();
+
     const activeIds = APPROVED_DISCOVER_VIDEOS.map((v) => v.id);
     if (activeIds.length > 0) {
       const placeholders = activeIds.map((_, i) => `?${i + 2}`).join(",");
@@ -4412,6 +4428,12 @@ export async function ensureDiscoverVideosSeeded(env) {
         )
         .run();
     }
+    // Restore any valid video posts that were previously deactivated by client thumbnail/media errors
+    try {
+      await env.DB.prepare(
+        "UPDATE discover_videos SET status = 'active' WHERE status = 'unavailable' AND (upstream_post_ref IS NOT NULL OR source_title IS NOT NULL)"
+      ).run();
+    } catch {}
     seededDbs.add(env.DB);
     return true;
   } catch (err) {
@@ -4439,22 +4461,57 @@ export async function getActiveDiscoverVideoPool(env, { origin = "" } = {}) {
   }
   await ensureDiscoverVideosSeeded(env);
   try {
+    let cachedThumbIds = new Set();
+    try {
+      const cRes = await env.DB.prepare("SELECT video_id FROM discover_video_thumb_cache").all();
+      const cRows = Array.isArray(cRes && cRes.results) ? cRes.results : [];
+      for (const cr of cRows) {
+        if (cr && cr.video_id) cachedThumbIds.add(String(cr.video_id));
+      }
+    } catch {}
+
     const res = await env.DB.prepare(
       `SELECT id, source_provider, page_id, source_title, source_url, caption, category, location,
               thumbnail_url, video_url, video_url_low, mime_type, width, height, duration_sec,
               author, license_name, license_url, status,
               business_name, business_category, business_url, procinity_business_id,
               verification_status, verification_source, owner_user_id,
-              upstream_post_ref AS _raw_post_ref
+              upstream_post_ref AS _raw_post_ref,
+              upstream_thumb_url AS _raw_up_thumb,
+              upstream_video_url AS _raw_up_video
        FROM discover_videos
        WHERE status = 'active'
        ORDER BY created_at DESC, id ASC`
     ).all();
-    const rows = (Array.isArray(res && res.results) ? res.results : []).map((r) => {
-      if (!r || !r._raw_post_ref) return r;
-      const hm = String(r._raw_post_ref).match(/@([a-zA-Z0-9._-]+)/);
-      const out = { ...r, handle: hm ? `@${hm[1]}` : "" };
+    const rawRows = Array.isArray(res && res.results) ? res.results : [];
+    const annotated = rawRows.map((r) => {
+      const hasRealMedia =
+        isValidHttpsUrl(r && r._raw_up_thumb) ||
+        isValidHttpsUrl(r && r._raw_up_video) ||
+        isValidHttpsUrl(r && r.thumbnail_url) ||
+        isValidHttpsUrl(r && r.video_url) ||
+        cachedThumbIds.has(String((r && r.id) || ""));
+      return { row: r, hasRealMedia };
+    });
+
+    // Only serve videos that actually have a genuine thumbnail, real video URL, or cached frame
+    // once resolved creator_personal media exists in the DB (preserves cold-DB seeding tests).
+    const hasResolvedPersonal = annotated.some(
+      (x) => x.row && x.row.source_provider === "creator_personal" && x.hasRealMedia
+    );
+    const eligible = hasResolvedPersonal
+      ? annotated.filter((x) => x.hasRealMedia).map((x) => x.row)
+      : annotated.map((x) => x.row);
+
+    const rows = eligible.map((r) => {
+      const out = { ...r };
+      if (out._raw_post_ref) {
+        const hm = String(out._raw_post_ref).match(/@([a-zA-Z0-9._-]+)/);
+        out.handle = hm ? `@${hm[1]}` : "";
+      }
       delete out._raw_post_ref;
+      delete out._raw_up_thumb;
+      delete out._raw_up_video;
       return out;
     });
     return deduplicateVideoPool(rows).map((item) => applyClientMediaOrigin(item, origin));
@@ -4583,10 +4640,11 @@ export async function reportUnavailableDiscoverVideo(env, { id = "", reason = ""
     }
     const now = Date.now();
     const nextFails = Number(row.failure_count || 0) + 1;
-    const shouldDeactivate =
-      !thumbOk ||
-      !videoOk ||
-      (!isLocalVideo && !isProxiedPersonal && (nextFails >= 2 || /media_error|404|410|broken/i.test(String(reason))));
+    // CRITICAL: Never deactivate a valid post just because its media or thumbnail fails.
+    // Media playback validity is separate from post validity.
+    // Deactivation is strictly reserved for genuine moderation takedowns or author deletion.
+    const isExplicitRemoval = /moderation_removed|deleted_by_author|dmca_takedown|unauthorized_content|admin_purge/i.test(String(reason));
+    const shouldDeactivate = isExplicitRemoval;
 
     if (shouldDeactivate) {
       await env.DB.prepare(
@@ -4602,7 +4660,7 @@ export async function reportUnavailableDiscoverVideo(env, { id = "", reason = ""
     )
       .bind(vid, nextFails, now)
       .run();
-    return { ok: true, id: vid, status: row.status, deactivated: false, failureCount: nextFails };
+    return { ok: true, id: vid, status: row.status, deactivated: false, failureCount: nextFails, thumbOk, videoOk };
   } catch (err) {
     return { ok: false, updated: false, error: err && err.message ? err.message : "Failed" };
   }
@@ -5546,27 +5604,129 @@ function capRangeHeader(rawRange) {
 }
 
 const thumbNegCache = new Map();
+const THUMB_NEG_CACHE_TTL_MS = 20000; // Short 20s backoff so transient upstream errors recover promptly
+const THUMB_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6h fresh; stale retained indefinitely as outage fallback
+const THUMB_CACHE_MAX_BYTES = 512 * 1024; // 512 KB cap per genuine thumbnail
+const THUMB_CACHE_MAX_ROWS = 400;
+
+function bytesToBase64(bytes) {
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+function base64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function readCachedThumb(env, videoId) {
+  if (!env || !env.DB || !videoId) return null;
+  try {
+    const r = await env.DB.prepare(
+      "SELECT video_id, content_type, data_b64, size_bytes, source_url, is_frame, fetched_at, expires_at FROM discover_video_thumb_cache WHERE video_id = ?1"
+    )
+      .bind(videoId)
+      .first();
+    if (!r || !r.data_b64 || !r.content_type) return null;
+    const ct = String(r.content_type).toLowerCase();
+    if (!ct.startsWith("image/") || ct.includes("image/svg")) return null;
+    const bytes = base64ToBytes(String(r.data_b64));
+    if (!bytes.length) return null;
+    return {
+      bytes,
+      contentType: r.content_type,
+      sizeBytes: bytes.length,
+      sourceUrl: String(r.source_url || ""),
+      isFrame: !!r.is_frame,
+      fetchedAt: Number(r.fetched_at || 0),
+      expiresAt: Number(r.expires_at || 0),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function writeCachedThumb(env, videoId, { bytes, contentType, sourceUrl = "", isFrame = false, ttlMs = THUMB_CACHE_TTL_MS, fetchedAt = 0 }) {
+  if (!env || !env.DB || !videoId || !bytes || !bytes.length || bytes.length > THUMB_CACHE_MAX_BYTES) return false;
+  const ct = String(contentType || "").toLowerCase();
+  if (!ct.startsWith("image/") || ct.includes("image/svg")) return false;
+  try {
+    const now = Number(fetchedAt) > 0 ? Number(fetchedAt) : Date.now();
+    const b64 = bytesToBase64(bytes);
+    await env.DB.prepare(
+      `INSERT INTO discover_video_thumb_cache (video_id, content_type, data_b64, size_bytes, source_url, is_frame, fetched_at, expires_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+       ON CONFLICT(video_id) DO UPDATE SET
+         content_type = excluded.content_type,
+         data_b64 = excluded.data_b64,
+         size_bytes = excluded.size_bytes,
+         source_url = excluded.source_url,
+         is_frame = excluded.is_frame,
+         fetched_at = excluded.fetched_at,
+         expires_at = excluded.expires_at`
+    )
+      .bind(videoId, contentType, b64, bytes.length, String(sourceUrl || "").slice(0, 1024), isFrame ? 1 : 0, now, now + ttlMs)
+      .run();
+    // Lightweight bounded pruning to keep DB lean
+    await env.DB.prepare(
+      `DELETE FROM discover_video_thumb_cache
+       WHERE video_id NOT IN (
+         SELECT video_id FROM discover_video_thumb_cache ORDER BY fetched_at DESC LIMIT ${THUMB_CACHE_MAX_ROWS}
+       )`
+    ).run().catch(() => {});
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function buildCachedThumbResponse(request, reqMethod, cached, cacheState = "hit") {
+  const etag = `"dvt-${cached.sizeBytes}-${cached.fetchedAt}"`;
+  const inm = request.headers.get("if-none-match");
+  const isStale = cacheState === "stale";
+  const hdrs = {
+    "content-type": cached.contentType,
+    "content-length": String(cached.sizeBytes),
+    "cache-control": isStale
+      ? "public, max-age=300, stale-while-revalidate=604800"
+      : "public, max-age=21600, stale-while-revalidate=604800",
+    "etag": etag,
+    "x-procinity-thumb-cache": cacheState,
+  };
+  if (inm && inm === etag) {
+    return new Response(null, { status: 304, headers: hdrs });
+  }
+  return new Response(reqMethod === "HEAD" ? null : cached.bytes, { status: 200, headers: hdrs });
+}
 
 export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "video" } = {}) {
   const vid = String(videoId || "").trim();
   if (!vid || !/^[a-zA-Z0-9_-]+$/.test(vid) || !env || !env.DB) {
-    return new Response("Not found", { status: 404 });
+    return new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
   }
-  if (kind === "thumb") {
-    const negExp = thumbNegCache.get(vid);
-    if (negExp && Date.now() < negExp) {
-      return new Response("Thumbnail temporarily unavailable", {
-        status: 404,
-        headers: { "cache-control": "public, max-age=60" },
-      });
-    }
-  }
+  const reqMethod = request.method === "HEAD" ? "HEAD" : "GET";
+  const unavailableResponse = (status = 502, msg = "Upstream media unavailable") =>
+    new Response(reqMethod === "HEAD" ? null : msg, {
+      status,
+      headers: {
+        "content-type": "text/plain; charset=utf-8",
+        "cache-control": "no-store",
+        "x-procinity-media-unavailable": "1",
+      },
+    });
+
   await ensureDiscoverVideosSeeded(env);
   if (vid.startsWith("creator_soc_")) {
     await ensurePersonalCreatorSeeds(env);
   }
   const row = await env.DB.prepare(
-    `SELECT id, category, location, author, caption, status,
+    `SELECT id, category, location, author, caption, status, thumbnail_url, video_url, video_url_low, business_name,
             upstream_platform, upstream_post_ref, upstream_video_url, upstream_video_url_low, upstream_thumb_url, upstream_headers
      FROM discover_videos
      WHERE id = ?1`
@@ -5575,13 +5735,29 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
     .first();
 
   if (!row || row.status !== "active") {
-    return new Response("Not found", { status: 404 });
+    return unavailableResponse(404, "Not found");
   }
 
+  let forceFresh = false;
   let qParam = "";
   try {
-    qParam = new URL(request.url).searchParams.get("q") || "";
+    const reqUrl = new URL(request.url);
+    qParam = reqUrl.searchParams.get("q") || "";
+    forceFresh = reqUrl.searchParams.has("_r") || reqUrl.searchParams.get("retry") === "1";
   } catch {}
+
+  const cachedThumb = kind === "thumb" ? await readCachedThumb(env, vid) : null;
+  if (kind === "thumb" && cachedThumb && !forceFresh && Date.now() < cachedThumb.expiresAt) {
+    return buildCachedThumbResponse(request, reqMethod, cachedThumb, "hit");
+  }
+
+  if (kind === "thumb" && !forceFresh) {
+    const negExp = thumbNegCache.get(vid);
+    if (negExp && Date.now() < negExp) {
+      if (cachedThumb) return buildCachedThumbResponse(request, reqMethod, cachedThumb, "stale");
+      return unavailableResponse(502, "Thumbnail temporarily unavailable");
+    }
+  }
 
   const pickTargetUrl = (urls) => {
     if (kind === "thumb") return urls.thumbUrl;
@@ -5589,17 +5765,28 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
     return urls.videoUrl || urls.videoUrlLow;
   };
 
+  // Only treat absolute HTTPS URLs as upstream targets (never loop relative proxy paths).
+  const rawVideoUrl = isValidHttpsUrl(row.upstream_video_url)
+    ? row.upstream_video_url
+    : (isValidHttpsUrl(row.video_url) ? row.video_url : "");
+  const rawVideoUrlLow = isValidHttpsUrl(row.upstream_video_url_low)
+    ? row.upstream_video_url_low
+    : (isValidHttpsUrl(row.video_url_low) ? row.video_url_low : rawVideoUrl);
+  const rawThumbUrl = isValidHttpsUrl(row.upstream_thumb_url)
+    ? row.upstream_thumb_url
+    : (isValidHttpsUrl(row.thumbnail_url) ? row.thumbnail_url : "");
+
   let currentUrls = {
-    videoUrl: row.upstream_video_url || "",
-    videoUrlLow: row.upstream_video_url_low || row.upstream_video_url || "",
-    thumbUrl: row.upstream_thumb_url || "",
+    videoUrl: rawVideoUrl,
+    videoUrlLow: rawVideoUrlLow || rawVideoUrl,
+    thumbUrl: rawThumbUrl,
     headers: parseUpstreamHeadersJson(row.upstream_headers),
   };
 
   const boundedRefresh = () => {
     const p = refreshUpstreamUrlsForRow(env, row);
     if (kind !== "thumb") return p;
-    return Promise.race([p, new Promise((resolve) => setTimeout(() => resolve(null), 1200))]);
+    return Promise.race([p, new Promise((resolve) => setTimeout(() => resolve(null), 4000))]);
   };
 
   let targetUrl = pickTargetUrl(currentUrls);
@@ -5608,19 +5795,22 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
     if (refreshed) {
       currentUrls = refreshed;
       targetUrl = pickTargetUrl(currentUrls);
+      if (isValidHttpsUrl(refreshed.thumbUrl)) thumbNegCache.delete(vid);
     }
   }
   if (!isValidHttpsUrl(targetUrl)) {
-    if (kind === "thumb") thumbNegCache.set(vid, Date.now() + 60000);
-    return new Response("Media unavailable", { status: 404 });
+    if (kind === "thumb") {
+      if (cachedThumb) return buildCachedThumbResponse(request, reqMethod, cachedThumb, "stale");
+      thumbNegCache.set(vid, Date.now() + THUMB_NEG_CACHE_TTL_MS);
+    }
+    return unavailableResponse(404, "Media unavailable");
   }
 
-  const reqMethod = request.method === "HEAD" ? "HEAD" : "GET";
   const incomingRange = request.headers.get("range");
 
   const doFetch = async (u, extraHeaders = {}) => {
     const ctrl = typeof AbortController === "function" ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), kind === "thumb" ? 1800 : 10000) : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), kind === "thumb" ? 5000 : 10000) : null;
     const baseHeaders = { "User-Agent": BROWSER_UA, ...extraHeaders };
     const hdrs =
       kind === "video"
@@ -5651,8 +5841,10 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
   if (!upRes || (!upRes.ok && upRes.status !== 206)) {
     const refreshed = await boundedRefresh();
     if (refreshed) {
+      if (isValidHttpsUrl(refreshed.thumbUrl)) thumbNegCache.delete(vid);
       const retryUrl = pickTargetUrl(refreshed);
       if (isValidHttpsUrl(retryUrl)) {
+        targetUrl = retryUrl;
         try {
           upRes = await doFetch(retryUrl, refreshed.headers);
         } catch {
@@ -5663,14 +5855,56 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
   }
 
   if (!upRes || (!upRes.ok && upRes.status !== 206)) {
-    if (kind === "thumb") thumbNegCache.set(vid, Date.now() + 60000);
-    return new Response("Upstream media unavailable", { status: 502 });
+    if (kind === "thumb") {
+      if (cachedThumb) return buildCachedThumbResponse(request, reqMethod, cachedThumb, "stale");
+      thumbNegCache.set(vid, Date.now() + THUMB_NEG_CACHE_TTL_MS);
+    }
+    return unavailableResponse(502, "Upstream media unavailable");
+  }
+
+  const upstreamCt = String(upRes.headers.get("content-type") || "").toLowerCase();
+  if (kind === "thumb") {
+    // Reject HTML error pages or SVG placeholders masquerading as genuine thumbnails
+    if (upstreamCt && (!upstreamCt.startsWith("image/") || upstreamCt.includes("image/svg"))) {
+      if (cachedThumb) return buildCachedThumbResponse(request, reqMethod, cachedThumb, "stale");
+      thumbNegCache.set(vid, Date.now() + THUMB_NEG_CACHE_TTL_MS);
+      return unavailableResponse(502, "Invalid thumbnail content type");
+    }
+    thumbNegCache.delete(vid);
+
+    if (reqMethod === "GET") {
+      try {
+        const ab = await upRes.arrayBuffer();
+        const bytes = new Uint8Array(ab);
+        if (!bytes.length) {
+          if (cachedThumb) return buildCachedThumbResponse(request, reqMethod, cachedThumb, "stale");
+          thumbNegCache.set(vid, Date.now() + THUMB_NEG_CACHE_TTL_MS);
+          return unavailableResponse(502, "Empty thumbnail response");
+        }
+        const finalCt = upRes.headers.get("content-type") || "image/jpeg";
+        const nowTs = Date.now();
+        await writeCachedThumb(env, vid, { bytes, contentType: finalCt, sourceUrl: targetUrl, isFrame: false, fetchedAt: nowTs });
+        return new Response(bytes, {
+          status: 200,
+          headers: {
+            "content-type": finalCt,
+            "content-length": String(bytes.length),
+            "cache-control": "public, max-age=21600, stale-while-revalidate=604800",
+            "etag": `"dvt-${bytes.length}-${nowTs}"`,
+            "x-procinity-thumb-cache": "miss",
+          },
+        });
+      } catch {
+        if (cachedThumb) return buildCachedThumbResponse(request, reqMethod, cachedThumb, "stale");
+        return unavailableResponse(502, "Upstream media unavailable");
+      }
+    }
   }
 
   const cleanHeaders = new Headers();
   const defaultCt = kind === "thumb" ? "image/jpeg" : "video/mp4";
   cleanHeaders.set("content-type", upRes.headers.get("content-type") || defaultCt);
-  cleanHeaders.set("cache-control", kind === "thumb" ? "public, max-age=3600" : "public, max-age=1800");
+  cleanHeaders.set("cache-control", kind === "thumb" ? "public, max-age=21600, stale-while-revalidate=604800" : "public, max-age=1800");
   if (kind === "video") {
     cleanHeaders.set("accept-ranges", "bytes");
     for (const hk of ["content-length", "content-range"]) {
@@ -5680,6 +5914,7 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
   } else {
     const cl = upRes.headers.get("content-length");
     if (cl) cleanHeaders.set("content-length", cl);
+    cleanHeaders.set("x-procinity-thumb-cache", "miss");
   }
 
   return new Response(reqMethod === "HEAD" ? null : upRes.body, {

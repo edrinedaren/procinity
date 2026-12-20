@@ -1394,6 +1394,192 @@ async function ensureConversationsTables(env) {
   _conversationsReadyDbs.add(env.DB);
 }
 
+const _shoppingDestReadyDbs = new WeakSet();
+async function ensureShoppingDestinationTables(env) {
+  if (!env || !env.DB || _shoppingDestReadyDbs.has(env.DB)) return;
+  await env.DB.batch([
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS shopping_message_destinations (" +
+        "id TEXT PRIMARY KEY," +
+        "user_id TEXT NOT NULL UNIQUE," +
+        "phone_hash TEXT NOT NULL UNIQUE," +
+        "verified_by_user INTEGER NOT NULL DEFAULT 0," +
+        "verified_at INTEGER," +
+        "active INTEGER NOT NULL DEFAULT 0," +
+        "created_at INTEGER NOT NULL," +
+        "updated_at INTEGER NOT NULL," +
+        "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE" +
+      ")"
+    ),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_shopping_dest_active ON shopping_message_destinations(active, verified_by_user)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_shopping_dest_phone_hash ON shopping_message_destinations(phone_hash)"),
+  ]);
+  _shoppingDestReadyDbs.add(env.DB);
+}
+
+function normalizeShoppingPhone(raw) {
+  if (raw == null) return "";
+  let s = String(raw).trim();
+  if (!s) return "";
+  if (/[a-zA-Z]/.test(s)) return "";
+  if (s.startsWith("+")) {
+    s = s.slice(1).replace(/\D/g, "");
+    if (s.startsWith("0")) return "";
+  } else if (s.startsWith("00")) {
+    s = s.slice(2).replace(/\D/g, "");
+    if (!s || s.startsWith("0")) return "";
+  } else {
+    const digitsOnly = s.replace(/\D/g, "");
+    if (/^07\d{8}$/.test(digitsOnly)) {
+      s = "256" + digitsOnly.slice(1);
+    } else if (/^7\d{8}$/.test(digitsOnly)) {
+      s = "256" + digitsOnly;
+    } else {
+      s = digitsOnly;
+    }
+  }
+  if (!/^\d{7,15}$/.test(s)) return "";
+  return s;
+}
+
+async function hashShoppingPhone(canonicalDigits) {
+  if (!canonicalDigits) return "";
+  return sha256hex("procinity:shopping-dest:v1:" + canonicalDigits);
+}
+
+function getConfiguredShoppingPhone(env) {
+  const fromEnv = env && typeof env.SHOPPING_MESSAGE_PHONE === "string" ? env.SHOPPING_MESSAGE_PHONE : "";
+  const fromProcess =
+    typeof process !== "undefined" && process && process.env && typeof process.env.SHOPPING_MESSAGE_PHONE === "string"
+      ? process.env.SHOPPING_MESSAGE_PHONE
+      : "";
+  return normalizeShoppingPhone(fromEnv || fromProcess);
+}
+
+function isShoppingDestOwnerEligible(env, user, canonicalPhone) {
+  if (!user || !user.id) return false;
+  if (Number(user.is_admin || 0) === 1 || user.is_admin === true) return true;
+  const bootstrapEmail = getBootstrapEmail(env);
+  const userEmail = String(user.email || "").trim().toLowerCase();
+  if (bootstrapEmail && userEmail && userEmail === bootstrapEmail) return true;
+  const configuredCanonical = getConfiguredShoppingPhone(env);
+  if (!bootstrapEmail && configuredCanonical && canonicalPhone && configuredCanonical === canonicalPhone && !!(user.google_sub || user.pw_hash)) {
+    return true;
+  }
+  return false;
+}
+
+async function verifyAndSyncShoppingDestination(env, user, opts = {}) {
+  await ensureShoppingDestinationTables(env);
+  await ensureModerationTables(env);
+  const standing = await checkUserModerationStanding(env, user.id);
+  if (!standing.allowed) throw bad(standing.reason, 403);
+
+  const rawInput = opts.phone !== undefined ? String(opts.phone || "").trim() : String(user.phone || "").trim();
+  const canonical = normalizeShoppingPhone(rawInput);
+  if (!canonical) throw bad("Enter a valid phone number.", 400);
+
+  const configuredCanonical = getConfiguredShoppingPhone(env);
+  if (configuredCanonical && canonical !== configuredCanonical) {
+    throw bad("Phone number does not match the configured store account.", 403);
+  }
+  if (!isShoppingDestOwnerEligible(env, user, canonical)) {
+    throw bad("Your account is not authorized to activate global Shopping messaging.", 403);
+  }
+
+  const phoneHash = await hashShoppingPhone(canonical);
+
+  // Prevent duplicate account claims on the same normalized phone number
+  const otherUsers = await env.DB.prepare(
+    "SELECT id, phone FROM users WHERE id<>? AND TRIM(COALESCE(phone,''))<>''"
+  ).bind(user.id).all();
+  for (const row of otherUsers.results || []) {
+    if (normalizeShoppingPhone(row.phone) === canonical) {
+      throw bad("This phone number is already associated with another account.", 409);
+    }
+  }
+
+  const existingOtherDest = await env.DB.prepare(
+    "SELECT id, user_id FROM shopping_message_destinations WHERE user_id<>? AND active=1 LIMIT 1"
+  ).bind(user.id).first();
+  if (existingOtherDest) {
+    throw bad("Another verified account is already active for Shopping messaging.", 409);
+  }
+
+  const existingHashRow = await env.DB.prepare(
+    "SELECT id, user_id FROM shopping_message_destinations WHERE phone_hash=? AND user_id<>? LIMIT 1"
+  ).bind(phoneHash, user.id).first();
+  if (existingHashRow) {
+    throw bad("This phone identifier is already linked to another account.", 409);
+  }
+
+  const now = Date.now();
+  const shouldUpdatePhone = opts.updateProfilePhone !== false && (!user.phone || normalizeShoppingPhone(user.phone) !== canonical);
+  if (shouldUpdatePhone && rawInput) {
+    const safePhone = cleanPhone(rawInput);
+    await env.DB.prepare("UPDATE users SET phone=?, updated_at=? WHERE id=?").bind(safePhone, now, user.id).run();
+  }
+
+  const destId = "shdest_" + crypto.randomUUID();
+  await env.DB.prepare(
+    "INSERT INTO shopping_message_destinations(id, user_id, phone_hash, verified_by_user, verified_at, active, created_at, updated_at) " +
+    "VALUES(?,?,?,1,?,1,?,?) " +
+    "ON CONFLICT(user_id) DO UPDATE SET phone_hash=excluded.phone_hash, verified_by_user=1, verified_at=excluded.verified_at, active=1, updated_at=excluded.updated_at"
+  ).bind(destId, user.id, phoneHash, now, now, now).run();
+
+  return { ok: true, verified: true, active: true };
+}
+
+async function resolveVerifiedShoppingDestination(env) {
+  await ensureConversationsTables(env);
+  await ensureModerationTables(env);
+  await ensureShoppingDestinationTables(env);
+
+  const configuredCanonical = getConfiguredShoppingPhone(env);
+  const configuredHash = configuredCanonical ? await hashShoppingPhone(configuredCanonical) : "";
+  const bootstrapEmail = getBootstrapEmail(env);
+
+  const rows = await env.DB.prepare(
+    "SELECT d.id AS dest_id, d.user_id, d.phone_hash, d.verified_by_user, d.active, " +
+    "u.id, u.email, u.name, u.handle, u.avatar, u.headline, u.location, u.phone AS user_phone, u.state, u.google_sub, u.pw_hash, u.is_admin, " +
+    "COALESCE(ums.is_banned,0) AS is_banned " +
+    "FROM shopping_message_destinations d " +
+    "INNER JOIN users u ON u.id=d.user_id " +
+    "LEFT JOIN user_moderation_status ums ON ums.user_id=u.id " +
+    "WHERE d.active=1 AND d.verified_by_user=1 LIMIT 2"
+  ).all();
+
+  const candidates = rows.results || [];
+  if (candidates.length === 1) {
+    const dest = candidates[0];
+    if (Number(dest.is_banned || 0) === 1) {
+      return { ok: false, reason: "account_unavailable" };
+    }
+    if (configuredHash && dest.phone_hash !== configuredHash) {
+      await env.DB.prepare("UPDATE shopping_message_destinations SET active=0, updated_at=? WHERE id=?").bind(Date.now(), dest.dest_id).run();
+      return { ok: false, reason: "verification_required" };
+    }
+    const profileCanon = normalizeShoppingPhone(dest.user_phone);
+    if (profileCanon) {
+      const profileHash = await hashShoppingPhone(profileCanon);
+      if (profileHash !== dest.phone_hash) {
+        await env.DB.prepare("UPDATE shopping_message_destinations SET active=0, updated_at=? WHERE id=?").bind(Date.now(), dest.dest_id).run();
+        return { ok: false, reason: "verification_required" };
+      }
+    }
+    if (bootstrapEmail && String(dest.email || "").trim().toLowerCase() !== bootstrapEmail && Number(dest.is_admin || 0) !== 1) {
+      return { ok: false, reason: "verification_required" };
+    }
+    return { ok: true, user: dest };
+  }
+
+  if (candidates.length > 1) {
+    return { ok: false, reason: "ambiguous_destination" };
+  }
+
+  return { ok: false, reason: "verification_required" };
+}
+
 const _bizCoordsReadyDbs = new WeakSet();
 async function ensureBusinessCoordsColumns(env) {
   if (!env || !env.DB || _bizCoordsReadyDbs.has(env.DB)) return;
@@ -3937,6 +4123,17 @@ async function handle(request, env, url, ctx = null) {
     if ("phone" in b) {
       f.phone = cleanText(b.phone, 30, "Phone number");
       if (f.phone && !/^[+\d][\d\s\-().]{5,}$/.test(f.phone)) throw bad("Enter a valid phone number.");
+      if (f.phone) {
+        const canonPhone = normalizeShoppingPhone(f.phone);
+        if (canonPhone) {
+          await ensureShoppingDestinationTables(env);
+          const phoneHash = await hashShoppingPhone(canonPhone);
+          const conflictDest = await env.DB.prepare(
+            "SELECT 1 FROM shopping_message_destinations WHERE phone_hash=? AND user_id<>? AND active=1 LIMIT 1"
+          ).bind(phoneHash, user.id).first();
+          if (conflictDest) throw bad("This phone number is already associated with another account.", 409);
+        }
+      }
     }
     if ("location" in b) f.location = cleanText(b.location, 80, "Location");
     if ("handle" in b) {
@@ -3992,6 +4189,19 @@ async function handle(request, env, url, ctx = null) {
     if (keys.length) {
       await env.DB.prepare(`UPDATE users SET ${keys.map((k) => k + "=?").join(",")}, updated_at=? WHERE id=?`)
         .bind(...keys.map((k) => f[k]), Date.now(), user.id).run();
+    }
+    if ("phone" in f) {
+      await ensureShoppingDestinationTables(env);
+      const nextCanon = normalizeShoppingPhone(f.phone);
+      const nextHash = nextCanon ? await hashShoppingPhone(nextCanon) : "";
+      const existingDest = await env.DB.prepare(
+        "SELECT id, phone_hash, active FROM shopping_message_destinations WHERE user_id=?"
+      ).bind(user.id).first();
+      if (existingDest && (!nextHash || existingDest.phone_hash !== nextHash)) {
+        await env.DB.prepare(
+          "UPDATE shopping_message_destinations SET active=0, verified_by_user=0, updated_at=? WHERE user_id=?"
+        ).bind(Date.now(), user.id).run();
+      }
     }
     if (oldAvatarToDelete) {
       await b2DeleteObject(env, oldAvatarToDelete);
@@ -6790,6 +7000,158 @@ async function handle(request, env, url, ctx = null) {
     }
 
     return json({ ok: true, unblocked: true });
+  }
+
+  // ===== global Shopping messaging destination (verified owner, zero plaintext phone exposure) =====
+  if (path === "me/shopping-destination" && method === "GET") {
+    await ensureShoppingDestinationTables(env);
+    const dest = await env.DB.prepare(
+      "SELECT id, verified_by_user, active FROM shopping_message_destinations WHERE user_id=?"
+    ).bind(user.id).first();
+    const profileCanon = normalizeShoppingPhone(user.phone);
+    const eligible = isShoppingDestOwnerEligible(env, user, profileCanon || getConfiguredShoppingPhone(env));
+    return json({
+      ok: true,
+      eligible,
+      verified: Boolean(dest && dest.verified_by_user === 1),
+      active: Boolean(dest && dest.active === 1 && dest.verified_by_user === 1),
+      has_profile_phone: Boolean(profileCanon),
+    });
+  }
+
+  if (path === "me/shopping-destination/verify" && method === "POST") {
+    await limit(env, "shop_dest_verify:" + user.id, 10, 900);
+    const b = await body();
+    const result = await verifyAndSyncShoppingDestination(env, user, {
+      phone: b && b.use_profile_phone ? undefined : b.phone,
+      updateProfilePhone: !(b && b.use_profile_phone),
+    });
+    return json(result);
+  }
+
+  if (path === "me/shopping-destination" && method === "DELETE") {
+    await ensureShoppingDestinationTables(env);
+    await env.DB.prepare(
+      "UPDATE shopping_message_destinations SET active=0, updated_at=? WHERE user_id=?"
+    ).bind(Date.now(), user.id).run();
+    return json({ ok: true, active: false });
+  }
+
+  if (path === "shopping/message" && method === "POST") {
+    await ensureConversationsTables(env);
+    await ensureModerationTables(env);
+    await ensureShoppingDestinationTables(env);
+    await limit(env, "shopping_msg:" + user.id, 60, 60);
+
+    const standing = await checkUserModerationStanding(env, user.id);
+    if (!standing.allowed) throw bad(standing.reason, 403);
+
+    const dest = await resolveVerifiedShoppingDestination(env);
+    if (!dest.ok || !dest.user) {
+      return json({
+        ok: false,
+        verification_required: true,
+        error: "Direct seller messaging is unavailable until the store account phone is verified.",
+      }, 409);
+    }
+
+    const recipient = dest.user;
+    const recipientId = recipient.id;
+    if (recipientId === user.id) {
+      return json({
+        ok: false,
+        self_recipient: true,
+        error: "This listing routes to your own Procinity account. Open Messages to view customer inquiries.",
+      }, 400);
+    }
+
+    if (await isMessagingBlocked(user.id, recipientId)) {
+      throw bad("Messaging is unavailable for this account.", 403);
+    }
+
+    const [u1, u2] = user.id < recipientId ? [user.id, recipientId] : [recipientId, user.id];
+    let conv = await env.DB.prepare(
+      "SELECT * FROM conversations WHERE user1_id=? AND user2_id=?"
+    ).bind(u1, u2).first();
+    const reused = !!conv;
+
+    if (!conv) {
+      const priv = parseMessagingPrivacy(recipient.state);
+      if (priv.msg === 2) {
+        throw bad("This account does not accept direct messages.", 403);
+      }
+      if (priv.msg === 1) {
+        const follows = await isFollowingForMessaging(user, recipientId, null);
+        if (!follows) {
+          throw bad("Only followers can start a chat with this account.", 403);
+        }
+      }
+    }
+
+    const b = await body();
+    let initialMessage = cleanText(b.initial_message || b.message || b.text || "", 2000, "Message");
+    if (initialMessage) {
+      const mMod = await moderateTextAndLinks(env, {
+        text: initialMessage,
+        userId: user.id,
+        targetType: "direct_message",
+        targetId: user.id,
+        contextLabel: "Direct message",
+        resolveRedirects: false,
+      });
+      if (!mMod.allowed) {
+        throw bad(mMod.reason || "Message violates Procinity's content safety policy.", mMod.httpStatus || 422);
+      }
+    }
+
+    const now = Date.now();
+    if (!conv) {
+      const convId = "conv_" + crypto.randomUUID();
+      await env.DB.prepare(
+        "INSERT INTO conversations(id, user1_id, user2_id, business_id, last_message_text, last_message_at, created_at, updated_at) " +
+        "VALUES(?,?,?,?,?,?,?,?)"
+      ).bind(convId, u1, u2, null, initialMessage || "", now, now, now).run();
+      conv = {
+        id: convId,
+        user1_id: u1,
+        user2_id: u2,
+        business_id: null,
+        last_message_text: initialMessage || "",
+        last_message_at: now,
+        created_at: now,
+        updated_at: now,
+      };
+    }
+
+    if (initialMessage) {
+      const msgId = "msg_" + crypto.randomUUID();
+      await env.DB.prepare(
+        "INSERT INTO direct_messages(id, conversation_id, sender_id, recipient_id, text, read_at, created_at) " +
+        "VALUES(?,?,?,?,?,NULL,?)"
+      ).bind(msgId, conv.id, user.id, recipientId, initialMessage, now).run();
+      await env.DB.prepare(
+        "UPDATE conversations SET last_message_text=?, last_message_at=?, updated_at=? WHERE id=?"
+      ).bind(initialMessage, now, now, conv.id).run();
+      conv.last_message_text = initialMessage;
+      conv.last_message_at = now;
+    }
+
+    await env.DB.prepare(
+      "UPDATE direct_messages SET read_at=? WHERE conversation_id=? AND recipient_id=? AND read_at IS NULL"
+    ).bind(now, conv.id, user.id).run();
+
+    const msgsRes = await env.DB.prepare(
+      "SELECT id, conversation_id, sender_id, recipient_id, text, read_at, created_at " +
+      "FROM direct_messages WHERE conversation_id=? ORDER BY created_at ASC LIMIT 100"
+    ).bind(conv.id).all();
+
+    return json({
+      ok: true,
+      reused,
+      conversation: conv,
+      recipient: messagingPublicUser(recipient),
+      messages: msgsRes.results || [],
+    }, reused ? 200 : 201);
   }
 
   // ===== direct messaging & user lookup =====

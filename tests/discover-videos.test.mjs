@@ -99,7 +99,7 @@ test("Discover video catalogue enforces HD quality, rights metadata, and verifie
 test("Discover video selection follows commercial priority order, category diversity, and business uniqueness", () => {
   const q = computeDiscoverVideoQuota(100);
   const ratio = q / (100 + q);
-  assert.ok(q >= 1 && ratio >= 0.20 && ratio <= 0.30, `Quota for 100 items should be between 20% and 30%, got ${q} (${(ratio * 100).toFixed(2)}%)`);
+  assert.ok(q >= 1 && ratio >= 0.10 && ratio <= 0.20 + 1e-12, `Quota for 100 items should target ~15% (max 20%), got ${q} (${(ratio * 100).toFixed(2)}%)`);
 
   const { selected } = selectDiscoverVideos({
     pool: APPROVED_DISCOVER_VIDEOS,
@@ -438,16 +438,16 @@ test("Ugandan pilao, lusaniya, and grilled chicken additions preserve all existi
   );
 });
 
-test("Discover video quota enforces 20%-30% range at all sizes, ~60% TikTok dominance with other sources preserved, and no padding when eligible videos are scarce", () => {
+test("Discover video quota enforces ~15% target and max 20% range at all sizes, ~60% TikTok dominance with other sources preserved, and no padding when eligible videos are scarce", () => {
   for (let n = 0; n <= 1000; n++) {
     const q = computeDiscoverVideoQuota(n);
     const total = n + q;
     const ratio = total > 0 ? q / total : 0;
-    assert.ok(ratio <= 0.30 && q * 7 <= 3 * n, `Ratio must never exceed 30% (n=${n}, q=${q}, ratio=${(ratio * 100).toFixed(2)}%)`);
-    if (n >= 3) {
-      assert.ok(ratio >= 0.20 - 1e-12 && q * 4 >= n, `Ratio must be at least 20% for n=${n} (q=${q}, ratio=${(ratio * 100).toFixed(2)}%)`);
-    } else {
-      assert.strictEqual(q, 0, `Small batch n=${n} must have 0 videos to avoid exceeding 30%`);
+    assert.ok(ratio <= 0.20 + 1e-12 && q * 4 <= n + 1e-12, `Ratio must never exceed 20% (n=${n}, q=${q}, ratio=${(ratio * 100).toFixed(2)}%)`);
+    if (n >= 5) {
+      assert.ok(ratio >= 0.10 - 1e-12, `Ratio must be at least 10% for n=${n} (q=${q}, ratio=${(ratio * 100).toFixed(2)}%)`);
+    } else if (n < 3) {
+      assert.strictEqual(q, 0, `Small batch n=${n} must have 0 videos to avoid exceeding 20%`);
     }
   }
 
@@ -455,8 +455,12 @@ test("Discover video quota enforces 20%-30% range at all sizes, ~60% TikTok domi
     const q = computeDiscoverVideoQuota(largeN);
     const ratio = q / (largeN + q);
     assert.ok(
-      ratio >= 0.20 && ratio <= 0.30,
-      `Large sample n=${largeN} should stay between 20% and 30%, got ${(ratio * 100).toFixed(2)}%`
+      ratio >= 0.10 && ratio <= 0.20 + 1e-12,
+      `Large sample n=${largeN} should stay between 10% and 20%, got ${(ratio * 100).toFixed(2)}%`
+    );
+    assert.ok(
+      Math.abs(ratio - 0.15) <= 0.05,
+      `Large sample n=${largeN} should target ~15%, got ${(ratio * 100).toFixed(2)}%`
     );
   }
 
@@ -497,10 +501,10 @@ test("Discover video quota enforces 20%-30% range at all sizes, ~60% TikTok domi
   const otCount = mixedSel.selected.length - ttCount;
   const ttPct = (ttCount / mixedSel.selected.length) * 100;
   assert.ok(ttPct >= 55 && ttPct <= 65, `TikTok share should be ~60%, got ${ttCount}/${mixedSel.selected.length} (${ttPct.toFixed(1)}%)`);
-  assert.ok(otCount >= 10, `Other verified sources must not be abandoned, got ${otCount}`);
+  assert.ok(otCount >= 5, `Other verified sources must not be abandoned, got ${otCount}`);
 });
 
-test("Client Discover pagination, scrolling, refreshes, and background updates maintain distinct posts at 20%-30% video range and ~60% TikTok share", () => {
+test("Client Discover pagination, scrolling, refreshes, and background updates maintain distinct posts at ~15% target (max 20%) and ~60% TikTok share", () => {
   const html = fs.readFileSync(path.resolve("public/index.html"), "utf-8");
   const idx = html.indexOf("var REAL_BIZ=[");
   const start = html.lastIndexOf("<script>", idx) + "<script>".length;
@@ -645,7 +649,7 @@ test("Client Discover pagination, scrolling, refreshes, and background updates m
   miniView.setHtmlCards(page1Html);
   sandbox._discEnforceFeedVideoCap();
   const m1 = measureDom();
-  assert.ok(m1.pct >= 20 && m1.pct <= 30, `Page 1 out of 20%-30% range: ${m1.pct.toFixed(2)}%`);
+  assert.ok(m1.pct >= 10 && m1.pct <= 20 + 1e-12, `Page 1 out of 10%-20% range: ${m1.pct.toFixed(2)}%`);
   assert.ok(m1.ttPct >= 55 && m1.ttPct <= 65, `Page 1 TikTok share off ~60%: ${m1.ttPct.toFixed(2)}%`);
 
   // Pages 2..4: infinite scroll pagination batches
@@ -660,16 +664,16 @@ test("Client Discover pagination, scrolling, refreshes, and background updates m
     miniView.appendHtmlCards(batchHtml);
     sandbox._discEnforceFeedVideoCap();
     const mb = measureDom();
-    assert.ok(mb.pct >= 20 && mb.pct <= 30, `After scroll page ${bi + 2}, video ratio out of 20%-30%: ${mb.pct.toFixed(2)}%`);
+    assert.ok(mb.pct >= 10 && mb.pct <= 20 + 1e-12, `After scroll page ${bi + 2}, video ratio out of 10%-20%: ${mb.pct.toFixed(2)}%`);
     assert.ok(mb.ttPct >= 55 && mb.ttPct <= 65, `After scroll page ${bi + 2}, TikTok share off ~60%: ${mb.ttPct.toFixed(2)}%`);
   }
 
-  // Simulate background cover-image load failures removing non-video cards -> cap enforcement keeps videos <= 30%
+  // Simulate background cover-image load failures removing non-video cards -> cap enforcement keeps videos <= 20%
   const toDrop = miniView.children.filter((c) => c.getAttribute("data-disc-type") !== "video").slice(0, 30);
   for (const c of toDrop) miniView.removeChild(c);
   sandbox._discEnforceFeedVideoCap();
   const mAfterDrop = measureDom();
-  assert.ok(mAfterDrop.pct <= 30, `After non-video removals, video ratio exceeded 30%: ${mAfterDrop.pct.toFixed(2)}%`);
+  assert.ok(mAfterDrop.pct <= 20 + 1e-12, `After non-video removals, video ratio exceeded 20%: ${mAfterDrop.pct.toFixed(2)}%`);
 
   // Simulate feed refresh (resetRotation + fresh seed pass)
   sandbox.S.seed = 424242;
@@ -680,7 +684,7 @@ test("Client Discover pagination, scrolling, refreshes, and background updates m
   miniView.setHtmlCards(refreshHtml);
   sandbox._discEnforceFeedVideoCap();
   const mRefresh = measureDom();
-  assert.ok(mRefresh.pct >= 20 && mRefresh.pct <= 30, `After refresh, video ratio out of 20%-30%: ${mRefresh.pct.toFixed(2)}%`);
+  assert.ok(mRefresh.pct >= 10 && mRefresh.pct <= 20 + 1e-12, `After refresh, video ratio out of 10%-20%: ${mRefresh.pct.toFixed(2)}%`);
   assert.ok(mRefresh.ttPct >= 55 && mRefresh.ttPct <= 65, `After refresh, TikTok share off ~60%: ${mRefresh.ttPct.toFixed(2)}%`);
 });
 

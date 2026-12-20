@@ -263,6 +263,7 @@ const env = {
   FIVERR_API_KEY: process.env.FIVERR_API_KEY || '',
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
   ADMIN_BOOTSTRAP_EMAIL: process.env.ADMIN_BOOTSTRAP_EMAIL || '',
+  SHOPPING_MESSAGE_PHONE: process.env.SHOPPING_MESSAGE_PHONE || '',
   async VIDEO_FRAME_EXTRACTOR({ bytes, mimeType }) {
     const execFile = (cmd, args, timeoutMs = 10000) =>
       new Promise((resolve, reject) => {

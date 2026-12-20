@@ -826,7 +826,8 @@
       field("pxfB", "Bio", "textarea", u.bio, 'maxlength="300"') +
       field("pxfP", "Phone number", "tel", u.phone, 'autocomplete="tel"') +
       field("pxfL", "Location", "text", u.location, 'maxlength="80" autocomplete="address-level2"') +
-      '<p class="px-err" id="pxErr" role="alert"></p><button class="px-btn" id="pxGo" type="submit">Save</button></form>'
+      '<p class="px-err" id="pxErr" role="alert"></p><button class="px-btn" id="pxGo" type="submit">Save</button></form>' +
+      '<div id="pxShopDestWrap" style="margin-top:16px"></div>'
     );
     var av = o.querySelector("#pxAv");
     function showAv(src) { av.innerHTML = src ? '<img src="' + PX.e(src) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : PX.avatar().replace(/<img[^>]*>/, ""); }
@@ -846,6 +847,45 @@
         done(o, "Profile saved");
       });
     };
+    api("GET", "me/shopping-destination").then(function (r) {
+      if (!r.ok || !r.d || !r.d.eligible || !document.body.contains(o)) return;
+      var wrap = o.querySelector("#pxShopDestWrap");
+      if (!wrap) return;
+      function drawShopDest(st) {
+        wrap.innerHTML =
+          '<div style="border:1px solid var(--bd,#2b2b2e);border-radius:12px;padding:12px 14px;display:grid;gap:8px">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+              '<span style="font-size:14px;font-weight:600">Shopping Inbox Routing</span>' +
+              '<span style="font-size:12px;color:' + (st.active ? 'var(--act,#2effb9)' : 'var(--mu,#a1a1aa)') + '">' + (st.active ? 'Verified & Active' : 'Not verified') + '</span>' +
+            '</div>' +
+            '<p class="px-p" style="margin:0;font-size:13px">Verify that your profile phone number belongs to your account to receive internal Shopping chats privately.</p>' +
+            '<button type="button" class="px-btn px-sec" id="pxShopVerifyBtn" style="padding:10px 12px;font-size:14px">' + (st.active ? 'Re-verify Phone Number' : 'Verify Phone & Activate Routing') + '</button>' +
+          '</div>';
+        var vb = wrap.querySelector("#pxShopVerifyBtn");
+        if (vb) {
+          vb.onclick = function () {
+            var phoneVal = o.querySelector("#pxfP").value.trim();
+            if (!phoneVal) {
+              o.querySelector("#pxErr").textContent = "Enter your phone number above first.";
+              return;
+            }
+            busy(vb, true);
+            api("POST", "me/shopping-destination/verify", { phone: phoneVal }).then(function (vr) {
+              if (!vr.ok) {
+                busy(vb, false, st.active ? "Re-verify Phone Number" : "Verify Phone & Activate Routing");
+                o.querySelector("#pxErr").textContent = vr.d.error || "Verification failed.";
+                return;
+              }
+              o.querySelector("#pxErr").textContent = "";
+              PX.u.phone = phoneVal;
+              drawShopDest({ active: true, verified: true });
+              if (window.toast) toast("Shopping messaging verified");
+            });
+          };
+        }
+      }
+      drawShopDest(r.d);
+    });
   };
   PX.changePhoto = function () {
     pickPhoto(function (d) {
