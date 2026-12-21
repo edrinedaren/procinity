@@ -2045,7 +2045,13 @@ export async function getLiveDiscoverReal(env, params = {}) {
   // Exclude exact items already displayed, while allowing fresh posts from a
   // business that has appeared before. Give business listings priority so new
   // businesses cannot be crowded out by several posts from a small number of owners.
-  const unseenPool = deduped.filter((item) => !excludeSet.has(normKey(item.id)));
+  const unseenPool = deduped.filter((item) => {
+    // Exclusions represent businesses already present in the current Discover
+    // feed. Match listing IDs, registered DB IDs, and normalized names so the
+    // same business cannot re-enter through a different post/listing ID.
+    const keys = [item.id, item.registeredId, item.n].map(normKey).filter(Boolean);
+    return !keys.some((key) => excludeSet.has(key));
+  });
   const businessNamesSeen = new Set();
   const freshBusinessItems = unseenPool.filter((item) => {
     if (String(item.id || "").startsWith("disc_post_")) return false;
