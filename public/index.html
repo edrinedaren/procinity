@@ -8605,9 +8605,9 @@ var EXTRA_REAL_POSTS=[
   {n:"Golden Hill Restaurant & Lounge",c:"Restaurants",e:"🥂",r:null,d:"",loc:"Tank Hill Road, Muyenga, Kampala",hours:"Daily 10:00 AM – 11:30 PM",t:"Hilltop restaurant and rooftop lounge on Tank Hill in Muyenga offering panoramic 360-degree views of Kampala alongside seafood, steaks, and platters.",img:"https://goldenhillrestaurant.com/wp-content/uploads/2024/05/aswed.jpg",imgs:["https://goldenhillrestaurant.com/wp-content/uploads/2024/05/aswed.jpg","https://goldenhillrestaurant.com/wp-content/uploads/2024/03/gdhltp3-1.jpg","https://goldenhillrestaurant.com/wp-content/uploads/2024/03/aswer1qw.jpg","https://goldenhillrestaurant.com/wp-content/uploads/2024/03/fd2.jpg"],real:true,noCard:true,contact:{website:"https://goldenhillrestaurant.com/"}}
 ];
 var DISC_PH_COUNT=BIZ.length;
-var DISC_CACHE_KEY="procinity_disc_real_cache_v19";
+var DISC_CACHE_KEY="procinity_disc_real_cache_v20";
 var DISC_CACHE_REFRESH_MS=5*60*1000;
-try{localStorage.removeItem("procinity_disc_real_cache_v18");localStorage.removeItem("procinity_disc_real_cache_v17");localStorage.removeItem("procinity_disc_real_cache_v16");localStorage.removeItem("procinity_disc_real_cache_v15");localStorage.removeItem("procinity_disc_cache_v1")}catch(e){}
+try{localStorage.removeItem("procinity_disc_real_cache_v19");localStorage.removeItem("procinity_disc_real_cache_v18");localStorage.removeItem("procinity_disc_real_cache_v17");localStorage.removeItem("procinity_disc_real_cache_v16");localStorage.removeItem("procinity_disc_real_cache_v15");localStorage.removeItem("procinity_disc_cache_v1")}catch(e){}
 var DISC_LEGACY_CACHE_KEY="procinity_disc_cache_v1";
 var DISC_BG_AT_KEY="procinity_disc_bg_at";
 var DISC_REFRESH_INTERVAL_MS=20*60*1000;
@@ -8887,14 +8887,14 @@ window._discDefaultRealList=function(seedOpt){
   var seenNames=Object.create(null);
   var businesses=REAL_BIZ.map(window._discNormalizeRealItem).filter(function(item){
     if(!item)return false;
-    var key=window._discNormKey(item.n);
+    var key=window._discBizKey(item);
     if(!key||seenNames[key])return false;
     seenNames[key]=true;
     return true;
   });
   var posts=(Array.isArray(EXTRA_REAL_POSTS)?EXTRA_REAL_POSTS:[]).map(function(post){
     if(!post)return null;
-    var key=window._discNormKey(post.n);
+    var key=window._discBizKey(post);
     if(!key||seenNames[key])return null;
     seenNames[key]=true;
     return window._discNormalizeRealItem(Object.assign({},post,{
