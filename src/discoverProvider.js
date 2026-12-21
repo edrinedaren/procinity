@@ -14,7 +14,7 @@ import {
   rankDiscoverFeed,
 } from "./discoverFeed.js";
 import { getActiveDiscoverVideoPool } from "./discoverVideos.js";
-import { DISCOVER_SOCIAL_RULES, getDiscoverSocialPosts, maybeLazySyncDiscoverSocial } from "./discoverSocialSources.js";
+import { DISCOVER_SOCIAL_RULES, getDiscoverSocialPosts, isDiscoverSocialImageUrl, maybeLazySyncDiscoverSocial } from "./discoverSocialSources.js";
 
 function normKey(s) {
   return String(s || "")
@@ -2024,7 +2024,7 @@ export async function buildDiscoverBusinessGroups(env, { origin = "" } = {}) {
   // the business is introduced through its posts.
   const socialPerBiz = new Map();
   for (const sp of await getDiscoverSocialPosts(env)) {
-    if (isBannedDiscoverName(sp.name, sp.id) || !isVerifiedOfficialCoverUrl(sp.image)) continue;
+    if (isBannedDiscoverName(sp.name, sp.id) || !isDiscoverSocialImageUrl(sp.image)) continue;
     const nk = discoverNameKey(sp.name);
     if (!nk) continue;
     let key = aliasByName.get(nk);
