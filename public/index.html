@@ -9124,6 +9124,24 @@ window._discApplyFreshResult=function(freshItems,fetchedAt){
   var v=isViewingDiscover?document.getElementById("view"):null;
   var existingCards=v?v.querySelectorAll(".card[data-disc-id]"):[];
 
+  // Remove the previously displayed business listings as soon as the fresh
+  // business-level-excluded inventory arrives. Preserve posts in the new pool.
+  if(isViewingDiscover&&Array.isArray(st.sessionExcludeBusinesses)&&st.sessionExcludeBusinesses.length){
+    var refreshScrollY=window.scrollY||window.pageYOffset||0;
+    window._discApplyFullBatch(mergedForCache);
+    st.renderSeed=nextSeed;
+    if(window.S)window.S.seed=nextSeed;
+    st.pendingDeferred=null;
+    if(window._discVideoMgr&&window._discVideoMgr.resetRotation)window._discVideoMgr.resetRotation();
+    if(window._discViewState){
+      window._discViewState.dirty=true;
+      window._discViewState.preservedFrag=null;
+    }
+    if(typeof render==="function")render();
+    if(Math.abs((window.scrollY||window.pageYOffset||0)-refreshScrollY)>1)window.scrollTo(0,refreshScrollY);
+    return;
+  }
+
   if(!isViewingDiscover||!existingCards||existingCards.length===0){
     st.renderSeed=nextSeed;
     if(window.S)window.S.seed=nextSeed;
