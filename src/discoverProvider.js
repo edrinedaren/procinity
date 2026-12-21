@@ -2093,8 +2093,9 @@ export async function getLiveDiscoverReal(env, params = {}) {
       while (businessQueue.length) orderedAll.push(businessQueue.shift());
     }
   }
-  const ordered = orderedAll.filter((it) => !it.noCard && !it.noDiscoverPost)
-    .concat(orderedAll.filter((it) => it.noCard || it.noDiscoverPost));
+  // Preserve the 2-business-to-1-photo-post rotation instead of pushing every
+  // photo post to the bottom of the feed.
+  const ordered = orderedAll;
   // Paginated slice
   const pagedItems = ordered.slice(offset, offset + limit);
 
