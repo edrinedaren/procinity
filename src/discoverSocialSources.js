@@ -1,5 +1,5 @@
-// Social sources for the Discover feed: public posts that businesses publish
-// on YouTube and Pinterest. Each source is a public feed that needs no API key.
+// Discover reads public YouTube/Pinterest feeds and an explicitly approved
+// D1 catalog of business posts from TikTok, Instagram, YouTube and Pinterest.
 // Posts are cached in D1 and refreshed a few sources at a time (cron + lazily
 // from the feed request) so the Worker subrequest budget is never exhausted.
 //
@@ -202,7 +202,7 @@ export function parsePinterestFeed(xml, src) {
       loc: src.loc || "",
       caption,
       image: img.replace(/\/\d+x\d*\//, "/736x/"),
-      link,
+      link: "https://www.pinterest.com/pin/" + pin + "/",
       createdAt: Date.parse(tag(it, "pubDate").trim()) || 0,
     });
   }
@@ -322,12 +322,12 @@ export async function syncDiscoverSocialSources(env, { maxSources = 5, force = f
       let effSrc = src;
       if (src.platform === "youtube_handle") {
         const cid = await resolveYouTubeHandle(src.ref, env, fetchImpl);
-        if (!cid) return; // handle unavailable now; retried on a later sync
-        effSrc = { ...src, platform: "youtube", ref: cid };
+        effSrc = cid ? { ...src, platform: "youtube", ref: cid } : null;
       }
       let posts = [];
       let error = "";
       try {
+        if (!effSrc) throw new Error("YouTube handle could not be resolved");
         posts = await fetchSocialSourcePosts(effSrc, fetchImpl);
       } catch (err) {
         error = String((err && err.message) || err).slice(0, 200);
@@ -360,14 +360,71 @@ export async function syncDiscoverSocialSources(env, { maxSources = 5, force = f
 /** Background refresh triggered by feed requests, at most once per gap. */
 export function maybeLazySyncDiscoverSocial(env, ctx) {
   const now = Date.now();
-  if (!env || !env.DB || now - lastLazySyncAt < DISCOVER_SOCIAL_RULES.LAZY_SYNC_GAP_MS) return;
+  if (!env || !env.DB || !ctx || typeof ctx.waitUntil !== "function" || now - lastLazySyncAt < DISCOVER_SOCIAL_RULES.LAZY_SYNC_GAP_MS) return;
   lastLazySyncAt = now;
-  const p = syncDiscoverSocialSources(env, { maxSources: 5 }).catch(() => {});
-  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
+  ctx.waitUntil(syncDiscoverSocialSources(env, { maxSources: 5 }).catch(() => {}));
+}
+
+// Only canonical HTTPS post URLs on known platform domains can be published.
+// Return the canonical identity too, so catalog and RSS copies merge.
+export function discoverSocialLink(platform, raw, ref) {
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:" || u.port || u.username || u.password) return "";
+    const host = u.hostname.replace(/^www\./, "");
+    if (platform === "youtube" && host === "youtube.com" && u.pathname === "/watch" && u.searchParams.get("v") === ref && /^[\w-]{11}$/.test(ref)) return `https://www.youtube.com/watch?v=${ref}`;
+    if (platform === "instagram" && host === "instagram.com" && /^\/(?:p|reel)\/[\w-]+\/?$/.test(u.pathname) && u.pathname.split("/")[2] === ref) return `https://www.instagram.com${u.pathname.replace(/\/$/, "")}/`;
+    if (platform === "tiktok" && host === "tiktok.com" && /^\/@[\w.]+\/(?:video|photo)\/\d+\/?$/.test(u.pathname) && u.pathname.split("/")[3] === ref) return `https://www.tiktok.com${u.pathname.replace(/\/$/, "")}`;
+    if (platform === "pinterest" && host === "pinterest.com" && /^\/pin\/\d+\/?$/.test(u.pathname) && u.pathname.split("/")[2] === ref) return `https://www.pinterest.com/pin/${ref}/`;
+  } catch {}
+  return "";
+}
+
+async function getApprovedDiscoverSocialPosts(env) {
+  try {
+    // Take the best post per account first, then extra posts. Reserve
+    // capacity per platform so a large import cannot evict other platforms.
+    const { results = [] } = await env.DB.prepare(`
+      WITH per_business AS (
+        SELECT *, ROW_NUMBER() OVER (
+          PARTITION BY platform, business_name COLLATE NOCASE ORDER BY published_at DESC, post_ref
+        ) AS business_rank
+        FROM discover_approved_social_posts WHERE approved = 1
+      ), balanced AS (
+        SELECT *, ROW_NUMBER() OVER (
+          PARTITION BY platform ORDER BY business_rank, published_at DESC, post_ref
+        ) AS platform_rank
+        FROM per_business WHERE business_rank <= 3
+      )
+      SELECT platform, post_ref, business_name, category, location, caption, preview_url, post_url, published_at
+      FROM balanced WHERE platform_rank <= 600 ORDER BY business_rank, platform_rank, platform
+    `).all();
+    return results.flatMap((r) => {
+      const name = plainText(r.business_name, 150);
+      const link = discoverSocialLink(r.platform, r.post_url, r.post_ref);
+      if (!name || !link || !isDiscoverSocialImageUrl(r.preview_url)) return [];
+      return [{
+        id: `${r.platform}_${r.post_ref}`, platform: r.platform, name,
+        category: r.category, loc: r.location, caption: plainText(r.caption),
+        image: r.preview_url.trim(), link, createdAt: Number(r.published_at) || 0,
+      }];
+    });
+  } catch {
+    return []; // deployments still applying the migration retain their RSS inventory
+  }
+}
+
+/** Read curated and cached posts; curated metadata wins a duplicate post ID. */
+export async function getDiscoverSocialPosts(env) {
+  if (!env || !env.DB) return [];
+  const [approved, cached] = await Promise.all([getApprovedDiscoverSocialPosts(env), getCachedDiscoverSocialPosts(env)]);
+  const posts = new Map();
+  for (const post of [...approved, ...cached]) if (!posts.has(post.id)) posts.set(post.id, post);
+  return [...posts.values()];
 }
 
 /** Cached social posts, newest first, only for sources still in the list. */
-export async function getDiscoverSocialPosts(env) {
+async function getCachedDiscoverSocialPosts(env) {
   if (!env || !env.DB) return [];
   try {
     await ensureTables(env);

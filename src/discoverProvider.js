@@ -1960,7 +1960,7 @@ export async function buildDiscoverBusinessGroups(env, { origin = "" } = {}) {
     if (isBannedDiscoverName(row.name, row.id)) continue;
     const imgs = row.imgs.filter((u) => !usedImages.has(imageIdentity(u)));
     if (!imgs.length) continue;
-    usedImages.add(imageIdentity(imgs[0]));
+    // Listing covers must not reserve images used by real feed posts.
     g.items.push({
       id: `disc_db_${row.id}`,
       kind: "listing",
@@ -2002,7 +2002,6 @@ export async function buildDiscoverBusinessGroups(env, { origin = "" } = {}) {
       report.droppedDuplicates++;
       continue;
     }
-    usedImages.add(imgKey);
     const key = discoverBusinessKey({ name: item.n });
     aliasByName.set(nk, key);
     groups.set(key, {
@@ -2019,7 +2018,7 @@ export async function buildDiscoverBusinessGroups(env, { origin = "" } = {}) {
     else report.bookingsListings++;
   }
 
-  // 6. Public social posts (YouTube, Pinterest) published by businesses. They
+  // 6. Cached and approved social posts published by businesses. They
   // attach to the matching business when it is already in Discover, otherwise
   // the business is introduced through its posts.
   const socialPerBiz = new Map();
@@ -2056,7 +2055,7 @@ export async function buildDiscoverBusinessGroups(env, { origin = "" } = {}) {
       registered: Boolean(g.registeredId),
       n: g.name,
       c: g.category,
-      e: sp.platform === "youtube" ? "▶️" : "📌",
+      e: ({ youtube: "▶️", pinterest: "📌", tiktok: "🎵", instagram: "📷" })[sp.platform] || "🏪",
       loc: sp.loc || "Uganda",
       hours: "",
       t: sp.caption,
@@ -2188,8 +2187,8 @@ export async function getLiveDiscoverReal(env, params = {}) {
     if (singleCategory && !categoryMatches(g.category, category)) return false;
     if (excludeNames.has(discoverNameKey(g.name))) return false;
     if (g.registeredId && excludeIds.has(normKey(g.registeredId))) return false;
-    return !g.items.every((it) => excludeIds.has(normKey(it.id)));
-  });
+    return g.items.some((it) => it.kind !== "listing" && !excludeIds.has(normKey(it.id)));
+  }).map((g) => ({ ...g, items: g.items.filter((it) => !excludeIds.has(normKey(it.id))) }));
 
   const ranked = rankDiscoverFeed({ groups: pool, seed, limit: offset + limit + 1, singleCategory });
   const items = ranked.items.slice(offset, offset + limit).map((it) => ({ ...it, key: normKey(it.id) }));
@@ -2201,7 +2200,7 @@ export async function getLiveDiscoverReal(env, params = {}) {
     limit,
     offset,
     hasMore: ranked.items.length > offset + limit || ranked.hasMore,
-    totalPool: pool.length,
+    totalPool: ranked.totalBusinesses,
     fetchedAt: Date.now(),
   };
 }

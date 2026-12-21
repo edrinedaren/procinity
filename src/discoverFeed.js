@@ -6,8 +6,8 @@
 // were already displayed, and the engine:
 //   1. introduces businesses that have not appeared in the session first,
 //   2. keeps categories mixed (no back-to-back category, capped share per window),
-//   3. only lets an already-displayed business back in with a DIFFERENT post
-//      after REPEAT_GAP other distinct businesses were introduced since, and
+//   3. balances sources, and only repeats a business with a different post
+//      after every eligible business was offered and the repeat gap is met,
 //   4. on refresh, ranks businesses shown in earlier sessions behind the ones
 //      the viewer has never been shown.
 //
@@ -20,8 +20,7 @@ export const DISCOVER_FEED_RULES = Object.freeze({
   // appear again with another post. Raised from 20 so the same business is
   // held back even longer now that the content pool is much larger.
   REPEAT_GAP: 30,
-  // While unseen businesses remain, at most one repeat slot per this many items.
-  REPEAT_SLOT_EVERY: 8,
+  SOURCE_WINDOW: 8,
   // Category mix: look-back window and max items of one category inside it.
   CATEGORY_WINDOW: 8,
   CATEGORY_WINDOW_MAX: 2,
@@ -115,13 +114,16 @@ export function rankDiscoverFeed({
   const R = DISCOVER_FEED_RULES;
   const pageSize = Math.min(Math.max(parseInt(limit, 10) || R.PAGE_SIZE, 1), 1000);
   const seenList = cleanKeyList(seen, R.MAX_SESSION_KEYS);
-  const seenItemSet = new Set(cleanKeyList(seenItems, R.MAX_SESSION_KEYS));
+  const seenItemList = cleanKeyList(seenItems, R.MAX_SESSION_KEYS);
+  const seenItemSet = new Set(seenItemList);
   const recentList = cleanKeyList(recent, R.MAX_SESSION_KEYS);
   const recentItemSet = new Set(cleanKeyList(recentItems, R.MAX_SESSION_KEYS));
 
   const byKey = new Map();
   for (const g of groups) {
-    if (g && g.key && Array.isArray(g.items) && g.items.length && !byKey.has(g.key)) byKey.set(g.key, g);
+    if (!g || !g.key || !Array.isArray(g.items) || byKey.has(g.key)) continue;
+    const items = g.items.filter((item) => item && item.id && item.kind !== "listing");
+    if (items.length) byKey.set(g.key, { ...g, items });
   }
   const totalBusinesses = byKey.size;
   const effGap = Math.min(R.REPEAT_GAP, Math.max(3, Math.floor((totalBusinesses - 1) * 0.75)));
@@ -137,18 +139,27 @@ export function rankDiscoverFeed({
   const mixKeyOf = (g) => (singleCategory ? String(g.subType || g.category || "") : String(g.category || ""));
   const timelineMix = timeline.map((k) => (byKey.has(k) ? mixKeyOf(byKey.get(k)) : ""));
 
-  function nextItem(g, postsOnly) {
-    let fallback = null;
+  const sourceOf = (it) => {
+    const src = String(it.source || "").toLowerCase();
+    return ["tiktok", "instagram", "youtube", "pinterest"].includes(src) ? src : "procinity";
+  };
+  const lastIds = seenItemList.slice(-R.SOURCE_WINDOW);
+  const lastIdSet = new Set(lastIds);
+  const lastSources = new Map();
+  for (const g of byKey.values()) {
+    for (const it of g.items) if (lastIdSet.has(it.id)) lastSources.set(it.id, sourceOf(it));
+  }
+  const sourceWindow = lastIds.map((id) => lastSources.get(id) || "");
+
+  function nextItems(g) {
+    const choices = new Map();
     for (const it of g.items) {
-      if (!it || !it.id || seenItemSet.has(it.id)) continue;
-      // Discover is a content feed, not a business directory. Never promote
-      // directory/listing records into feed slots; only real photo/video posts
-      // (including social posts) may appear here.
-      if (it.kind === "listing") continue;
-      if (!recentItemSet.has(it.id)) return it;
-      if (!fallback) fallback = it;
+      if (seenItemSet.has(it.id)) continue;
+      const source = sourceOf(it);
+      const existing = choices.get(source);
+      if (!existing || (recentItemSet.has(existing.id) && !recentItemSet.has(it.id))) choices.set(source, it);
     }
-    return fallback;
+    return [...choices.entries()];
   }
 
   function distinctSinceLast(key) {
@@ -175,12 +186,13 @@ export function rankDiscoverFeed({
 
   const unseen = [];
   const repeatable = [];
+  const candidates = new Map();
   for (const g of byKey.values()) {
-    if (!seenSet.has(g.key)) {
-      if (nextItem(g, false)) unseen.push(g);
-    } else if (nextItem(g, true)) {
-      repeatable.push(g);
-    }
+    const choices = nextItems(g);
+    if (!choices.length) continue;
+    candidates.set(g.key, choices);
+    if (!seenSet.has(g.key)) unseen.push(g);
+    else repeatable.push(g);
   }
 
   const tierWeight = [0, 5, 10];
@@ -195,27 +207,43 @@ export function rankDiscoverFeed({
 
   function pickBest(pool, filter) {
     let bestIdx = -1;
+    let bestItem = null;
     let bestScore = Infinity;
+    const frequency = new Map();
+    for (const source of sourceWindow) frequency.set(source, (frequency.get(source) || 0) + 1);
+    const lastSource = sourceWindow[sourceWindow.length - 1];
     for (let i = 0; i < pool.length; i++) {
       const g = pool[i];
       if (filter && !filter(g)) continue;
-      const sc = base.get(g.key) + mixPenalty(mixKeyOf(g));
-      if (sc < bestScore) {
-        bestScore = sc;
-        bestIdx = i;
+      const bizScore = base.get(g.key) + mixPenalty(mixKeyOf(g));
+      const entries = candidates.get(g.key);
+      for (let j = 0; j < entries.length; j++) {
+        const [src, item] = entries[j];
+        if (seenItemSet.has(item.id)) continue;
+        const sc = bizScore + j * 2 + (frequency.get(src) || 0) * 12 +
+          (src === lastSource ? 20 : 0) + (recentItemSet.has(item.id) ? 25 : 0);
+        if (sc < bestScore) {
+          bestScore = sc;
+          bestIdx = i;
+          bestItem = item;
+        }
       }
     }
-    return bestIdx;
+    return { index: bestIdx, item: bestItem };
   }
 
   const out = [];
-  const stats = { items: 0, distinctBusinesses: 0, newBusinesses: 0, repeats: 0, byCategory: {}, byKind: {} };
+  const stats = { items: 0, distinctBusinesses: 0, newBusinesses: 0, repeats: 0, byCategory: Object.create(null), byKind: Object.create(null), bySource: {} };
   const pageBiz = new Set();
-  let sinceRepeat = 0;
+
 
   function emit(g, item, isRepeat) {
     out.push({ ...item, bizKey: g.key, c: item.c || g.category, repeat: isRepeat });
     seenItemSet.add(item.id);
+    const source = sourceOf(item);
+    sourceWindow.push(source);
+    if (sourceWindow.length > R.SOURCE_WINDOW) sourceWindow.shift();
+    stats.bySource[source] = (stats.bySource[source] || 0) + 1;
     timeline.push(g.key);
     timelineMix.push(mixKeyOf(g));
     seenSet.add(g.key);
@@ -232,29 +260,19 @@ export function rankDiscoverFeed({
   const repeatEligible = (g) => distinctSinceLast(g.key) >= effGap;
 
   while (out.length < pageSize) {
-    let done = false;
-    const wantRepeat = unseen.length === 0 || sinceRepeat >= R.REPEAT_SLOT_EVERY - 1;
-    if (wantRepeat && repeatable.length) {
-      const ri = pickBest(repeatable, repeatEligible);
-      if (ri >= 0) {
-        const g = repeatable[ri];
-        const item = nextItem(g, true);
-        emit(g, item, true);
-        if (!nextItem(g, true)) repeatable.splice(ri, 1);
-        sinceRepeat = 0;
-        done = true;
-      }
+    const isRepeat = unseen.length === 0;
+    const pool = isRepeat ? repeatable : unseen;
+    const { index, item } = pickBest(pool, isRepeat ? repeatEligible : null);
+    if (index < 0) break;
+    const g = pool.splice(index, 1)[0];
+    emit(g, item, isRepeat);
+    const next = nextItems(g);
+    if (next.length) {
+      candidates.set(g.key, next);
+      repeatable.push(g);
+    } else {
+      candidates.delete(g.key);
     }
-    if (!done && unseen.length) {
-      const ui = pickBest(unseen, null);
-      const g = unseen.splice(ui, 1)[0];
-      const item = nextItem(g, false);
-      emit(g, item, false);
-      if (nextItem(g, true)) repeatable.push(g);
-      sinceRepeat++;
-      done = true;
-    }
-    if (!done) break;
   }
 
   stats.distinctBusinesses = pageBiz.size;
