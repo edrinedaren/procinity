@@ -1932,12 +1932,52 @@ async function fetchDbDiscoverBusinesses(env) {
   }
 }
 
-async function fetchDbDiscoverPosts(_env) {
-  // Retire the previous registered-business photo-post inventory from Discover.
-  // Discover's replacement photo posts are the curated, de-duplicated entries
-  // shipped in EXTRA_REAL_POSTS on the client; existing DB posts remain stored
-  // for the business profile and other features.
-  return [];
+async function fetchDbDiscoverPosts(env) {
+  if (!env || !env.DB) return [];
+  try {
+    const res = await env.DB.prepare(
+      "SELECT bp.id, bp.business_id, bp.content, bp.image, bp.created_at, b.name, b.category, b.location, b.logo, b.phone, b.email FROM business_posts bp JOIN businesses b ON bp.business_id = b.id ORDER BY bp.created_at DESC, bp.id DESC LIMIT 1000"
+    ).all();
+    const rows = (res && res.results) || [];
+    const out = [];
+    const seenBusinesses = new Set();
+    const freshAfter = Date.now() - (90 * 24 * 60 * 60 * 1000);
+    for (const row of rows) {
+      const createdAt = Date.parse(String(row.created_at || ""));
+      const businessKey = normKey(row.business_id || row.name);
+      if (!businessKey || seenBusinesses.has(businessKey)) continue;
+      if (!Number.isFinite(createdAt) || createdAt < freshAfter) continue;
+      if (!row.image || !isVerifiedOfficialCoverUrl(row.image)) continue;
+      const validLogo = (typeof row.logo === "string" && row.logo.trim() && !/icon-maskable-512/i.test(row.logo))
+        ? row.logo.trim()
+        : "";
+      seenBusinesses.add(businessKey);
+      out.push({
+        id: `disc_post_${row.id}`,
+        registeredId: String(row.business_id || ""),
+        registered: true,
+        n: String(row.name || "Verified Business").trim(),
+        c: mapCategory(row.category),
+        e: "🏪",
+        loc: String(row.location || "").trim(),
+        hours: "",
+        t: String(row.content || "Business update on Procinity.").trim(),
+        logo: validLogo,
+        cardImg: validLogo,
+        img: row.image.trim(),
+        imgs: [row.image.trim()],
+        noCard: true,
+        real: true,
+        contact: {
+          phone: row.phone ? String(row.phone).trim() : "",
+          email: row.email ? String(row.email).trim() : "",
+        },
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
 }
 
 export async function getLiveDiscoverReal(env, params = {}) {
