@@ -2050,7 +2050,8 @@ export async function getLiveDiscoverReal(env, params = {}) {
     // feed. Match listing IDs, registered DB IDs, and normalized names so the
     // same business cannot re-enter through a different post/listing ID.
     const keys = [item.id, item.registeredId, item.n].map(normKey).filter(Boolean);
-    return !keys.some((key) => excludeSet.has(key));
+    return !keys.some((key) => excludeSet.has(key)) &&
+      !excludeBusinessNames.has(normKey(item.n));
   });
   const businessNamesSeen = new Set();
   const freshBusinessItems = unseenPool.filter((item) => {
