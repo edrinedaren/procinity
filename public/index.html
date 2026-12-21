@@ -9559,12 +9559,9 @@ window._discEvaluateAwayAndRefresh=function(isColdStart){
   }
   if(isColdStart&&!st.initChecked){
     st.initChecked=true;
-    // A populated local cache is not proof that Discover is current. Refresh
-    // stale cached feeds on app open so newly added businesses and posts can
-    // replace the unseen cards instead of waiting for a 20-minute away cycle.
-    var cacheAge=st.fetchedAt>0?Math.max(0,now-st.fetchedAt):Infinity;
-    var needsFreshInventory=!st.hasValidCache||cacheAge>=DISC_CACHE_REFRESH_MS;
-    if(needsFreshInventory&&!st.loading){
+    // Always request the live inventory on a new app session. The cache
+    // remains the instant first paint, but must never suppress a fresh feed.
+    if(!st.loading){
       if(!window._discHasGoodConnection({isBackgroundRefresh:true})){
         st.pendingRefresh=true;
         return;
