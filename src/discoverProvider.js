@@ -14,6 +14,7 @@ import {
   rankDiscoverFeed,
 } from "./discoverFeed.js";
 import { getActiveDiscoverVideoPool } from "./discoverVideos.js";
+import { DISCOVER_SOCIAL_RULES, getDiscoverSocialPosts, maybeLazySyncDiscoverSocial } from "./discoverSocialSources.js";
 
 function normKey(s) {
   return String(s || "")
@@ -1841,14 +1842,15 @@ function categoryMatches(itemCat, categoryFilter) {
 /**
  * Collects every real Discover candidate and groups it by canonical business.
  * Sources: registered businesses' photo posts, registered businesses' video
- * posts, registered business listings and the verified business directory.
- * Bookings inventory is deliberately not used here.
+ * posts, registered business listings, the verified business directory, the
+ * verified bookings inventory (restaurants, hotels, rentals, services, trips)
+ * and businesses' public social posts (YouTube, Pinterest).
  */
 export async function buildDiscoverBusinessGroups(env, { origin = "" } = {}) {
   const groups = new Map();
   const aliasByName = new Map(); // name identity -> canonical business key
   const usedImages = new Set();
-  const report = { photoPosts: 0, videoPosts: 0, registeredListings: 0, directoryListings: 0, droppedDuplicates: 0 };
+  const report = { photoPosts: 0, videoPosts: 0, registeredListings: 0, directoryListings: 0, bookingsListings: 0, socialPosts: 0, socialBusinesses: 0, droppedDuplicates: 0 };
 
   const dbBusinesses = await fetchDbDiscoverBusinessRows(env);
   // Oldest registration owns the name, so duplicate registrations of one
@@ -1981,8 +1983,12 @@ export async function buildDiscoverBusinessGroups(env, { origin = "" } = {}) {
     report.registeredListings++;
   }
 
-  // 4. Verified business directory (real businesses not yet registered).
-  for (const item of VERIFIED_DISCOVER_BIZ) {
+  // 4. Verified business directory, then 5. verified bookings inventory
+  // (real businesses not yet registered). Directory entries win name clashes.
+  const directoryCount = VERIFIED_DISCOVER_BIZ.length;
+  const staticBiz = VERIFIED_DISCOVER_BIZ.concat(getBookingsDiscoverBusinesses());
+  for (let si = 0; si < staticBiz.length; si++) {
+    const item = staticBiz[si];
     if (!item || !item.id || !item.n) continue;
     if (UNREACHABLE_DISCOVER_IDS.has(item.id) || isBannedDiscoverName(item.n, item.id)) continue;
     if (!isVerifiedOfficialCoverUrl(item.img)) continue;
@@ -2009,7 +2015,64 @@ export async function buildDiscoverBusinessGroups(env, { origin = "" } = {}) {
       logo: "",
       items: [{ ...item, kind: "listing", registered: false, registeredId: "", logo: "", cardImg: "", real: true }],
     });
-    report.directoryListings++;
+    if (si < directoryCount) report.directoryListings++;
+    else report.bookingsListings++;
+  }
+
+  // 6. Public social posts (YouTube, Pinterest) published by businesses. They
+  // attach to the matching business when it is already in Discover, otherwise
+  // the business is introduced through its posts.
+  const socialPerBiz = new Map();
+  for (const sp of await getDiscoverSocialPosts(env)) {
+    if (isBannedDiscoverName(sp.name, sp.id) || !isVerifiedOfficialCoverUrl(sp.image)) continue;
+    const nk = discoverNameKey(sp.name);
+    if (!nk) continue;
+    let key = aliasByName.get(nk);
+    if (!key) {
+      key = discoverBusinessKey({ name: sp.name });
+      aliasByName.set(nk, key);
+      groups.set(key, {
+        key,
+        name: sp.name,
+        category: mapCategory(sp.category),
+        subType: "",
+        tier: 2,
+        registeredId: "",
+        logo: "",
+        items: [],
+      });
+      report.socialBusinesses++;
+    }
+    const g = groups.get(key);
+    if (!g) continue;
+    const count = socialPerBiz.get(key) || 0;
+    if (count >= DISCOVER_SOCIAL_RULES.MAX_POSTS_PER_BUSINESS) continue;
+    const added = addContent(g, {
+      id: `disc_soc_${sp.id}`,
+      kind: "photo",
+      source: sp.platform,
+      sourceUrl: sp.link,
+      registeredId: g.registeredId || "",
+      registered: Boolean(g.registeredId),
+      n: g.name,
+      c: g.category,
+      e: sp.platform === "youtube" ? "▶️" : "📌",
+      loc: sp.loc || "Uganda",
+      hours: "",
+      t: sp.caption,
+      logo: g.logo || "",
+      cardImg: g.logo || "",
+      img: sp.image,
+      imgs: [sp.image],
+      noCard: true,
+      real: true,
+      createdAt: sp.createdAt,
+      contact: sp.link ? { website: sp.link } : {},
+    });
+    if (added) {
+      socialPerBiz.set(key, count + 1);
+      report.socialPosts++;
+    }
   }
 
   const out = [];
@@ -2072,6 +2135,7 @@ export async function getDiscoverFeed(env, params = {}) {
   const category = String(params.category || "").trim();
   const singleCategory = Boolean(category && category !== "All" && category !== "Browse");
 
+  maybeLazySyncDiscoverSocial(env, params.ctx);
   const { groups, report } = await buildDiscoverBusinessGroups(env, { origin: params.origin || "" });
   const pool = singleCategory ? groups.filter((g) => categoryMatches(g.category, category)) : groups;
 

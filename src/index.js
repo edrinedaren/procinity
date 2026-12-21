@@ -43,6 +43,7 @@ import {
   warmBookingsDirectory,
 } from "./bookingsProvider.js";
 import { getDiscoverFeed, getLiveDiscoverReal, VERIFIED_DISCOVER_BIZ } from "./discoverProvider.js";
+import { syncDiscoverSocialSources } from "./discoverSocialSources.js";
 import {
   getDiscoverVideosPayload,
   proxyDiscoverVideoMedia,
@@ -2594,6 +2595,7 @@ async function handle(request, env, url, ctx = null) {
         recent: b.recent,
         recentItems: b.recentItems,
         origin: url.origin,
+        ctx: typeof ctx !== "undefined" ? ctx : null,
       }), 200, { "Cache-Control": "no-store" });
     } catch (err) {
       console.error("[Discover Feed Error]", err && err.message ? err.message : err);
@@ -7570,6 +7572,7 @@ export default {
       warmBookingsDirectory(env, { force: false, maxBuckets: 2 }),
       verifyAndSyncDiscoverVideos(env),
       syncPersonalCreatorSocialVideos(env, { force: false, includeDiscovery: true, maxItems: 6 }),
+      syncDiscoverSocialSources(env, { maxSources: 4 }),
     ]);
     if (ctx && typeof ctx.waitUntil === "function") {
       ctx.waitUntil(runAll);

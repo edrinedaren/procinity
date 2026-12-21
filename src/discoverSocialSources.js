@@ -1,0 +1,259 @@
+// Social sources for the Discover feed: public posts that businesses publish
+// on YouTube and Pinterest. Each source is a public feed that needs no API key.
+// Posts are cached in D1 and refreshed a few sources at a time (cron + lazily
+// from the feed request) so the Worker subrequest budget is never exhausted.
+//
+// To add a business: append one line to DISCOVER_SOCIAL_SOURCES.
+//   youtube   -> ref is the channel id (UC...)
+//   pinterest -> ref is the Pinterest username
+
+export const DISCOVER_SOCIAL_SOURCES = [
+  { platform: "youtube", ref: "UCkSpILjq7SlAWweh1JKwYkg", name: "MTN Uganda", category: "Technology", loc: "Kampala, Uganda" },
+  { platform: "youtube", ref: "UCiMZ2VBtu9Z_ZF_TcslZfeA", name: "Uganda Wildlife Authority", category: "Resorts", loc: "Kampala, Uganda" },
+  { platform: "youtube", ref: "UCoWrVNGHEQHQuw0Kf6HNZ2g", name: "Carrefour Uganda", category: "Supermarkets", loc: "Kampala, Uganda" },
+  { platform: "youtube", ref: "UClldNHIPJ95tnv55L3WXEeg", name: "TotalEnergies Uganda", category: "Energy", loc: "Kampala, Uganda" },
+  { platform: "youtube", ref: "UCkB8LkjyT2BymhLnkSRyoHQ", name: "Mestil Hotel", category: "Resorts", loc: "Nsambya, Kampala" },
+  { platform: "youtube", ref: "UChXVusCfMokelZBxOj-9g1g", name: "Jiji Uganda", category: "Shops", loc: "Kampala, Uganda" },
+  { platform: "youtube", ref: "UC5sf89mP6MwWI7n9Q2RWWfQ", name: "Mukwano Industries", category: "Manufacturing", loc: "Kampala, Uganda" },
+  { platform: "youtube", ref: "UCAu8Tm0SJgwW1X52toStTow", name: "JESA Farm Dairy", category: "Agriculture", loc: "Busunju, Uganda" },
+  { platform: "youtube", ref: "UCQKZl21eIyWMYqLnYBRwEcQ", name: "Uganda Tourism Board", category: "Resorts", loc: "Kampala, Uganda" },
+  { platform: "youtube", ref: "UCKA5nKMQ9GBT8-zWRdFAejA", name: "Gorilla Highlands Experts", category: "Resorts", loc: "Kabale, Uganda" },
+  { platform: "youtube", ref: "UCKfcrfog2XDYEHhwVrMmN2A", name: "Volcanoes Safaris", category: "Resorts", loc: "Kampala, Uganda" },
+  { platform: "pinterest", ref: "visituganda", name: "Visit Uganda", category: "Resorts", loc: "Uganda" },
+  { platform: "pinterest", ref: "gorillahighlands", name: "Gorilla Highlands Experts", category: "Resorts", loc: "Kabale, Uganda" },
+  { platform: "pinterest", ref: "jijiuganda", name: "Jiji Uganda", category: "Shops", loc: "Kampala, Uganda" },
+  { platform: "pinterest", ref: "mtnuganda", name: "MTN Uganda", category: "Technology", loc: "Kampala, Uganda" },
+  { platform: "pinterest", ref: "nkuringosafaris", name: "Nkuringo Safaris", category: "Resorts", loc: "Entebbe, Uganda" },
+  { platform: "pinterest", ref: "kampalafair", name: "Kampala Fair", category: "Boutiques", loc: "Kampala, Uganda" },
+  { platform: "pinterest", ref: "definitionafrica", name: "Definition Africa", category: "Boutiques", loc: "Kampala, Uganda" },
+  { platform: "pinterest", ref: "lakebunyonyi", name: "Lake Bunyonyi Rock Resort", category: "Resorts", loc: "Lake Bunyonyi, Kabale" },
+  { platform: "pinterest", ref: "kazingatours", name: "Kazinga Tours", category: "Resorts", loc: "Kampala, Uganda" },
+  { platform: "pinterest", ref: "journeysuganda", name: "Journeys Uganda", category: "Resorts", loc: "Kampala, Uganda" },
+];
+
+export const DISCOVER_SOCIAL_RULES = Object.freeze({
+  SOURCE_REFRESH_MS: 3 * 60 * 60 * 1000,
+  MAX_POSTS_PER_SOURCE: 25,
+  MAX_POSTS_PER_BUSINESS: 20,
+  LAZY_SYNC_GAP_MS: 5 * 60 * 1000,
+  FETCH_TIMEOUT_MS: 8000,
+});
+
+const UA = "Mozilla/5.0 (compatible; ProcinityDiscover/1.0; +https://procinity.app)";
+
+function decodeEntities(s) {
+  return String(s || "")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => { try { return String.fromCodePoint(Number(n)); } catch { return ""; } })
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => { try { return String.fromCodePoint(parseInt(n, 16)); } catch { return ""; } })
+    .replace(/&amp;/g, "&");
+}
+
+function plainText(s, max = 300) {
+  const t = decodeEntities(decodeEntities(s)).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return t.length > max ? t.slice(0, max - 1).trimEnd() + "…" : t;
+}
+
+function tag(block, name) {
+  const m = block.match(new RegExp("<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + name + ">", "i"));
+  return m ? m[1] : "";
+}
+
+function httpsUrl(u) {
+  const s = decodeEntities(String(u || "")).trim();
+  return /^https:\/\/[^\s"'<>]+$/i.test(s) ? s : "";
+}
+
+export function sourceKey(src) {
+  return String(src.platform) + ":" + String(src.ref);
+}
+
+/** YouTube channel Atom feed -> posts (newest first). */
+export function parseYouTubeFeed(xml, src) {
+  const out = [];
+  const entries = String(xml || "").split(/<entry>/i).slice(1);
+  for (const e of entries) {
+    const vid = tag(e, "yt:videoId").trim();
+    if (!/^[\w-]{6,20}$/.test(vid)) continue;
+    const caption = plainText(tag(e, "title"));
+    if (!caption) continue;
+    out.push({
+      id: "youtube_" + vid,
+      platform: "youtube",
+      sourceRef: src.ref,
+      name: src.name,
+      category: src.category,
+      loc: src.loc || "",
+      caption,
+      image: "https://i.ytimg.com/vi/" + vid + "/hqdefault.jpg",
+      link: "https://www.youtube.com/watch?v=" + vid,
+      createdAt: Date.parse(tag(e, "published").trim()) || 0,
+    });
+  }
+  return out;
+}
+
+/** Pinterest profile RSS feed -> posts (newest first). */
+export function parsePinterestFeed(xml, src) {
+  const out = [];
+  const items = String(xml || "").split(/<item>/i).slice(1);
+  for (const it of items) {
+    const link = httpsUrl(tag(it, "link"));
+    const pin = (link.match(/\/pin\/([\w-]+)/) || [])[1];
+    if (!pin) continue;
+    const desc = decodeEntities(tag(it, "description"));
+    const img = httpsUrl((desc.match(/<img[^>]+src=["']([^"']+)["']/i) || [])[1]);
+    if (!img || !/^https:\/\/i\.pinimg\.com\//i.test(img)) continue;
+    const caption = plainText(tag(it, "title")) || plainText(desc) || src.name;
+    out.push({
+      id: "pinterest_" + pin,
+      platform: "pinterest",
+      sourceRef: src.ref,
+      name: src.name,
+      category: src.category,
+      loc: src.loc || "",
+      caption,
+      image: img.replace(/\/\d+x\d*\//, "/736x/"),
+      link,
+      createdAt: Date.parse(tag(it, "pubDate").trim()) || 0,
+    });
+  }
+  return out;
+}
+
+function feedUrl(src) {
+  if (src.platform === "youtube") return "https://www.youtube.com/feeds/videos.xml?channel_id=" + encodeURIComponent(src.ref);
+  if (src.platform === "pinterest") return "https://www.pinterest.com/" + encodeURIComponent(src.ref) + "/feed.rss";
+  return "";
+}
+
+export async function fetchSocialSourcePosts(src, fetchImpl = fetch) {
+  const url = feedUrl(src);
+  if (!url) return [];
+  const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), DISCOVER_SOCIAL_RULES.FETCH_TIMEOUT_MS) : null;
+  try {
+    const res = await fetchImpl(url, {
+      headers: { "User-Agent": UA, Accept: "application/atom+xml, application/rss+xml, application/xml, text/xml" },
+      signal: ctrl ? ctrl.signal : undefined,
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const xml = await res.text();
+    const posts = src.platform === "youtube" ? parseYouTubeFeed(xml, src) : parsePinterestFeed(xml, src);
+    return posts.slice(0, DISCOVER_SOCIAL_RULES.MAX_POSTS_PER_SOURCE);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+let tablesReady = false;
+async function ensureTables(env) {
+  if (tablesReady) return;
+  await env.DB.batch([
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS discover_social_posts (id TEXT PRIMARY KEY, platform TEXT NOT NULL, source_key TEXT NOT NULL, business_name TEXT NOT NULL, category TEXT, location TEXT, caption TEXT, image TEXT NOT NULL, link TEXT, created_at INTEGER NOT NULL DEFAULT 0, fetched_at INTEGER NOT NULL DEFAULT 0)"
+    ),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_discover_social_posts_source ON discover_social_posts (source_key, created_at DESC)"),
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS discover_social_sync (source_key TEXT PRIMARY KEY, synced_at INTEGER NOT NULL DEFAULT 0, ok INTEGER NOT NULL DEFAULT 0, posts INTEGER NOT NULL DEFAULT 0, error TEXT)"
+    ),
+  ]);
+  tablesReady = true;
+}
+
+let syncRunning = false;
+let lastLazySyncAt = 0;
+
+/**
+ * Refreshes the `maxSources` sources that were synced longest ago (never
+ * synced first). One subrequest per source.
+ */
+export async function syncDiscoverSocialSources(env, { maxSources = 3, force = false, fetchImpl = fetch } = {}) {
+  const report = { synced: 0, posts: 0, failed: 0, skipped: 0 };
+  if (!env || !env.DB || syncRunning) return report;
+  syncRunning = true;
+  try {
+    await ensureTables(env);
+    const res = await env.DB.prepare("SELECT source_key, synced_at FROM discover_social_sync").all();
+    const syncedAt = new Map(((res && res.results) || []).map((r) => [String(r.source_key), Number(r.synced_at) || 0]));
+    const now = Date.now();
+    const due = DISCOVER_SOCIAL_SOURCES
+      .map((src) => ({ src, key: sourceKey(src), at: syncedAt.get(sourceKey(src)) || 0 }))
+      .filter((x) => force || now - x.at >= DISCOVER_SOCIAL_RULES.SOURCE_REFRESH_MS)
+      .sort((a, b) => a.at - b.at)
+      .slice(0, Math.max(1, maxSources));
+    report.skipped = DISCOVER_SOCIAL_SOURCES.length - due.length;
+
+    await Promise.all(due.map(async ({ src, key }) => {
+      let posts = [];
+      let error = "";
+      try {
+        posts = await fetchSocialSourcePosts(src, fetchImpl);
+      } catch (err) {
+        error = String((err && err.message) || err).slice(0, 200);
+      }
+      const stmts = [];
+      if (posts.length) {
+        // Replace this source's posts so removed posts disappear from Discover.
+        stmts.push(env.DB.prepare("DELETE FROM discover_social_posts WHERE source_key=?").bind(key));
+        for (const p of posts) {
+          stmts.push(env.DB.prepare(
+            "INSERT OR REPLACE INTO discover_social_posts (id, platform, source_key, business_name, category, location, caption, image, link, created_at, fetched_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+          ).bind(p.id, p.platform, key, p.name, p.category || "", p.loc || "", p.caption, p.image, p.link, p.createdAt, now));
+        }
+      }
+      stmts.push(env.DB.prepare(
+        "INSERT INTO discover_social_sync (source_key, synced_at, ok, posts, error) VALUES (?,?,?,?,?) ON CONFLICT(source_key) DO UPDATE SET synced_at=excluded.synced_at, ok=excluded.ok, posts=excluded.posts, error=excluded.error"
+      ).bind(key, now, error ? 0 : 1, posts.length, error));
+      await env.DB.batch(stmts);
+      if (error) report.failed++;
+      else { report.synced++; report.posts += posts.length; }
+    }));
+  } catch (err) {
+    console.error("[Discover Social Sync Error]", err && err.message ? err.message : err);
+  } finally {
+    syncRunning = false;
+  }
+  return report;
+}
+
+/** Background refresh triggered by feed requests, at most once per gap. */
+export function maybeLazySyncDiscoverSocial(env, ctx) {
+  const now = Date.now();
+  if (!env || !env.DB || now - lastLazySyncAt < DISCOVER_SOCIAL_RULES.LAZY_SYNC_GAP_MS) return;
+  lastLazySyncAt = now;
+  const p = syncDiscoverSocialSources(env, { maxSources: 3 }).catch(() => {});
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
+}
+
+/** Cached social posts, newest first, only for sources still in the list. */
+export async function getDiscoverSocialPosts(env) {
+  if (!env || !env.DB) return [];
+  try {
+    await ensureTables(env);
+    const res = await env.DB.prepare(
+      "SELECT id, platform, source_key, business_name, category, location, caption, image, link, created_at FROM discover_social_posts ORDER BY created_at DESC, id DESC LIMIT 2000"
+    ).all();
+    const active = new Set(DISCOVER_SOCIAL_SOURCES.map(sourceKey));
+    const out = [];
+    for (const r of (res && res.results) || []) {
+      if (!r || !r.id || !r.image || !r.business_name || !active.has(String(r.source_key))) continue;
+      out.push({
+        id: String(r.id),
+        platform: String(r.platform),
+        name: String(r.business_name),
+        category: String(r.category || ""),
+        loc: String(r.location || ""),
+        caption: String(r.caption || ""),
+        image: String(r.image),
+        link: String(r.link || ""),
+        createdAt: Number(r.created_at) || 0,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
