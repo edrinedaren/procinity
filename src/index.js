@@ -2587,6 +2587,7 @@ async function handle(request, env, url, ctx = null) {
     try {
       return json(await getLiveDiscoverReal(env, {
         exclude: sp.get("exclude") || "",
+        excludeBusinesses: sp.get("excludeBusinesses") || "",
         seed: sp.get("seed") || "",
         limit: sp.get("limit") || "",
         page: sp.get("page") || "",
