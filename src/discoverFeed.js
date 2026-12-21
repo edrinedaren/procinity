@@ -1,0 +1,266 @@
+// Discover feed engine: business-diversity ranking for the Discover feed.
+//
+// The feed is ranked per BUSINESS, not per post. Every candidate item (a photo
+// post, a video post or a business listing) belongs to exactly one canonical
+// business key. A feed session keeps an ordered record of the businesses that
+// were already displayed, and the engine:
+//   1. introduces businesses that have not appeared in the session first,
+//   2. keeps categories mixed (no back-to-back category, capped share per window),
+//   3. only lets an already-displayed business back in with a DIFFERENT post
+//      after REPEAT_GAP other distinct businesses were introduced since, and
+//   4. on refresh, ranks businesses shown in earlier sessions behind the ones
+//      the viewer has never been shown.
+//
+// This file is pure (no I/O) so the same rules can be unit-tested directly.
+
+export const DISCOVER_FEED_RULES = Object.freeze({
+  PAGE_SIZE: 24,
+  MAX_PAGE_SIZE: 60,
+  // Distinct other businesses that must be introduced before a business may
+  // appear again with another post.
+  REPEAT_GAP: 20,
+  // While unseen businesses remain, at most one repeat slot per this many items.
+  REPEAT_SLOT_EVERY: 6,
+  // Category mix: look-back window and max items of one category inside it.
+  CATEGORY_WINDOW: 8,
+  CATEGORY_WINDOW_MAX: 2,
+  MAX_SESSION_KEYS: 3000,
+});
+
+export function discoverNormKey(s) {
+  return String(s || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+// Name identity for a business: ignores trailing place / legal-form words so
+// "Java House" and "Java House Kampala", or "Fresh Cuts" and
+// "Fresh Cuts (U) Limited", resolve to the same business.
+export function discoverNameKey(name) {
+  let k = discoverNormKey(name);
+  if (!k) return "";
+  for (let i = 0; i < 4; i++) {
+    const next = k.replace(/_(kampala|uganda|ltd|limited|u|ug)$/, "");
+    if (!next || next === k) break;
+    k = next;
+  }
+  return k;
+}
+
+// Canonical business key shared by posts, videos and listings.
+export function discoverBusinessKey({ registeredId = "", name = "" } = {}) {
+  const rid = String(registeredId || "").trim();
+  if (rid) return "biz:" + rid.toLowerCase();
+  const nk = discoverNameKey(name);
+  return nk ? "name:" + nk : "";
+}
+
+function hash32(str) {
+  let h = 0x811c9dc5;
+  const s = String(str);
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x2c1b3c6d);
+  h ^= h >>> 12;
+  h = Math.imul(h, 0x297a2d39);
+  h ^= h >>> 15;
+  return h >>> 0;
+}
+
+// Stable pseudo-random number in [0,1) for a (seed, key) pair. It does not
+// depend on what was already shown, so paging within a session is consistent
+// while a new seed (refresh) produces a different order.
+function jitter(seed, key) {
+  return hash32(String(seed) + "|" + key) / 4294967296;
+}
+
+function cleanKeyList(list, max) {
+  const out = [];
+  if (!Array.isArray(list)) return out;
+  for (const raw of list) {
+    const k = String(raw == null ? "" : raw).trim().slice(0, 160);
+    if (k) out.push(k);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/**
+ * groups: [{ key, name, category, subType, tier, items: [{ id, kind, createdAt, ... }] }]
+ *   tier 0 = registered business with posts, 1 = registered business listing,
+ *   2 = verified directory business.
+ *   items are that business's content, best first (newest post first).
+ * seen:        ordered business keys already displayed in this session.
+ * seenItems:   item ids already displayed in this session.
+ * recent:      ordered business keys displayed in earlier sessions (oldest first).
+ * recentItems: item ids displayed in earlier sessions.
+ */
+export function rankDiscoverFeed({
+  groups = [],
+  seed = 1,
+  seen = [],
+  seenItems = [],
+  recent = [],
+  recentItems = [],
+  limit = DISCOVER_FEED_RULES.PAGE_SIZE,
+  singleCategory = false,
+} = {}) {
+  const R = DISCOVER_FEED_RULES;
+  const pageSize = Math.min(Math.max(parseInt(limit, 10) || R.PAGE_SIZE, 1), 1000);
+  const seenList = cleanKeyList(seen, R.MAX_SESSION_KEYS);
+  const seenItemSet = new Set(cleanKeyList(seenItems, R.MAX_SESSION_KEYS));
+  const recentList = cleanKeyList(recent, R.MAX_SESSION_KEYS);
+  const recentItemSet = new Set(cleanKeyList(recentItems, R.MAX_SESSION_KEYS));
+
+  const byKey = new Map();
+  for (const g of groups) {
+    if (g && g.key && Array.isArray(g.items) && g.items.length && !byKey.has(g.key)) byKey.set(g.key, g);
+  }
+  const totalBusinesses = byKey.size;
+  const effGap = Math.min(R.REPEAT_GAP, Math.max(3, Math.floor((totalBusinesses - 1) * 0.75)));
+
+  // Rank of each business in earlier-session history: 0 = longest ago.
+  const recentRank = new Map();
+  recentList.forEach((k, i) => recentRank.set(k, i));
+  const recentLen = Math.max(1, recentList.length);
+
+  // Session timeline of business keys, oldest first.
+  const timeline = seenList.slice();
+  const seenSet = new Set(timeline);
+  const mixKeyOf = (g) => (singleCategory ? String(g.subType || g.category || "") : String(g.category || ""));
+  const timelineMix = timeline.map((k) => (byKey.has(k) ? mixKeyOf(byKey.get(k)) : ""));
+
+  function nextItem(g, postsOnly) {
+    let fallback = null;
+    for (const it of g.items) {
+      if (!it || !it.id || seenItemSet.has(it.id)) continue;
+      if (postsOnly && it.kind === "listing") continue;
+      if (!recentItemSet.has(it.id)) return it;
+      if (!fallback) fallback = it;
+    }
+    return fallback;
+  }
+
+  function distinctSinceLast(key) {
+    const s = new Set();
+    for (let i = timeline.length - 1; i >= 0; i--) {
+      if (timeline[i] === key) return s.size;
+      s.add(timeline[i]);
+    }
+    return Infinity;
+  }
+
+  function mixPenalty(mk) {
+    if (!mk) return 0;
+    const n = timelineMix.length;
+    let count = 0;
+    for (let i = Math.max(0, n - R.CATEGORY_WINDOW); i < n; i++) {
+      if (timelineMix[i] === mk) count++;
+    }
+    let p = count * 8;
+    if (n && timelineMix[n - 1] === mk) p += 100;
+    if (count >= R.CATEGORY_WINDOW_MAX) p += 40;
+    return p;
+  }
+
+  const unseen = [];
+  const repeatable = [];
+  for (const g of byKey.values()) {
+    if (!seenSet.has(g.key)) {
+      if (nextItem(g, false)) unseen.push(g);
+    } else if (nextItem(g, true)) {
+      repeatable.push(g);
+    }
+  }
+
+  const tierWeight = [0, 5, 10];
+  function baseScore(g) {
+    let s = tierWeight[Math.min(2, Math.max(0, g.tier | 0))] + jitter(seed, g.key) * 3;
+    if (recentRank.has(g.key)) s += 50 + 30 * ((recentRank.get(g.key) + 1) / recentLen);
+    return s;
+  }
+  const base = new Map();
+  for (const g of unseen) base.set(g.key, baseScore(g));
+  for (const g of repeatable) base.set(g.key, baseScore(g));
+
+  function pickBest(pool, filter) {
+    let bestIdx = -1;
+    let bestScore = Infinity;
+    for (let i = 0; i < pool.length; i++) {
+      const g = pool[i];
+      if (filter && !filter(g)) continue;
+      const sc = base.get(g.key) + mixPenalty(mixKeyOf(g));
+      if (sc < bestScore) {
+        bestScore = sc;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
+  }
+
+  const out = [];
+  const stats = { items: 0, distinctBusinesses: 0, newBusinesses: 0, repeats: 0, byCategory: {}, byKind: {} };
+  const pageBiz = new Set();
+  let sinceRepeat = 0;
+
+  function emit(g, item, isRepeat) {
+    out.push({ ...item, bizKey: g.key, c: item.c || g.category, repeat: isRepeat });
+    seenItemSet.add(item.id);
+    timeline.push(g.key);
+    timelineMix.push(mixKeyOf(g));
+    seenSet.add(g.key);
+    pageBiz.add(g.key);
+    stats.items++;
+    if (isRepeat) stats.repeats++;
+    else stats.newBusinesses++;
+    const cat = String(g.category || "Others");
+    stats.byCategory[cat] = (stats.byCategory[cat] || 0) + 1;
+    const kind = String(item.kind || "listing");
+    stats.byKind[kind] = (stats.byKind[kind] || 0) + 1;
+  }
+
+  const repeatEligible = (g) => distinctSinceLast(g.key) >= effGap;
+
+  while (out.length < pageSize) {
+    let done = false;
+    const wantRepeat = unseen.length === 0 || sinceRepeat >= R.REPEAT_SLOT_EVERY - 1;
+    if (wantRepeat && repeatable.length) {
+      const ri = pickBest(repeatable, repeatEligible);
+      if (ri >= 0) {
+        const g = repeatable[ri];
+        const item = nextItem(g, true);
+        emit(g, item, true);
+        if (!nextItem(g, true)) repeatable.splice(ri, 1);
+        sinceRepeat = 0;
+        done = true;
+      }
+    }
+    if (!done && unseen.length) {
+      const ui = pickBest(unseen, null);
+      const g = unseen.splice(ui, 1)[0];
+      const item = nextItem(g, false);
+      emit(g, item, false);
+      if (nextItem(g, true)) repeatable.push(g);
+      sinceRepeat++;
+      done = true;
+    }
+    if (!done) break;
+  }
+
+  stats.distinctBusinesses = pageBiz.size;
+  const hasMore = unseen.length > 0 || repeatable.some(repeatEligible);
+  return {
+    items: out,
+    stats,
+    hasMore,
+    unseenBusinessesLeft: unseen.length,
+    totalBusinesses,
+    repeatGap: effGap,
+  };
+}

@@ -42,7 +42,7 @@ import {
   findVerifiedRestaurant,
   warmBookingsDirectory,
 } from "./bookingsProvider.js";
-import { getLiveDiscoverReal, VERIFIED_DISCOVER_BIZ } from "./discoverProvider.js";
+import { getDiscoverFeed, getLiveDiscoverReal, VERIFIED_DISCOVER_BIZ } from "./discoverProvider.js";
 import {
   getDiscoverVideosPayload,
   proxyDiscoverVideoMedia,
@@ -2580,6 +2580,25 @@ async function handle(request, env, url, ctx = null) {
     const now = Date.now();
     await env.DB.prepare("UPDATE table_bookings SET status='Cancelled', updated_at=? WHERE id=?").bind(now, tbId).run();
     return json({ ok: true, id: tbId, status: "Cancelled", updated_at: now });
+  }
+
+  if (path === "discover/feed" && method === "POST") {
+    try {
+      const b = await body();
+      return json(await getDiscoverFeed(env, {
+        seed: b.seed,
+        limit: b.limit,
+        category: b.category,
+        seen: b.seen,
+        seenItems: b.seenItems,
+        recent: b.recent,
+        recentItems: b.recentItems,
+        origin: url.origin,
+      }), 200, { "Cache-Control": "no-store" });
+    } catch (err) {
+      console.error("[Discover Feed Error]", err && err.message ? err.message : err);
+      return json({ ok: false, error: "Could not load Discover right now." }, 502);
+    }
   }
 
   if (path === "discover/real" && method === "GET") {
