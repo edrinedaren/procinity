@@ -9260,18 +9260,18 @@ window.fetchDiscoverReal=function(opts){
   st.catState={};
   st.seed=Math.floor(Date.now()+Math.random()*1000000);
   var excludeKeys=[];
-  var excludeBusinessNames=[];
-  for(var i=DISC_PH_COUNT;i<BIZ.length;i++){
+  // Exclude every business already in the initial Discover feed, not just
+  // items appended after the old placeholder boundary. Send IDs and names
+  // because live posts and directory cards have different item IDs.
+  for(var i=0;i<BIZ.length;i++){
     var item=BIZ[i]||{};
-    var k=window._discBizKey(item);
-    if(k&&excludeKeys.indexOf(k)===-1)excludeKeys.push(k);
-    if(item.n&&!String(item.id||"").startsWith("disc_post_")){
-      var businessNameKey=window._discNormKey(item.n);
-      if(businessNameKey&&excludeBusinessNames.indexOf(businessNameKey)===-1)excludeBusinessNames.push(businessNameKey);
+    var keys=[window._discBizKey(item),item.registeredId,window._discNormKey(item.n)];
+    for(var ki=0;ki<keys.length;ki++){
+      var k=String(keys[ki]||"").trim();
+      if(k&&excludeKeys.indexOf(k)===-1)excludeKeys.push(k);
     }
   }
-  st.sessionExclude=excludeKeys.slice(0,200);
-  st.sessionExcludeBusinesses=excludeBusinessNames.slice(0,300);
+  st.sessionExclude=excludeKeys.slice(0,300);
   var limit=115;
   var url="/api/discover/real?offset=0&limit="+limit+"&seed="+encodeURIComponent(String(st.seed));
   if(st.sessionExclude.length){
@@ -9508,7 +9508,9 @@ window.fetchDiscoverMore=function(){
         var seenC={};
         var dedupedCache=[];
         for(var ci=0;ci<combinedCache.length;ci++){
-          var ck=window._discBizKey(combinedCache[ci]);
+          // Preserve multiple distinct posts from one business; dedupe only
+          // identical feed item IDs.
+          var ck=String(combinedCache[ci]&&combinedCache[ci].id||"");
           if(ck&&!seenC[ck]){
             seenC[ck]=true;
             dedupedCache.push(combinedCache[ci]);
