@@ -2048,7 +2048,8 @@ export async function getLiveDiscoverReal(env, params = {}) {
   for (const item of deduped) {
     const ik = normKey(item.id);
     const nk = normKey(item.n);
-    if (excludeSet.has(ik) || excludeSet.has(nk)) {
+    const isDbPost = String(item.id || "").startsWith("disc_post_");
+    if (excludeSet.has(ik) || (!isDbPost && excludeSet.has(nk))) {
       seenPool.push(item);
     } else {
       unseenPool.push(item);
