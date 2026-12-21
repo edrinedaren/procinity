@@ -1996,35 +1996,32 @@ export async function getLiveDiscoverReal(env, params = {}) {
   const bookingItems = getBookingsDiscoverBusinesses();
   const combined = [...dbPosts, ...dbItems, ...VERIFIED_DISCOVER_BIZ, ...bookingItems];
 
-  // Discover is business-first: show one entry per business, regardless of how many posts it has.
-  const seenBusinesses = new Set();
+  // Keep distinct posts and business listings as separate Discover items.
+  // Deduplicate only identical item IDs, never entire businesses.
+  const seenItemIds = new Set();
   const deduped = [];
   for (const item of combined) {
     const nk = normKey(item.n);
     const ik = normKey(item.id);
-    const businessKey = normKey(item.registeredId || item.n);
-    if (!nk || !businessKey || seenBusinesses.has(businessKey) || !isVerifiedOfficialCoverUrl(item.img) || nk === "bold_in_africa" || ik === "disc_bold_in_africa" || ik === "disc_kiboko_store" || nk.includes("kiboko") || (item.n && /kiboko/i.test(item.n))) continue;
+    if (!nk || !ik || seenItemIds.has(ik) || !isVerifiedOfficialCoverUrl(item.img) || nk === "bold_in_africa" || ik === "disc_bold_in_africa" || ik === "disc_kiboko_store" || nk.includes("kiboko") || (item.n && /kiboko/i.test(item.n))) continue;
 
     const isCatMatch = !categoryFilter || categoryFilter === "All" || categoryFilter === "Browse" ||
       ((categoryFilter === "Hotels" || categoryFilter === "Resorts")
         ? (item.c === "Hotels" || item.c === "Resorts")
         : (item.c === categoryFilter));
-    if (!isCatMatch) {
-      continue;
-    }
-    seenBusinesses.add(businessKey);
+    if (!isCatMatch) continue;
 
+    seenItemIds.add(ik);
     const regMatch = item.registered
       ? { id: item.registeredId || "", logo: item.logo || "" }
       : (regMap.byName.get(nk) || null);
     const isRegistered = Boolean(regMatch);
-
     const resolvedId = item.id || `disc_${nk}`;
     const isUnreachable = UNREACHABLE_DISCOVER_IDS.has(resolvedId);
     deduped.push({
       ...item,
       id: resolvedId,
-      key: ik || nk,
+      key: ik,
       subType: inferSubType(item),
       real: true,
       noCard: item.noCard || (isUnreachable && resolvedId !== "disc_quality_cuts"),
@@ -2036,26 +2033,12 @@ export async function getLiveDiscoverReal(env, params = {}) {
     });
   }
 
-  // Prioritize businesses NOT in the client's currently shown/exclude set so refreshes bring fresh businesses
-  const unseenPool = [];
-  const seenPool = [];
-  for (const item of deduped) {
-    const ik = normKey(item.id);
-    const nk = normKey(item.n);
-    const isDbPost = String(item.id || "").startsWith("disc_post_");
-    if (excludeSet.has(ik) || excludeSet.has(nk) || excludeSet.has(normKey(item.registeredId))) {
-      seenPool.push(item);
-    } else {
-      unseenPool.push(item);
-    }
-  }
-
-  const rotatedUnseen = diversifyPool(unseenPool, seed, categoryFilter);
-  const rotatedSeen = diversifyPool(seenPool, seed + 7919, categoryFilter);
-  const orderedAll = rotatedUnseen.concat(rotatedSeen);
+  // Exclude exact items already displayed, while allowing fresh posts from a
+  // business that has appeared before. Never refill with excluded old items.
+  const unseenPool = deduped.filter((item) => !excludeSet.has(normKey(item.id)));
+  const orderedAll = diversifyPool(unseenPool, seed, categoryFilter);
   const ordered = orderedAll.filter((it) => !it.noCard && !it.noDiscoverPost)
     .concat(orderedAll.filter((it) => it.noCard || it.noDiscoverPost));
-
   // Paginated slice
   const pagedItems = ordered.slice(offset, offset + limit);
 
