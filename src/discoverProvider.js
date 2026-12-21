@@ -2012,6 +2012,8 @@ export async function getLiveDiscoverReal(env, params = {}) {
   for (const item of combined) {
     const nk = normKey(item.n);
     const ik = normKey(item.id);
+    // Discover must contain no photo-post items; keep only business listings.
+    if (String(item.id || "").startsWith("disc_post_")) continue;
     if (!nk || !ik || seenItemIds.has(ik) || !isVerifiedOfficialCoverUrl(item.img) || nk === "bold_in_africa" || ik === "disc_bold_in_africa" || ik === "disc_kiboko_store" || nk.includes("kiboko") || (item.n && /kiboko/i.test(item.n))) continue;
 
     const isCatMatch = !categoryFilter || categoryFilter === "All" || categoryFilter === "Browse" ||
