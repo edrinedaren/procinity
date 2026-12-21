@@ -91,7 +91,7 @@ assert.strictEqual(env.DB.posts.size, kept);
 
 const feed = await getDiscoverFeed(env, { seed: 7, limit: 60 });
 assert.ok(feed.ok && feed.items.length === 60, 'feed fills a full page');
-assert.ok(feed.items.some((it) => String(it.id).startsWith('disc_soc_')), 'feed page includes social posts');
+assert.ok(feed.items.some((it) => String(it.id).startsWith('disc_post_soc_')), 'feed page includes social posts');
 assert.ok(feed.pool.businesses >= 90, 'Discover pool has many businesses, got ' + feed.pool.businesses);
 
 console.log('discover-social-sources: ok', after.report, 'businesses', feed.pool.businesses);

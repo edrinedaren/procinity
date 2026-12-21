@@ -2048,7 +2048,7 @@ export async function buildDiscoverBusinessGroups(env, { origin = "" } = {}) {
     const count = socialPerBiz.get(key) || 0;
     if (count >= DISCOVER_SOCIAL_RULES.MAX_POSTS_PER_BUSINESS) continue;
     const added = addContent(g, {
-      id: `disc_soc_${sp.id}`,
+      id: `disc_post_soc_${sp.id}`,
       kind: "photo",
       source: sp.platform,
       sourceUrl: sp.link,
