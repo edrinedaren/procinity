@@ -1363,8 +1363,8 @@ export const VERIFIED_DISCOVER_BIZ = [
     t: "Corporate and event catering business in Kampala delivering wedding banquets, office lunches, buffet setups, and hospitality staffing.",
     logo: "https://sasbestfoods.com/brand/logo-mark.webp",
     logoBg: "#ffffff",
-    img: "https://sasbestfoods.com/media/img/chefs-buffet-line-640.webp",
-    imgs: ["https://sasbestfoods.com/media/img/chefs-buffet-line-640.webp"],
+    img: "https://sasbestfoods.com/media/og-image.jpg",
+    imgs: ["https://sasbestfoods.com/media/og-image.jpg"],
     contact: { website: "https://sasbestfoods.com/" },
   },
 ];
@@ -1403,7 +1403,74 @@ const VERIFIED_COVER_OVERRIDES = {
   disc_srv_nakasero_hospital: [
     "https://nakaserohospital.com/wp-content/uploads/2026/05/image-2-1-768x480.jpg",
   ],
+  disc_tr_jinja_source_of_the_nile_trip: [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Crossing_River_Nile.jpg/1280px-Crossing_River_Nile.jpg",
+  ],
+  disc_tr_adrift_uganda_nile_white_water_rafting: [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/RAFTING_ON_THE_SOURCE_OF_THE_NILE_02.jpg/1280px-RAFTING_ON_THE_SOURCE_OF_THE_NILE_02.jpg",
+  ],
+  disc_tr_gorilla_trekking_uganda_primate_safaris: [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/A_Mountain_gorilla_%28Gorilla_beringei_beringei%29_in_Bwindi_Impenetrable_02.jpg/1280px-A_Mountain_gorilla_%28Gorilla_beringei_beringei%29_in_Bwindi_Impenetrable_02.jpg",
+  ],
+  disc_tr_uganda_gorilla_wildlife_safari: [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Bwindi_Impenetrable_National_Park-112393.jpg/1280px-Bwindi_Impenetrable_National_Park-112393.jpg",
+  ],
+  disc_tr_achieve_global_safaris_uganda_tours: [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/1972-1-6_Uganda_-_Murchison_Falls_National_Park_-_Murchison_Falls_dia_2.jpg/1280px-1972-1-6_Uganda_-_Murchison_Falls_National_Park_-_Murchison_Falls_dia_2.jpg",
+  ],
+  disc_tr_uganda_wildlife_authority_national_parks: [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Murchison_Falls_-_by_Boschlech.jpg/1280px-Murchison_Falls_-_by_Boschlech.jpg",
+  ],
 };
+
+// Hosts verified in live HTTP audit to return TLS failures, CAPTCHA/bot walls, 403/404, or HTML instead of image bytes.
+const UNREACHABLE_DISCOVER_IDS = new Set([
+  "disc_quality_cuts",
+  "disc_kikuubo_suppliers",
+  "disc_fresh_cuts",
+  "disc_veh_avis_car_rental_suv_fleet",
+  "disc_online_supermarket",
+  "disc_baoli",
+  "disc_hotel_emin_pasha_hotel_spa",
+  "disc_karveli",
+  "disc_cafe_pap",
+  "disc_wildwaters",
+  "disc_yimba_fashions",
+  "disc_kitman_uganda",
+  "disc_acc_gately_inn_entebbe",
+  "disc_res_java_house",
+  "disc_wamuco_motors",
+  "disc_hotel_hotel_number_5_entebbe",
+  "disc_eye_care_centre",
+  "disc_banana_bar",
+  "disc_latitude0",
+  "disc_res_middle_east_restaurant_uganda",
+  "disc_sline_motors",
+  "disc_veh_entebbe_car_hire",
+  "disc_nomad_kampala",
+  "disc_res_java_house_kampala",
+  "disc_hickory",
+  "disc_veh_self_drive_uganda_toyota_hilux_4x4",
+  "disc_res_the_roots_restaurant",
+  "disc_imaraedge_ict",
+  "disc_fairway",
+  "disc_piato",
+  "disc_car_rental_uganda",
+  "disc_pan_dental",
+  "disc_hotel_imperial_golf_view_hotel",
+  "disc_acc_malakai_eco_lodge",
+  "disc_acc_papyrus_guesthouse_entebbe",
+  "disc_the_lawns",
+  "disc_srv_victoria_school_of_motoring",
+  "disc_tyre_express",
+  "disc_hotel_nile_safari_lodge",
+  "disc_hotel_golf_course_hotel",
+  "disc_acc_crystal_apartments_entebbe",
+  "disc_veh_car_rental_uganda_entebbe_fleet",
+  "disc_srv_ultimate_security_ltd",
+  "disc_veh_rooftop_tent_land_cruiser_v8_4x4_uganda",
+  "disc_hotel_sienna_beach_hotel_entebbe",
+]);
 
 function isVerifiedOfficialCoverUrl(u) {
   if (typeof u !== "string") return false;
@@ -1950,12 +2017,16 @@ export async function getLiveDiscoverReal(env, params = {}) {
       : (regMap.byName.get(nk) || null);
     const isRegistered = Boolean(regMatch);
 
+    const resolvedId = item.id || `disc_${nk}`;
+    const isUnreachable = UNREACHABLE_DISCOVER_IDS.has(resolvedId);
     deduped.push({
       ...item,
-      id: item.id || `disc_${nk}`,
+      id: resolvedId,
       key: ik || nk,
       subType: inferSubType(item),
       real: true,
+      noCard: item.noCard || (isUnreachable && resolvedId !== "disc_quality_cuts"),
+      noDiscoverPost: item.noDiscoverPost || isUnreachable,
       registered: isRegistered,
       registeredId: isRegistered && regMatch.id ? regMatch.id : "",
       logo: isRegistered ? (regMatch.logo || "") : "",
@@ -1978,7 +2049,9 @@ export async function getLiveDiscoverReal(env, params = {}) {
 
   const rotatedUnseen = diversifyPool(unseenPool, seed, categoryFilter);
   const rotatedSeen = diversifyPool(seenPool, seed + 7919, categoryFilter);
-  const ordered = rotatedUnseen.concat(rotatedSeen);
+  const orderedAll = rotatedUnseen.concat(rotatedSeen);
+  const ordered = orderedAll.filter((it) => !it.noCard && !it.noDiscoverPost)
+    .concat(orderedAll.filter((it) => it.noCard || it.noDiscoverPost));
 
   // Paginated slice
   const pagedItems = ordered.slice(offset, offset + limit);

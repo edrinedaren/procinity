@@ -1,8 +1,9 @@
-const V="procinity-v22";
+const V="procinity-v23";
 const THUMB_V="procinity-thumbs-v1";
+const IMG_V="procinity-images-v1";
 const IS_DEV=/^ais-(dev|pre)-/i.test(self.location.hostname)||self.location.hostname==="localhost"||self.location.hostname==="127.0.0.1";
 self.addEventListener("install",e=>{self.skipWaiting();if(IS_DEV)return;e.waitUntil(caches.open(V).then(c=>Promise.all(["vendor/jsqr.js","vendor/qrcode.js","vendor/leaflet/leaflet.js","vendor/leaflet/leaflet.css","manifest.webmanifest","icons/icon-512.png"].map(u=>fetch(u,{cache:"no-store"}).then(r=>r.ok?c.put(u,r):null)))).catch(()=>{}))});
-self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>IS_DEV||(x!==V&&x!==THUMB_V)).map(x=>caches.delete(x)))).then(()=>IS_DEV?self.registration.unregister():null).then(()=>self.clients.claim()))});
+self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>IS_DEV||(x!==V&&x!==THUMB_V&&x!==IMG_V)).map(x=>caches.delete(x)))).then(()=>IS_DEV?self.registration.unregister():null).then(()=>self.clients.claim()))});
 self.addEventListener("fetch",e=>{if(IS_DEV||e.request.method!=="GET")return;const u=new URL(e.request.url);
 if(u.origin===location.origin&&u.pathname.startsWith("/api/discover/videos/thumb/")){
   e.respondWith(caches.open(THUMB_V).then(async cache=>{
@@ -20,6 +21,24 @@ if(u.origin===location.origin&&u.pathname.startsWith("/api/discover/videos/thumb
       return cached;
     }
     return fetchNet().catch(()=>new Response("Thumbnail unavailable",{status:502,headers:{"cache-control":"no-store"}}));
+  }));
+  return;
+}
+if(u.origin===location.origin&&u.pathname.startsWith("/api/images/")){
+  e.respondWith(caches.open(IMG_V).then(async cache=>{
+    const cached=await cache.match(e.request,{ignoreSearch:true});
+    const fetchNet=()=>fetch(e.request).then(n=>{
+      const ct=String((n&&n.headers.get("content-type"))||"").toLowerCase();
+      if(n&&n.ok&&ct.startsWith("image/")&&!ct.includes("svg")){
+        cache.put(u.pathname,n.clone()).catch(()=>{});
+      }
+      return n;
+    });
+    if(cached){
+      if(navigator.onLine!==false)fetchNet().catch(()=>{});
+      return cached;
+    }
+    return fetchNet().catch(()=>new Response("Image unavailable",{status:502,headers:{"cache-control":"no-store"}}));
   }));
   return;
 }

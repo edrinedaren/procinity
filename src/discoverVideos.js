@@ -1524,27 +1524,27 @@ export const APPROVED_DISCOVER_VIDEOS = [
     "id": "pt_cAhR7mzYhiYLVAgg",
     "sourceProvider": "peertube",
     "pageId": null,
-    "sourceTitle": "Cape Town Train",
-    "sourceUrl": "https://peertube.wtf/videos/watch/5dde3212-b47f-4913-9676-385b5a5cf202",
-    "caption": "Oceanfront False Bay coastal corridor linking Cape Town boutiques and seaside bistros.",
+    "sourceTitle": "Cape Town Uncovered: The Top 7 Experiences You Can’t Miss!",
+    "sourceUrl": "https://diler.tube/videos/watch/387d048e-8125-40da-b79d-542aa651eb00",
+    "caption": "Cape Town waterfront, scenic lookouts, and coastal landmarks across the Mother City.",
     "category": "Resorts",
     "location": "Cape Town, South Africa",
-    "thumbnailUrl": "https://sepiasearch.org/images-proxy/Co-uxAI9XfTdHWXJj1Qb5w/cGVlcnR1YmUud3Rm/aHR0cHM6Ly9wZWVydHViZS53dGYvbGF6eS1zdGF0aWMvdGh1bWJuYWlscy9lMWZhNDAzNi00YmIzLTQ0YjYtYmU3OS1hODM3MDE4MzM4NGQuanBn",
-    "videoUrl": "https://peertube.wtf/static/streaming-playlists/hls/5dde3212-b47f-4913-9676-385b5a5cf202/cdeb3aa6-b9ef-480d-b9a5-98e16fe4a25b-1080-fragmented.mp4",
-    "videoUrlLow": "https://peertube.wtf/static/streaming-playlists/hls/5dde3212-b47f-4913-9676-385b5a5cf202/cdeb3aa6-b9ef-480d-b9a5-98e16fe4a25b-1080-fragmented.mp4",
+    "thumbnailUrl": "https://sepiasearch.org/images-proxy/ubhsooe0wHZ5bPdVyTonmQ/ZGlsZXIudHViZQ/aHR0cHM6Ly9kaWxlci50dWJlL2xhenktc3RhdGljL3RodW1ibmFpbHMvMzMzNzRlYmItZGU0ZC00Y2FjLWFhOTMtOWEzYmUxNDgwODc2LmpwZw",
+    "videoUrl": "https://diler.tube/static/web-videos/6a2b7d65-cd45-43d6-bcb8-387d4aff76ba-720.mp4",
+    "videoUrlLow": "https://diler.tube/static/web-videos/6a2b7d65-cd45-43d6-bcb8-387d4aff76ba-720.mp4",
     "mimeType": "video/mp4",
-    "width": 1920,
-    "height": 1080,
-    "durationSec": 24,
-    "author": "AnonomousWolf",
-    "licenseName": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "businessName": "Cape Peninsula Coastal Rail",
+    "width": 1280,
+    "height": 720,
+    "durationSec": 662,
+    "author": "jpan",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "businessName": "Cape Peninsula Coastal Experiences",
     "businessCategory": "Resorts",
     "businessUrl": "https://www.capetown.travel/",
     "verificationStatus": "verified",
     "verificationSource": "peertube_cc_commercial_entity",
-    "rightsBasis": "CC BY-SA 4.0 — commercial display and streaming permitted with creator & license attribution.",
+    "rightsBasis": "CC BY 4.0 — commercial display and streaming permitted with creator & license attribution.",
     "permittedUsage": "display_and_stream_with_attribution",
     "status": "active"
   },
@@ -3890,7 +3890,7 @@ export function sanitizeVideoRecord(raw) {
   ).trim();
   let rawThumb = String(raw.thumbnailUrl || raw.thumbnail_url || "").trim();
   if (/thumb\.wikimedia\.org/i.test(rawThumb)) {
-    rawThumb = rawThumb.replace(/\/[0-9]+px-/i, "/1920px-");
+    rawThumb = rawThumb.replace(/\/[0-9]+px-/i, "/1280px-");
   } else if (/static\.wixstatic\.com/i.test(rawThumb)) {
     rawThumb = rawThumb.replace(/\/w_\d+,h_\d+/g, "/w_1920,h_1080").replace(/\/q_\d+/g, "/q_100");
   }
@@ -3940,7 +3940,13 @@ export function sanitizeVideoRecord(raw) {
   const catalogRef = curatedById.get(id);
   const sourceUrl = isPersonalCreator ? (origPostUrl || rawSourceUrl || "https://procinity.app/discover") : (rawSourceUrl || videoUrl);
   const businessUrl = isPersonalCreator ? (origPostUrl || rawBusinessUrl || sourceUrl) : rawBusinessUrl;
-  const safeVideoLow = videoUrl;
+  const validLowCand =
+    videoUrlLow &&
+    (isPersonalCreator
+      ? ((isValidHttpsUrl(videoUrlLow) || isValidDiscoverProxyMediaUrl(videoUrlLow)) && !isPlatformLeakText(videoUrlLow))
+      : isValidHttpsUrl(videoUrlLow)) &&
+    !isLowResWikimediaTranscode(videoUrlLow);
+  const safeVideoLow = validLowCand ? videoUrlLow : videoUrl;
   const licenseName = String(
     raw.licenseName || raw.license_name || (isPersonalCreator ? "Creator Feed" : (isBizVideo ? "Business Video" : "CC BY-SA"))
   ).trim();
@@ -5000,6 +5006,8 @@ async function resolveTikTokDirectFallback(postRef, seedMeta = {}) {
     let hdH = Number(item.video.height) || Number(seedMeta.knownHeight) || 0;
     let hdSize = 0;
     let lowUrl = "";
+    let lowIsH264 = false;
+    let lowMinEdge = 0;
 
     for (const bi of infos) {
       const urlList = bi && bi.PlayAddr && Array.isArray(bi.PlayAddr.UrlList) ? bi.PlayAddr.UrlList : [];
@@ -5008,15 +5016,19 @@ async function resolveTikTokDirectFallback(postRef, seedMeta = {}) {
       const bh = Number(bi && bi.PlayAddr && bi.PlayAddr.Height) || hdH;
       const bSize = Number(bi && bi.PlayAddr && bi.PlayAddr.DataSize) || 0;
       const codec = String((bi && bi.CodecType) || "").toLowerCase();
-      if (!candUrl || Math.min(bw, bh) < MIN_DISCOVER_VIDEO_SHORT_EDGE) continue;
-      if (!hdUrl || Math.min(bw, bh) > Math.min(hdW, hdH) || bSize > hdSize) {
+      const shortEdge = Math.min(bw, bh);
+      if (!candUrl || shortEdge < MIN_DISCOVER_VIDEO_SHORT_EDGE) continue;
+      if (!hdUrl || shortEdge > Math.min(hdW, hdH) || bSize > hdSize) {
         hdUrl = candUrl;
         hdW = bw;
         hdH = bh;
         hdSize = bSize;
       }
-      if (!lowUrl || codec.includes("h264")) {
+      const isH264 = codec.includes("h264") || codec.includes("avc");
+      if (!lowUrl || (isH264 && (!lowIsH264 || shortEdge >= lowMinEdge))) {
         lowUrl = candUrl;
+        lowIsH264 = isH264;
+        lowMinEdge = shortEdge;
       }
     }
 
@@ -5153,8 +5165,10 @@ export async function resolveTikTokPersonalVideo(postRef, seedMeta = {}) {
     const coverUrl = isValidHttpsUrl(d.origin_cover) ? d.origin_cover.trim() : (isValidHttpsUrl(d.cover) ? d.cover.trim() : "");
     if ((!hdPlayUrl && !stdPlayUrl) || !coverUrl) return await resolveTikTokDirectFallback(postRef, seedMeta);
 
+    const MIN_PERSONAL_H264_FALLBACK_BYTES_PER_SEC = 65000;
     const hdBitrateOk = hdPlayUrl && (hdSizeBytes <= 0 || hdSizeBytes >= durationSec * MIN_PERSONAL_VIDEO_BYTES_PER_SEC);
     const playBitrateOk = stdPlayUrl && (sizeBytes <= 0 || sizeBytes >= durationSec * MIN_PERSONAL_VIDEO_BYTES_PER_SEC);
+    const playFallbackOk = stdPlayUrl && (sizeBytes <= 0 || sizeBytes >= durationSec * MIN_PERSONAL_H264_FALLBACK_BYTES_PER_SEC);
     if (!hdBitrateOk && !playBitrateOk) return null;
 
     const hdW = Number(seedMeta.knownWidth) || (dim && dim.hdWidth) || 1080;
@@ -5162,9 +5176,9 @@ export async function resolveTikTokPersonalVideo(postRef, seedMeta = {}) {
     const playW = (dim && dim.playWidth) || 720;
     const playH = (dim && dim.playHeight) || 1280;
 
-    // Require >=720p short-edge on primary stream AND skip low-res play streams
+    // Require >=720p short-edge on primary stream AND preserve H.264 play stream as compatible fallback
     const useHdAsPrimary = hdBitrateOk && Math.min(hdW, hdH) >= MIN_DISCOVER_VIDEO_SHORT_EDGE;
-    const usePlayAsLow = playBitrateOk && Math.min(playW, playH) >= MIN_DISCOVER_VIDEO_SHORT_EDGE;
+    const usePlayAsLow = playFallbackOk && (useHdAsPrimary || Math.min(playW, playH) >= MIN_DISCOVER_VIDEO_SHORT_EDGE);
 
     const primaryUrl = useHdAsPrimary ? hdPlayUrl : (usePlayAsLow ? stdPlayUrl : "");
     const lowUrl = usePlayAsLow ? stdPlayUrl : primaryUrl;
@@ -5606,8 +5620,37 @@ function capRangeHeader(rawRange) {
 const thumbNegCache = new Map();
 const THUMB_NEG_CACHE_TTL_MS = 20000; // Short 20s backoff so transient upstream errors recover promptly
 const THUMB_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6h fresh; stale retained indefinitely as outage fallback
-const THUMB_CACHE_MAX_BYTES = 512 * 1024; // 512 KB cap per genuine thumbnail
+const THUMB_CACHE_MAX_BYTES = 768 * 1024; // 768 KB cap per genuine thumbnail
 const THUMB_CACHE_MAX_ROWS = 400;
+const WIKIMEDIA_UA = "ProcinityMedia/1.0 (https://procinity.app; support@procinity.app)";
+let wmActiveFetches = 0;
+let wmCooldownUntil = 0;
+const wmWaitQueue = [];
+async function runWithWikimediaGate(fn) {
+  if (wmActiveFetches >= 2) {
+    await new Promise((resolve) => wmWaitQueue.push(resolve));
+  }
+  wmActiveFetches++;
+  try {
+    const waitMs = wmCooldownUntil - Date.now();
+    if (waitMs > 0) {
+      await new Promise((r) => setTimeout(r, Math.min(waitMs, 12500)));
+    }
+    return await fn();
+  } finally {
+    wmActiveFetches--;
+    const next = wmWaitQueue.shift();
+    if (next) next();
+  }
+}
+function isWikimediaUrl(u) {
+  try {
+    const h = new URL(u).hostname.toLowerCase();
+    return h === "wikimedia.org" || h.endsWith(".wikimedia.org") || h.endsWith(".wikipedia.org");
+  } catch {
+    return false;
+  }
+}
 
 function bytesToBase64(bytes) {
   let bin = "";
@@ -5808,26 +5851,54 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
 
   const incomingRange = request.headers.get("range");
 
+  const doFetchOnce = async (u, extraHeaders = {}, timeoutMs = kind === "thumb" ? 9000 : 15000) => {
+    const isWm = isWikimediaUrl(u);
+    const execFetch = async () => {
+      const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+      const baseHeaders = { "User-Agent": isWm ? WIKIMEDIA_UA : BROWSER_UA, ...extraHeaders };
+      const hdrs =
+        kind === "video"
+          ? (reqMethod === "HEAD"
+              ? { ...baseHeaders, Range: "bytes=0-1" }
+              : { ...baseHeaders, Range: incomingRange ? capRangeHeader(incomingRange) : `bytes=0-${2 * 1024 * 1024 - 1}` })
+          : baseHeaders;
+      try {
+        return await fetch(u, {
+          method: reqMethod === "HEAD" && kind === "video" ? "GET" : reqMethod,
+          headers: hdrs,
+          signal: ctrl ? ctrl.signal : undefined,
+        });
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    };
+    return isWm ? await runWithWikimediaGate(execFetch) : await execFetch();
+  };
+
   const doFetch = async (u, extraHeaders = {}) => {
-    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), kind === "thumb" ? 5000 : 10000) : null;
-    const baseHeaders = { "User-Agent": BROWSER_UA, ...extraHeaders };
-    const hdrs =
-      kind === "video"
-        ? (reqMethod === "HEAD"
-            ? { ...baseHeaders, Range: "bytes=0-1" }
-            : { ...baseHeaders, Range: incomingRange ? capRangeHeader(incomingRange) : `bytes=0-${2 * 1024 * 1024 - 1}` })
-        : baseHeaders;
-    try {
-      const r = await fetch(u, {
-        method: reqMethod === "HEAD" && kind === "video" ? "GET" : reqMethod,
-        headers: hdrs,
-        signal: ctrl ? ctrl.signal : undefined,
-      });
-      return r;
-    } finally {
-      if (timer) clearTimeout(timer);
+    const isWm = isWikimediaUrl(u);
+    let r = await doFetchOnce(u, extraHeaders);
+    if (isWm && r && (r.status === 429 || r.status === 503)) {
+      const ra = parseInt(r.headers.get("retry-after") || "0", 10);
+      const waitMs = ra > 0 ? Math.min(12000, Math.max(800, ra * 1000 + 200)) : 1200;
+      wmCooldownUntil = Math.max(wmCooldownUntil, Date.now() + waitMs);
+      await new Promise((res) => setTimeout(res, waitMs));
+      r = await doFetchOnce(u, extraHeaders);
     }
+    if (kind === "thumb" && isWm && /\/thumb\.wikimedia\.org\/.+\/\d+px-/i.test(u) && (!r || r.status >= 400)) {
+      for (const altW of ["1280px-", "960px-"]) {
+        const altUrl = u.replace(/\/\d+px-/i, `/${altW}`);
+        if (altUrl !== u) {
+          const rAlt = await doFetchOnce(altUrl, extraHeaders);
+          if (rAlt && rAlt.ok) {
+            targetUrl = altUrl;
+            return rAlt;
+          }
+        }
+      }
+    }
+    return r;
   };
 
   let upRes = null;

@@ -1965,14 +1965,28 @@ async function handle(request, env, url, ctx = null) {
     }
 
     const defaultImgCt = key.endsWith(".png") ? "image/png" : key.endsWith(".webp") ? "image/webp" : key.endsWith(".gif") ? "image/gif" : "image/jpeg";
+    const imgCacheControl = "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=604800";
+    const reqIfNoneMatch = String(request.headers.get("if-none-match") || "").trim();
+    const etagMatches = (etag) => {
+      if (!etag || !reqIfNoneMatch) return false;
+      if (reqIfNoneMatch === "*") return true;
+      const norm = (v) => v.replace(/^W\//, "").trim();
+      const target = norm(etag);
+      return reqIfNoneMatch.split(",").some((part) => norm(part) === target);
+    };
     const conf = getB2Config(env);
     if (!conf.isConfigured) {
       const local = env.IMAGE_STORE ? env.IMAGE_STORE.get(key) : _fallbackImages.get(key);
       if (!local) throw bad("Image not found.", 404);
+      const localEtag = local.etag || `W/"${key}-${local.bytes ? local.bytes.byteLength || local.bytes.length || 0 : 0}"`;
       const headers = {
         "content-type": local.contentType || defaultImgCt,
-        "cache-control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
+        "cache-control": imgCacheControl,
+        "etag": localEtag,
       };
+      if (etagMatches(localEtag)) {
+        return new Response(null, { status: 304, headers });
+      }
       return new Response(method === "HEAD" ? null : local.bytes, {
         status: 200,
         headers,
@@ -1990,12 +2004,18 @@ async function handle(request, env, url, ctx = null) {
     const ct = res.headers.get("content-type") || defaultImgCt;
     const headers = {
       "content-type": ct,
-      "cache-control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
+      "cache-control": imgCacheControl,
     };
     const etag = res.headers.get("etag");
     if (etag) headers["etag"] = etag;
     const cl = res.headers.get("content-length");
     if (cl) headers["content-length"] = cl;
+    if (etag && etagMatches(etag)) {
+      if (res.body && typeof res.body.cancel === "function") {
+        res.body.cancel().catch(() => {});
+      }
+      return new Response(null, { status: 304, headers });
+    }
 
     return new Response(method === "HEAD" ? null : res.body, {
       status: 200,
