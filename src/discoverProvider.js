@@ -40,6 +40,7 @@ const VALID_CATS = new Set([
   "Fitness",
   "Automotive",
   "Construction",
+  "Others",
 ]);
 
 function mapCategory(raw) {
@@ -67,7 +68,7 @@ function mapCategory(raw) {
   if (/auto|car|repair|tyre|motor|mechanic|garage|vehicle/.test(low)) return "Automotive";
   if (/construct|hardware|building|tile|plumbing|electrical/.test(low)) return "Construction";
   if (/service|cleaning|laundry|security|catering/.test(low)) return "Services";
-  return "Shops";
+  return "Others";
 }
 
 export const VERIFIED_DISCOVER_BIZ = [
