@@ -1940,11 +1940,18 @@ async function fetchDbDiscoverPosts(env) {
     ).all();
     const rows = (res && res.results) || [];
     const out = [];
+    const seenBusinesses = new Set();
+    const freshAfter = Date.now() - (90 * 24 * 60 * 60 * 1000);
     for (const row of rows) {
+      const createdAt = Date.parse(String(row.created_at || ""));
+      const businessKey = normKey(row.business_id || row.name);
+      if (!businessKey || seenBusinesses.has(businessKey)) continue;
+      if (!Number.isFinite(createdAt) || createdAt < freshAfter) continue;
       if (!row.image || !isVerifiedOfficialCoverUrl(row.image)) continue;
       const validLogo = (typeof row.logo === "string" && row.logo.trim() && !/icon-maskable-512/i.test(row.logo))
         ? row.logo.trim()
         : "";
+      seenBusinesses.add(businessKey);
       out.push({
         id: `disc_post_${row.id}`,
         registeredId: String(row.business_id || ""),
@@ -1959,6 +1966,7 @@ async function fetchDbDiscoverPosts(env) {
         cardImg: validLogo,
         img: row.image.trim(),
         imgs: [row.image.trim()],
+        noCard: true,
         real: true,
         contact: {
           phone: row.phone ? String(row.phone).trim() : "",
@@ -2005,15 +2013,15 @@ export async function getLiveDiscoverReal(env, params = {}) {
   // dedicated booking-provider places as its business feed inventory.
   const combined = [...dbPosts, ...dbItems, ...VERIFIED_DISCOVER_BIZ];
 
-  // Keep distinct posts and business listings as separate Discover items.
-  // Deduplicate only identical item IDs, never entire businesses.
+  // Keep photo posts, but only one fresh post per business in the returned pool.
   const seenItemIds = new Set();
+  const seenPostBusinesses = new Set();
   const deduped = [];
   for (const item of combined) {
     const nk = normKey(item.n);
     const ik = normKey(item.id);
-    // Discover must contain no photo-post items; keep only business listings.
-    if (String(item.id || "").startsWith("disc_post_")) continue;
+    const isPhotoPost = String(item.id || "").startsWith("disc_post_");
+    if (isPhotoPost && seenPostBusinesses.has(nk)) continue;
     if (!nk || !ik || seenItemIds.has(ik) || !isVerifiedOfficialCoverUrl(item.img) || nk === "bold_in_africa" || ik === "disc_bold_in_africa" || ik === "disc_kiboko_store" || nk.includes("kiboko") || (item.n && /kiboko/i.test(item.n))) continue;
 
     const isCatMatch = !categoryFilter || categoryFilter === "All" || categoryFilter === "Browse" ||
@@ -2023,6 +2031,7 @@ export async function getLiveDiscoverReal(env, params = {}) {
     if (!isCatMatch) continue;
 
     seenItemIds.add(ik);
+    if (isPhotoPost) seenPostBusinesses.add(nk);
     const regMatch = item.registered
       ? { id: item.registeredId || "", logo: item.logo || "" }
       : (regMap.byName.get(nk) || null);
