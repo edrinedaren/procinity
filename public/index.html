@@ -8629,7 +8629,7 @@ window._discNormKey=function(s){
 };
 window._discBizKey=function(b){
   if(!b)return "";
-  var nameKey=window._discNormKey(b.n);
+  var nameKey=window._discNormKey(b.n).replace(/_(kampala|uganda)$/,"");
   if(nameKey)return "business_"+nameKey;
   return b.id?String(b.id):"";
 };
