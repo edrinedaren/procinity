@@ -1893,7 +1893,7 @@ async function fetchDbDiscoverBusinesses(env) {
   if (!env || !env.DB) return [];
   try {
     const res = await env.DB.prepare(
-      "SELECT id, name, category, location, description, phone, email, images, logo FROM businesses ORDER BY created_at DESC LIMIT 30"
+      "SELECT id, name, category, location, description, phone, email, images, logo FROM businesses ORDER BY created_at DESC LIMIT 300"
     ).all();
     const rows = (res && res.results) || [];
     const out = [];
@@ -2002,7 +2002,6 @@ export async function getLiveDiscoverReal(env, params = {}) {
     const nk = normKey(item.n);
     const ik = normKey(item.id);
     if (!nk || seen.has(nk) || !isVerifiedOfficialCoverUrl(item.img) || nk === "bold_in_africa" || ik === "disc_bold_in_africa" || ik === "disc_kiboko_store" || nk.includes("kiboko") || (item.n && /kiboko/i.test(item.n))) continue;
-    seen.add(nk);
 
     const isCatMatch = !categoryFilter || categoryFilter === "All" || categoryFilter === "Browse" ||
       ((categoryFilter === "Hotels" || categoryFilter === "Resorts")
@@ -2011,6 +2010,7 @@ export async function getLiveDiscoverReal(env, params = {}) {
     if (!isCatMatch) {
       continue;
     }
+    seen.add(nk);
 
     const regMatch = item.registered
       ? { id: item.registeredId || "", logo: item.logo || "" }
