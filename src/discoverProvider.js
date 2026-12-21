@@ -1980,6 +1980,14 @@ export async function getLiveDiscoverReal(env, params = {}) {
       .map((x) => normKey(x))
       .filter(Boolean)
   );
+  // Exclude already-visible business listings by business name, not just item ID.
+  // Posts remain eligible so a business can still publish multiple feed posts.
+  const excludeBusinessNames = new Set(
+    String(params.excludeBusinesses || "")
+      .split(",")
+      .map((x) => normKey(x))
+      .filter(Boolean)
+  );
 
   const seed = Number(params.seed) || Date.now();
   const page = Math.max(1, parseInt(params.page, 10) || 1);
@@ -2038,8 +2046,16 @@ export async function getLiveDiscoverReal(env, params = {}) {
   // business that has appeared before. Give business listings priority so new
   // businesses cannot be crowded out by several posts from a small number of owners.
   const unseenPool = deduped.filter((item) => !excludeSet.has(normKey(item.id)));
+  const businessNamesSeen = new Set();
+  const freshBusinessItems = unseenPool.filter((item) => {
+    if (String(item.id || "").startsWith("disc_post_")) return false;
+    const businessName = normKey(item.n);
+    if (!businessName || excludeBusinessNames.has(businessName) || businessNamesSeen.has(businessName)) return false;
+    businessNamesSeen.add(businessName);
+    return true;
+  });
   const businessQueue = diversifyPool(
-    unseenPool.filter((item) => !String(item.id || "").startsWith("disc_post_")),
+    freshBusinessItems,
     seed,
     categoryFilter
   );
