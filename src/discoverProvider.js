@@ -2034,9 +2034,30 @@ export async function getLiveDiscoverReal(env, params = {}) {
   }
 
   // Exclude exact items already displayed, while allowing fresh posts from a
-  // business that has appeared before. Never refill with excluded old items.
+  // business that has appeared before. Give business listings priority so new
+  // businesses cannot be crowded out by several posts from a small number of owners.
   const unseenPool = deduped.filter((item) => !excludeSet.has(normKey(item.id)));
-  const orderedAll = diversifyPool(unseenPool, seed, categoryFilter);
+  const businessQueue = diversifyPool(
+    unseenPool.filter((item) => !String(item.id || "").startsWith("disc_post_")),
+    seed,
+    categoryFilter
+  );
+  const postQueue = diversifyPool(
+    unseenPool.filter((item) => String(item.id || "").startsWith("disc_post_")),
+    seed + 7919,
+    categoryFilter
+  );
+  const orderedAll = [];
+  while (businessQueue.length || postQueue.length) {
+    for (let i = 0; i < 2 && businessQueue.length; i++) orderedAll.push(businessQueue.shift());
+    if (postQueue.length) orderedAll.push(postQueue.shift());
+    if (!businessQueue.length) {
+      while (postQueue.length) orderedAll.push(postQueue.shift());
+    }
+    if (!postQueue.length) {
+      while (businessQueue.length) orderedAll.push(businessQueue.shift());
+    }
+  }
   const ordered = orderedAll.filter((it) => !it.noCard && !it.noDiscoverPost)
     .concat(orderedAll.filter((it) => it.noCard || it.noDiscoverPost));
   // Paginated slice
