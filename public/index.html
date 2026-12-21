@@ -9242,16 +9242,25 @@ window.fetchDiscoverReal=function(opts){
   st.catState={};
   st.seed=Math.floor(Date.now()+Math.random()*1000000);
   var excludeKeys=[];
+  var excludeBusinessNames=[];
   for(var i=DISC_PH_COUNT;i<BIZ.length;i++){
     var item=BIZ[i]||{};
     var k=window._discBizKey(item);
     if(k&&excludeKeys.indexOf(k)===-1)excludeKeys.push(k);
+    if(item.n&&!String(item.id||"").startsWith("disc_post_")){
+      var businessNameKey=window._discNormKey(item.n);
+      if(businessNameKey&&excludeBusinessNames.indexOf(businessNameKey)===-1)excludeBusinessNames.push(businessNameKey);
+    }
   }
   st.sessionExclude=excludeKeys.slice(0,200);
+  st.sessionExcludeBusinesses=excludeBusinessNames.slice(0,300);
   var limit=115;
   var url="/api/discover/real?offset=0&limit="+limit+"&seed="+encodeURIComponent(String(st.seed));
   if(st.sessionExclude.length){
     url+="&exclude="+encodeURIComponent(st.sessionExclude.join(","));
+  }
+  if(st.sessionExcludeBusinesses.length){
+    url+="&excludeBusinesses="+encodeURIComponent(st.sessionExcludeBusinesses.join(","));
   }
   if(window._discSyncRegLookup)window._discSyncRegLookup(false);
   var startedAt=Date.now();
@@ -9402,6 +9411,9 @@ window.fetchDiscoverMore=function(){
   if(reqExclude.length){
     url+="&exclude="+encodeURIComponent(reqExclude.join(","));
   }
+  if(Array.isArray(st.sessionExcludeBusinesses)&&st.sessionExcludeBusinesses.length){
+    url+="&excludeBusinesses="+encodeURIComponent(st.sessionExcludeBusinesses.join(","));
+  }
 
   var ctrl=typeof AbortController==="function"?new AbortController():null;
   var abortTimer=ctrl?setTimeout(function(){ctrl.abort()},9000):null;
@@ -9434,14 +9446,27 @@ window.fetchDiscoverMore=function(){
       }
 
       var existingBizKeys={};
+      var existingBusinessNames={};
       for(var b=0;b<BIZ.length;b++){
-        var bk=window._discBizKey(BIZ[b]);
+        var existingItem=BIZ[b]||{};
+        var bk=window._discBizKey(existingItem);
         if(bk)existingBizKeys[bk]=true;
+        if(existingItem.n&&!String(existingItem.id||"").startsWith("disc_post_")){
+          var existingName=window._discNormKey(existingItem.n);
+          if(existingName)existingBusinessNames[existingName]=true;
+        }
       }
       var clean=d.items.map(window._discNormalizeRealItem).filter(Boolean);
       var brandNew=clean.filter(function(item){
         var bk=window._discBizKey(item);
-        return bk&&!existingBizKeys[bk];
+        if(!bk||existingBizKeys[bk])return false;
+        if(!String(item.id||"").startsWith("disc_post_")){
+          var businessName=window._discNormKey(item.n);
+          if(!businessName||existingBusinessNames[businessName])return false;
+          existingBusinessNames[businessName]=true;
+        }
+        existingBizKeys[bk]=true;
+        return true;
       });
 
       var moreLeft=catSt?(catSt.hasMore!==false):(st.mainHasMore!==false);
