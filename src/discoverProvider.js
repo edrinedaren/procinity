@@ -1993,8 +1993,9 @@ export async function getLiveDiscoverReal(env, params = {}) {
   const regMap = await fetchRegisteredBusinessMap(env);
   const dbItems = await fetchDbDiscoverBusinesses(env);
   const dbPosts = await fetchDbDiscoverPosts(env);
-  const bookingItems = getBookingsDiscoverBusinesses();
-  const combined = [...dbPosts, ...dbItems, ...VERIFIED_DISCOVER_BIZ, ...bookingItems];
+  // Keep Bookings inventory independent. Discover must not reuse the
+  // dedicated booking-provider places as its business feed inventory.
+  const combined = [...dbPosts, ...dbItems, ...VERIFIED_DISCOVER_BIZ];
 
   // Keep distinct posts and business listings as separate Discover items.
   // Deduplicate only identical item IDs, never entire businesses.
