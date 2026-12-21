@@ -8605,7 +8605,7 @@ var EXTRA_REAL_POSTS=[
   {n:"Golden Hill Restaurant & Lounge",c:"Restaurants",e:"🥂",r:null,d:"",loc:"Tank Hill Road, Muyenga, Kampala",hours:"Daily 10:00 AM – 11:30 PM",t:"Hilltop restaurant and rooftop lounge on Tank Hill in Muyenga offering panoramic 360-degree views of Kampala alongside seafood, steaks, and platters.",img:"https://goldenhillrestaurant.com/wp-content/uploads/2024/05/aswed.jpg",imgs:["https://goldenhillrestaurant.com/wp-content/uploads/2024/05/aswed.jpg","https://goldenhillrestaurant.com/wp-content/uploads/2024/03/gdhltp3-1.jpg","https://goldenhillrestaurant.com/wp-content/uploads/2024/03/aswer1qw.jpg","https://goldenhillrestaurant.com/wp-content/uploads/2024/03/fd2.jpg"],real:true,noCard:true,contact:{website:"https://goldenhillrestaurant.com/"}}
 ];
 var DISC_PH_COUNT=BIZ.length;
-var DISC_CACHE_KEY="procinity_disc_real_cache_v12";
+var DISC_CACHE_KEY="procinity_disc_real_cache_v13";
 var DISC_LEGACY_CACHE_KEY="procinity_disc_cache_v1";
 var DISC_BG_AT_KEY="procinity_disc_bg_at";
 var DISC_REFRESH_INTERVAL_MS=20*60*1000;
@@ -8941,28 +8941,17 @@ window._discClearRealSlots=function(){
 window._discAppendRealItems=function(list){
   var added=[];
   var seenBusinessNames={};
-  var seenPostIds={};
   for(var i=0;i<BIZ.length;i++){
     var existing=BIZ[i]||{};
-    var existingName=window._discNormKey(existing.n);
-    var existingId=window._discNormKey(existing.id);
+    var existingName=window._discNormKey(existing.registeredId||existing.n);
     if(existingName)seenBusinessNames[existingName]=true;
-    if(existingId&&String(existing.id||"").indexOf("disc_post_")===0)seenPostIds[existingId]=true;
   }
   (list||[]).forEach(function(raw){
     var rb=window._discNormalizeRealItem(raw);
     if(!rb)return;
-    var nk=window._discNormKey(rb.n);
-    var ik=window._discNormKey(rb.id);
-    var isBusinessPost=String(rb.id||"").indexOf("disc_post_")===0;
-    if(!nk)return;
-    if(isBusinessPost){
-      if(!ik||seenPostIds[ik])return;
-      seenPostIds[ik]=true;
-    }else{
-      if(seenBusinessNames[nk])return;
-      seenBusinessNames[nk]=true;
-    }
+    var nk=window._discNormKey(rb.registeredId||rb.n);
+    if(!nk||seenBusinessNames[nk])return;
+    seenBusinessNames[nk]=true;
     var idx=BIZ.length;
     BIZ.push(rb);
     IMGS[idx]=rb.img;
@@ -9278,10 +9267,11 @@ window.fetchDiscoverReal=function(opts){
   st.seed=Math.floor(Date.now()+Math.random()*1000000);
   var excludeKeys=[];
   for(var i=DISC_PH_COUNT;i<BIZ.length;i++){
-    var k=window._discBizKey(BIZ[i]);
-    if(k)excludeKeys.push(k);
+    var item=BIZ[i]||{};
+    var k=window._discNormKey(item.registeredId||item.n);
+    if(k&&excludeKeys.indexOf(k)===-1)excludeKeys.push(k);
   }
-  st.sessionExclude=excludeKeys.slice(0,40);
+  st.sessionExclude=excludeKeys.slice(0,200);
   var limit=115;
   var url="/api/discover/real?offset=0&limit="+limit+"&seed="+encodeURIComponent(String(st.seed));
   if(st.sessionExclude.length){
