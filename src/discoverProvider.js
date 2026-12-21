@@ -1936,7 +1936,7 @@ async function fetchDbDiscoverPosts(env) {
   if (!env || !env.DB) return [];
   try {
     const res = await env.DB.prepare(
-      "SELECT bp.id, bp.business_id, bp.content, bp.image, bp.created_at, b.name, b.category, b.location, b.logo, b.phone, b.email FROM business_posts bp JOIN businesses b ON bp.business_id = b.id ORDER BY bp.created_at DESC LIMIT 30"
+      "SELECT bp.id, bp.business_id, bp.content, bp.image, bp.created_at, b.name, b.category, b.location, b.logo, b.phone, b.email FROM business_posts bp JOIN businesses b ON bp.business_id = b.id ORDER BY bp.created_at DESC LIMIT 200"
     ).all();
     const rows = (res && res.results) || [];
     const out = [];
@@ -1996,13 +1996,19 @@ export async function getLiveDiscoverReal(env, params = {}) {
   const bookingItems = getBookingsDiscoverBusinesses();
   const combined = [...dbPosts, ...dbItems, ...VERIFIED_DISCOVER_BIZ, ...bookingItems];
 
-  // Dedupe by normalized name; accept all valid businesses immediately
+  // Keep individual business posts distinct while deduplicating directory entries by business.
   const seen = new Set();
+  const postCountsByBusiness = new Map();
   const deduped = [];
   for (const item of combined) {
     const nk = normKey(item.n);
     const ik = normKey(item.id);
-    if (!nk || seen.has(nk) || !isVerifiedOfficialCoverUrl(item.img) || nk === "bold_in_africa" || ik === "disc_bold_in_africa" || ik === "disc_kiboko_store" || nk.includes("kiboko") || (item.n && /kiboko/i.test(item.n))) continue;
+    const isDbPost = String(item.id || "").startsWith("disc_post_");
+    const postKey = isDbPost ? `post:${ik}` : "";
+    const businessKey = normKey(item.registeredId || item.n);
+    const dedupeKey = isDbPost ? postKey : `business:${nk}`;
+    const postCount = postCountsByBusiness.get(businessKey) || 0;
+    if (!nk || seen.has(dedupeKey) || (isDbPost && postCount >= 3) || !isVerifiedOfficialCoverUrl(item.img) || nk === "bold_in_africa" || ik === "disc_bold_in_africa" || ik === "disc_kiboko_store" || nk.includes("kiboko") || (item.n && /kiboko/i.test(item.n))) continue;
 
     const isCatMatch = !categoryFilter || categoryFilter === "All" || categoryFilter === "Browse" ||
       ((categoryFilter === "Hotels" || categoryFilter === "Resorts")
@@ -2011,7 +2017,8 @@ export async function getLiveDiscoverReal(env, params = {}) {
     if (!isCatMatch) {
       continue;
     }
-    seen.add(nk);
+    seen.add(dedupeKey);
+    if (isDbPost) postCountsByBusiness.set(businessKey, postCount + 1);
 
     const regMatch = item.registered
       ? { id: item.registeredId || "", logo: item.logo || "" }
