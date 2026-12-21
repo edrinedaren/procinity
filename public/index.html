@@ -9438,6 +9438,9 @@ window.fetchDiscoverMore=function(){
   if(reqExclude.length){
     url+="&exclude="+encodeURIComponent(reqExclude.join(","));
   }
+  if(st.sessionExcludeBusinesses&&st.sessionExcludeBusinesses.length){
+    url+="&excludeBusinesses="+encodeURIComponent(st.sessionExcludeBusinesses.join(","));
+  }
   if(Array.isArray(st.sessionExcludeBusinesses)&&st.sessionExcludeBusinesses.length){
     url+="&excludeBusinesses="+encodeURIComponent(st.sessionExcludeBusinesses.join(","));
   }
