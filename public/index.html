@@ -8605,7 +8605,7 @@ var EXTRA_REAL_POSTS=[
   {n:"Golden Hill Restaurant & Lounge",c:"Restaurants",e:"🥂",r:null,d:"",loc:"Tank Hill Road, Muyenga, Kampala",hours:"Daily 10:00 AM – 11:30 PM",t:"Hilltop restaurant and rooftop lounge on Tank Hill in Muyenga offering panoramic 360-degree views of Kampala alongside seafood, steaks, and platters.",img:"https://goldenhillrestaurant.com/wp-content/uploads/2024/05/aswed.jpg",imgs:["https://goldenhillrestaurant.com/wp-content/uploads/2024/05/aswed.jpg","https://goldenhillrestaurant.com/wp-content/uploads/2024/03/gdhltp3-1.jpg","https://goldenhillrestaurant.com/wp-content/uploads/2024/03/aswer1qw.jpg","https://goldenhillrestaurant.com/wp-content/uploads/2024/03/fd2.jpg"],real:true,noCard:true,contact:{website:"https://goldenhillrestaurant.com/"}}
 ];
 var DISC_PH_COUNT=BIZ.length;
-var DISC_CACHE_KEY="procinity_disc_real_cache_v13";
+var DISC_CACHE_KEY="procinity_disc_real_cache_v14";
 var DISC_LEGACY_CACHE_KEY="procinity_disc_cache_v1";
 var DISC_BG_AT_KEY="procinity_disc_bg_at";
 var DISC_REFRESH_INTERVAL_MS=20*60*1000;
@@ -8621,7 +8621,7 @@ window._discGetBgAt=function(){
 window._discSetBgAt=function(ts){
   window._discLsSet(DISC_BG_AT_KEY,ts>0?String(ts):"0");
 };
-try{localStorage.removeItem("procinity_disc_real_cache_v1");localStorage.removeItem("procinity_disc_real_cache_v2");localStorage.removeItem("procinity_disc_real_cache_v3");localStorage.removeItem("procinity_disc_real_cache_v4");localStorage.removeItem("procinity_disc_real_cache_v5");localStorage.removeItem("procinity_disc_real_cache_v6");localStorage.removeItem("procinity_disc_real_cache_v7");localStorage.removeItem("procinity_disc_real_cache_v8");localStorage.removeItem("procinity_disc_real_cache_v9");localStorage.removeItem("procinity_disc_real_cache_v10");localStorage.removeItem("procinity_disc_real_cache_v11")}catch(e){}
+try{localStorage.removeItem("procinity_disc_real_cache_v1");localStorage.removeItem("procinity_disc_real_cache_v2");localStorage.removeItem("procinity_disc_real_cache_v3");localStorage.removeItem("procinity_disc_real_cache_v4");localStorage.removeItem("procinity_disc_real_cache_v5");localStorage.removeItem("procinity_disc_real_cache_v6");localStorage.removeItem("procinity_disc_real_cache_v7");localStorage.removeItem("procinity_disc_real_cache_v8");localStorage.removeItem("procinity_disc_real_cache_v9");localStorage.removeItem("procinity_disc_real_cache_v10");localStorage.removeItem("procinity_disc_real_cache_v11");localStorage.removeItem("procinity_disc_real_cache_v12");localStorage.removeItem("procinity_disc_real_cache_v13")}catch(e){}
 window._discNormKey=function(s){
   return String(s||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");
 };
@@ -8940,18 +8940,18 @@ window._discClearRealSlots=function(){
 };
 window._discAppendRealItems=function(list){
   var added=[];
-  var seenBusinessNames={};
+  var seenItemIds={};
   for(var i=0;i<BIZ.length;i++){
     var existing=BIZ[i]||{};
-    var existingName=window._discNormKey(existing.registeredId||existing.n);
-    if(existingName)seenBusinessNames[existingName]=true;
+    var existingKey=window._discBizKey(existing);
+    if(existingKey)seenItemIds[existingKey]=true;
   }
   (list||[]).forEach(function(raw){
     var rb=window._discNormalizeRealItem(raw);
     if(!rb)return;
-    var nk=window._discNormKey(rb.registeredId||rb.n);
-    if(!nk||seenBusinessNames[nk])return;
-    seenBusinessNames[nk]=true;
+    var itemKey=window._discBizKey(rb);
+    if(!itemKey||seenItemIds[itemKey])return;
+    seenItemIds[itemKey]=true;
     var idx=BIZ.length;
     BIZ.push(rb);
     IMGS[idx]=rb.img;
@@ -9168,35 +9168,16 @@ window._discApplyFreshResult=function(freshItems,fetchedAt){
     return;
   }
 
-  var lockedBizKeys={};
-  for(var lk=0;lk<lockedCount;lk++){
-    var bKeyAttr=existingCards[lk].getAttribute("data-disc-biz-key");
-    if(bKeyAttr)lockedBizKeys[bKeyAttr]=true;
-  }
-
-  var candidateItems=freshItems.filter(function(rb){
-    var bk=window._discBizKey(rb);
-    if(!bk||lockedBizKeys[bk])return false;
-    if(S.hiddenKeys&&S.hiddenKeys[bk])return false;
-    if(S.blockedKeys&&S.blockedKeys[bk])return false;
+  // Fresh item IDs are eligible even when their business has appeared before.
+  var orderedFreshUnseen=freshItems.filter(function(rb){
+    var itemKey=window._discBizKey(rb);
+    if(!itemKey)return false;
+    if(S.hiddenKeys&&S.hiddenKeys[itemKey])return false;
+    if(S.blockedKeys&&S.blockedKeys[itemKey])return false;
     if(S.cat&&!catMatch(rb.c,S.cat))return false;
     if(typeof match==="function"&&!match(rb.n+rb.c+rb.t))return false;
     return true;
   });
-
-  var existingSlotBizKeys={};
-  unseenRealSlots.forEach(function(el){
-    var k=el.getAttribute("data-disc-biz-key");
-    if(k)existingSlotBizKeys[k]=true;
-  });
-
-  var brandNewFirst=[],overlapLater=[];
-  candidateItems.forEach(function(rb){
-    var bk=window._discBizKey(rb);
-    if(!existingSlotBizKeys[bk])brandNewFirst.push(rb);
-    else overlapLater.push(rb);
-  });
-  var orderedFreshUnseen=brandNewFirst.concat(overlapLater);
 
   if(!orderedFreshUnseen.length||!window._discBuildCardsForList){
     st.pendingDeferred={items:freshItems.slice(),fetchedAt:st.fetchedAt};
@@ -9261,7 +9242,7 @@ window.fetchDiscoverReal=function(opts){
   var excludeKeys=[];
   for(var i=DISC_PH_COUNT;i<BIZ.length;i++){
     var item=BIZ[i]||{};
-    var k=window._discNormKey(item.registeredId||item.n);
+    var k=window._discBizKey(item);
     if(k&&excludeKeys.indexOf(k)===-1)excludeKeys.push(k);
   }
   st.sessionExclude=excludeKeys.slice(0,200);
