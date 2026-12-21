@@ -1894,7 +1894,7 @@ async function fetchDbDiscoverBusinesses(env) {
   if (!env || !env.DB) return [];
   try {
     const res = await env.DB.prepare(
-      "SELECT id, name, category, location, description, phone, email, images, logo FROM businesses ORDER BY created_at DESC LIMIT 300"
+      "SELECT id, name, category, location, description, phone, email, images, logo FROM businesses ORDER BY RANDOM() LIMIT 1000"
     ).all();
     const rows = (res && res.results) || [];
     const out = [];
@@ -1936,7 +1936,7 @@ async function fetchDbDiscoverPosts(env) {
   if (!env || !env.DB) return [];
   try {
     const res = await env.DB.prepare(
-      "SELECT bp.id, bp.business_id, bp.content, bp.image, bp.created_at, b.name, b.category, b.location, b.logo, b.phone, b.email FROM business_posts bp JOIN businesses b ON bp.business_id = b.id ORDER BY bp.created_at DESC LIMIT 200"
+      "SELECT bp.id, bp.business_id, bp.content, bp.image, bp.created_at, b.name, b.category, b.location, b.logo, b.phone, b.email FROM business_posts bp JOIN businesses b ON bp.business_id = b.id ORDER BY RANDOM() LIMIT 1000"
     ).all();
     const rows = (res && res.results) || [];
     const out = [];
