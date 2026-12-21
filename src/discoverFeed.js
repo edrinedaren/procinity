@@ -141,7 +141,10 @@ export function rankDiscoverFeed({
     let fallback = null;
     for (const it of g.items) {
       if (!it || !it.id || seenItemSet.has(it.id)) continue;
-      if (postsOnly && it.kind === "listing") continue;
+      // Discover is a content feed, not a business directory. Never promote
+      // directory/listing records into feed slots; only real photo/video posts
+      // (including social posts) may appear here.
+      if (it.kind === "listing") continue;
       if (!recentItemSet.has(it.id)) return it;
       if (!fallback) fallback = it;
     }
