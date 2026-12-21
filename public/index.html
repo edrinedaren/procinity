@@ -9108,21 +9108,9 @@ window._discTriggerPendingRefresh=function(){
 window._discApplyFreshResult=function(freshItems,fetchedAt){
   var st=window._discLive;
   if(!Array.isArray(freshItems)||!freshItems.length)return;
+  // Keep the refreshed business inventory authoritative; merging the previous
+  // cache here reintroduces businesses the server deliberately excluded.
   var mergedForCache=freshItems.slice();
-  if(Array.isArray(st.items)){
-    var seenM={};
-    for(var mi=0;mi<mergedForCache.length;mi++){
-      var mk=window._discBizKey(mergedForCache[mi]);
-      if(mk)seenM[mk]=true;
-    }
-    for(var si=0;si<st.items.length&&mergedForCache.length<300;si++){
-      var sk=window._discBizKey(st.items[si]);
-      if(sk&&!seenM[sk]){
-        seenM[sk]=true;
-        mergedForCache.push(st.items[si]);
-      }
-    }
-  }
   window._discSaveCache(mergedForCache,fetchedAt);
   st.items=mergedForCache.slice();
   st.hasValidCache=true;
@@ -9232,10 +9220,15 @@ window._discApplyFreshResult=function(freshItems,fetchedAt){
   var newNodes=Array.prototype.slice.call(tmp.children);
   var anchorSlot=unseenRealSlots[0];
   if(anchorSlot&&anchorSlot.parentNode){
+    var slotParent=anchorSlot.parentNode;
     for(var nn=0;nn<newNodes.length;nn++){
-      anchorSlot.parentNode.insertBefore(newNodes[nn],anchorSlot);
+      slotParent.insertBefore(newNodes[nn],anchorSlot);
       if(window._discBindDiscoverCardHandlers)window._discBindDiscoverCardHandlers(newNodes[nn]);
     }
+    // Remove the old unviewed business cards after inserting their replacements.
+    unseenRealSlots.forEach(function(slot){
+      if(slot&&slot.parentNode===slotParent)slotParent.removeChild(slot);
+    });
     if(window._discEnforceFeedVideoCap)window._discEnforceFeedVideoCap();
   }
 
