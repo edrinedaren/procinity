@@ -8605,9 +8605,9 @@ var EXTRA_REAL_POSTS=[
   {n:"Golden Hill Restaurant & Lounge",c:"Restaurants",e:"🥂",r:null,d:"",loc:"Tank Hill Road, Muyenga, Kampala",hours:"Daily 10:00 AM – 11:30 PM",t:"Hilltop restaurant and rooftop lounge on Tank Hill in Muyenga offering panoramic 360-degree views of Kampala alongside seafood, steaks, and platters.",img:"https://goldenhillrestaurant.com/wp-content/uploads/2024/05/aswed.jpg",imgs:["https://goldenhillrestaurant.com/wp-content/uploads/2024/05/aswed.jpg","https://goldenhillrestaurant.com/wp-content/uploads/2024/03/gdhltp3-1.jpg","https://goldenhillrestaurant.com/wp-content/uploads/2024/03/aswer1qw.jpg","https://goldenhillrestaurant.com/wp-content/uploads/2024/03/fd2.jpg"],real:true,noCard:true,contact:{website:"https://goldenhillrestaurant.com/"}}
 ];
 var DISC_PH_COUNT=BIZ.length;
-var DISC_CACHE_KEY="procinity_disc_real_cache_v18";
+var DISC_CACHE_KEY="procinity_disc_real_cache_v19";
 var DISC_CACHE_REFRESH_MS=5*60*1000;
-try{localStorage.removeItem("procinity_disc_real_cache_v17");localStorage.removeItem("procinity_disc_real_cache_v16");localStorage.removeItem("procinity_disc_real_cache_v15");localStorage.removeItem("procinity_disc_cache_v1")}catch(e){}
+try{localStorage.removeItem("procinity_disc_real_cache_v18");localStorage.removeItem("procinity_disc_real_cache_v17");localStorage.removeItem("procinity_disc_real_cache_v16");localStorage.removeItem("procinity_disc_real_cache_v15");localStorage.removeItem("procinity_disc_cache_v1")}catch(e){}
 var DISC_LEGACY_CACHE_KEY="procinity_disc_cache_v1";
 var DISC_BG_AT_KEY="procinity_disc_bg_at";
 var DISC_REFRESH_INTERVAL_MS=20*60*1000;
@@ -8629,8 +8629,9 @@ window._discNormKey=function(s){
 };
 window._discBizKey=function(b){
   if(!b)return "";
-  if(b.id)return String(b.id);
-  return (b.real?"real_":"ph_")+window._discNormKey(b.n);
+  var nameKey=window._discNormKey(b.n);
+  if(nameKey)return "business_"+nameKey;
+  return b.id?String(b.id):"";
 };
 window._discRegLookup=window._discRegLookup||{loaded:false,loading:false,fetchedAt:0,byName:{},byId:{}};
 window._discGetRegInfo=function(b){
@@ -8883,8 +8884,32 @@ window._discDistributeItems=function(items,seed){
   return out;
 };
 window._discDefaultRealList=function(seedOpt){
-  var list=REAL_BIZ.map(window._discNormalizeRealItem).filter(Boolean);
-  return window._discDistributeItems(list,seedOpt||77);
+  var seenNames=Object.create(null);
+  var businesses=REAL_BIZ.map(window._discNormalizeRealItem).filter(function(item){
+    if(!item)return false;
+    var key=window._discNormKey(item.n);
+    if(!key||seenNames[key])return false;
+    seenNames[key]=true;
+    return true;
+  });
+  var posts=(Array.isArray(EXTRA_REAL_POSTS)?EXTRA_REAL_POSTS:[]).map(function(post){
+    if(!post)return null;
+    var key=window._discNormKey(post.n);
+    if(!key||seenNames[key])return null;
+    seenNames[key]=true;
+    return window._discNormalizeRealItem(Object.assign({},post,{
+      id:"disc_post_curated_"+key,
+      noCard:true
+    }));
+  }).filter(Boolean);
+  var ordered=window._discDistributeItems(businesses,seedOpt||77);
+  var merged=[],postIndex=0;
+  for(var i=0;i<ordered.length;i++){
+    merged.push(ordered[i]);
+    if(posts[postIndex]&&(i+1)%3===0)merged.push(posts[postIndex++]);
+  }
+  while(postIndex<posts.length)merged.push(posts[postIndex++]);
+  return merged;
 };
 window._discLoadCache=function(seedOpt){
   function readFromKey(keyName,isLegacy){
@@ -8897,7 +8922,7 @@ window._discLoadCache=function(seedOpt){
         window._discLsDel(keyName);
         return null;
       }
-      var norm=rawItems.map(window._discNormalizeRealItem).filter(function(item){return item&&!String(item.id||"").startsWith("disc_post_")});
+      var norm=rawItems.map(window._discNormalizeRealItem).filter(Boolean);
       if(norm.length<5){
         window._discLsDel(keyName);
         return null;
@@ -8950,7 +8975,7 @@ window._discAppendRealItems=function(list){
   }
   (list||[]).forEach(function(raw){
     var rb=window._discNormalizeRealItem(raw);
-    if(!rb||String(rb.id||"").startsWith("disc_post_"))return;
+    if(!rb)return;
     var itemKey=window._discBizKey(rb);
     if(!itemKey||seenItemIds[itemKey])return;
     seenItemIds[itemKey]=true;
