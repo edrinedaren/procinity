@@ -8919,15 +8919,12 @@ window._discDistributeItems=function(items,seed){
   return out;
 };
 window._discDefaultRealList=function(seedOpt){
+  // Offline/first-paint fallback must remain a post feed. REAL_BIZ contains
+  // directory entries and must never be used as substitute Discover posts.
+  // Prefer the curated content items only; the live API supplies registered
+  // business photo/video posts and eligible social posts when available.
   var seenNames=Object.create(null);
-  var businesses=REAL_BIZ.map(window._discNormalizeRealItem).filter(function(item){
-    if(!item)return false;
-    var key=window._discBizKey(item);
-    if(!key||seenNames[key])return false;
-    seenNames[key]=true;
-    return true;
-  });
-  var posts=(Array.isArray(EXTRA_REAL_POSTS)?EXTRA_REAL_POSTS:[]).map(function(post){
+  return (Array.isArray(EXTRA_REAL_POSTS)?EXTRA_REAL_POSTS:[]).map(function(post){
     if(!post)return null;
     var key=window._discBizKey(post);
     if(!key||seenNames[key])return null;
@@ -8937,14 +8934,6 @@ window._discDefaultRealList=function(seedOpt){
       noCard:true
     }));
   }).filter(Boolean);
-  var ordered=window._discDistributeItems(businesses,seedOpt||77);
-  var merged=[],postIndex=0;
-  for(var i=0;i<ordered.length;i++){
-    merged.push(ordered[i]);
-    if(posts[postIndex]&&(i+1)%3===0)merged.push(posts[postIndex++]);
-  }
-  while(postIndex<posts.length)merged.push(posts[postIndex++]);
-  return merged;
 };
 window._discLoadCache=function(seedOpt){
   function readFromKey(keyName,isLegacy){
