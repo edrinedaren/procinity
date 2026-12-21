@@ -17,10 +17,11 @@ export const DISCOVER_FEED_RULES = Object.freeze({
   PAGE_SIZE: 24,
   MAX_PAGE_SIZE: 60,
   // Distinct other businesses that must be introduced before a business may
-  // appear again with another post.
-  REPEAT_GAP: 20,
+  // appear again with another post. Raised from 20 so the same business is
+  // held back even longer now that the content pool is much larger.
+  REPEAT_GAP: 30,
   // While unseen businesses remain, at most one repeat slot per this many items.
-  REPEAT_SLOT_EVERY: 6,
+  REPEAT_SLOT_EVERY: 8,
   // Category mix: look-back window and max items of one category inside it.
   CATEGORY_WINDOW: 8,
   CATEGORY_WINDOW_MAX: 2,
