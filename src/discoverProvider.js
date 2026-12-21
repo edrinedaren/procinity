@@ -2046,12 +2046,12 @@ export async function getLiveDiscoverReal(env, params = {}) {
   // posts. New businesses can still contribute multiple posts once introduced.
   // Give distinct business listings priority over posts in the returned feed.
   const unseenPool = deduped.filter((item) => {
-    // Exclusions represent businesses already present in the current Discover
-    // feed. Match listing IDs, registered DB IDs, and normalized names so the
-    // same business cannot re-enter through a different post/listing ID.
-    const keys = [item.id, item.registeredId, item.n].map(normKey).filter(Boolean);
-    return !keys.some((key) => excludeSet.has(key)) &&
-      !excludeBusinessNames.has(normKey(item.n));
+    const isPost = String(item.id || "").startsWith("disc_post_");
+    // Remove already-visible businesses' directory cards, but keep their
+    // distinct posts eligible. Exact item/registered IDs are always excluded.
+    const idExcluded = [item.id, item.registeredId].map(normKey).filter(Boolean)
+      .some((key) => excludeSet.has(key));
+    return !idExcluded && (isPost || !excludeBusinessNames.has(normKey(item.n)));
   });
   const businessNamesSeen = new Set();
   const freshBusinessItems = unseenPool.filter((item) => {
