@@ -1,0 +1,296 @@
+From 4785bc53467060866835bb912c40b6b809b7333e Mon Sep 17 00:00:00 2001
+From: edrinedaren <edrinedaren@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 19:46:18 +0000
+Subject: [PATCH] Expand Discover feed: multi-channel search sources,
+ platform-CDN image allowlist, stronger anti-repeat
+
+- Add 25 youtube_search multi-channel sources (hundreds of businesses automatically)
+- Add 8 verified business channels/pinterest profiles
+- New youtube_handle source type with D1-cached handle resolution
+- Selective platform-CDN image allowlist for Discover social posts (Instagram, TikTok, YouTube, Pinterest)
+- MAX_POSTS_PER_SOURCE 25->40, sync batch 3->5
+- REPEAT_GAP 20->30, REPEAT_SLOT_EVERY 6->8
+---
+ src/discoverFeed.js          |   7 +-
+ src/discoverProvider.js      |   4 +-
+ src/discoverSocialSources.js | 154 +++++++++++++++++++++++++++++++++--
+ 3 files changed, 152 insertions(+), 13 deletions(-)
+
+diff --git a/src/discoverFeed.js b/src/discoverFeed.js
+index 79f7881..cb11572 100644
+--- a/src/discoverFeed.js
++++ b/src/discoverFeed.js
+@@ -17,10 +17,11 @@ export const DISCOVER_FEED_RULES = Object.freeze({
+   PAGE_SIZE: 24,
+   MAX_PAGE_SIZE: 60,
+   // Distinct other businesses that must be introduced before a business may
+-  // appear again with another post.
+-  REPEAT_GAP: 20,
++  // appear again with another post. Raised from 20 so the same business is
++  // held back even longer now that the content pool is much larger.
++  REPEAT_GAP: 30,
+   // While unseen businesses remain, at most one repeat slot per this many items.
+-  REPEAT_SLOT_EVERY: 6,
++  REPEAT_SLOT_EVERY: 8,
+   // Category mix: look-back window and max items of one category inside it.
+   CATEGORY_WINDOW: 8,
+   CATEGORY_WINDOW_MAX: 2,
+diff --git a/src/discoverProvider.js b/src/discoverProvider.js
+index 8ea0305..d40b76e 100644
+--- a/src/discoverProvider.js
++++ b/src/discoverProvider.js
+@@ -14,7 +14,7 @@ import {
+   rankDiscoverFeed,
+ } from "./discoverFeed.js";
+ import { getActiveDiscoverVideoPool } from "./discoverVideos.js";
+-import { DISCOVER_SOCIAL_RULES, getDiscoverSocialPosts, maybeLazySyncDiscoverSocial } from "./discoverSocialSources.js";
++import { DISCOVER_SOCIAL_RULES, getDiscoverSocialPosts, isDiscoverSocialImageUrl, maybeLazySyncDiscoverSocial } from "./discoverSocialSources.js";
+ 
+ function normKey(s) {
+   return String(s || "")
+@@ -2024,7 +2024,7 @@ export async function buildDiscoverBusinessGroups(env, { origin = "" } = {}) {
+   // the business is introduced through its posts.
+   const socialPerBiz = new Map();
+   for (const sp of await getDiscoverSocialPosts(env)) {
+-    if (isBannedDiscoverName(sp.name, sp.id) || !isVerifiedOfficialCoverUrl(sp.image)) continue;
++    if (isBannedDiscoverName(sp.name, sp.id) || !isDiscoverSocialImageUrl(sp.image)) continue;
+     const nk = discoverNameKey(sp.name);
+     if (!nk) continue;
+     let key = aliasByName.get(nk);
+diff --git a/src/discoverSocialSources.js b/src/discoverSocialSources.js
+index 6f870ec..bee8fac 100644
+--- a/src/discoverSocialSources.js
++++ b/src/discoverSocialSources.js
+@@ -29,16 +29,97 @@ export const DISCOVER_SOCIAL_SOURCES = [
+   { platform: "pinterest", ref: "lakebunyonyi", name: "Lake Bunyonyi Rock Resort", category: "Resorts", loc: "Lake Bunyonyi, Kabale" },
+   { platform: "pinterest", ref: "kazingatours", name: "Kazinga Tours", category: "Resorts", loc: "Kampala, Uganda" },
+   { platform: "pinterest", ref: "journeysuganda", name: "Journeys Uganda", category: "Resorts", loc: "Kampala, Uganda" },
++  // --- Curated expansion round 1 (verified Dec 2026): own profiles/channels ---
++  { platform: "pinterest", ref: "joanjadefashionsltd", name: "JOAN JADE", category: "Boutiques", loc: "Kampala, Uganda" },
++  { platform: "pinterest", ref: "tugumefaith", name: "OJEN Bags and Accessories", category: "Boutiques", loc: "Kampala, Uganda" },
++  { platform: "pinterest", ref: "fairwayhotel", name: "Fairway Hotel", category: "Resorts", loc: "Kampala, Uganda" },
++  { platform: "youtube", ref: "UCFtykpTQJJ9rLxDDBk-ZdUw", name: "Lavie Boutique", category: "Boutiques", loc: "Kampala, Uganda" },
++  { platform: "youtube", ref: "UCJPixF58XM9XfMd3G1mnr6Q", name: "CN Uganda Tours and Travels", category: "Resorts", loc: "Kampala, Uganda" },
++  { platform: "youtube", ref: "UC4PvTVS10U4sqDEMo3Y4kXg", name: "Delight Supplies Limited", category: "Shops", loc: "Kampala, Uganda" },
++  { platform: "youtube_handle", ref: "@angelsdolls7945", name: "Angels & Dolls", category: "Boutiques", loc: "Kampala, Uganda" },
++  { platform: "youtube_handle", ref: "@WhereToDineUganda", name: "Where To Dine Uganda", category: "Restaurants", loc: "Kampala, Uganda" },
++  // --- Multi-channel search feeds: each query pulls the latest videos from
++  // MANY different business channels at once (hundreds of distinct sources
++  // overall). Every post is attributed to the channel that published it, so
++  // the per-business diversity rules still apply downstream.
++  { platform: "youtube_search", ref: "Kampala restaurant food", name: "Kampala restaurants", category: "Restaurants", loc: "Kampala, Uganda" },
++  { platform: "youtube_search", ref: "Kampala street food", name: "Kampala street food", category: "Restaurants", loc: "Kampala, Uganda" },
++  { platform: "youtube_search", ref: "Ugandan food restaurant", name: "Ugandan food", category: "Restaurants", loc: "Uganda" },
++  { platform: "youtube_search", ref: "Kampala cafe coffee shop", name: "Kampala cafes", category: "Restaurants", loc: "Kampala, Uganda" },
++  { platform: "youtube_search", ref: "Kampala bakery cakes", name: "Kampala bakeries", category: "Bakeries", loc: "Kampala, Uganda" },
++  { platform: "youtube_search", ref: "Kampala boutique fashion", name: "Kampala boutiques", category: "Boutiques", loc: "Kampala, Uganda" },
++  { platform: "youtube_search", ref: "Uganda fashion dresses", name: "Uganda fashion", category: "Boutiques", loc: "Uganda" },
++  { platform: "youtube_search", ref: "Kampala hair salon", name: "Kampala salons", category: "Fitness", loc: "Kampala, Uganda" },
++  { platform: "youtube_search", ref: "Kampala spa massage", name: "Kampala spas", category: "Fitness", loc: "Kampala, Uganda" },
++  { platform: "youtube_search", ref: "Kampala supermarket grocery", name: "Kampala supermarkets", category: "Supermarkets", loc: "Kampala, Uganda" },
++  { platform: "youtube_search", ref: "Uganda furniture makers", name: "Uganda furniture", category: "Shops", loc: "Uganda" },
++  { platform: "youtube_search", ref: "Kampala home decor store", name: "Kampala home decor", category: "Shops", loc: "Kampala, Uganda" },
++  { platform: "youtube_search", ref: "Uganda tour company travel", name: "Uganda tours", category: "Resorts", loc: "Uganda" },
++  { platform: "youtube_search", ref: "Uganda safari lodge hotel", name: "Uganda safari lodges", category: "Resorts", loc: "Uganda" },
++  { platform: "youtube_search", ref: "Kampala gym fitness", name: "Kampala gyms", category: "Fitness", loc: "Kampala, Uganda" },
++  { platform: "youtube_search", ref: "Uganda cosmetics skincare products", name: "Uganda cosmetics", category: "Shops", loc: "Uganda" },
++  { platform: "youtube_search", ref: "Kampala jewelry shop", name: "Kampala jewelry", category: "Shops", loc: "Kampala, Uganda" },
++  { platform: "youtube_search", ref: "Uganda agriculture farm produce", name: "Uganda farms", category: "Agriculture", loc: "Uganda" },
++  { platform: "youtube_search", ref: "Kampala electronics phone shop", name: "Kampala electronics", category: "Shops", loc: "Kampala, Uganda" },
++  { platform: "youtube_search", ref: "Uganda shoes store", name: "Uganda shoe stores", category: "Boutiques", loc: "Uganda" },
++  { platform: "youtube_search", ref: "Kampala wedding events decor", name: "Kampala events decor", category: "Entertainment", loc: "Kampala, Uganda" },
++  { platform: "youtube_search", ref: "Uganda construction hardware", name: "Uganda hardware", category: "Construction", loc: "Uganda" },
++  { platform: "youtube_search", ref: "Kampala butcher meat shop", name: "Kampala butchers", category: "Butchers", loc: "Kampala, Uganda" },
++  { platform: "youtube_search", ref: "Uganda fruits vegetables market", name: "Uganda fresh market", category: "Supermarkets", loc: "Uganda" },
++  { platform: "youtube_search", ref: "Kampala bar lounge nightlife", name: "Kampala lounges", category: "Restaurants", loc: "Kampala, Uganda" },
++  { platform: "youtube_search", ref: "made in Uganda products business", name: "Made in Uganda", category: "Shops", loc: "Uganda" },
+ ];
+ 
+ export const DISCOVER_SOCIAL_RULES = Object.freeze({
+   SOURCE_REFRESH_MS: 3 * 60 * 60 * 1000,
+-  MAX_POSTS_PER_SOURCE: 25,
++  MAX_POSTS_PER_SOURCE: 40,
+   MAX_POSTS_PER_BUSINESS: 20,
+   LAZY_SYNC_GAP_MS: 5 * 60 * 1000,
+   FETCH_TIMEOUT_MS: 8000,
++  // Image validation for Discover social posts: only https URLs whose host is
++  // an approved social-platform CDN may pass. Hosts match exactly, or via a
++  // `*.` wildcard that requires a non-empty subdomain of the platform CDN.
++  ALLOWED_IMAGE_HOSTS: Object.freeze([
++    "i.ytimg.com",
++    "i9.ytimg.com",
++    "*.ggpht.com", // YouTube channel avatars
++    "i.pinimg.com", // Pinterest media CDN
++    "*.cdninstagram.com", // Instagram media CDN (scontent*.cdninstagram.com)
++    "*.fbcdn.net", // Instagram / Meta CDN (scontent*.fbcdn.net)
++    "*.tiktokcdn.com", // TikTok photo/media CDN
++    "*.tiktokcdn-us.com",
++    "*.byteoversea.com", // TikTok regional CDN
++  ]),
+ });
+ 
++/**
++ * True when `url` is an https URL on an approved social-platform CDN host.
++ * Applied ONLY to Discover social posts — never to registered-business or
++ * listings imagery, which keeps the existing isVerifiedOfficialCoverUrl rules.
++ */
++export function isDiscoverSocialImageUrl(u) {
++  if (typeof u !== "string") return false;
++  const s = u.trim();
++  if (!/^https:\/\//i.test(s)) return false;
++  let host = "";
++  try {
++    host = new URL(s).hostname.toLowerCase();
++  } catch {
++    return false;
++  }
++  if (!host || !host.includes(".")) return false;
++  for (const raw of DISCOVER_SOCIAL_RULES.ALLOWED_IMAGE_HOSTS) {
++    const pat = String(raw).toLowerCase();
++    if (pat.startsWith("*.")) {
++      const suffix = pat.slice(1); // ".ggpht.com"
++      if (host.endsWith(suffix) && host.length > suffix.length) return true;
++    } else if (host === pat) {
++      return true;
++    }
++  }
++  return false;
++}
++
+ const UA = "Mozilla/5.0 (compatible; ProcinityDiscover/1.0; +https://procinity.app)";
+ 
+ function decodeEntities(s) {
+@@ -70,20 +151,25 @@ export function sourceKey(src) {
+   return String(src.platform) + ":" + String(src.ref);
+ }
+ 
+-/** YouTube channel Atom feed -> posts (newest first). */
++/** YouTube feed (channel or multi-channel search) -> posts (newest first). */
+ export function parseYouTubeFeed(xml, src) {
+   const out = [];
+   const entries = String(xml || "").split(/<entry>/i).slice(1);
++  const isSearch = src.platform === "youtube_search";
+   for (const e of entries) {
+     const vid = tag(e, "yt:videoId").trim();
+     if (!/^[\w-]{6,20}$/.test(vid)) continue;
+     const caption = plainText(tag(e, "title"));
+     if (!caption) continue;
++    // Search feeds aggregate many channels: attribute each post to the
++    // channel that published it so distinct businesses stay distinct.
++    const author = plainText(tag(tag(e, "author"), "name"));
++    const name = isSearch && author ? author : src.name;
+     out.push({
+       id: "youtube_" + vid,
+       platform: "youtube",
+-      sourceRef: src.ref,
+-      name: src.name,
++      sourceRef: isSearch ? "search:" + src.ref : src.ref,
++      name,
+       category: src.category,
+       loc: src.loc || "",
+       caption,
+@@ -125,10 +211,55 @@ export function parsePinterestFeed(xml, src) {
+ 
+ function feedUrl(src) {
+   if (src.platform === "youtube") return "https://www.youtube.com/feeds/videos.xml?channel_id=" + encodeURIComponent(src.ref);
++  if (src.platform === "youtube_search") return "https://www.youtube.com/feeds/videos.xml?search_query=" + encodeURIComponent(src.ref);
+   if (src.platform === "pinterest") return "https://www.pinterest.com/" + encodeURIComponent(src.ref) + "/feed.rss";
+   return "";
+ }
+ 
++// youtube_handle sources let curators list a business with a plain @handle
++// instead of hunting for its UC... channel id. The handle is resolved to a
++// channel id once, cached in D1, and reused for every later sync.
++let channelCacheReady = false;
++async function ensureChannelCacheTable(env) {
++  if (channelCacheReady) return;
++  await env.DB.prepare(
++    "CREATE TABLE IF NOT EXISTS discover_social_channel_cache (handle TEXT PRIMARY KEY, channel_id TEXT NOT NULL, resolved_at INTEGER NOT NULL DEFAULT 0)"
++  ).run();
++  channelCacheReady = true;
++}
++
++async function resolveYouTubeHandle(handle, env, fetchImpl) {
++  const h = String(handle || "").trim().replace(/^@/, "");
++  if (!/^[A-Za-z0-9._-]{3,40}$/.test(h)) return "";
++  await ensureChannelCacheTable(env);
++  try {
++    const hit = await env.DB.prepare("SELECT channel_id FROM discover_social_channel_cache WHERE handle=?").bind(h).first();
++    if (hit && hit.channel_id) return String(hit.channel_id);
++  } catch {}
++  const ctrl = typeof AbortController === "function" ? new AbortController() : null;
++  const timer = ctrl ? setTimeout(() => ctrl.abort(), DISCOVER_SOCIAL_RULES.FETCH_TIMEOUT_MS) : null;
++  try {
++    const res = await fetchImpl("https://www.youtube.com/@" + encodeURIComponent(h), {
++      headers: { "User-Agent": UA, Accept: "text/html" },
++      signal: ctrl ? ctrl.signal : undefined,
++    });
++    if (!res.ok) return "";
++    const html = await res.text();
++    const m = html.match(/"(?:channelId|externalId)":"(UC[\w-]{22})"/) || html.match(/channel\/(UC[\w-]{22})/);
++    const cid = m ? m[1] : "";
++    if (cid) {
++      try {
++        await env.DB.prepare("INSERT OR REPLACE INTO discover_social_channel_cache (handle, channel_id, resolved_at) VALUES (?,?,?)").bind(h, cid, Date.now()).run();
++      } catch {}
++    }
++    return cid;
++  } catch {
++    return "";
++  } finally {
++    if (timer) clearTimeout(timer);
++  }
++}
++
+ export async function fetchSocialSourcePosts(src, fetchImpl = fetch) {
+   const url = feedUrl(src);
+   if (!url) return [];
+@@ -141,7 +272,7 @@ export async function fetchSocialSourcePosts(src, fetchImpl = fetch) {
+     });
+     if (!res.ok) throw new Error("HTTP " + res.status);
+     const xml = await res.text();
+-    const posts = src.platform === "youtube" ? parseYouTubeFeed(xml, src) : parsePinterestFeed(xml, src);
++    const posts = (src.platform === "youtube" || src.platform === "youtube_search") ? parseYouTubeFeed(xml, src) : parsePinterestFeed(xml, src);
+     return posts.slice(0, DISCOVER_SOCIAL_RULES.MAX_POSTS_PER_SOURCE);
+   } finally {
+     if (timer) clearTimeout(timer);
+@@ -170,7 +301,7 @@ let lastLazySyncAt = 0;
+  * Refreshes the `maxSources` sources that were synced longest ago (never
+  * synced first). One subrequest per source.
+  */
+-export async function syncDiscoverSocialSources(env, { maxSources = 3, force = false, fetchImpl = fetch } = {}) {
++export async function syncDiscoverSocialSources(env, { maxSources = 5, force = false, fetchImpl = fetch } = {}) {
+   const report = { synced: 0, posts: 0, failed: 0, skipped: 0 };
+   if (!env || !env.DB || syncRunning) return report;
+   syncRunning = true;
+@@ -187,10 +318,17 @@ export async function syncDiscoverSocialSources(env, { maxSources = 3, force = f
+     report.skipped = DISCOVER_SOCIAL_SOURCES.length - due.length;
+ 
+     await Promise.all(due.map(async ({ src, key }) => {
++      // Resolve @handle sources to a real channel feed before fetching.
++      let effSrc = src;
++      if (src.platform === "youtube_handle") {
++        const cid = await resolveYouTubeHandle(src.ref, env, fetchImpl);
++        if (!cid) return; // handle unavailable now; retried on a later sync
++        effSrc = { ...src, platform: "youtube", ref: cid };
++      }
+       let posts = [];
+       let error = "";
+       try {
+-        posts = await fetchSocialSourcePosts(src, fetchImpl);
++        posts = await fetchSocialSourcePosts(effSrc, fetchImpl);
+       } catch (err) {
+         error = String((err && err.message) || err).slice(0, 200);
+       }
+@@ -224,7 +362,7 @@ export function maybeLazySyncDiscoverSocial(env, ctx) {
+   const now = Date.now();
+   if (!env || !env.DB || now - lastLazySyncAt < DISCOVER_SOCIAL_RULES.LAZY_SYNC_GAP_MS) return;
+   lastLazySyncAt = now;
+-  const p = syncDiscoverSocialSources(env, { maxSources: 3 }).catch(() => {});
++  const p = syncDiscoverSocialSources(env, { maxSources: 5 }).catch(() => {});
+   if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
+ }
+ 
+-- 
+2.43.0
+
