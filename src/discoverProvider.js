@@ -1996,19 +1996,14 @@ export async function getLiveDiscoverReal(env, params = {}) {
   const bookingItems = getBookingsDiscoverBusinesses();
   const combined = [...dbPosts, ...dbItems, ...VERIFIED_DISCOVER_BIZ, ...bookingItems];
 
-  // Keep individual business posts distinct while deduplicating directory entries by business.
-  const seen = new Set();
-  const postCountsByBusiness = new Map();
+  // Discover is business-first: show one entry per business, regardless of how many posts it has.
+  const seenBusinesses = new Set();
   const deduped = [];
   for (const item of combined) {
     const nk = normKey(item.n);
     const ik = normKey(item.id);
-    const isDbPost = String(item.id || "").startsWith("disc_post_");
-    const postKey = isDbPost ? `post:${ik}` : "";
     const businessKey = normKey(item.registeredId || item.n);
-    const dedupeKey = isDbPost ? postKey : `business:${nk}`;
-    const postCount = postCountsByBusiness.get(businessKey) || 0;
-    if (!nk || seen.has(dedupeKey) || (isDbPost && postCount >= 3) || !isVerifiedOfficialCoverUrl(item.img) || nk === "bold_in_africa" || ik === "disc_bold_in_africa" || ik === "disc_kiboko_store" || nk.includes("kiboko") || (item.n && /kiboko/i.test(item.n))) continue;
+    if (!nk || !businessKey || seenBusinesses.has(businessKey) || !isVerifiedOfficialCoverUrl(item.img) || nk === "bold_in_africa" || ik === "disc_bold_in_africa" || ik === "disc_kiboko_store" || nk.includes("kiboko") || (item.n && /kiboko/i.test(item.n))) continue;
 
     const isCatMatch = !categoryFilter || categoryFilter === "All" || categoryFilter === "Browse" ||
       ((categoryFilter === "Hotels" || categoryFilter === "Resorts")
@@ -2017,8 +2012,7 @@ export async function getLiveDiscoverReal(env, params = {}) {
     if (!isCatMatch) {
       continue;
     }
-    seen.add(dedupeKey);
-    if (isDbPost) postCountsByBusiness.set(businessKey, postCount + 1);
+    seenBusinesses.add(businessKey);
 
     const regMatch = item.registered
       ? { id: item.registeredId || "", logo: item.logo || "" }
@@ -2049,7 +2043,7 @@ export async function getLiveDiscoverReal(env, params = {}) {
     const ik = normKey(item.id);
     const nk = normKey(item.n);
     const isDbPost = String(item.id || "").startsWith("disc_post_");
-    if (excludeSet.has(ik) || (!isDbPost && excludeSet.has(nk))) {
+    if (excludeSet.has(ik) || excludeSet.has(nk) || excludeSet.has(normKey(item.registeredId))) {
       seenPool.push(item);
     } else {
       unseenPool.push(item);
