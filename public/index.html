@@ -8940,17 +8940,29 @@ window._discClearRealSlots=function(){
 };
 window._discAppendRealItems=function(list){
   var added=[];
-  var seenNames={};
+  var seenBusinessNames={};
+  var seenPostIds={};
   for(var i=0;i<BIZ.length;i++){
-    var existingKey=window._discNormKey(BIZ[i]&&BIZ[i].n);
-    if(existingKey)seenNames[existingKey]=true;
+    var existing=BIZ[i]||{};
+    var existingName=window._discNormKey(existing.n);
+    var existingId=window._discNormKey(existing.id);
+    if(existingName)seenBusinessNames[existingName]=true;
+    if(existingId&&String(existing.id||"").indexOf("disc_post_")===0)seenPostIds[existingId]=true;
   }
   (list||[]).forEach(function(raw){
     var rb=window._discNormalizeRealItem(raw);
     if(!rb)return;
     var nk=window._discNormKey(rb.n);
-    if(!nk||seenNames[nk])return;
-    seenNames[nk]=true;
+    var ik=window._discNormKey(rb.id);
+    var isBusinessPost=String(rb.id||"").indexOf("disc_post_")===0;
+    if(!nk)return;
+    if(isBusinessPost){
+      if(!ik||seenPostIds[ik])return;
+      seenPostIds[ik]=true;
+    }else{
+      if(seenBusinessNames[nk])return;
+      seenBusinessNames[nk]=true;
+    }
     var idx=BIZ.length;
     BIZ.push(rb);
     IMGS[idx]=rb.img;
