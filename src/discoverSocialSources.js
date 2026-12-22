@@ -181,7 +181,16 @@ export const DISCOVER_SOCIAL_SOURCES = [
   { platform: "youtube_search", ref: "hair products braids for sale Kampala", name: "Hair products for sale", category: "Fitness", loc: "Uganda" },
   { platform: "youtube_search", ref: "sewing tailoring orders Kampala whatsapp", name: "Tailoring orders", category: "Boutiques", loc: "Uganda" },
   { platform: "youtube_search", ref: "new stock arrived Kampala shop call", name: "New stock Kampala", category: "Shops", loc: "Uganda" },
-];
+]; 
+
+// YouTube embeds cannot provide a clean Procinity-native player. Disable every
+// YouTube source (including search and handle feeds) without touching the
+// existing cached database rows or other social providers.
+for (let i = DISCOVER_SOCIAL_SOURCES.length - 1; i >= 0; i--) {
+  if (String(DISCOVER_SOCIAL_SOURCES[i].platform || "").toLowerCase().startsWith("youtube")) {
+    DISCOVER_SOCIAL_SOURCES.splice(i, 1);
+  }
+}
 
 // --- Official oEmbed-managed TikTok / Instagram business posts -------------
 // Each seed is one hand-verified public post (discoverOEmbedSeeds.js). They
@@ -659,7 +668,8 @@ export async function getDiscoverSocialPosts(env) {
   // Set the DISCOVER_CURATED_POSTS variable to "off" to hide them all.
   const curated = String(env.DISCOVER_CURATED_POSTS || "").toLowerCase() === "off" ? [] : getCuratedDiscoverSocialPosts();
   for (const post of [...approved, ...cached, ...curated]) if (!posts.has(post.id)) posts.set(post.id, post);
-  return [...posts.values()];
+  // Hard exclusion also hides old approved, cached, and curated YouTube posts.
+  return [...posts.values()].filter((post) => String(post && post.platform || "").toLowerCase() !== "youtube");
 }
 
 /**
