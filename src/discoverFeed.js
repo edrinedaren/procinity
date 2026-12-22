@@ -196,7 +196,7 @@ export function rankDiscoverFeed({
   }
 
   const tierWeight = [0, 5, 10];
-  const SHUFFLE_WEIGHT = 1000;
+  const SHUFFLE_WEIGHT = 24;
   const RECENT_PENALTY_MAX = 40;
   function baseScore(g) {
     let s = tierWeight[Math.min(2, Math.max(0, g.tier | 0))] + jitter(seed, g.key) * SHUFFLE_WEIGHT;
