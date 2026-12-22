@@ -76,12 +76,13 @@ const parsed = records.map(row => {
   const match = String(row.source_url || "").match(/openstreetmap\.org\/(node|way|relation)\/(\d+)/);
   return { ...row, osmType: match?.[1] || null, osmId: match?.[2] || null };
 });
-const nodeRecords = parsed.filter(row => row.osmType === "node");
+const osmRecords = parsed.filter(row => ["node","way","relation"].includes(row.osmType));
 const report = [];
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function fetchNodeBatch(ids) {
-  const url = "https://api.openstreetmap.org/api/0.6/nodes.json?nodes=" + ids.join(",");
+async function fetchOsmBatch(type, ids) {
+  const plural = type + "s";
+  const url = "https://api.openstreetmap.org/api/0.6/" + plural + ".json?" + plural + "=" + ids.join(",");
   let response;
   for (let attempt = 0; attempt < 3; attempt++) {
     response = await fetch(url, {
@@ -93,8 +94,8 @@ async function fetchNodeBatch(ids) {
   }
   if (response.status === 404 && ids.length > 1) {
     const middle = Math.floor(ids.length / 2);
-    const left = await fetchNodeBatch(ids.slice(0, middle));
-    const right = await fetchNodeBatch(ids.slice(middle));
+    const left = await fetchOsmBatch(type, ids.slice(0, middle));
+    const right = await fetchOsmBatch(type, ids.slice(middle));
     return { elements: [...left.elements, ...right.elements], missingIds: [...left.missingIds, ...right.missingIds], error: left.error || right.error };
   }
   if (response.status === 404) return { elements: [], missingIds: ids, error: null };
@@ -103,12 +104,14 @@ async function fetchNodeBatch(ids) {
   return { elements: Array.isArray(body) ? body : (body.elements || body.nodes || []), missingIds: [], error: null };
 }
 
-for (let offset = 0; offset < nodeRecords.length; offset += CHUNK_SIZE) {
-  const batch = nodeRecords.slice(offset, offset + CHUNK_SIZE);
+for (const type of ["node","way","relation"]) {
+for (let offset = 0; offset < osmRecords.filter(row => row.osmType === type).length; offset += CHUNK_SIZE) {
+  const typedRecords = osmRecords.filter(row => row.osmType === type);
+  const batch = typedRecords.slice(offset, offset + CHUNK_SIZE);
   const ids = batch.map(row => row.osmId);
   let elements = [], apiError = null, missingIds = [];
   try {
-    const fetched = await fetchNodeBatch(ids);
+    const fetched = await fetchOsmBatch(type, ids);
     elements = fetched.elements;
     missingIds = fetched.missingIds;
     apiError = fetched.error;
@@ -128,7 +131,7 @@ for (let offset = 0; offset < nodeRecords.length; offset += CHUNK_SIZE) {
       actualName = tags.name || tags["name:en"] || tags.official_name || tags.brand || null;
       if (!actualName) flags.push("osm_name_missing");
       else if (normalize(actualName) !== normalize(row.name)) flags.push("name_mismatch");
-      if (Number.isFinite(Number(element.lat)) && Number.isFinite(Number(element.lon))) {
+      if (type === "node" && Number.isFinite(Number(element.lat)) && Number.isFinite(Number(element.lon))) {
         metres = Math.round(distanceMeters(Number(row.lat), Number(row.lon), Number(element.lat), Number(element.lon)));
         if (metres > 100) flags.push("coordinates_shifted_over_100m");
       }
@@ -139,23 +142,24 @@ for (let offset = 0; offset < nodeRecords.length; offset += CHUNK_SIZE) {
     }
     report.push({
       id: row.id, name: row.name, category: row.category, country: row.country, town: row.town,
-      source_url: row.source_url, osm_id: row.osmId,
+      source_url: row.source_url, osm_type: type, osm_id: row.osmId,
       osm_status: apiError ? "api_error" : (missingIds.includes(String(row.osmId)) || !element || element.visible === false ? "missing_or_deleted" : "present"),
       osm_name: actualName, osm_distance_m: metres, osm_tags: osmTags, flags,
       operational_status: "NOT_VERIFIED_BY_OPENSTREETMAP_NODE_CHECK"
     });
   }
-  if (offset + CHUNK_SIZE < nodeRecords.length) await wait(PAUSE_MS);
+  if (offset + CHUNK_SIZE < typedRecords.length) await wait(PAUSE_MS);
+}
 }
 
-for (const row of parsed.filter(row => row.osmType !== "node")) {
+for (const row of parsed.filter(row => !["node","way","relation"].includes(row.osmType))) {
   report.push({ id: row.id, name: row.name, category: row.category, country: row.country, town: row.town,
     source_url: row.source_url, osm_id: row.osmId, osm_status: "unsupported_source_type",
     flags: ["source_is_not_an_osm_node"], operational_status: "NOT_VERIFIED" });
 }
 
 const counts = {
-  total_active: records.length, osm_nodes_checked: nodeRecords.length, other_sources: records.length - nodeRecords.length,
+  total_active: records.length, osm_objects_checked: osmRecords.length, other_sources: records.length - osmRecords.length,
   present: report.filter(row => row.osm_status === "present").length,
   missing_or_deleted: report.filter(row => row.osm_status === "missing_or_deleted").length,
   api_errors: report.filter(row => row.osm_status === "api_error").length,
@@ -163,7 +167,7 @@ const counts = {
   operational_status_confirmed: 0
 };
 const result = { generated_at: new Date().toISOString(),
-  method: "Read-only OpenStreetMap API multi-fetch; checks source-node existence, name, coordinates and broad category tags. It does not establish that a business is currently operating.",
+  method: "Read-only OpenStreetMap API multi-fetch; checks source-object existence, name, node coordinates where available, and broad category tags. It does not establish that a business is currently operating.",
   counts, records: report };
 await fs.mkdir("artifacts", { recursive: true });
 await fs.writeFile(OUT_PATH, JSON.stringify(result, null, 2));
