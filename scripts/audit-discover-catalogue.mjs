@@ -121,9 +121,10 @@ for (let offset = 0; offset < nodeRecords.length; offset += CHUNK_SIZE) {
     const flags = [];
     if (apiError) flags.push("osm_api_unavailable");
     else if (missingIds.includes(String(row.osmId)) || !element || element.visible === false) flags.push("osm_node_missing_or_deleted");
-    let actualName = null, metres = null;
+    let actualName = null, metres = null, osmTags = null;
     if (element && element.visible !== false) {
       const tags = element.tags || {};
+      osmTags = tags;
       actualName = tags.name || tags["name:en"] || tags.official_name || tags.brand || null;
       if (!actualName) flags.push("osm_name_missing");
       else if (normalize(actualName) !== normalize(row.name)) flags.push("name_mismatch");
@@ -140,7 +141,7 @@ for (let offset = 0; offset < nodeRecords.length; offset += CHUNK_SIZE) {
       id: row.id, name: row.name, category: row.category, country: row.country, town: row.town,
       source_url: row.source_url, osm_id: row.osmId,
       osm_status: apiError ? "api_error" : (missingIds.includes(String(row.osmId)) || !element || element.visible === false ? "missing_or_deleted" : "present"),
-      osm_name: actualName, osm_distance_m: metres, flags,
+      osm_name: actualName, osm_distance_m: metres, osm_tags: osmTags, flags,
       operational_status: "NOT_VERIFIED_BY_OPENSTREETMAP_NODE_CHECK"
     });
   }
