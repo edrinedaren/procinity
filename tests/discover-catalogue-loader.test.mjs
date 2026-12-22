@@ -92,9 +92,16 @@ test("keeps the last successful catalogue when a later D1 query fails", async ()
     }]),
   });
 
-  const cached = await loadDiscoverCatalogue({
-    DB: database([], new Error("temporary D1 failure")),
-  });
+  const realNow = Date.now;
+  let cached;
+  try {
+    Date.now = () => realNow() + 6 * 60 * 1000;
+    cached = await loadDiscoverCatalogue({
+      DB: database([], new Error("temporary D1 failure")),
+    });
+  } finally {
+    Date.now = realNow;
+  }
 
   assert.equal(cached, initial);
   assert.equal(cached[0].name, "Cached Shop");
