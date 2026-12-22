@@ -24,8 +24,13 @@ jobs:
           node --check src/discoverFeed.js
           node --check src/discoverProvider.js
           node --check scripts/audit-discover-catalogue.mjs
-      - name: Run focused Discover regression tests
+      - name: Run all regression tests
         run: node --test tests/*.test.mjs
+      - name: Smoke-test Discover D1 migrations locally
+        run: |
+          npx wrangler d1 execute procinity --local --file=migrations/0023_discover_catalogue.sql
+          npx wrangler d1 execute procinity --local --file=migrations/0024_discover_catalogue_data.sql
+          npx wrangler d1 execute procinity --local --command="SELECT COUNT(*) AS total_rows, SUM(active) AS active_rows FROM discover_catalogue;"
       - name: Run project build checks
         run: npm run build
       - name: Audit active catalogue against current OpenStreetMap source nodes
