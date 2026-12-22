@@ -18710,9 +18710,7 @@ function render(){
         if(!pi.length)return '';
         var pText=(GAL[gKey]&&GAL[gKey].t)||b.t;
         var did="photo_"+String(b.id);
-        var sourceLabels={tiktok:"TikTok",instagram:"Instagram",youtube:"YouTube",pinterest:"Pinterest"};
-        var label=Object.prototype.hasOwnProperty.call(sourceLabels,b.source)?sourceLabels[b.source]:"";
-        var sourceHref=label&&/^https:\/\/www\.(?:tiktok|instagram|youtube|pinterest)\.com\//.test(String(b.sourceUrl||""))?String(b.sourceUrl):"";
+        var sourceHref=/^(?:tiktok|instagram|youtube|pinterest)$/.test(String(b.source||""))&&/^https:\/\/www\.(?:tiktok|instagram|youtube|pinterest)\.com\//.test(String(b.sourceUrl||""))?String(b.sourceUrl):"";
         var businessNameHtml=sourceHref
           ?'<a class="name disc-biz-name" data-disc-source href="'+esc(sourceHref)+'" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:4px;font-size:14px;font-family:\'Inter\',system-ui,-apple-system,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--act);font-weight:600;letter-spacing:.3px;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;cursor:pointer">'+esc(b.n)+'</a>'
           :'<div class="name disc-biz-name" data-disc-biz="'+i2+'" data-p="'+i2+'" style="margin-top:4px;font-size:14px;font-family:\'Inter\',system-ui,-apple-system,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--act);font-weight:600;letter-spacing:.3px;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;text-rendering:geometricPrecision;-webkit-font-smoothing:antialiased;cursor:pointer">'+esc(b.n)+'</div>';
@@ -20580,6 +20578,7 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
         // Tapping on the business name ONLY opens the business profile!
         var nameEls=card.querySelectorAll(".disc-biz-name, [data-disc-biz], .name");
         Array.prototype.forEach.call(nameEls,function(nEl){
+          if(nEl.matches("a[data-disc-source]"))return;
           nEl.onclick=function(e){
             e.stopPropagation();
             var targetIdx=+nEl.getAttribute("data-disc-biz");
