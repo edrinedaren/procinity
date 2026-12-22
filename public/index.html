@@ -18661,7 +18661,7 @@ function render(){
           '<div class="cover" style="cursor:pointer;height:auto;aspect-ratio:'+ar+';position:relative;overflow:hidden;padding:0;background:#0a0a0c">'+
             catBadge+
             (thumbSrc?'<img class="disc-vid-thumb" '+loadAttr+' decoding="async" referrerpolicy="no-referrer" src="'+esc(thumbSrc)+'"'+imgAttrOrig+imgAttrCached+' alt="'+esc(v.caption)+'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;z-index:1">':'')+
-            '<video class="disc-vid-el" autoplay playsinline webkit-playsinline muted loop preload="none"'+(thumbSrc?' poster="'+esc(thumbSrc)+'"':'')+' data-src="'+esc(v.videoUrl)+'" data-src-low="'+esc(v.videoUrlLow||v.videoUrl)+'" data-mime="'+esc(v.mimeType||'video/webm')+'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .18s ease;pointer-events:none;z-index:2"></video>'+
+            '<video class="disc-vid-el" autoplay playsinline webkit-playsinline muted loop preload="metadata"'+(thumbSrc?' poster="'+esc(thumbSrc)+'"':'')+' data-src="'+esc(v.videoUrl)+'" data-src-low="'+esc(v.videoUrlLow||v.videoUrl)+'" data-mime="'+esc(v.mimeType||'video/webm')+'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .18s ease;pointer-events:none;z-index:2"></video>'+
             '<div class="disc-vid-grad" style="position:absolute;inset:auto 0 0 0;height:64px;background:linear-gradient(transparent,rgba(0,0,0,.68));pointer-events:none;z-index:2;display:block"></div>'+
             '<span class="disc-vid-dur" style="position:absolute;left:10px;bottom:10px;z-index:3;padding:2px 7px;border-radius:5px;background:rgba(0,0,0,.76);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.14);color:#fff;font-family:\'Inter Tight\',system-ui,-apple-system,sans-serif;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.3;letter-spacing:.25px;pointer-events:none;display:block">'+esc(dur)+'</span>'+
             '<button type="button" data-vid-mute="1" aria-label="Unmute video" style="position:absolute;right:8px;bottom:8px;z-index:3;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.74);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;transition:transform .12s ease">'+muteSvg+'</button>'+
@@ -20320,7 +20320,7 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
           var ratio=info.ratio;
           if(ratio<0.15&&c.dataset.userPaused==="1")c.dataset.userPaused="";
           if(c===st.activeCard&&ratio<0.35)pauseCard(c);
-          if(ratio>=0.50&&c.dataset.userPaused!=="1"&&c.dataset.videoFailed!=="1"){
+          if(ratio>=0.35&&c.dataset.userPaused!=="1"&&c.dataset.videoFailed!=="1"){
             var dist=info.rc?Math.abs((info.rc.top+info.rc.height/2)-targetY):0;
             if(dist<bestDist){bestDist=dist;best=c;}
           }
