@@ -15,6 +15,7 @@ import {
   rankDiscoverFeed,
 } from "./discoverFeed.js";
 import { getActiveDiscoverVideoPool } from "./discoverVideos.js";
+import { buildDiscoverBusinessGalleryPhotos } from "./discoverBusinessGallery.js";
 import { DISCOVER_SOCIAL_RULES, getDiscoverSocialPosts, isDiscoverSocialImageUrl, maybeLazySyncDiscoverSocial } from "./discoverSocialSources.js";
 
 function normKey(s) {
@@ -2007,6 +2008,14 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
     }
     const key = discoverBusinessKey({ name: item.n });
     aliasByName.set(nk, key);
+    const galleryPhotos = buildDiscoverBusinessGalleryPhotos(item, {
+      isApprovedImage: isVerifiedOfficialCoverUrl,
+    }).filter((photo) => {
+      const galleryKey = imageIdentity(photo.img);
+      if (!galleryKey || usedImages.has(galleryKey)) return false;
+      usedImages.add(galleryKey);
+      return true;
+    });
     groups.set(key, {
       key,
       name: item.n,
@@ -2015,10 +2024,19 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
       tier: 2,
       registeredId: "",
       logo: "",
-      items: [{ ...item, kind: item._kind === "photo" ? "photo" : "listing", registered: false, registeredId: "", logo: "", cardImg: "", real: true }],
+      items: [
+        { ...item, kind: item._kind === "photo" ? "photo" : "listing", registered: false, registeredId: "", logo: "", cardImg: "", real: true },
+        ...galleryPhotos.map((photo) => ({
+          ...photo,
+          c: mapCategory(item.c),
+          registered: false,
+          registeredId: "",
+        })),
+      ],
     });
     if (si < directoryCount) report.directoryListings++;
     else report.bookingsListings++;
+    report.photoPosts += galleryPhotos.length;
   }
 
   // 6. Cached and approved social posts published by businesses. They
