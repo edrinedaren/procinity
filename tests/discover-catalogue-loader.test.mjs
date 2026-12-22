@@ -104,6 +104,6 @@ test("keeps the last successful catalogue when a later D1 query fails", async ()
   }
 
   assert.equal(cached, initial);
-  assert.equal(cached[0].name, "Cached Shop");
+  assert.equal(cached[0].n, "Cached Shop");
   clearDiscoverCatalogueCache();
 });
