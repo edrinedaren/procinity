@@ -143,7 +143,7 @@ export const DISCOVER_SOCIAL_SOURCES = [
 // step-down ladder (public/index.html) in case a variant is unavailable.
 export function youtubeThumbUrl(vid, size) {
   const v = String(vid || "").trim();
-  if (!/[\\w-]{6,20}/.test(v) || !/^[\\w-]+$/.test(v)) return "";
+  if (!/^[\w-]{6,20}$/.test(v)) return "";
   const file = size === "max" ? "maxresdefault" : size === "sd" ? "sddefault" : "hqdefault";
   return "https://i.ytimg.com/vi/" + v + "/" + file + ".jpg";
 }
