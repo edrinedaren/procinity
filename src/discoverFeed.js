@@ -130,14 +130,6 @@ export function rankDiscoverFeed({
     if (items.length) byKey.set(g.key, { ...g, items });
   }
   const totalBusinesses = byKey.size;
-  const availableKinds = new Set();
-  for (const g of byKey.values()) for (const item of g.items) availableKinds.add(
-    String(item.kind || "photo").toLowerCase() === "video" ? "video" :
-    String(item.kind || "photo").toLowerCase() === "listing" ? "listing" : "photo"
-  );
-  const availableTargetTotal = [...availableKinds].reduce((sum, kind) => sum + R.KIND_TARGETS[kind], 0);
-  const activeKindTargets = Object.create(null);
-  for (const kind of availableKinds) activeKindTargets[kind] = R.KIND_TARGETS[kind] / Math.max(0.0001, availableTargetTotal);
   const effGap = Math.min(R.REPEAT_GAP, Math.max(3, Math.floor((totalBusinesses - 1) * 0.75)));
 
   // Rank of each business in earlier-session history: 0 = longest ago.
@@ -255,11 +247,13 @@ export function rankDiscoverFeed({
         if (!seenItemSet.has(item.id)) availableInPool.add(kindOf(item));
       }
     }
+    const availablePoolTargetTotal = [...availableInPool].reduce((sum, kind) => sum + R.KIND_TARGETS[kind], 0);
     let preferredKind = "";
     let bestKindNeed = -Infinity;
     for (const kind of ["photo", "video", "listing"]) {
       if (!availableInPool.has(kind)) continue;
-      const need = activeKindTargets[kind] * (kindWindow.length + 1) - kindCounts[kind];
+      const activeTarget = R.KIND_TARGETS[kind] / Math.max(0.0001, availablePoolTargetTotal);
+      const need = activeTarget * (kindWindow.length + 1) - kindCounts[kind];
       if (need > bestKindNeed) {
         bestKindNeed = need;
         preferredKind = kind;
