@@ -360,12 +360,13 @@ export async function syncDiscoverOEmbedSources(env, { maxSources = 8, force = f
     // post in Discover forever and grow the table. Registered and RSS rows
     // are untouched.
     const regKeys = [...registeredOEmbedSourceKeys()];
+    // With the external embed catalog disabled, leave legacy rows untouched in
+    // D1; the Discover provider filters them out before rendering. This avoids
+    // a bulk delete and unnecessary rows-written usage on the free tier.
     if (regKeys.length) {
       await env.DB.prepare(
         "DELETE FROM discover_social_posts WHERE source_key LIKE 'oembed:%' AND source_key NOT IN (" + regKeys.map(() => "?").join(",") + ")"
       ).bind(...regKeys).run();
-    } else {
-      await env.DB.prepare("DELETE FROM discover_social_posts WHERE source_key LIKE 'oembed:%'").run();
     }
     return report;
   } catch (err) {
