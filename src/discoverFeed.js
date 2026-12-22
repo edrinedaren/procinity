@@ -253,8 +253,10 @@ export function rankDiscoverFeed({
           else if (pos >= 0) imagePenalty = 60 + 20 * (recentImgs.length - pos);
         }
         const kind = kindOf(item);
-        const projectedKindShare = (kindCounts[kind] + 1) / (kindWindow.length + 1);
-        const kindPenalty = (projectedKindShare - R.KIND_TARGETS[kind]) * 100;
+        // Compare the current count with the target count for this window.
+        // Scaling by window length keeps the preference strong enough to avoid
+        // long blocks of one kind while still allowing any available kind.
+        const kindPenalty = (kindCounts[kind] - R.KIND_TARGETS[kind] * kindWindow.length) * 18;
         const sc = bizScore + j * 2 + kindPenalty + (frequency.get(src) || 0) * 12 + imagePenalty +
           (src === lastSource ? 20 : 0) + (recentItemSet.has(item.id) ? 25 : 0);
         if (sc < bestScore) {
