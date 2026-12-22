@@ -19150,7 +19150,12 @@ window._discOEmbedAuto = (function () {
       for (var i = 0; i < found.length; i++) cards.push(found[i]);
     }
     for (var j = 0; j < cards.length; j++) {
-      if (cards[j].querySelector("[data-oe-mount]")) watch(cards[j]);
+      var mountEl = cards[j].querySelector("[data-oe-mount]");
+      // TikTok's official iframe is unstable when mounted/unmounted during
+      // scroll-driven autoplay on mobile WebViews. Keep its branded poster
+      // stable in the feed and load the official player only after a tap.
+      // Instagram retains its existing in-feed embed behavior.
+      if (mountEl && mountEl.getAttribute("data-oe-platform") !== "tiktok") watch(cards[j]);
     }
   }
   function initObserver() {
