@@ -23,7 +23,7 @@ test("Discover ranking softly favours photos, then videos, and keeps listings un
   const result = rankDiscoverFeed({ groups: mixedGroups(), seed: 9137, limit: 240 });
   const total = result.items.length;
   const share = (kind) => (result.stats.byKind[kind] || 0) / total;
-  assert.ok(share("photo") >= 0.60 && share("photo") <= 0.70, "photo share: " + share("photo") + "; distribution: " + JSON.stringify(result.stats.byKind) + "; first: " + result.items.slice(0, 40).map((item) => item.kind).join(","));
+  assert.ok(share("photo") >= 0.60 && share("photo") <= 0.70, "photo share: " + share("photo") + "; distribution: " + JSON.stringify(result.stats.byKind));
   assert.ok(share("video") >= 0.25 && share("video") <= 0.30, "video share: " + share("video"));
   assert.ok(share("listing") < 0.10, "listing share: " + share("listing"));
 });
