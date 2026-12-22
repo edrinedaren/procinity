@@ -20134,8 +20134,11 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
             curTh.style.display="block";
             curTh.setAttribute("src",cacheBust(curTh.dataset.origSrc));
           }
-          var origSrc=vEl.getAttribute("data-src")||vEl.getAttribute("src");
+          var primarySrc=vEl.getAttribute("data-src")||vEl.getAttribute("src");
+          var knownFallback=vEl.getAttribute("data-src-low")||"";
+          var origSrc=(knownFallback&&knownFallback!==primarySrc)?knownFallback:primarySrc;
           if(origSrc){
+            if(origSrc===knownFallback&&knownFallback!==primarySrc)vEl.dataset.triedLowFallback="1";
             var retryUrl=(origSrc.indexOf("/api/discover/videos/")!==-1)?cacheBust(origSrc):origSrc;
             vEl.preload="auto";
             vEl.setAttribute("src",retryUrl);
@@ -20711,6 +20714,46 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
                 try{var p2=vEl.play();if(p2&&p2.catch)p2.catch(function(){});}catch(ex){}
               }
               return;
+            }
+            // Wikimedia transcodes are discoverable through the Commons API.
+            // Resolve a real lower-resolution derivative only after the primary URL fails.
+            if(cur.indexOf("upload.wikimedia.org/wikipedia/commons/transcoded/")!==-1&&vEl.dataset.wikimediaFallbackChecked!=="1"&&vEl.dataset.wikimediaFallbackPending!=="1"&&typeof fetch==="function"){
+              var wmParts=[];
+              try{wmParts=new URL(cur).pathname.split("/");}catch(ex){}
+              var wmFile=wmParts.length>7?wmParts[6]:"";
+              if(wmFile){
+                vEl.dataset.wikimediaFallbackPending="1";
+                var wmApi="https://commons.wikimedia.org/w/api.php?action=query&titles="+encodeURIComponent("File:"+decodeURIComponent(wmFile))+"&prop=videoinfo&viprop=derivatives&format=json&origin=*";
+                fetch(wmApi,{mode:"cors",credentials:"omit"}).then(function(resp){if(!resp.ok)throw new Error("Wikimedia API unavailable");return resp.json();}).then(function(data){
+                  var pages=data&&data.query&&data.query.pages;
+                  var page=pages&&pages[Object.keys(pages)[0]];
+                  var info=page&&page.videoinfo&&page.videoinfo[0];
+                  var derivatives=info&&Array.isArray(info.derivatives)?info.derivatives:[];
+                  var candidates=derivatives.filter(function(d){
+                    var h=Number(d.height)||0;
+                    return d&&typeof d.src==="string"&&d.src!==cur&&h>0&&h<=720&&/^video\/webm/i.test(d.type||"");
+                  }).sort(function(a,b){return (Number(b.height)||0)-(Number(a.height)||0);});
+                  if(candidates.length&&card.isConnected!==false){
+                    var alt=candidates[0].src;
+                    vEl.dataset.wikimediaFallbackChecked="1";
+                    vEl.dataset.wikimediaFallbackPending="";
+                    vEl.dataset.triedLowFallback="1";
+                    vEl.setAttribute("data-src-low",alt);
+                    vEl.setAttribute("src",alt);
+                    try{vEl.load();}catch(ex){}
+                    if(card.dataset.playing==="1"){try{var wmPlay=vEl.play();if(wmPlay&&wmPlay.catch)wmPlay.catch(function(){});}catch(ex){}}
+                    return;
+                  }
+                  vEl.dataset.wikimediaFallbackChecked="1";
+                  vEl.dataset.wikimediaFallbackPending="";
+                  vEl.onerror();
+                }).catch(function(){
+                  vEl.dataset.wikimediaFallbackChecked="1";
+                  vEl.dataset.wikimediaFallbackPending="";
+                  vEl.onerror();
+                });
+                return;
+              }
             }
             if(window._discVideoMgr&&window._discVideoMgr.recordMediaFailure){
               window._discVideoMgr.recordMediaFailure(vidId,"media_error");
