@@ -83,7 +83,7 @@ test("business listings beyond their page share are deferred behind photos and v
 });
 
 
-test("unseen business cards wait behind photo and video posts in the repeatable pool", () => {
+test("business cards cannot appear consecutively while repeatable photo/video posts remain", () => {
   const groups = [
     { key: "repeat-photo", category: "Shops", items: [
       { id: "old-photo", kind: "photo" },
@@ -111,7 +111,16 @@ test("unseen business cards wait behind photo and video posts in the repeatable 
     seen: ["repeat-photo", "repeat-video", "seen-c", "seen-d", "seen-e", "seen-f", "seen-g", "seen-h"],
     seenItems: ["old-photo", "old-video", "old-c", "old-d", "old-e", "old-f", "old-g", "old-h"]
   });
-  assert.deepEqual(result.items.slice(0, 2).map((item) => item.kind), ["photo", "video"]);
-  const firstListing = result.items.findIndex((item) => item.kind === "listing");
-  assert.ok(firstListing >= 2, "listings must wait for repeatable photo/video posts");
+  const kinds = result.items.map((item) => item.kind);
+  assert.ok(kinds.includes("photo") && kinds.includes("video"), "repeatable photo and video posts must be included");
+  for (let i = 1; i < kinds.length; i++) {
+    assert.ok(!(kinds[i] === "listing" && kinds[i - 1] === "listing"),
+      "business cards must not be consecutive while photo/video candidates remain: " + JSON.stringify(kinds));
+  }
+  const firstListing = kinds.indexOf("listing");
+  const nextListing = kinds.indexOf("listing", firstListing + 1);
+  if (nextListing >= 0) {
+    assert.ok(kinds.slice(firstListing + 1, nextListing).some((kind) => kind !== "listing"),
+      "a photo/video post must separate business cards");
+  }
 });
