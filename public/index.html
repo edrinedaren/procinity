@@ -9485,7 +9485,7 @@ window._discEvaluateAwayAndRefresh=function(isColdStart){
     var elapsed=now-bgAt;
     // Clear timestamp atomically so duplicate visibilitychange/pageshow events cannot double-trigger
     window._discSetBgAt(0);
-    if(elapsed>=0){
+    if(elapsed>=DISC_REFRESH_INTERVAL_MS){
       if(st.loading)return;
       if(!window._discHasGoodConnection({isBackgroundRefresh:true})){
         st.pendingRefresh=true;
