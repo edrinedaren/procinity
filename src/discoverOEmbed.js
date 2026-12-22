@@ -68,7 +68,7 @@ export function registeredOEmbedSourceKeys() {
 
 /** Official TikTok embedded player URL for a post's video id. */
 export function tiktokPlayerSrc(ref) {
-  return "https://www.tiktok.com/player/v1/" + encodeURIComponent(String(ref || "")) + "?music_info=1&description=1&rel=0";
+  return "https://www.tiktok.com/player/v1/" + encodeURIComponent(String(ref || "")) + "?music_info=1&description=1&rel=0&autoplay=1&muted=1";
 }
 
 /** First-party branded poster path for posts with no platform thumbnail. */
@@ -247,6 +247,43 @@ async function checkOne(env, { seed, parsed, id, row }, now, report, fetchImpl) 
  * Re-validates the oEmbed seed posts that were checked longest ago (or never
  * checked). One subrequest per post; failed sources keep their cached copy.
  */
+/**
+ * Publishes the seed catalog to the caches WITHOUT any network calls.
+ * Seeds are hand-verified against the official oEmbed endpoints when added
+ * (dates recorded in the file header), so Discover shows them immediately on
+ * first load; the scheduled monitor re-validates each one on its normal
+ * cadence and retires any that die later. Idempotent: existing rows win.
+ */
+export async function ensureDiscoverOEmbedSeeded(env) {
+  if (!env || !env.DB) return { seeded: 0 };
+  try {
+    await ensureTables(env);
+    const now = Date.now();
+    let seeded = 0;
+    for (const seed of DISCOVER_OEMBED_SEEDS) {
+      const parsed = parseOEmbedPostUrl(seed.url);
+      if (!parsed) continue;
+      const id = oEmbedPostId(parsed.platform, parsed.ref);
+      const row = await env.DB.prepare("SELECT id, dead FROM discover_oembed_posts WHERE id=?").bind(id).first();
+      if (row) continue;
+      const fallbackName = seed.name || (parsed.platform === "tiktok" ? "@" + parsed.handle : parsed.ref);
+      const name = String(fallbackName).trim().slice(0, 150);
+      const caption = defaultCaption(parsed.platform);
+      const authorUrl = parsed.platform === "tiktok" ? "https://www.tiktok.com/@" + parsed.handle : "https://www.instagram.com/";
+      await env.DB.prepare(`INSERT INTO discover_oembed_posts (id, platform, post_url, name, category, location, caption, image, embed_html, author_url, checked_at, ok, fails, dead)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,1,0,0)`)
+        .bind(id, parsed.platform, parsed.canonical, name, seed.category || "", seed.loc || "", caption, "", "", authorUrl, now).run();
+      await env.DB.prepare("INSERT OR REPLACE INTO discover_social_posts (id, platform, source_key, business_name, category, location, caption, image, link, created_at, fetched_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+        .bind(id, parsed.platform, oEmbedSourceKey(parsed.platform, parsed.ref), name, seed.category || "", seed.loc || "", caption, oEmbedPosterPath(id), parsed.canonical, now, now).run();
+      seeded++;
+    }
+    return { seeded };
+  } catch (err) {
+    console.error("[Discover oEmbed Seed Error]", err && err.message ? err.message : err);
+    return { seeded: 0 };
+  }
+}
+
 export async function syncDiscoverOEmbedSources(env, { maxSources = 8, force = false, fetchImpl = fetch } = {}) {
   const report = { checked: 0, ok: 0, dead: 0, awaitingAuth: 0, failed: 0 };
   if (!env || !env.DB) return report;

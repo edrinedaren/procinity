@@ -8,8 +8,9 @@
 //   pinterest -> ref is the Pinterest username
 
 import { DISCOVER_CURATED_POSTS } from "./discoverCuratedPosts.js";
-import { parseOEmbedPostUrl, registeredOEmbedSourceKeys, syncDiscoverOEmbedSources } from "./discoverOEmbed.js";
+import { parseOEmbedPostUrl, registeredOEmbedSourceKeys, ensureDiscoverOEmbedSeeded, syncDiscoverOEmbedSources } from "./discoverOEmbed.js";
 import { DISCOVER_OEMBED_SEEDS } from "./discoverOEmbedSeeds.js";
+import { DISCOVER_WIKIMEDIA_SOURCES, syncWikimediaSources } from "./discoverWikimediaSources.js";
 
 export const DISCOVER_SOCIAL_SOURCES = [
   { platform: "youtube", ref: "UCkSpILjq7SlAWweh1JKwYkg", name: "MTN Uganda", category: "Technology", loc: "Kampala, Uganda" },
@@ -216,7 +217,7 @@ export const DISCOVER_SOCIAL_RULES = Object.freeze({
   SOURCE_REFRESH_MS: 3 * 60 * 60 * 1000,
   MAX_POSTS_PER_SOURCE: 40,
   MAX_POSTS_PER_BUSINESS: 20,
-  LAZY_SYNC_GAP_MS: 5 * 60 * 1000,
+  LAZY_SYNC_GAP_MS: 2 * 60 * 1000,
   FETCH_TIMEOUT_MS: 8000,
   // Image validation for Discover social posts: only https URLs whose host is
   // an approved social-platform CDN may pass. Hosts match exactly, or via a
@@ -231,6 +232,7 @@ export const DISCOVER_SOCIAL_RULES = Object.freeze({
     "*.tiktokcdn.com", // TikTok photo/media CDN
     "*.tiktokcdn-us.com",
     "*.byteoversea.com", // TikTok regional CDN
+    "upload.wikimedia.org", // Wikimedia Commons media (CC-licensed)
   ]),
 });
 
@@ -559,6 +561,32 @@ export function maybeLazySyncDiscoverSocial(env, ctx) {
   lastLazySyncAt = now;
   ctx.waitUntil(syncDiscoverSocialSources(env, { maxSources: 5 }).catch(() => {}));
   ctx.waitUntil(syncDiscoverOEmbedSources(env, { maxSources: 6 }).catch(() => {}));
+  ctx.waitUntil(syncWikimediaSources(env, { maxSources: 6 }).catch(() => {}));
+}
+
+/**
+ * First-load bootstrap so Discover is never empty: publishes the verified
+ * oEmbed seeds instantly (zero network) and warms a bounded batch of
+ * Wikimedia Commons photo sources inline (a few fast public-API requests,
+ * capped). Remaining Commons sources fill in through the lazy/scheduled
+ * syncs within minutes. Runs at most once per isolate.
+ */
+let instantReady = false;
+export async function ensureInstantDiscoverSocial(env) {
+  if (!env || !env.DB || instantReady) return;
+  instantReady = true;
+  try {
+    await ensureDiscoverOEmbedSeeded(env);
+    const counts = await env.DB.prepare("SELECT COUNT(*) AS n FROM discover_wikimedia_sync").first().catch(() => null);
+    if (!counts || Number(counts.n) < DISCOVER_WIKIMEDIA_SOURCES.length) {
+      await Promise.race([
+        syncWikimediaSources(env, { maxSources: 8 }),
+        new Promise((resolve) => setTimeout(resolve, 9000)),
+      ]);
+    }
+  } catch (err) {
+    console.error("[Discover Instant Bootstrap Error]", err && err.message ? err.message : err);
+  }
 }
 
 // Only canonical HTTPS post URLs on known platform domains can be published.
@@ -662,6 +690,8 @@ async function getCachedDiscoverSocialPosts(env) {
     // registered in the seed catalog — a removed seed must not keep serving
     // (the next sync also purges the stale rows entirely).
     for (const k of registeredOEmbedSourceKeys()) active.add(k);
+    // Wikimedia Commons photo sources (openly licensed, public APIs).
+    for (const s of DISCOVER_WIKIMEDIA_SOURCES) active.add("wikimedia:" + s.ref);
     const out = [];
     for (const r of (res && res.results) || []) {
       if (!r || !r.id || !r.image || !r.business_name) continue;

@@ -120,12 +120,13 @@ const DEAD_IG = oEmbedPostId('instagram', 'DelrYPFhcTB');
 const fakeFetch = async (url) => {
   if (url.includes('tiktok.com/oembed')) return { ok: true, status: 200, json: REAL_TIKTOK_OEMBED };
   if (url.includes('DelrYPFhcTB')) return { ok: false, status: 404, json: null };
-  return { ok: true, status: 200, json: { html: '<blockquote class="instagram-media"><img src="https://scontent.cdninstagram.com/v/t45.jpg"></blockquote>', author_name: 'Airelles' } };+};
+  return { ok: true, status: 200, json: { html: '<blockquote class="instagram-media"><img src="https://scontent.cdninstagram.com/v/t45.jpg"></blockquote>', author_name: 'Airelles' } };
+};
 
 const db = fakeDb();
 const r1 = await syncDiscoverOEmbedSources({ DB: db, INSTAGRAM_OEMBED_TOKEN: '' }, { maxSources: 50, force: true, fetchImpl: fakeFetch });
-assert.strictEqual(r1.checked, 17);
-assert.ok(r1.ok >= 15, 'verified posts publish, got ' + r1.ok);
+assert.strictEqual(r1.checked, 46);
+assert.ok(r1.ok >= 44, 'verified posts publish, got ' + r1.ok);
 assert.strictEqual(r1.dead, 1, 'the deleted Instagram post is retired');
 assert.ok(!db.posts.has(DEAD_IG), 'retired post removed from the feed cache');
 const liveTikTok = [...db.posts.values()].find((p) => p.platform === 'tiktok');

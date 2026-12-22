@@ -44,7 +44,8 @@ import {
 } from "./bookingsProvider.js";
 import { getDiscoverFeed, getLiveDiscoverReal, VERIFIED_DISCOVER_BIZ } from "./discoverProvider.js";
 import { syncDiscoverSocialSources } from "./discoverSocialSources.js";
-import { getDiscoverOEmbedEmbed, oEmbedPosterSvg, reportDiscoverOEmbedUnavailable, syncDiscoverOEmbedSources } from "./discoverOEmbed.js";
+import { getDiscoverOEmbedEmbed, ensureDiscoverOEmbedSeeded, oEmbedPosterSvg, reportDiscoverOEmbedUnavailable, syncDiscoverOEmbedSources } from "./discoverOEmbed.js";
+import { syncWikimediaSources } from "./discoverWikimediaSources.js";
 import {
   getDiscoverVideosPayload,
   proxyDiscoverVideoMedia,
@@ -2618,6 +2619,7 @@ async function handle(request, env, url, ctx = null) {
     });
   }
   if (path === "discover/feed" && method === "POST") {
+    await ensureDiscoverOEmbedSeeded(env); // instant, no network
     try {
       const b = await body();
       return json(await getDiscoverFeed(env, {
@@ -7608,6 +7610,7 @@ export default {
       syncPersonalCreatorSocialVideos(env, { force: false, includeDiscovery: true, maxItems: 6 }),
       syncDiscoverSocialSources(env, { maxSources: 4 }),
       syncDiscoverOEmbedSources(env, { maxSources: 8 }),
+      syncWikimediaSources(env, { maxSources: 12 }),
     ]);
     if (ctx && typeof ctx.waitUntil === "function") {
       ctx.waitUntil(runAll);

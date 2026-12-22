@@ -141,7 +141,7 @@ export function rankDiscoverFeed({
 
   const sourceOf = (it) => {
     const src = String(it.source || "").toLowerCase();
-    return ["tiktok", "instagram", "youtube", "pinterest"].includes(src) ? src : "procinity";
+    return ["tiktok", "instagram", "youtube", "pinterest", "wikimedia"].includes(src) ? src : "procinity";
   };
   const lastIds = seenItemList.slice(-R.SOURCE_WINDOW);
   const lastIdSet = new Set(lastIds);
