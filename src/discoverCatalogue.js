@@ -1,6 +1,6 @@
 const CACHE_TTL_MS=5*60*1000; let cache={at:0,rows:[]};
 export function clearDiscoverCatalogueCache(){cache={at:0,rows:[]};}
-function parseJsonArray(raw){if(!raw)return[];try{const v=JSON.parse(raw);return Array.isArray(v)?v:[];}catch{return[];}}
+function parseJsonArray(raw){if(!raw)return[];try{const v=JSON.parse(raw);return Array.isArray(v)?v.map(x=>typeof x==="string"?x:String(x&&x.url||"")).filter(Boolean):[];}catch{return[];}}
 function rowToBiz(r){
  if(!r||!r.id||!r.name)return null;const imgs=parseJsonArray(r.imgs_json);
  const img=String(r.img||(imgs[0]&&imgs[0].url)||"").trim();if(!img)return null;
