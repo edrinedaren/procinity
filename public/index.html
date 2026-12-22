@@ -15703,7 +15703,7 @@ function socVideoCardHTML(v){
     ?'<img src="'+esc(avUrl)+'" alt="" data-init="'+esc(initStr)+'" referrerpolicy="no-referrer" decoding="async" onerror="var p=this.parentNode,t=this.dataset.init||\'P\';this.remove();if(p){p.textContent=t;}" style="width:100%;height:100%;object-fit:cover;display:block">'
     :esc(initStr);
   var w=Number(v.width)||16,h=Number(v.height)||9;
-  var ar=Math.max(0.75,Math.min(1.78,w/h)).toFixed(3);
+  var ar=Math.max(0.5625,Math.min(2.4,w/h)).toFixed(3);
   var durSec=Math.max(1,Number(v.duration_sec)||15);
   var durTxt=_socFmtCountdown(durSec);
   var muteSvg='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
@@ -20298,6 +20298,15 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
           vEl.onseeked=updateCardCountdown;
           vEl.onended=function(){updateCardCountdown();};
           vEl.onloadedmetadata=function(){
+            // Use the actual media dimensions, not the feed thumbnail's default
+            // 16:9 dimensions. This removes side bars around portrait videos.
+            var coverEl=card.querySelector(".cover");
+            var mediaW=Number(vEl.videoWidth)||0;
+            var mediaH=Number(vEl.videoHeight)||0;
+            if(coverEl&&mediaW>0&&mediaH>0){
+              coverEl.style.aspectRatio=mediaW+"/"+mediaH;
+              coverEl.style.height="auto";
+            }
             if(Number.isFinite(vEl.duration)&&vEl.duration>0)baseDur=vEl.duration;
             updateCardCountdown();
           };
