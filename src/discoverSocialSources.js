@@ -8,6 +8,8 @@
 //   pinterest -> ref is the Pinterest username
 
 import { DISCOVER_CURATED_POSTS } from "./discoverCuratedPosts.js";
+import { parseOEmbedPostUrl, syncDiscoverOEmbedSources } from "./discoverOEmbed.js";
+import { DISCOVER_OEMBED_SEEDS } from "./discoverOEmbedSeeds.js";
 
 export const DISCOVER_SOCIAL_SOURCES = [
   { platform: "youtube", ref: "UCkSpILjq7SlAWweh1JKwYkg", name: "MTN Uganda", category: "Technology", loc: "Kampala, Uganda" },
@@ -180,6 +182,16 @@ export const DISCOVER_SOCIAL_SOURCES = [
   { platform: "youtube_search", ref: "new stock arrived Kampala shop call", name: "New stock Kampala", category: "Shops", loc: "Uganda" },
 ];
 
+// --- Official oEmbed-managed TikTok / Instagram business posts -------------
+// Each seed is one hand-verified public post (discoverOEmbedSeeds.js). They
+// join the same D1 cache and feed pipeline below; syncDiscoverOEmbedSources
+// (called alongside the RSS sync) re-validates them on a rolling schedule,
+// refreshes previews, and retires posts whose original is gone.
+for (const seed of DISCOVER_OEMBED_SEEDS) {
+  const parsed = parseOEmbedPostUrl(seed.url);
+  if (parsed) DISCOVER_SOCIAL_SOURCES.push({ platform: parsed.platform, ref: parsed.ref, oembed: true, name: seed.name, category: seed.category, loc: seed.loc });
+}
+
 // --- Media quality -------------------------------------------------------
 // Discover cards render up to ~700 CSS px wide, twice that on retina screens,
 // so the old 480x360 `hqdefault` YouTube thumbnails looked soft and letterboxed.
@@ -230,6 +242,9 @@ export const DISCOVER_SOCIAL_RULES = Object.freeze({
 export function isDiscoverSocialImageUrl(u) {
   if (typeof u !== "string") return false;
   const s = u.trim();
+  // First-party branded posters (Worker-served) for verified oEmbed posts
+  // whose platform response carries no authorized thumbnail.
+  if (s.startsWith("/api/discover/social/poster/")) return true;
   if (!/^https:\/\//i.test(s)) return false;
   let host = "";
   try {
@@ -492,7 +507,7 @@ export async function syncDiscoverSocialSources(env, { maxSources = 5, force = f
     const now = Date.now();
     const due = DISCOVER_SOCIAL_SOURCES
       .map((src) => ({ src, key: sourceKey(src), at: syncedAt.get(sourceKey(src)) || 0 }))
-      .filter((x) => force || now - x.at >= DISCOVER_SOCIAL_RULES.SOURCE_REFRESH_MS)
+      .filter((x) => !x.src.oembed && (force || now - x.at >= DISCOVER_SOCIAL_RULES.SOURCE_REFRESH_MS))
       .sort((a, b) => a.at - b.at)
       .slice(0, Math.max(1, maxSources));
     report.skipped = DISCOVER_SOCIAL_SOURCES.length - due.length;
@@ -543,6 +558,7 @@ export function maybeLazySyncDiscoverSocial(env, ctx) {
   if (!env || !env.DB || !ctx || typeof ctx.waitUntil !== "function" || now - lastLazySyncAt < DISCOVER_SOCIAL_RULES.LAZY_SYNC_GAP_MS) return;
   lastLazySyncAt = now;
   ctx.waitUntil(syncDiscoverSocialSources(env, { maxSources: 5 }).catch(() => {}));
+  ctx.waitUntil(syncDiscoverOEmbedSources(env, { maxSources: 6 }).catch(() => {}));
 }
 
 // Only canonical HTTPS post URLs on known platform domains can be published.
@@ -644,7 +660,8 @@ async function getCachedDiscoverSocialPosts(env) {
     const active = new Set(DISCOVER_SOCIAL_SOURCES.map(sourceKey));
     const out = [];
     for (const r of (res && res.results) || []) {
-      if (!r || !r.id || !r.image || !r.business_name || !active.has(String(r.source_key))) continue;
+      if (!r || !r.id || !r.image || !r.business_name) continue;
+      if (!active.has(String(r.source_key)) && !String(r.source_key).startsWith("oembed:")) continue;
       out.push({
         id: String(r.id),
         platform: String(r.platform),

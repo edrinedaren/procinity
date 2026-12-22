@@ -44,6 +44,7 @@ import {
 } from "./bookingsProvider.js";
 import { getDiscoverFeed, getLiveDiscoverReal, VERIFIED_DISCOVER_BIZ } from "./discoverProvider.js";
 import { syncDiscoverSocialSources } from "./discoverSocialSources.js";
+import { getDiscoverOEmbedEmbed, oEmbedPosterSvg, reportDiscoverOEmbedUnavailable, syncDiscoverOEmbedSources } from "./discoverOEmbed.js";
 import {
   getDiscoverVideosPayload,
   proxyDiscoverVideoMedia,
@@ -2583,6 +2584,39 @@ async function handle(request, env, url, ctx = null) {
     return json({ ok: true, id: tbId, status: "Cancelled", updated_at: now });
   }
 
+  // --- Discover: official TikTok / Instagram embed viewing + monitoring ---
+  if (path === "discover/social/embed" && method === "GET") {
+    try {
+      const q = new URL(request.url).searchParams;
+      return json(await getDiscoverOEmbedEmbed(env, { platform: q.get("platform") || "", ref: q.get("ref") || "" }));
+    } catch (err) {
+      console.error("[Discover Social Embed Error]", err && err.message ? err.message : err);
+      return json({ ok: false, error: "temporary" }, 502);
+    }
+  }
+  if (path === "discover/social/unavailable" && method === "POST") {
+    try {
+      const body = await request.json().catch(() => ({}));
+      return json(await reportDiscoverOEmbedUnavailable(env, { id: (body && body.id) || "", reason: (body && body.reason) || "" }));
+    } catch (err) {
+      console.error("[Discover Social Unavailable Error]", err && err.message ? err.message : err);
+      return json({ ok: false }, 500);
+    }
+  }
+  if (path.startsWith("discover/social/poster/") && (method === "GET" || method === "HEAD")) {
+    const parts = path.slice("discover/social/poster/".length).split("/").filter(Boolean);
+    const pid = parts.length >= 2 ? parts[0] + "_" + parts.slice(1).join("/") : "";
+    let svgRow = null;
+    try {
+      if (/^(?:tiktok|instagram)_[\w-]+$/.test(pid) && env.DB) {
+        svgRow = await env.DB.prepare("SELECT id, platform, name, category, location FROM discover_oembed_posts WHERE id=? AND dead=0").bind(pid).first();
+      }
+    } catch {}
+    if (!svgRow) return json({ ok: false, error: "not_found" }, 404);
+    return new Response(oEmbedPosterSvg(svgRow), {
+      headers: { "Content-Type": "image/svg+xml; charset=utf-8", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" },
+    });
+  }
   if (path === "discover/feed" && method === "POST") {
     try {
       const b = await body();
@@ -7573,6 +7607,7 @@ export default {
       verifyAndSyncDiscoverVideos(env),
       syncPersonalCreatorSocialVideos(env, { force: false, includeDiscovery: true, maxItems: 6 }),
       syncDiscoverSocialSources(env, { maxSources: 4 }),
+      syncDiscoverOEmbedSources(env, { maxSources: 8 }),
     ]);
     if (ctx && typeof ctx.waitUntil === "function") {
       ctx.waitUntil(runAll);
