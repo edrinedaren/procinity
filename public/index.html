@@ -18726,13 +18726,12 @@ function render(){
         var pText=(GAL[gKey]&&GAL[gKey].t)||b.t;
         var did="photo_"+String(b.id);
         var sourceHref=/^(?:tiktok|instagram|youtube|pinterest)$/.test(String(b.source||""))&&/^https:\/\/www\.(?:tiktok|instagram|youtube|pinterest)\.com\//.test(String(b.sourceUrl||""))?String(b.sourceUrl):"";
-        var socEmbed=window._discOEmbedBadge?window._discOEmbedBadge(b):'';
         var businessNameHtml=sourceHref
           ?'<a class="name disc-biz-name" data-disc-source href="'+esc(sourceHref)+'" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:4px;font-size:14px;font-family:\'Inter\',system-ui,-apple-system,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--act);font-weight:600;letter-spacing:.3px;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;cursor:pointer">'+esc(b.n)+'</a>'
           :'<div class="name disc-biz-name" data-disc-biz="'+i2+'" data-p="'+i2+'" style="margin-top:4px;font-size:14px;font-family:\'Inter\',system-ui,-apple-system,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--act);font-weight:600;letter-spacing:.3px;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;text-rendering:geometricPrecision;-webkit-font-smoothing:antialiased;cursor:pointer">'+esc(b.n)+'</div>';
         var pOrig=String(pi[0]||""),pYt=window._discYtPhotoInit?window._discYtPhotoInit(pOrig):null,pOpt=pYt?pYt.src:((window._procImgMgr&&window._procImgMgr.optimizeUrl)?window._procImgMgr.optimizeUrl(pOrig):pOrig),pOrigAttr=pYt?pYt.src:pOrig,pYtAttrs=pYt?pYt.attrs:"";
         var pPri=pos<6?'loading="eager" fetchpriority="high"':'loading="lazy" fetchpriority="auto"';
-        var card='<div class="card" data-disc-type="post" data-disc-i2="'+i2+'" data-disc-gkey="'+esc(gKey)+'" data-disc-real="1" data-disc-id="'+esc(did)+'" data-disc-biz-key="'+esc(window._discBizKey(b))+'" data-disc-biz-id="'+esc(window._discBusinessId(b))+'" style="border:1px solid #2b2b2e;border-radius:0;background:var(--card);margin-bottom:5.6px;cursor:pointer"><div class="cover" '+(pi.length>1?'data-g="'+esc(gKey)+'"':'')+' style="cursor:pointer;height:auto;aspect-ratio:1/1;position:relative;overflow:hidden;padding:0;font-size:100px;align-items:center;justify-content:center;background:#111114">'+(pi.length>1?galHTML(gKey):'<img '+pPri+' src="'+esc(pOpt)+'" data-orig-src="'+esc(pOrigAttr)+'"'+pYtAttrs+(pOrig.indexOf("http")===0?' referrerpolicy="no-referrer"':'')+' decoding="async" alt="" onload="snapR(this)" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block">+socEmbed)+'</div><div class="pad" style="cursor:pointer;padding:8px 12px 10px;min-height:85px;box-sizing:border-box;overflow:hidden">'+
+        var card='<div class="card" data-disc-type="post" data-disc-i2="'+i2+'" data-disc-gkey="'+esc(gKey)+'" data-disc-real="1" data-disc-id="'+esc(did)+'" data-disc-biz-key="'+esc(window._discBizKey(b))+'" data-disc-biz-id="'+esc(window._discBusinessId(b))+'" style="border:1px solid #2b2b2e;border-radius:0;background:var(--card);margin-bottom:5.6px;cursor:pointer"><div class="cover" '+(pi.length>1?'data-g="'+esc(gKey)+'"':'')+' style="cursor:pointer;height:auto;aspect-ratio:1/1;position:relative;overflow:hidden;padding:0;font-size:100px;align-items:center;justify-content:center;background:#111114">'+(pi.length>1?galHTML(gKey):'<img '+pPri+' src="'+esc(pOpt)+'" data-orig-src="'+esc(pOrigAttr)+'"'+pYtAttrs+(pOrig.indexOf("http")===0?' referrerpolicy="no-referrer"':'')+' decoding="async" alt="" onload="snapR(this)" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block">')+'</div><div class="pad" style="cursor:pointer;padding:8px 12px 10px;min-height:85px;box-sizing:border-box;overflow:hidden">'+
           '<div class="row" style="margin-top:0;justify-content:space-between;align-items:center;gap:8px"><span class="mu" style="display:flex;align-items:center;gap:3px;min-width:0;font-family:\'Inter\',system-ui,-apple-system,sans-serif"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(b.loc)+'</span></span><button type="button" data-dm="'+i2+'" aria-label="More options" style="flex:none;width:32px;height:22px;margin-right:6px;border:0;background:none;color:var(--mu);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="display:block"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button></div>'+
           '<p style="margin:4px 48px 0 0;font-size:14px;line-height:1.35;font-family:\'Inter\',system-ui,-apple-system,sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(fmtTextPrice(pText))+'</p>'+
           businessNameHtml+'</div></div>';
@@ -18816,152 +18815,6 @@ function render(){
       return interleaved;
     };
   }
-// --- Discover: official TikTok / Instagram embed viewer ---------------------
-// Opens the platform's OFFICIAL embed inside Procinity (no redirect), with
-// the original creator's attribution and a link to the publication. Playback
-// is strictly tap-to-play, so slow connections never load heavy iframes
-// uninvited. A watchdog replaces any stalled embed with the verified preview
-// plus a working link — a black rectangle or endless spinner can never stick.
-window._discOEmbedBadge = function (b) {
-  var src = String(b && b.source || "").toLowerCase();
-  if (src !== "tiktok" && src !== "instagram") return "";
-  var u = String(b && b.sourceUrl || "");
-  if (!/^https:\/\/www\.(?:tiktok|instagram)\.com\//.test(u)) return "";
-  var ref = String(b && b.id || "").replace(/^disc_post_soc_/, "").replace(/^(?:tiktok|instagram)_/, "");
-  if (!/^[\w.-]+$/.test(ref)) return "";
-  return '<button type="button" data-disc-embed-btn data-oe-platform="' + src + '" data-oe-ref="' + esc(ref) + '" data-oe-url="' + esc(u) + '" data-oe-name="' + esc(b.n || "") + '" data-oe-img="' + esc(String((b.imgs && b.imgs[0]) || b.img || "")) + '" aria-label="Play the original ' + (src === "tiktok" ? "TikTok" : "Instagram") + ' post inside Procinity" style="position:absolute;left:8px;bottom:8px;z-index:3;display:flex;align-items:center;gap:6px;padding:7px 12px;border:0;border-radius:999px;background:rgba(0,0,0,.78);color:#7ff0c0;font:600 12px/1 \'Inter\',system-ui,sans-serif;letter-spacing:.3px;cursor:pointer"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>' + (src === "tiktok" ? "Watch" : "View") + '</button>';
-};
-window._discEmbedViewer = (function () {
-  var root = null, watchdog = null, attempts = 0, current = null;
-  function ensureRoot() {
-    if (root) return root;
-    root = document.createElement("div");
-    root.id = "disc-embed-viewer";
-    root.style.cssText = "position:fixed;inset:0;z-index:2147483000;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.9)";
-    root.innerHTML = '<div style="width:min(520px,96vw);max-height:92vh;display:flex;flex-direction:column;background:#0c0c0f;border:1px solid #2b2b2e;border-radius:18px;overflow:hidden">'
-      + '<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #232326">'
-      + '<a id="oe-name" target="_blank" rel="noopener noreferrer" style="flex:1;min-width:0;color:#7ff0c0;font:600 14px/1.3 \'Inter\',system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:underline;text-underline-offset:3px"></a>'
-      + '<a id="oe-open" target="_blank" rel="noopener noreferrer" style="flex:none;padding:7px 11px;border-radius:9px;border:1px solid #4a4a4f;background:#000;color:#fff;font:600 12px/1 \'Inter\',system-ui,sans-serif;text-decoration:none;cursor:pointer">Original post</a>'
-      + '<button type="button" id="oe-close" style="flex:none;width:34px;height:30px;border-radius:9px;border:1px solid #4a4a4f;background:#000;color:#fff;font:inherit;cursor:pointer">✕</button>'
-      + '</div>'
-      + '<div id="oe-body" style="position:relative;flex:1;min-height:0;overflow:auto;background:#000;display:flex;align-items:center;justify-content:center"></div>'
-      + '</div>';
-    document.body.appendChild(root);
-    root.querySelector("#oe-close").addEventListener("click", close);
-    root.addEventListener("click", function (e) { if (e.target === root) close(); });
-    return root;
-  }
-  function bodyEl() { return ensureRoot().querySelector("#oe-body"); }
-  function setHeader(c) {
-    var name = ensureRoot().querySelector("#oe-name"), open = ensureRoot().querySelector("#oe-open");
-    name.textContent = c.name || "Business post";
-    name.href = c.url;
-    open.href = c.url;
-  }
-  function reportFail(c, reason) {
-    try {
-      fetch("/api/discover/social/unavailable", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: c.id, reason: reason || "embed_failed" }) }).catch(function () {});
-    } catch (e) {}
-  }
-  function fallback(c, msg) {
-    var el = bodyEl();
-    el.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 20px;text-align:center;max-width:92%">'
-      + (c.img ? '<img src="' + esc(c.img) + '" alt="" style="max-width:70%;max-height:44vh;object-fit:cover;border-radius:12px" referrerpolicy="no-referrer">' : '')
-      + '<p style="margin:0;color:#bbb;font:13px/1.5 \'Inter\',system-ui,sans-serif">' + esc(msg || "Playback is unavailable right now — the original post may have been removed.") + '</p>'
-      + '<div style="display:flex;gap:8px"><button type="button" id="oe-retry" style="padding:9px 14px;border-radius:10px;border:0;background:#7ff0c0;color:#111;font:600 13px/1 \'Inter\',system-ui,sans-serif;cursor:pointer">Retry</button>'
-      + '<a href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer" style="padding:9px 14px;border-radius:10px;border:1px solid #4a4a4f;background:#000;color:#fff;font:600 13px/1 \'Inter\',system-ui,sans-serif;text-decoration:none">Open original post</a></div></div>';
-    var rt = el.querySelector("#oe-retry");
-    if (rt) rt.addEventListener("click", function () {
-      attempts++;
-      if (attempts > 2) { reportFail(c, "repeated_playback_failure"); close(); }
-      else open(c, true);
-    });
-  }
-  function armWatchdog(c) {
-    if (watchdog) clearTimeout(watchdog);
-    watchdog = setTimeout(function () {
-      var el = bodyEl();
-      var f = el.querySelector("iframe");
-      var rendered = !f || (el.querySelector(".instagram-media") && f === null);
-      if (rendered && !(f && f.contentWindow)) return; // non-iframe content is fine
-      if (attempts >= 2) { reportFail(c, "embed_timeout"); fallback(c); }
-      else { attempts++; open(c, true); }
-    }, 12000);
-  }
-  function loadTikTok(c) {
-    var el = bodyEl();
-    el.innerHTML = "";
-    var f = document.createElement("iframe");
-    f.src = "https://www.tiktok.com/player/v1/" + encodeURIComponent(c.ref) + "?music_info=1&description=1&rel=0";
-    f.setAttribute("allow", "encrypted-media; picture-in-picture; fullscreen");
-    f.setAttribute("allowfullscreen", "");
-    f.style.cssText = "width:100%;height:100%;min-height:60vh;border:0;background:#000";
-    f.addEventListener("load", function () { if (watchdog) { clearTimeout(watchdog); watchdog = null; } });
-    el.appendChild(f);
-    armWatchdog(c);
-  }
-  function loadInstagram(c) {
-    var el = bodyEl();
-    el.innerHTML = '<p style="color:#888;font:13px \'Inter\',system-ui,sans-serif">Loading Instagram…</p>';
-    fetch("/api/discover/social/embed?platform=instagram&ref=" + encodeURIComponent(c.ref), { credentials: "same-origin" })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (!root || current !== c) return;
-        if (!d || !d.ok || !d.html) {
-          reportFail(c, (d && d.error) || "embed_failed");
-          fallback(c, d && d.error === "awaiting_authorization"
-            ? "Instagram playback needs app authorization — the verified preview is shown instead."
-            : "Instagram playback is unavailable right now.");
-          return;
-        }
-        el.innerHTML = d.html;
-        el.style.alignItems = "flex-start";
-        var done = function () { try { window.instgrm.Embeds.process(); } catch (e) {} if (watchdog) { clearTimeout(watchdog); watchdog = null; } };
-        if (window.instgrm) done();
-        else {
-          var s = document.createElement("script");
-          s.src = "https://www.instagram.com/embed.js";
-          s.onload = done;
-          document.head.appendChild(s);
-        }
-        armWatchdog(c);
-      })
-      .catch(function () {
-        if (root && current === c) fallback(c, "Network problem — check your connection and retry.");
-      });
-  }
-  function open(c, isRetry) {
-    if (!isRetry) attempts = 0;
-    current = c;
-    ensureRoot().style.display = "flex";
-    bodyEl().style.alignItems = "center";
-    setHeader(c);
-    if (c.platform === "tiktok") loadTikTok(c);
-    else loadInstagram(c);
-  }
-  function close() {
-    if (watchdog) { clearTimeout(watchdog); watchdog = null; }
-    if (root) { root.style.display = "none"; root.querySelector("#oe-body").innerHTML = ""; }
-    current = null;
-  }
-  document.addEventListener("click", function (e) {
-    var btn = e.target && e.target.closest ? e.target.closest("[data-disc-embed-btn]") : null;
-    if (!btn) return;
-    e.preventDefault();
-    e.stopPropagation();
-    var plat = btn.getAttribute("data-oe-platform") || "";
-    open({
-      platform: plat,
-      ref: btn.getAttribute("data-oe-ref") || "",
-      url: btn.getAttribute("data-oe-url") || "",
-      name: btn.getAttribute("data-oe-name") || "",
-      img: btn.getAttribute("data-oe-img") || "",
-      id: "disc_post_soc_" + plat + "_" + (btn.getAttribute("data-oe-ref") || ""),
-    }, false);
-  }, true);
-  return { open: open, close: close };
-})();
-
 window.openBlockConfirmModal = function(opts) {
   opts = opts || {};
   var name = opts.name || "this account";

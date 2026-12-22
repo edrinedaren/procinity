@@ -71,11 +71,10 @@ const r1 = await syncDiscoverSocialSources(env, { maxSources: 4, fetchImpl: fake
 assert.strictEqual(r1.synced, 4);
 assert.strictEqual(calls.length, 4);
 // The next run moves on to sources that were not synced yet.
-const rssSources = DISCOVER_SOCIAL_SOURCES.filter((s) => !s.oembed);
 await syncDiscoverSocialSources(env, { maxSources: DISCOVER_SOCIAL_SOURCES.length, fetchImpl: fakeFetch });
-assert.strictEqual(calls.length, rssSources.length, 'fresh sources are not refetched');
+assert.strictEqual(calls.length, DISCOVER_SOCIAL_SOURCES.length, 'fresh sources are not refetched');
 assert.strictEqual(new Set(calls).size, calls.length);
-assert.strictEqual(env.DB.sync.size, rssSources.length);
+assert.strictEqual(env.DB.sync.size, new Set(DISCOVER_SOCIAL_SOURCES.map(sourceKey)).size);
 
 const after = await buildDiscoverBusinessGroups(env, {});
 assert.ok(after.report.socialPosts >= 150, 'social posts reach Discover, got ' + after.report.socialPosts);
