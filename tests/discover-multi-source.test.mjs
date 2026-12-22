@@ -54,7 +54,7 @@ test('Discover excludes TikTok and Instagram embeds while supported platforms pa
         if (new Set(seen).size < 172) assert.ok(!seen.includes(item.bizKey), 'new businesses come first');
         seen.push(item.bizKey);
         seenItems.push(item.id);
-        sources.add(item.source);
+        sources.add(item.source || 'procinity');
       }
       if (!result.hasMore) break;
     }
