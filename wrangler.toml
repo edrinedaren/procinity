@@ -2,7 +2,7 @@
 # Deploy with:  npx wrangler deploy      (Cloudflare "Workers Builds" runs this for you from GitHub)
 
 # IMPORTANT: this name must be EXACTLY the name of the Worker in your Cloudflare dashboard.
-name = "procinity"
+name = "procinity-ai-studio-transfer"
 
 # The real Worker entry point (the backend). This is what makes it a full-stack Worker.
 main = "src/index.js"
