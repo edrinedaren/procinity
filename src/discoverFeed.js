@@ -130,6 +130,14 @@ export function rankDiscoverFeed({
     if (items.length) byKey.set(g.key, { ...g, items });
   }
   const totalBusinesses = byKey.size;
+  const availableKinds = new Set();
+  for (const g of byKey.values()) for (const item of g.items) availableKinds.add(
+    String(item.kind || "photo").toLowerCase() === "video" ? "video" :
+    String(item.kind || "photo").toLowerCase() === "listing" ? "listing" : "photo"
+  );
+  const availableTargetTotal = [...availableKinds].reduce((sum, kind) => sum + R.KIND_TARGETS[kind], 0);
+  const activeKindTargets = Object.create(null);
+  for (const kind of availableKinds) activeKindTargets[kind] = R.KIND_TARGETS[kind] / Math.max(0.0001, availableTargetTotal);
   const effGap = Math.min(R.REPEAT_GAP, Math.max(3, Math.floor((totalBusinesses - 1) * 0.75)));
 
   // Rank of each business in earlier-session history: 0 = longest ago.
@@ -256,7 +264,7 @@ export function rankDiscoverFeed({
         // Compare the current count with the target count for this window.
         // Scaling by window length keeps the preference strong enough to avoid
         // long blocks of one kind while still allowing any available kind.
-        const kindPenalty = (kindCounts[kind] - R.KIND_TARGETS[kind] * kindWindow.length) * 18;
+        const kindPenalty = (kindCounts[kind] - activeKindTargets[kind] * kindWindow.length) * 18;
         const sc = bizScore + j * 2 + kindPenalty + (frequency.get(src) || 0) * 12 + imagePenalty +
           (src === lastSource ? 20 : 0) + (recentItemSet.has(item.id) ? 25 : 0);
         if (sc < bestScore) {
