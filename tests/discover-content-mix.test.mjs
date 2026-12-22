@@ -64,3 +64,21 @@ test("kind targets are guidance rather than a fixed per-page quota", () => {
   assert.ok(result.items.length > 0);
   assert.ok(result.items.every((item) => item.kind === "listing"));
 });
+
+
+test("business listings beyond their page share are deferred behind photos and videos", () => {
+  const groups = [
+    { key: "photo-a", category: "Shops", items: [{ id: "photo-a", kind: "photo" }] },
+    { key: "photo-b", category: "Services", items: [{ id: "photo-b", kind: "photo" }] },
+    ...Array.from({ length: 8 }, (_, i) => ({
+      key: "listing-" + i,
+      category: "Shops",
+      items: [{ id: "listing-" + i, kind: "listing" }]
+    }))
+  ];
+  const result = rankDiscoverFeed({ groups, seed: 47, limit: 6 });
+  const listingIndexes = result.items.map((item, index) => item.kind === "listing" ? index : -1).filter((index) => index >= 0);
+  assert.equal(listingIndexes.length, 4);
+  assert.ok(listingIndexes[0] < 2, "one listing may appear within the normal share");
+  assert.deepEqual(listingIndexes.slice(1), [3, 4, 5], "overflow listings must be at the bottom after all photo/video options");
+});
