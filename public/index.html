@@ -18813,7 +18813,9 @@ function render(){
         var pText=(GAL[gKey]&&GAL[gKey].t)||b.t;
         var did="photo_"+String(b.id);
         var sourceHref=/^(?:tiktok|instagram|pinterest)$/.test(String(b.source||""))&&/^https:\/\/www\.(?:tiktok|instagram|pinterest)\.com\//.test(String(b.sourceUrl||""))?String(b.sourceUrl):"";
-        var ytMatch=String(b.source||"")==="youtube"?String(b.sourceUrl||"").match(/(?:youtube\.com\/(?:watch\?[^#]*?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i):null;
+        var ytSource=String(b.source||"")==="youtube"||/^disc_post_soc_youtube_/.test(String(b.id||""));
+        var ytUrl=String(b.sourceUrl||(b.contact&&b.contact.website)||"");
+        var ytMatch=ytSource?(ytUrl.match(/(?:youtube(?:-nocookie)?\.com\/(?:watch\?[^#]*?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i)||String(b.id||"").match(/^disc_post_soc_youtube_([A-Za-z0-9_-]{11})$/)):null;
         var ytId=ytMatch?ytMatch[1]:"";
         var socEmbed=window._discOEmbedBadge?window._discOEmbedBadge(b):'';
         var businessNameHtml=sourceHref
