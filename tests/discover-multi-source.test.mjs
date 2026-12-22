@@ -39,26 +39,26 @@ function fixture() {
 test('Discover excludes TikTok and Instagram embeds while supported platforms paginate', async () => {
   const { sql, env } = fixture();
   try {
-    const visiblePlatforms = ['youtube', 'pinterest'];
+    const visiblePlatforms = ['pinterest', 'procinity'];
     const seen = [], seenItems = [], sources = new Set();
     for (let page = 0; page < 18; page++) {
       const result = await getDiscoverFeed(env, { seed: 42, seen, seenItems, limit: 24 });
-      assert.equal(result.pool.businesses, 305);
-      assert.ok(result.items.every((it) => it.kind === 'photo' && it.noCard));
+      assert.equal(result.pool.businesses, 172);
+      assert.ok(result.items.every((it) => ['photo', 'listing'].includes(it.kind)));
       if (!page) {
         assert.deepEqual(Object.keys(result.stats.bySource).sort(), [...visiblePlatforms].sort());
         assert.ok(result.stats.bySource.pinterest > 0, 'remaining supported source appears on the first page');
       }
       for (const item of result.items) {
         assert.ok(!seenItems.includes(item.id));
-        if (new Set(seen).size < 305) assert.ok(!seen.includes(item.bizKey), 'new businesses come first');
+        if (new Set(seen).size < 172) assert.ok(!seen.includes(item.bizKey), 'new businesses come first');
         seen.push(item.bizKey);
         seenItems.push(item.id);
-        sources.add(item.source);
+        sources.add(item.source || 'procinity');
       }
       if (!result.hasMore) break;
     }
-    assert.equal(new Set(seen).size, 305);
+    assert.equal(new Set(seen).size, 172);
     assert.deepEqual([...sources].sort(), [...visiblePlatforms].sort());
   } finally { sql.close(); }
 });

@@ -21,6 +21,9 @@ export const DISCOVER_FEED_RULES = Object.freeze({
   // held back even longer now that the content pool is much larger.
   REPEAT_GAP: 30,
   SOURCE_WINDOW: 8,
+  // Soft content mix, evaluated over a rolling window. These are ranking
+  // preferences, not quotas: unavailable content types never block the feed.
+  KIND_TARGETS: Object.freeze({ photo: 0.65, video: 0.275, listing: 0.075 }),
   // Category mix: look-back window and max items of one category inside it.
   CATEGORY_WINDOW: 8,
   CATEGORY_WINDOW_MAX: 2,
@@ -122,7 +125,7 @@ export function rankDiscoverFeed({
   const byKey = new Map();
   for (const g of groups) {
     if (!g || !g.key || !Array.isArray(g.items) || byKey.has(g.key)) continue;
-    const items = g.items.filter((item) => item && item.id && item.kind !== "listing");
+    const items = g.items.filter((item) => item && item.id);
     if (items.length) byKey.set(g.key, { ...g, items });
   }
   const totalBusinesses = byKey.size;
@@ -143,6 +146,12 @@ export function rankDiscoverFeed({
     const src = String(it.source || "").toLowerCase();
     return ["tiktok", "instagram", "youtube", "pinterest", "wikimedia"].includes(src) ? src : "procinity";
   };
+  const itemKindById = new Map();
+  for (const g of byKey.values()) for (const it of g.items) itemKindById.set(it.id, kindOf(it));
+  const kindWindow = seenItemList.map((id) => itemKindById.get(id)).filter(Boolean);
+  const kindCounts = { photo: 0, video: 0, listing: 0 };
+  for (const kind of kindWindow) kindCounts[kind]++;
+
   const lastIds = seenItemList.slice(-R.SOURCE_WINDOW);
   const lastIdSet = new Set(lastIds);
   const lastSources = new Map();
@@ -151,15 +160,24 @@ export function rankDiscoverFeed({
   }
   const sourceWindow = lastIds.map((id) => lastSources.get(id) || "");
 
+  function kindOf(it) {
+    const kind = String(it && it.kind || "photo").toLowerCase();
+    return kind === "video" ? "video" : kind === "listing" ? "listing" : "photo";
+  }
+
   function nextItems(g) {
     const choices = new Map();
     for (const it of g.items) {
       if (seenItemSet.has(it.id)) continue;
       const source = sourceOf(it);
-      const existing = choices.get(source);
-      if (!existing || (recentItemSet.has(existing.id) && !recentItemSet.has(it.id))) choices.set(source, it);
+      // Keep photo and video candidates from the same source independently
+      // available; otherwise the first photo could hide every video for that
+      // business until the business-repeat phase.
+      const choiceKey = source + ":" + kindOf(it);
+      const existing = choices.get(choiceKey);
+      if (!existing || (recentItemSet.has(existing.id) && !recentItemSet.has(it.id))) choices.set(choiceKey, it);
     }
-    return [...choices.entries()];
+    return [...choices.entries()].map(([key, item]) => [key.slice(0, key.lastIndexOf(":")), item]);
   }
 
   function distinctSinceLast(key) {
@@ -218,6 +236,28 @@ export function rankDiscoverFeed({
     const frequency = new Map();
     for (const source of sourceWindow) frequency.set(source, (frequency.get(source) || 0) + 1);
     const lastSource = sourceWindow[sourceWindow.length - 1];
+    // Select the currently most underrepresented kind among candidates that
+    // are actually eligible in this pool. This is a rolling preference, not a
+    // quota: missing kinds are skipped and the remaining targets are normalized.
+    const availableInPool = new Set();
+    for (const g of pool) {
+      if (filter && !filter(g)) continue;
+      for (const [, item] of candidates.get(g.key) || []) {
+        if (!seenItemSet.has(item.id)) availableInPool.add(kindOf(item));
+      }
+    }
+    const availablePoolTargetTotal = [...availableInPool].reduce((sum, kind) => sum + R.KIND_TARGETS[kind], 0);
+    let preferredKind = "";
+    let bestKindNeed = -Infinity;
+    for (const kind of ["photo", "video", "listing"]) {
+      if (!availableInPool.has(kind)) continue;
+      const activeTarget = R.KIND_TARGETS[kind] / Math.max(0.0001, availablePoolTargetTotal);
+      const need = activeTarget * (kindWindow.length + 1) - kindCounts[kind];
+      if (need > bestKindNeed) {
+        bestKindNeed = need;
+        preferredKind = kind;
+      }
+    }
     for (let i = 0; i < pool.length; i++) {
       const g = pool[i];
       if (filter && !filter(g)) continue;
@@ -233,6 +273,8 @@ export function rankDiscoverFeed({
           if (pos === recentImgs.length - 1) imagePenalty = 4000;
           else if (pos >= 0) imagePenalty = 60 + 20 * (recentImgs.length - pos);
         }
+        const kind = kindOf(item);
+        if (kind !== preferredKind) continue;
         const sc = bizScore + j * 2 + (frequency.get(src) || 0) * 12 + imagePenalty +
           (src === lastSource ? 20 : 0) + (recentItemSet.has(item.id) ? 25 : 0);
         if (sc < bestScore) {
@@ -255,6 +297,9 @@ export function rankDiscoverFeed({
     const emittedImg = imgOf(item);
     if (emittedImg) { recentImgs.push(emittedImg); if (recentImgs.length > IMAGE_WINDOW) recentImgs.shift(); }
     seenItemSet.add(item.id);
+    const emittedKind = kindOf(item);
+    kindCounts[emittedKind]++;
+    kindWindow.push(emittedKind);
     const source = sourceOf(item);
     sourceWindow.push(source);
     if (sourceWindow.length > R.SOURCE_WINDOW) sourceWindow.shift();
