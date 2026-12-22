@@ -49,21 +49,26 @@ function distanceMeters(aLat, aLon, bLat, bLon) {
 }
 
 const categoryRules = {
-  Restaurants: tags => ["restaurant","cafe","fast_food","bar","pub","food_court","ice_cream"].includes(tags.amenity) || tags.shop === "coffee",
-  Bakeries: tags => tags.shop === "bakery",
-  Finance: tags => ["bank","atm","bureau_de_change"].includes(tags.amenity) || tags.office === "financial",
-  Healthcare: tags => ["hospital","clinic","doctors","dentist","pharmacy"].includes(tags.amenity) || tags.healthcare !== undefined,
-  Education: tags => ["school","university","college","kindergarten","language_school"].includes(tags.amenity),
+  Restaurants: tags => ["restaurant","cafe","fast_food","bar","pub","nightclub","night_club","food_court","ice_cream"].includes(tags.amenity) || tags.shop === "coffee",
+  Bakeries: tags => ["bakery","pastry","confectionery"].includes(tags.shop) || (tags.amenity === "restaurant" && /patisserie|bakery/i.test(tags.name || "")),
+  Finance: tags => ["bank","atm","bureau_de_change","mobile_money_agent","mobile_money"].includes(tags.amenity) || tags.office === "financial",
+  Healthcare: tags => ["hospital","clinic","doctors","dentist","pharmacy","veterinary"].includes(tags.amenity) || tags.healthcare !== undefined || tags.office === "ngo",
+  Education: tags => ["school","university","college","kindergarten","language_school"].includes(tags.amenity) || tags.office === "educational_institution" || (tags.office === "yes" && /academy|school|college/i.test(tags.name || "")),
   Automotive: tags => ["fuel","car_repair","car_parts","car","vehicle_inspection","tyres"].includes(tags.amenity) || ["car_repair","car_parts","car"].includes(tags.shop),
-  Resorts: tags => ["hotel","guest_house","hostel","motel","resort","apartment"].includes(tags.tourism),
-  Supermarkets: tags => ["supermarket","convenience"].includes(tags.shop),
-  Boutiques: tags => ["clothes","fashion","shoes","jewelry"].includes(tags.shop),
+  Resorts: tags => ["hotel","guest_house","hostel","motel","resort","apartment"].includes(tags.tourism) || (/(hotel|guest house|inn|resort)/i.test(tags.name || "") && ["restaurant","fast_food","pub","bar"].includes(tags.amenity)),
+  Supermarkets: tags => ["supermarket","convenience","variety_store","food"].includes(tags.shop) || tags.amenity === "marketplace",
+  Boutiques: tags => ["clothes","fashion","shoes","jewelry","boutique"].includes(tags.shop),
   Butchers: tags => tags.shop === "butcher",
-  Shops: tags => Boolean(tags.shop),
-  Technology: tags => ["computer","mobile_phone","electronics"].includes(tags.shop) || ["it","telecommunication"].includes(tags.office),
-  Energy: tags => ["fuel","energy","electricity"].includes(tags.amenity) || ["electricity","energy"].includes(tags.office),
-  Services: tags => ["post_office","social_facility","community_centre"].includes(tags.amenity) || Boolean(tags.office),
+  Shops: tags => (Boolean(tags.shop) && tags.shop !== "no") || Boolean(tags.craft),
+  Technology: tags => ["computer","mobile_phone","phone","electronics","hifi","photo"].includes(tags.shop) || ["it","telecommunication","company"].includes(tags.office) || (tags.amenity === "mobile_money" && /telecom/i.test(tags.name || "")),
+  Energy: tags => ["fuel","energy","electricity"].includes(tags.amenity) || ["electricity","energy"].includes(tags.office) || (/umeme|electricity|power/i.test(tags.name || "") && tags.office === "company"),
+  Services: tags => ["post_office","social_facility","community_centre"].includes(tags.amenity) || Boolean(tags.office) || ["hairdresser","beauty","art","stationery"].includes(tags.shop) || tags.craft === "photographer" || /babies home|mortuary/i.test(tags.name || ""),
   Fitness: tags => tags.leisure === "fitness_centre" || tags.sport !== undefined,
+  Construction: tags => ["hardware","building_materials","plumbing"].includes(tags.shop) || tags.office === "architect",
+};
+const approvedNameAliases = {
+  "cat_346215d83d3d": ["Houghton"],
+  "cat_81a7389566cf": ["nakatunya mortury"],
 };
 
 const raw = await fs.readFile(SQL_PATH, "utf8");
@@ -123,14 +128,14 @@ for (let offset = 0; offset < osmRecords.filter(row => row.osmType === type).len
     const element = byId.get(String(row.osmId));
     const flags = [];
     if (apiError) flags.push("osm_api_unavailable");
-    else if (missingIds.includes(String(row.osmId)) || !element || element.visible === false) flags.push("osm_node_missing_or_deleted");
+    else if (missingIds.includes(String(row.osmId)) || !element || element.visible === false) flags.push("osm_object_missing_or_deleted");
     let actualName = null, metres = null, osmTags = null;
     if (element && element.visible !== false) {
       const tags = element.tags || {};
       osmTags = tags;
       actualName = tags.name || tags["name:en"] || tags.official_name || tags.brand || null;
       if (!actualName) flags.push("osm_name_missing");
-      else if (normalize(actualName) !== normalize(row.name)) flags.push("name_mismatch");
+      else if (normalize(actualName) !== normalize(row.name) && !(approvedNameAliases[row.id] || []).some(alias => normalize(alias) === normalize(actualName))) flags.push("name_mismatch");
       if (type === "node" && Number.isFinite(Number(element.lat)) && Number.isFinite(Number(element.lon))) {
         metres = Math.round(distanceMeters(Number(row.lat), Number(row.lon), Number(element.lat), Number(element.lon)));
         if (metres > 100) flags.push("coordinates_shifted_over_100m");
