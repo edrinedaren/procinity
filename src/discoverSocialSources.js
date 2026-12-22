@@ -136,6 +136,26 @@ export const DISCOVER_SOCIAL_SOURCES = [
   { platform: "youtube_search", ref: "Kampala night club party weekend", name: "Kampala clubs", category: "Entertainment", loc: "Kampala, Uganda" },
 ];
 
+// --- Media quality -------------------------------------------------------
+// Discover cards render up to ~700 CSS px wide, twice that on retina screens,
+// so the old 480x360 `hqdefault` YouTube thumbnails looked soft and letterboxed.
+// Store the largest variant each platform serves. The client keeps a small
+// step-down ladder (public/index.html) in case a variant is unavailable.
+export function youtubeThumbUrl(vid, size) {
+  const v = String(vid || "").trim();
+  if (!/[\\w-]{6,20}/.test(v) || !/^[\\w-]+$/.test(v)) return "";
+  const file = size === "max" ? "maxresdefault" : size === "sd" ? "sddefault" : "hqdefault";
+  return "https://i.ytimg.com/vi/" + v + "/" + file + ".jpg";
+}
+
+/** Highest-resolution Pinterest variant — /originals/ is the full upload. */
+export function pinterestHiRes(u) {
+  const s = String(u || "");
+  if (!/^https:\/\/i\.pinimg\.com\//i.test(s)) return s;
+  if (/\/originals\//.test(s)) return s;
+  return s.replace(/\/\d+x\d*\//, "/originals/");
+}
+
 export const DISCOVER_SOCIAL_RULES = Object.freeze({
   SOURCE_REFRESH_MS: 3 * 60 * 60 * 1000,
   MAX_POSTS_PER_SOURCE: 40,
@@ -239,7 +259,7 @@ export function parseYouTubeFeed(xml, src) {
       category: src.category,
       loc: src.loc || "",
       caption,
-      image: "https://i.ytimg.com/vi/" + vid + "/hqdefault.jpg",
+      image: youtubeThumbUrl(vid, "max"),
       link: "https://www.youtube.com/watch?v=" + vid,
       createdAt: Date.parse(tag(e, "published").trim()) || 0,
     });
@@ -267,7 +287,7 @@ export function parsePinterestFeed(xml, src) {
       category: src.category,
       loc: src.loc || "",
       caption,
-      image: img.replace(/\/\d+x\d*\//, "/736x/"),
+      image: pinterestHiRes(img),
       link: "https://www.pinterest.com/pin/" + pin + "/",
       createdAt: Date.parse(tag(it, "pubDate").trim()) || 0,
     });

@@ -18,12 +18,12 @@ const pinXml = (user, n) => '<rss><channel><title>P</title>' + Array.from({ leng
 // Parsers
 const yt = parseYouTubeFeed(ytXml(3), { ref: 'UCx', name: 'Biz A', category: 'Shops' });
 assert.strictEqual(yt.length, 3);
-assert.strictEqual(yt[0].image, 'https://i.ytimg.com/vi/vid0abcdefg/hqdefault.jpg');
+assert.strictEqual(yt[0].image, 'https://i.ytimg.com/vi/vid0abcdefg/maxresdefault.jpg');
 assert.strictEqual(yt[0].caption, 'Promo & offer 0');
 assert.ok(yt[0].createdAt > 0);
 const pins = parsePinterestFeed(pinXml('user', 2), { ref: 'user', name: 'Biz B', category: 'Boutiques' });
 assert.strictEqual(pins.length, 2);
-assert.ok(pins[0].image.startsWith('https://i.pinimg.com/736x/'), 'pin image upgraded to large size');
+assert.ok(pins[0].image.startsWith('https://i.pinimg.com/originals/'), 'pin image upgraded to large size');
 assert.ok(pins[0].link.includes('/pin/'));
 
 // Minimal in-memory D1 for the two social tables; every other table fails

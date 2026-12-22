@@ -31029,4 +31029,41 @@ render();
   });
 })();
 </script>
+<script>
+/* Discover media quality ladder. The server stores the largest YouTube/Pinterest
+   variant available; when a specific video lacks that variant the <img> would
+   otherwise show a broken tile. Step down one size at a time instead.
+   YouTube order: maxresdefault 1280x720 -> hq720 1280x720 (16:9, far sharper
+   than sddefault) -> sddefault 640x480 -> hqdefault 480x360. sddefault and
+   hqdefault are 4:3 with baked-in black bars, which is what made video posts
+   from the new search feeds look soft and letterboxed. */
+(function () {
+  var YT = ["maxresdefault", "hq720", "sddefault", "hqdefault"];
+  function nextYt(src) {
+    var m = src.match(/^(https:\/\/i\d?\.ytimg\.com\/vi(?:_webp)?\/[\w-]{6,20}\/)(maxresdefault|hq720|sddefault|hqdefault)\.(?:jpg|webp)(?:\?[^#]*)?$/i);
+    if (!m) return "";
+    var i = YT.indexOf(String(m[2]).toLowerCase());
+    if (i < 0 || i >= YT.length - 1) return "";
+    return m[1] + YT[i + 1] + ".jpg";
+  }
+  function nextPin(src) {
+    if (/\/originals\//.test(src)) return src.replace("/originals/", "/1200x/");
+    if (/\/1200x\//.test(src)) return src.replace("/1200x/", "/736x/");
+    return "";
+  }
+  document.addEventListener("error", function (e) {
+    var el = e.target;
+    if (!el || el.tagName !== "IMG") return;
+    var src = String(el.currentSrc || el.src || "");
+    if (!src) return;
+    var tries = parseInt(el.getAttribute("data-hires") || "0", 10) || 0;
+    if (tries > 2) return;
+    var next = /i\d?\.ytimg\.com/i.test(src) ? nextYt(src) : (/i\.pinimg\.com/i.test(src) ? nextPin(src) : "");
+    if (!next || next === src) return;
+    el.setAttribute("data-hires", String(tries + 1));
+    if (el.srcset) el.setAttribute("srcset", "");
+    el.src = next;
+  }, true);
+})();
+</script>
 </body></html>
