@@ -1,0 +1,9 @@
+import test from "node:test"; import assert from "node:assert/strict"; import {rankDiscoverFeed} from "../src/discoverFeed.js";
+function makeGroups(n,opts={}){const cats=["Restaurants","Services","Resorts","Shops","Bakeries","Retail"],imgCount=opts.imgCount||n,g=[];for(let i=0;i<n;i++)g.push({key:`name:biz${i}`,name:`Biz ${i}`,category:cats[i%cats.length],subType:"s",tier:i<12?0:2,items:[{id:`it${i}`,kind:"photo",createdAt:1700000000000-i*1000,source:"catalogue",img:`https://img.example/${i%imgCount}.jpg`}]});return g;}
+const order=r=>r.items.map(it=>it.id).join(",");
+test("12 seeds yield distinct first pages",()=>{const groups=makeGroups(120),seeds=Array.from({length:12},(_,i)=>1000+i*7777),uniq=new Set(seeds.map(s=>order(rankDiscoverFeed({groups,seed:s,limit:24}))));assert.equal(uniq.size,12);});
+test("same seed is stable",()=>{const groups=makeGroups(120);assert.equal(order(rankDiscoverFeed({groups,seed:424242,limit:24})),order(rankDiscoverFeed({groups,seed:424242,limit:24})));});
+test("page has no duplicate items",()=>{const r=rankDiscoverFeed({groups:makeGroups(120),seed:99,limit:24});assert.equal(r.items.length,24);assert.equal(new Set(r.items.map(i=>i.id)).size,24);});
+test("adjacent seeds differ",()=>{const groups=makeGroups(120);assert.notEqual(order(rankDiscoverFeed({groups,seed:5000,limit:24})),order(rankDiscoverFeed({groups,seed:5001,limit:24})));});
+test("adjacent cards do not share images",()=>{const r=rankDiscoverFeed({groups:makeGroups(60,{imgCount:4}),seed:7,limit:40}),imgs=r.items.map(i=>i.img);let adjacent=0;for(let i=1;i<imgs.length;i++)if(imgs[i]===imgs[i-1])adjacent++;assert.equal(adjacent,0);});
+test("pagination reports hasMore",()=>{const r=rankDiscoverFeed({groups:makeGroups(200,{imgCount:30}),seed:31,limit:24});assert.equal(r.items.length,24);assert.equal(r.hasMore,true);});
