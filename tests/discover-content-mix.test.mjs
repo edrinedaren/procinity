@@ -79,6 +79,5 @@ test("business listings beyond their page share are deferred behind photos and v
   const result = rankDiscoverFeed({ groups, seed: 47, limit: 6 });
   const listingIndexes = result.items.map((item, index) => item.kind === "listing" ? index : -1).filter((index) => index >= 0);
   assert.equal(listingIndexes.length, 4);
-  assert.ok(listingIndexes[0] < 2, "one listing may appear within the normal share");
-  assert.deepEqual(listingIndexes.slice(1), [3, 4, 5], "overflow listings must be at the bottom after all photo/video options");
+  assert.deepEqual(listingIndexes, [2, 3, 4, 5], "all available photo/video posts must appear before business-card overflow");
 });
