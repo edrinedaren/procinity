@@ -18812,7 +18812,9 @@ function render(){
         if(!pi.length)return '';
         var pText=(GAL[gKey]&&GAL[gKey].t)||b.t;
         var did="photo_"+String(b.id);
-        var sourceHref=/^(?:tiktok|instagram|youtube|pinterest)$/.test(String(b.source||""))&&/^https:\/\/www\.(?:tiktok|instagram|youtube|pinterest)\.com\//.test(String(b.sourceUrl||""))?String(b.sourceUrl):"";
+        var sourceHref=/^(?:tiktok|instagram|pinterest)$/.test(String(b.source||""))&&/^https:\/\/www\.(?:tiktok|instagram|pinterest)\.com\//.test(String(b.sourceUrl||""))?String(b.sourceUrl):"";
+        var ytMatch=String(b.source||"")==="youtube"?String(b.sourceUrl||"").match(/(?:youtube\.com\/(?:watch\?[^#]*?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i):null;
+        var ytId=ytMatch?ytMatch[1]:"";
         var socEmbed=window._discOEmbedBadge?window._discOEmbedBadge(b):'';
         var businessNameHtml=sourceHref
           ?'<a class="name disc-biz-name" data-disc-source href="'+esc(sourceHref)+'" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:4px;font-size:14px;font-family:\'Inter\',system-ui,-apple-system,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--act);font-weight:600;letter-spacing:.3px;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;cursor:pointer">'+esc(b.n)+'</a>'
@@ -18824,8 +18826,9 @@ function render(){
         var oeLive=oeCover&&!!oeMatch&&oeMatch[1]===String(b.source||"");
         var oeCoverHtml=oeCover?'<div style="position:absolute;inset:0;width:100%;height:100%;background:linear-gradient(135deg,#0c0c0f,#17171c);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px"><div style="width:64px;height:64px;border-radius:50%;border:2px solid #5ce8a9;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="26" height="26" fill="#5ce8a9"><path d="M9 6.5v11l9-5.5z"/></svg></div><span style="color:#7ff0c0;font:600 13px/1 Inter Tight,system-ui,sans-serif;letter-spacing:.3px">'+esc((b.source==="tiktok"?"TikTok":"Instagram")+" \u00b7 "+(b.n||""))+'</span><span style="color:#9a9aa2;font:500 12px/1 Inter,system-ui,sans-serif">Tap Watch to play inside Procinity</span></div>':'';
         var oeMountHtml=oeLive?'<div data-oe-mount data-oe-platform="'+esc(b.source)+'" data-oe-ref="'+esc(oeRef)+'" data-oe-card style="position:absolute;inset:0;width:100%;height:100%;z-index:2">'+oeCoverHtml+'</div>':'';
+        var ytMountHtml=ytId?'<div data-yt-mount="'+esc(ytId)+'" aria-label="Playing video" style="position:absolute;inset:0;width:100%;height:100%;z-index:2;background:transparent"></div><button type="button" data-yt-audio="1" aria-label="Unmute video" style="position:absolute;right:8px;bottom:8px;z-index:4;padding:7px 10px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:rgba(0,0,0,.72);color:#fff;font:600 11px/1 Inter,system-ui,sans-serif;cursor:pointer">Unmute</button>':'';
         var pPri=pos<6?'loading="eager" fetchpriority="high"':'loading="lazy" fetchpriority="auto"';
-        var card='<div class="card" data-disc-type="post" data-disc-i2="'+i2+'" data-disc-gkey="'+esc(gKey)+'" data-disc-real="1" data-disc-id="'+esc(did)+'" data-disc-biz-key="'+esc(window._discBizKey(b))+'" data-disc-biz-id="'+esc(window._discBusinessId(b))+'" style="border:1px solid #2b2b2e;border-radius:0;background:var(--card);margin-bottom:5.6px;cursor:pointer"><div class="cover" '+(pi.length>1?'data-g="'+esc(gKey)+'"':'')+' style="cursor:pointer;height:auto;aspect-ratio:1/1;position:relative;overflow:hidden;padding:0;font-size:100px;align-items:center;justify-content:center;background:#111114">'+(pi.length>1?galHTML(gKey):(oeMountHtml?oeMountHtml:'<img '+pPri+' src="'+esc(pOpt)+'" data-orig-src="'+esc(pOrigAttr)+'"'+pYtAttrs+(pOrig.indexOf("http")===0?' referrerpolicy="no-referrer"':'')+' decoding="async" alt="" onload="snapR(this)" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block">'))+(pi.length>1?'':socEmbed)+'</div><div class="pad" style="cursor:pointer;padding:8px 12px 10px;min-height:85px;box-sizing:border-box;overflow:hidden">'+
+        var card='<div class="card" data-disc-type="post" data-disc-yt-id="'+esc(ytId)+'" data-disc-i2="'+i2+'" data-disc-gkey="'+esc(gKey)+'" data-disc-real="1" data-disc-id="'+esc(did)+'" data-disc-biz-key="'+esc(window._discBizKey(b))+'" data-disc-biz-id="'+esc(window._discBusinessId(b))+'" style="border:1px solid #2b2b2e;border-radius:0;background:var(--card);margin-bottom:5.6px;cursor:pointer"><div class="cover" '+(pi.length>1?'data-g="'+esc(gKey)+'"':'')+' style="cursor:pointer;height:auto;aspect-ratio:'+(ytId?'16/9':'1/1')+';position:relative;overflow:hidden;padding:0;font-size:100px;align-items:center;justify-content:center;background:#111114">'+(pi.length>1?galHTML(gKey):(oeMountHtml?oeMountHtml:(ytMountHtml?ytMountHtml:'<img '+pPri+' src="'+esc(pOpt)+'" data-orig-src="'+esc(pOrigAttr)+'"'+pYtAttrs+(pOrig.indexOf("http")===0?' referrerpolicy="no-referrer"':'')+' decoding="async" alt="" onload="snapR(this)" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block">')))+(pi.length>1?'':socEmbed)+'</div><div class="pad" style="cursor:pointer;padding:8px 12px 10px;min-height:85px;box-sizing:border-box;overflow:hidden">'+
           '<div class="row" style="margin-top:0;justify-content:space-between;align-items:center;gap:8px"><span class="mu" style="display:flex;align-items:center;gap:3px;min-width:0;font-family:\'Inter\',system-ui,-apple-system,sans-serif"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(b.loc)+'</span></span><button type="button" data-dm="'+i2+'" aria-label="More options" style="flex:none;width:32px;height:22px;margin-right:6px;border:0;background:none;color:var(--mu);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="display:block"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button></div>'+
           '<p style="margin:4px 48px 0 0;font-size:14px;line-height:1.35;font-family:\'Inter\',system-ui,-apple-system,sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(fmtTextPrice(pText))+'</p>'+
           businessNameHtml+'</div></div>';
@@ -19173,6 +19176,96 @@ window._discOEmbedAuto = (function () {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initObserver);
   else initObserver();
   return { watch: watch, stopAll: stopAll };
+})();
+
+// Discover YouTube videos: mount one muted privacy-enhanced player at a time.
+window._discYouTubeAuto = (function () {
+  var obs = null, domObs = false, mounted = null;
+  function frame(card) { return card && card.querySelector("[data-yt-mount] iframe"); }
+  function unmount(card) {
+    var host = card && card.querySelector("[data-yt-mount]");
+    if (host) host.innerHTML = "";
+    if (card) { card.dataset.ytPlaying = ""; card.dataset.ytMuted = "1"; }
+    var btn = card && card.querySelector("[data-yt-audio]");
+    if (btn) { btn.textContent = "Unmute"; btn.setAttribute("aria-label", "Unmute video"); }
+  }
+  function mount(card) {
+    var host = card && card.querySelector("[data-yt-mount]");
+    var id = host && host.getAttribute("data-yt-mount");
+    if (!host || !/^[A-Za-z0-9_-]{11}$/.test(id) || host.querySelector("iframe")) return;
+    var f = document.createElement("iframe");
+    var origin = "";
+    try { origin = "&origin=" + encodeURIComponent(location.origin); } catch (e) {}
+    f.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) +
+      "?autoplay=1&mute=1&controls=0&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1" + origin;
+    f.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture");
+    f.setAttribute("title", "Video");
+    f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+    f.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;display:block";
+    host.appendChild(f);
+    card.dataset.ytPlaying = "1";
+    card.dataset.ytMuted = "1";
+  }
+  function pick(entries) {
+    var best = null, bestR = 0;
+    for (var i = 0; i < entries.length; i++) {
+      var en = entries[i];
+      if (en.target === mounted && (!en.isIntersecting || en.intersectionRatio < 0.35)) {
+        unmount(mounted); mounted = null;
+      }
+      if (en.target !== mounted && en.isIntersecting && en.intersectionRatio > bestR) {
+        best = en.target; bestR = en.intersectionRatio;
+      }
+    }
+    if (!best || bestR < 0.35) return;
+    if (mounted) unmount(mounted);
+    mounted = best;
+    mount(mounted);
+  }
+  function watch(card) {
+    if (!card || !card.getAttribute("data-disc-yt-id")) return;
+    if (typeof IntersectionObserver !== "function") return;
+    if (!obs) obs = new IntersectionObserver(pick, { threshold: [0, 0.35, 0.6, 0.9] });
+    obs.observe(card);
+  }
+  function enroll(root) {
+    if (!root) return;
+    var cards = [];
+    if (root.matches && root.matches('.card[data-disc-yt-id]:not([data-disc-yt-id=""])')) cards.push(root);
+    if (root.querySelectorAll) {
+      var found = root.querySelectorAll('.card[data-disc-yt-id]:not([data-disc-yt-id=""])');
+      for (var i = 0; i < found.length; i++) cards.push(found[i]);
+    }
+    for (var j = 0; j < cards.length; j++) watch(cards[j]);
+  }
+  function init() {
+    var view = document.getElementById("view");
+    if (!view) return;
+    enroll(view);
+    if (domObs || typeof MutationObserver !== "function") return;
+    domObs = true;
+    new MutationObserver(function (muts) {
+      for (var i = 0; i < muts.length; i++) {
+        for (var j = 0; j < muts[i].addedNodes.length; j++) enroll(muts[i].addedNodes[j]);
+      }
+    }).observe(view, { childList: true, subtree: true });
+  }
+  document.addEventListener("click", function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest("[data-yt-audio]") : null;
+    if (!btn) return;
+    e.preventDefault(); e.stopPropagation();
+    var card = btn.closest(".card"), f = frame(card);
+    if (!f || !f.contentWindow) return;
+    var muted = card.dataset.ytMuted !== "0";
+    var command = muted ? "unMute" : "mute";
+    try { f.contentWindow.postMessage(JSON.stringify({ event: "command", func: command, args: [] }), "https://www.youtube-nocookie.com"); } catch (err) {}
+    card.dataset.ytMuted = muted ? "0" : "1";
+    btn.textContent = muted ? "Mute" : "Unmute";
+    btn.setAttribute("aria-label", muted ? "Mute video" : "Unmute video");
+  }, true);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+  return { watch: watch };
 })();
 
 window.openBlockConfirmModal = function(opts) {
