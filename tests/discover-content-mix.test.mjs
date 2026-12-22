@@ -83,19 +83,20 @@ test("business listings beyond their page share are deferred behind photos and v
 });
 
 
-test("all photo and video posts are ordered before business-card fallback items", () => {
+test("business cards are allowed between photo and video posts", () => {
   const groups = [
     { key: "listing-a", category: "Shops", items: [{ id: "listing-a", kind: "listing" }] },
     { key: "photo-a", category: "Retail", items: [{ id: "photo-a", kind: "photo" }] },
     { key: "listing-b", category: "Services", items: [{ id: "listing-b", kind: "listing" }] },
-    { key: "video-a", category: "Food", items: [{ id: "video-a", kind: "video" }] }
+    { key: "video-a", category: "Food", items: [{ id: "video-a", kind: "video" }] },
+    { key: "photo-b", category: "Home", items: [{ id: "photo-b", kind: "photo" }] }
   ];
-  const result = rankDiscoverFeed({ groups, seed: 109, limit: 4 });
+  const result = rankDiscoverFeed({ groups, seed: 109, limit: 5 });
   const kinds = result.items.map((item) => item.kind);
-  const firstListing = kinds.indexOf("listing");
-  assert.ok(firstListing === -1 || kinds.slice(firstListing).every((kind) => kind === "listing"),
-    "business cards must form only a trailing fallback section: " + JSON.stringify(kinds));
-  assert.deepEqual(kinds.slice(0, firstListing < 0 ? kinds.length : firstListing).sort(), ["photo", "video"]);
+  assert.ok(kinds.includes("listing"), "business cards should remain eligible within the feed");
+  assert.ok(kinds.includes("photo") && kinds.includes("video"));
+  assert.ok(kinds.some((kind, index) => kind === "listing" && index > 0 && kinds[index - 1] !== "listing"),
+    "a business card should be allowed between posts: " + JSON.stringify(kinds));
 });
 
 test("business cards cannot appear consecutively while repeatable photo/video posts remain", () => {
