@@ -9277,7 +9277,7 @@ window._discSetRefreshIndicator=function(show){
 };
 window._discRequestFeed=function(payload){
   var ctrl=typeof AbortController==="function"?new AbortController():null;
-  var abortTimer=ctrl?setTimeout(function(){ctrl.abort()},9000):null;
+  var abortTimer=ctrl?setTimeout(function(){ctrl.abort()},15000):null;
   return fetch("/api/discover/feed",{
     method:"POST",
     credentials:"same-origin",
@@ -9307,7 +9307,14 @@ window._discNoteFailure=function(){
 window.fetchDiscoverReal=function(opts){
   opts=opts||{};
   var st=window._discLive;
-  if(!st||st.loading)return;
+  if(!st)return;
+  if(st.loading){
+    if(opts.force){
+      st.forceRefreshPending=true;
+      window._discSetRefreshIndicator(true);
+    }
+    return;
+  }
   var now=Date.now();
   if(!opts.force&&!opts.autoResume&&st.sessionRefreshed&&!st.pendingRefresh&&(now-st.lastAttemptAt)<15000)return;
   var viewing=!!(window.S&&S.tab==="discover");
@@ -9327,6 +9334,7 @@ window.fetchDiscoverReal=function(opts){
     return;
   }
   st.loading=true;
+  var requestVersion=st.requestVersion=(st.requestVersion||0)+1;
   if(opts.force)window._discSetRefreshIndicator(true);
   st.lastAttemptAt=now;
   var newSeed=Math.floor(Date.now()+Math.random()*1000000);
@@ -9341,11 +9349,21 @@ window.fetchDiscoverReal=function(opts){
     recent:history.biz.slice(),
     recentItems:history.items.slice()
   }).then(function(res){
+    if(requestVersion!==st.requestVersion)return;
     st.loading=false;
-    window._discSetRefreshIndicator(false);
+    if(st.forceRefreshPending){
+      st.forceRefreshPending=false;
+      setTimeout(function(){window.fetchDiscoverReal({force:true});},0);
+      return;
+    }
     st.coldStartPending=false;
     if(!res.ok){
       window._discNoteFailure();
+      if(opts.force&&!opts.retryOnce){
+        setTimeout(function(){window.fetchDiscoverReal({force:true,retryOnce:true});},1200);
+        return;
+      }
+      window._discSetRefreshIndicator(false);
       if(window._discViewState)window._discViewState.dirty=true;
       if(window.S&&S.tab==="discover"&&typeof render==="function")render();
       return;
@@ -9361,13 +9379,21 @@ window.fetchDiscoverReal=function(opts){
     }
     var d=res.d;
     var clean=d.items.map(window._discNormalizeRealItem).filter(Boolean);
-    st.sessionRefreshed=true;
-    st.pendingRefresh=false;
     if(!clean.length){
+      st.pendingRefresh=true;
+      if(opts.force&&!opts.retryOnce){
+        setTimeout(function(){window.fetchDiscoverReal({force:true,retryOnce:true});},1200);
+        return;
+      }
+      window._discSetRefreshIndicator(false);
+      st.sessionRefreshed=false;
       if(window._discViewState)window._discViewState.dirty=true;
       if(window.S&&S.tab==="discover"&&typeof render==="function")render();
       return;
     }
+    st.sessionRefreshed=true;
+    st.pendingRefresh=false;
+    window._discSetRefreshIndicator(false);
     // Commit the new session only now that its first page has arrived.
     st.seed=newSeed;
     st.recentBiz=history.biz.slice();
@@ -9401,19 +9427,36 @@ window.fetchDiscoverReal=function(opts){
       if(S.cat&&window.fetchDiscoverMore)setTimeout(function(){window.fetchDiscoverMore()},0);
     }
   }).catch(function(){
+    if(requestVersion!==st.requestVersion)return;
     st.loading=false;
-    window._discSetRefreshIndicator(false);
+    if(st.forceRefreshPending){
+      st.forceRefreshPending=false;
+      setTimeout(function(){window.fetchDiscoverReal({force:true});},0);
+      return;
+    }
     st.coldStartPending=false;
     window._discNoteFailure();
+    if(opts.force&&!opts.retryOnce){
+      setTimeout(function(){window.fetchDiscoverReal({force:true,retryOnce:true});},1200);
+      return;
+    }
+    window._discSetRefreshIndicator(false);
     if(window._discViewState)window._discViewState.dirty=true;
-      if(window.S&&S.tab==="discover"&&typeof render==="function")render();
+    if(window.S&&S.tab==="discover"&&typeof render==="function")render();
   });
 };
 // One refresh entry point for the Discover icon, pull-to-refresh and app resume.
 // It always starts a new seeded feed session; paging keeps its current seed.
 window._discRefreshNow=function(){
   var st=window._discLive;
-  if(!st||st.loading)return false;
+  if(!st)return false;
+  if(st.loading){
+    st.forceRefreshPending=true;
+    window._discSetRefreshIndicator(true);
+    return true;
+  }
+  st.requestVersion=(st.requestVersion||0)+1;
+  st.paging=false;
   if(window.S){
     window.S.seed=Math.floor(Date.now()+Math.random()*1000000);
     st.renderSeed=window.S.seed;
@@ -9449,6 +9492,7 @@ window.fetchDiscoverMore=function(){
   }
   if(!window._discHasGoodConnection({isBackgroundRefresh:true}))return;
   st.paging=true;
+  var requestVersion=st.requestVersion||0;
   var payload={
     seed:st.seed,
     limit:DISC_PAGE_SIZE,
@@ -9459,6 +9503,7 @@ window.fetchDiscoverMore=function(){
   };
   if(activeCat)payload.category=activeCat;
   window._discRequestFeed(payload).then(function(res){
+    if(requestVersion!==(st.requestVersion||0))return;
     st.paging=false;
     if(!res.ok)return;
     var d=res.d;
@@ -9511,7 +9556,7 @@ window.fetchDiscoverMore=function(){
       }
     }
   }).catch(function(){
-    st.paging=false;
+    if(requestVersion===(st.requestVersion||0))st.paging=false;
   });
 };
 window._discEvaluateAwayAndRefresh=function(isColdStart){
