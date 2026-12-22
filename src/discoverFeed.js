@@ -196,14 +196,20 @@ export function rankDiscoverFeed({
   }
 
   const tierWeight = [0, 5, 10];
+  const SHUFFLE_WEIGHT = 1000;
+  const RECENT_PENALTY_MAX = 40;
   function baseScore(g) {
-    let s = tierWeight[Math.min(2, Math.max(0, g.tier | 0))] + jitter(seed, g.key) * 3;
-    if (recentRank.has(g.key)) s += 50 + 30 * ((recentRank.get(g.key) + 1) / recentLen);
+    let s = tierWeight[Math.min(2, Math.max(0, g.tier | 0))] + jitter(seed, g.key) * SHUFFLE_WEIGHT;
+    if (recentRank.has(g.key)) s += RECENT_PENALTY_MAX * ((recentRank.get(g.key) + 1) / recentLen);
     return s;
   }
   const base = new Map();
   for (const g of unseen) base.set(g.key, baseScore(g));
   for (const g of repeatable) base.set(g.key, baseScore(g));
+
+  const IMAGE_WINDOW = 8;
+  const imgOf = (it) => String(it.img || it.cardImg || it.imgUrl || (it.video && it.video.videoUrl) || "").trim().toLowerCase();
+  const recentImgs = [];
 
   function pickBest(pool, filter) {
     let bestIdx = -1;
@@ -220,7 +226,14 @@ export function rankDiscoverFeed({
       for (let j = 0; j < entries.length; j++) {
         const [src, item] = entries[j];
         if (seenItemSet.has(item.id)) continue;
-        const sc = bizScore + j * 2 + (frequency.get(src) || 0) * 12 +
+        let imagePenalty = 0;
+        const iu = imgOf(item);
+        if (iu) {
+          const pos = recentImgs.lastIndexOf(iu);
+          if (pos === recentImgs.length - 1) imagePenalty = 4000;
+          else if (pos >= 0) imagePenalty = 60 + 20 * (recentImgs.length - pos);
+        }
+        const sc = bizScore + j * 2 + (frequency.get(src) || 0) * 12 + imagePenalty +
           (src === lastSource ? 20 : 0) + (recentItemSet.has(item.id) ? 25 : 0);
         if (sc < bestScore) {
           bestScore = sc;
@@ -239,6 +252,8 @@ export function rankDiscoverFeed({
 
   function emit(g, item, isRepeat) {
     out.push({ ...item, bizKey: g.key, c: item.c || g.category, repeat: isRepeat });
+    const emittedImg = imgOf(item);
+    if (emittedImg) { recentImgs.push(emittedImg); if (recentImgs.length > IMAGE_WINDOW) recentImgs.shift(); }
     seenItemSet.add(item.id);
     const source = sourceOf(item);
     sourceWindow.push(source);
