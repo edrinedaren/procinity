@@ -72,7 +72,9 @@ export function parseWikimediaResponse(json, src) {
       id: "wikimedia_" + String(page.pageid || base).replace(/[^\w-]/g, "_"),
       platform: "wikimedia",
       sourceKey: "wikimedia:" + src.ref,
-      name: author,
+      // Group the photo under the source/category rather than the
+      // individual photographer; attribution remains in the caption.
+      name: src.name,
       category: src.category,
       loc: src.loc || "",
       caption: (title + " — " + author + (license ? " · " + license : "")).slice(0, 300),
