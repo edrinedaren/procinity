@@ -9321,6 +9321,7 @@ window.fetchDiscoverReal=function(opts){
     st.pendingRefresh=true;
     if(st.coldStartPending){
       st.coldStartPending=false;
+      if(window._discViewState)window._discViewState.dirty=true;
       if(window.S&&S.tab==="discover"&&typeof render==="function")render();
     }
     return;
@@ -9345,6 +9346,7 @@ window.fetchDiscoverReal=function(opts){
     st.coldStartPending=false;
     if(!res.ok){
       window._discNoteFailure();
+      if(window._discViewState)window._discViewState.dirty=true;
       if(window.S&&S.tab==="discover"&&typeof render==="function")render();
       return;
     }
@@ -9362,6 +9364,7 @@ window.fetchDiscoverReal=function(opts){
     st.sessionRefreshed=true;
     st.pendingRefresh=false;
     if(!clean.length){
+      if(window._discViewState)window._discViewState.dirty=true;
       if(window.S&&S.tab==="discover"&&typeof render==="function")render();
       return;
     }
@@ -9402,7 +9405,8 @@ window.fetchDiscoverReal=function(opts){
     window._discSetRefreshIndicator(false);
     st.coldStartPending=false;
     window._discNoteFailure();
-    if(window.S&&S.tab==="discover"&&typeof render==="function")render();
+    if(window._discViewState)window._discViewState.dirty=true;
+      if(window.S&&S.tab==="discover"&&typeof render==="function")render();
   });
 };
 // One refresh entry point for the Discover icon, pull-to-refresh and app resume.
@@ -9525,7 +9529,8 @@ window._discEvaluateAwayAndRefresh=function(isColdStart){
       if(!window._discHasGoodConnection({isBackgroundRefresh:true})){
         st.pendingRefresh=true;
         st.coldStartPending=false;
-        if(window.S&&S.tab==="discover"&&typeof render==="function")render();
+        if(window._discViewState)window._discViewState.dirty=true;
+      if(window.S&&S.tab==="discover"&&typeof render==="function")render();
         return;
       }
       st.pendingRefresh=true;
