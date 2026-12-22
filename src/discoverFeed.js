@@ -307,7 +307,7 @@ export function rankDiscoverFeed({
   // Keep business cards occasional: allow roughly the configured share of a
   // page, then defer excess listings until all available photo/video content
   // has been used. A listing-only pool can still fill the feed as a fallback.
-  const listingCap = Math.max(1, Math.floor(pageSize * R.KIND_TARGETS.listing));
+  const listingCap = Math.max(1, Math.ceil(pageSize * R.KIND_TARGETS.listing));
   let pageListingCount = 0;
 
   function emit(g, item, isRepeat) {
@@ -379,12 +379,10 @@ export function rankDiscoverFeed({
 
   stats.distinctBusinesses = pageBiz.size;
   const hasMore = unseen.length > 0 || repeatable.some(repeatEligible);
-  // Keep every photo/video post ahead of business listings in each returned
-  // batch. Listings remain available as a fallback after post content.
-  const orderedOut = out.filter((item) => kindOf(item) !== "listing")
-    .concat(out.filter((item) => kindOf(item) === "listing"));
+  // Preserve ranked interleaving: business cards may appear between posts,
+  // while pickBest defers consecutive listings whenever photo/video remains.
   return {
-    items: orderedOut,
+    items: out,
     stats,
     hasMore,
     unseenBusinessesLeft: unseen.length,

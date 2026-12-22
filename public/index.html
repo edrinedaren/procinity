@@ -9547,10 +9547,6 @@ window.fetchDiscoverMore=function(){
       v.appendChild(newNodes[n]);
       if(window._discBindDiscoverCardHandlers)window._discBindDiscoverCardHandlers(newNodes[n]);
     }
-    // A later page may contain posts after listings from an earlier page.
-    // Move all business cards to the true end so posts never sit underneath them.
-    var trailingBizCards=v.querySelectorAll('.card[data-disc-type="biz"]');
-    for(var bi=0;bi<trailingBizCards.length;bi++)v.appendChild(trailingBizCards[bi]);
     if(window._discEnforceFeedVideoCap)window._discEnforceFeedVideoCap();
     if(moreLeft){
       var scrollBottom=(window.innerHeight||document.documentElement.clientHeight||800)+(window.scrollY||window.pageYOffset||0);
@@ -18960,14 +18956,7 @@ function render(){
           }
         }
       }
-      // Stable partition: photos and videos always precede business cards.
-      // This also keeps listings at the bottom of every newly fetched batch.
-      var postCards=[],businessCards=[];
-      interleaved.forEach(function(html){
-        if(html&&html.indexOf('data-disc-type="biz"')!==-1)businessCards.push(html);
-        else if(html)postCards.push(html);
-      });
-      return postCards.concat(businessCards);
+      return interleaved;
     };
   }
 // --- Discover: official TikTok / Instagram embed viewer ---------------------
