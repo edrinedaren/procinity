@@ -240,10 +240,23 @@ export function rankDiscoverFeed({
     // are actually eligible in this pool. This is a rolling preference, not a
     // quota: missing kinds are skipped and the remaining targets are normalized.
     const availableInPool = new Set();
+    let nonListingAvailable = false;
     for (const g of pool) {
       if (filter && !filter(g)) continue;
       for (const [, item] of candidates.get(g.key) || []) {
-        if (!seenItemSet.has(item.id)) availableInPool.add(kindOf(item));
+        if (seenItemSet.has(item.id)) continue;
+        if (kindOf(item) === "listing") continue;
+        nonListingAvailable = true;
+      }
+    }
+    const deferListings = pageListingCount >= listingCap && nonListingAvailable;
+    for (const g of pool) {
+      if (filter && !filter(g)) continue;
+      for (const [, item] of candidates.get(g.key) || []) {
+        if (seenItemSet.has(item.id)) continue;
+        const kind = kindOf(item);
+        if (deferListings && kind === "listing") continue;
+        availableInPool.add(kind);
       }
     }
     const availablePoolTargetTotal = [...availableInPool].reduce((sum, kind) => sum + R.KIND_TARGETS[kind], 0);
@@ -274,6 +287,7 @@ export function rankDiscoverFeed({
           else if (pos >= 0) imagePenalty = 60 + 20 * (recentImgs.length - pos);
         }
         const kind = kindOf(item);
+        if (kind === "listing" && deferListings) continue;
         if (kind !== preferredKind) continue;
         const sc = bizScore + j * 2 + (frequency.get(src) || 0) * 12 + imagePenalty +
           (src === lastSource ? 20 : 0) + (recentItemSet.has(item.id) ? 25 : 0);
@@ -290,7 +304,11 @@ export function rankDiscoverFeed({
   const out = [];
   const stats = { items: 0, distinctBusinesses: 0, newBusinesses: 0, repeats: 0, byCategory: Object.create(null), byKind: Object.create(null), bySource: {} };
   const pageBiz = new Set();
-
+  // Keep business cards occasional: allow roughly the configured share of a
+  // page, then defer excess listings until all available photo/video content
+  // has been used. A listing-only pool can still fill the feed as a fallback.
+  const listingCap = Math.max(1, Math.floor(pageSize * R.KIND_TARGETS.listing));
+  let pageListingCount = 0;
 
   function emit(g, item, isRepeat) {
     out.push({ ...item, bizKey: g.key, c: item.c || g.category, repeat: isRepeat });
@@ -298,6 +316,7 @@ export function rankDiscoverFeed({
     if (emittedImg) { recentImgs.push(emittedImg); if (recentImgs.length > IMAGE_WINDOW) recentImgs.shift(); }
     seenItemSet.add(item.id);
     const emittedKind = kindOf(item);
+    if (emittedKind === "listing") pageListingCount++;
     kindCounts[emittedKind]++;
     kindWindow.push(emittedKind);
     const source = sourceOf(item);
