@@ -7,6 +7,8 @@
 //   youtube   -> ref is the channel id (UC...)
 //   pinterest -> ref is the Pinterest username
 
+import { DISCOVER_CURATED_POSTS } from "./discoverCuratedPosts.js";
+
 export const DISCOVER_SOCIAL_SOURCES = [
   { platform: "youtube", ref: "UCkSpILjq7SlAWweh1JKwYkg", name: "MTN Uganda", category: "Technology", loc: "Kampala, Uganda" },
   { platform: "youtube", ref: "UCiMZ2VBtu9Z_ZF_TcslZfeA", name: "Uganda Wildlife Authority", category: "Resorts", loc: "Kampala, Uganda" },
@@ -505,8 +507,38 @@ export async function getDiscoverSocialPosts(env) {
   if (!env || !env.DB) return [];
   const [approved, cached] = await Promise.all([getApprovedDiscoverSocialPosts(env), getCachedDiscoverSocialPosts(env)]);
   const posts = new Map();
-  for (const post of [...approved, ...cached]) if (!posts.has(post.id)) posts.set(post.id, post);
+  // Hand-checked posts shipped with the app come last, so the approved
+  // catalog and the live feeds keep priority for a post they also hold.
+  // Set the DISCOVER_CURATED_POSTS variable to "off" to hide them all.
+  const curated = String(env.DISCOVER_CURATED_POSTS || "").toLowerCase() === "off" ? [] : getCuratedDiscoverSocialPosts();
+  for (const post of [...approved, ...cached, ...curated]) if (!posts.has(post.id)) posts.set(post.id, post);
   return [...posts.values()];
+}
+
+/**
+ * Posts listed in discoverCuratedPosts.js: real public posts checked by hand.
+ * Only YouTube is supported here because its preview images have permanent
+ * addresses; TikTok and Instagram previews expire and need the approved catalog.
+ */
+export function getCuratedDiscoverSocialPosts(list = DISCOVER_CURATED_POSTS) {
+  const out = [];
+  const seen = new Set();
+  for (const p of list || []) {
+    if (!p || p.platform !== "youtube") continue;
+    const ref = String(p.ref || "").trim();
+    const link = discoverSocialLink("youtube", "https://www.youtube.com/watch?v=" + ref, ref);
+    const name = plainText(p.name, 150);
+    const caption = plainText(p.caption);
+    const image = youtubeThumbUrl(ref, "max");
+    if (!link || !name || !caption || !image || seen.has(ref)) continue;
+    seen.add(ref);
+    out.push({
+      id: "youtube_" + ref, platform: "youtube", name,
+      category: String(p.category || "Shops"), loc: String(p.loc || "Uganda"),
+      caption, image, link, createdAt: Number(p.createdAt) || 0,
+    });
+  }
+  return out;
 }
 
 /** Cached social posts, newest first, only for sources still in the list. */

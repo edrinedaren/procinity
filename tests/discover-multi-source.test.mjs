@@ -33,7 +33,7 @@ function fixture() {
     all: async () => ({ results: sql.prepare(query).all(...args) }),
     run: async () => sql.prepare(query).run(...args),
   });
-  return { sql, env: { DB: { prepare, batch: async (stmts) => Promise.all(stmts.map((s) => s.run())) } } };
+  return { sql, env: { DISCOVER_CURATED_POSTS: 'off', DB: { prepare, batch: async (stmts) => Promise.all(stmts.map((s) => s.run())) } } };
 }
 
 test('400+ distinct businesses paginate before repeats; four platforms appear early', async () => {

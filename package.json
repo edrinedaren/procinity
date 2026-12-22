@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js && node --check src/index.js && node --check src/socialSync.js && node --check src/contentModeration.js && node --check src/discoverVideos.js && node --check src/socialVideos.js && node --check src/discoverProvider.js && node --check src/discoverSocialSources.js",
-    "lint": "node --check server.js && node --check src/index.js && node --check src/socialSync.js && node --check src/contentModeration.js && node --check src/discoverVideos.js && node --check src/socialVideos.js && node --check src/discoverProvider.js && node --check src/discoverSocialSources.js",
+    "build": "node --check server.js && node --check src/index.js && node --check src/socialSync.js && node --check src/contentModeration.js && node --check src/discoverVideos.js && node --check src/socialVideos.js && node --check src/discoverProvider.js && node --check src/discoverSocialSources.js && node --check src/discoverCuratedPosts.js",
+    "lint": "node --check server.js && node --check src/index.js && node --check src/socialSync.js && node --check src/contentModeration.js && node --check src/discoverVideos.js && node --check src/socialVideos.js && node --check src/discoverProvider.js && node --check src/discoverSocialSources.js && node --check src/discoverCuratedPosts.js",
     "test": "node --test tests/*.test.mjs",
     "deploy": "wrangler deploy"
   },
