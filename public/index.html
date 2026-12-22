@@ -9082,6 +9082,8 @@ window._discLive={
   loading:false,
   paging:false,
   live:false,
+  coldStartPending:true,
+  refreshIndicator:null,
   hasMore:true,
   mainHasMore:true,
   catState:{},
@@ -9253,6 +9255,26 @@ window._discTriggerPendingRefresh=function(){
   if(!window._discHasGoodConnection({isBackgroundRefresh:true}))return;
   window.fetchDiscoverReal({autoResume:true});
 };
+window._discSetRefreshIndicator=function(show){
+  var v=document.getElementById("view");
+  var st=window._discLive;
+  if(!v||!st)return;
+  var old=document.getElementById("discRefreshStatus");
+  if(!show){
+    if(old&&old.parentNode)old.parentNode.removeChild(old);
+    st.refreshIndicator=null;
+    return;
+  }
+  if(old)return;
+  var el=document.createElement("div");
+  el.id="discRefreshStatus";
+  el.setAttribute("role","status");
+  el.setAttribute("aria-live","polite");
+  el.style.cssText="display:flex;align-items:center;justify-content:center;gap:9px;padding:10px 14px;margin:0 0 12px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:rgba(255,255,255,.055);color:var(--mu,#aaa);font-size:13px;font-weight:600";
+  el.innerHTML='<span aria-hidden="true" style="font-size:17px;line-height:1">↻</span><span>Refreshing Discover…</span>';
+  v.insertBefore(el,v.firstChild);
+  st.refreshIndicator=el;
+};
 window._discRequestFeed=function(payload){
   var ctrl=typeof AbortController==="function"?new AbortController():null;
   var abortTimer=ctrl?setTimeout(function(){ctrl.abort()},9000):null;
@@ -9297,9 +9319,14 @@ window.fetchDiscoverReal=function(opts){
   }
   if(!window._discHasGoodConnection({isBackgroundRefresh:true})){
     st.pendingRefresh=true;
+    if(st.coldStartPending){
+      st.coldStartPending=false;
+      if(window.S&&S.tab==="discover"&&typeof render==="function")render();
+    }
     return;
   }
   st.loading=true;
+  if(opts.force)window._discSetRefreshIndicator(true);
   st.lastAttemptAt=now;
   var newSeed=Math.floor(Date.now()+Math.random()*1000000);
   var history=window._discRecentStore;
@@ -9314,7 +9341,13 @@ window.fetchDiscoverReal=function(opts){
     recentItems:history.items.slice()
   }).then(function(res){
     st.loading=false;
-    if(!res.ok){window._discNoteFailure();return;}
+    window._discSetRefreshIndicator(false);
+    st.coldStartPending=false;
+    if(!res.ok){
+      window._discNoteFailure();
+      if(window.S&&S.tab==="discover"&&typeof render==="function")render();
+      return;
+    }
     var elapsed=Date.now()-startedAt;
     window._discConnState.consecutiveFailures=0;
     window._discConnState.autoRetryCount=0;
@@ -9328,7 +9361,10 @@ window.fetchDiscoverReal=function(opts){
     var clean=d.items.map(window._discNormalizeRealItem).filter(Boolean);
     st.sessionRefreshed=true;
     st.pendingRefresh=false;
-    if(!clean.length)return;
+    if(!clean.length){
+      if(window.S&&S.tab==="discover"&&typeof render==="function")render();
+      return;
+    }
     // Commit the new session only now that its first page has arrived.
     st.seed=newSeed;
     st.recentBiz=history.biz.slice();
@@ -9363,7 +9399,10 @@ window.fetchDiscoverReal=function(opts){
     }
   }).catch(function(){
     st.loading=false;
+    window._discSetRefreshIndicator(false);
+    st.coldStartPending=false;
     window._discNoteFailure();
+    if(window.S&&S.tab==="discover"&&typeof render==="function")render();
   });
 };
 // One refresh entry point for the Discover icon, pull-to-refresh and app resume.
@@ -19319,6 +19358,8 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
           h='<div class="card pad" style="text-align:center;padding:32px 16px;margin-top:12px"><div class="name" style="font-size:18px">No saved businesses yet</div><div class="mu" style="margin-top:6px;font-size:14px">Tap the menu (···) on any business card and choose Save to keep it here.</div></div>';
         }
       }
+    }else if(window._discLive&&window._discLive.coldStartPending){
+      h='<div class="card pad" role="status" aria-live="polite" style="text-align:center;padding:34px 18px;margin-top:4px"><div style="font-size:22px;margin-bottom:10px;opacity:.8">↻</div><div class="name" style="font-size:16px">Loading fresh posts…</div><div class="mu" style="font-size:13px;margin-top:6px">Getting your latest Discover feed.</div></div>';
     }else if(v.dataset.discRenderKey===_curDiscKey&&v.children&&v.children.length&&!(dvs&&dvs.dirty)){
       _discSkipRebuild=true;
     }else if(dvs&&dvs.preservedFrag&&!dvs.dirty&&dvs.preservedKey===_curDiscKey){
