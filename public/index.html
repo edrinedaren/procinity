@@ -19032,17 +19032,17 @@ window._discOEmbedAuto = (function () {
     // visibility threshold, its player is unmounted immediately.
     for (i = 0; i < entries.length; i++) {
       en = entries[i];
-      if (en.target === mounted && (!en.isIntersecting || en.intersectionRatio < 0.6)) { unmount(mounted); mounted = null; }
+      if (en.target === mounted && (!en.isIntersecting || en.intersectionRatio < 0.35)) { unmount(mounted); mounted = null; }
       if (en.target !== mounted && en.isIntersecting && en.intersectionRatio > bestR) { best = en.target; bestR = en.intersectionRatio; }
     }
-    if (!best || bestR < 0.6) return;
+    if (!best || bestR < 0.35) return;
     if (mounted) unmount(mounted);
     mounted = best;
     mount(mounted);
   }
   function watch(card) {
     if (typeof IntersectionObserver !== "function") return;
-    if (!obs) obs = new IntersectionObserver(function (entries) { pick(entries); }, { threshold: [0, 0.6, 0.9] });
+    if (!obs) obs = new IntersectionObserver(function (entries) { pick(entries); }, { threshold: [0, 0.35, 0.6, 0.9] });
     obs.observe(card);
   }
   function stopAll() {
@@ -20910,6 +20910,27 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
           if(e.target.closest(".disc-biz-name, [data-disc-biz], .name"))return;
           if(e.target.closest("button"))return;
           if(e.target.closest(".gv")&&e.target.closest(".gv").dataset.mv)return;
+
+          // Social video cards should open their official player inside Procinity
+          // when the card is tapped, rather than requiring a second tap in details.
+          var oeMount=card.querySelector("[data-oe-mount]");
+          if(oeMount&&window._discEmbedViewer&&window._discEmbedViewer.open){
+            var oePlatform=oeMount.getAttribute("data-oe-platform")||"";
+            var oeRef=oeMount.getAttribute("data-oe-ref")||"";
+            var oeSource=card.querySelector("a[data-disc-source]");
+            var oeImage=card.querySelector(".cover img");
+            if((oePlatform==="tiktok"||oePlatform==="instagram")&&oeRef&&oeSource){
+              window._discEmbedViewer.open({
+                platform:oePlatform,
+                ref:oeRef,
+                url:oeSource.href,
+                name:oeSource.textContent||"Business post",
+                img:oeImage?oeImage.src:"",
+                id:"disc_post_soc_"+oePlatform+"_"+oeRef
+              },false);
+              return;
+            }
+          }
 
           if(cardType==="biz"){
             if(!isNaN(i2)&&BIZ[i2])openProfile(i2);
