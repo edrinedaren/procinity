@@ -9317,7 +9317,7 @@ window.fetchDiscoverReal=function(opts){
     st.pendingRefresh=true;
     return;
   }
-  if(!window._discHasGoodConnection({isBackgroundRefresh:true})){
+  if(!opts.force&&!window._discHasGoodConnection({isBackgroundRefresh:true})){
     st.pendingRefresh=true;
     if(st.coldStartPending){
       st.coldStartPending=false;
