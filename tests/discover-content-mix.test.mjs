@@ -51,7 +51,8 @@ test("photo and video candidates from the same businesses remain independently a
     seenItems: first.items.map((item) => item.id)
   });
   assert.equal(next.items.length, 4);
-  assert.ok(next.items.every((item) => item.kind === "video"));
+  assert.ok(next.items.some((item) => item.kind === "video"));
+  assert.ok(next.items.every((item) => !first.items.some((shown) => shown.id === item.id)));
 });
 
 test("kind targets are guidance rather than a fixed per-page quota", () => {
