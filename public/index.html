@@ -9524,6 +9524,8 @@ window._discEvaluateAwayAndRefresh=function(isColdStart){
     if(!st.loading){
       if(!window._discHasGoodConnection({isBackgroundRefresh:true})){
         st.pendingRefresh=true;
+        st.coldStartPending=false;
+        if(window.S&&S.tab==="discover"&&typeof render==="function")render();
         return;
       }
       st.pendingRefresh=true;
