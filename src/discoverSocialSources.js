@@ -136,6 +136,48 @@ export const DISCOVER_SOCIAL_SOURCES = [
   { platform: "youtube_search", ref: "Uganda hotel booking rooms", name: "Uganda hotels", category: "Resorts", loc: "Uganda" },
   { platform: "youtube_search", ref: "Uganda campsite adventure travel", name: "Uganda adventures", category: "Resorts", loc: "Uganda" },
   { platform: "youtube_search", ref: "Kampala night club party weekend", name: "Kampala clubs", category: "Entertainment", loc: "Kampala, Uganda" },
+  // --- People advertising their own products: each search returns posts from
+  // many individual sellers, attributed to whoever published them.
+  { platform: "youtube_search", ref: "phones for sale Kampala price call", name: "Phones for sale", category: "Shops", loc: "Uganda" },
+  { platform: "youtube_search", ref: "laptops for sale Uganda price whatsapp", name: "Laptops for sale", category: "Technology", loc: "Uganda" },
+  { platform: "youtube_search", ref: "used cars for sale Uganda price", name: "Cars for sale", category: "Shops", loc: "Uganda" },
+  { platform: "youtube_search", ref: "motorcycle for sale Uganda price", name: "Bikes for sale", category: "Shops", loc: "Uganda" },
+  { platform: "youtube_search", ref: "shoes for sale Kampala we deliver", name: "Shoes for sale", category: "Boutiques", loc: "Uganda" },
+  { platform: "youtube_search", ref: "dresses for sale Kampala order now", name: "Dresses for sale", category: "Boutiques", loc: "Uganda" },
+  { platform: "youtube_search", ref: "handbags for sale Kampala whatsapp", name: "Handbags for sale", category: "Boutiques", loc: "Uganda" },
+  { platform: "youtube_search", ref: "wigs hair for sale Kampala price", name: "Wigs for sale", category: "Boutiques", loc: "Uganda" },
+  { platform: "youtube_search", ref: "perfumes for sale Kampala delivery", name: "Perfumes for sale", category: "Shops", loc: "Uganda" },
+  { platform: "youtube_search", ref: "cakes order Kampala delivery call", name: "Cakes to order", category: "Bakeries", loc: "Uganda" },
+  { platform: "youtube_search", ref: "furniture for sale Kampala sofa price", name: "Furniture for sale", category: "Shops", loc: "Uganda" },
+  { platform: "youtube_search", ref: "beds mattresses for sale Uganda price", name: "Beds for sale", category: "Shops", loc: "Uganda" },
+  { platform: "youtube_search", ref: "kitchen appliances for sale Kampala", name: "Kitchenware for sale", category: "Shops", loc: "Uganda" },
+  { platform: "youtube_search", ref: "TV for sale Kampala price", name: "TVs for sale", category: "Shops", loc: "Uganda" },
+  { platform: "youtube_search", ref: "fridge for sale Uganda price", name: "Fridges for sale", category: "Shops", loc: "Uganda" },
+  { platform: "youtube_search", ref: "curtains for sale Kampala call", name: "Curtains for sale", category: "Shops", loc: "Uganda" },
+  { platform: "youtube_search", ref: "kids clothes for sale Kampala", name: "Kids clothes for sale", category: "Boutiques", loc: "Uganda" },
+  { platform: "youtube_search", ref: "men suits for sale Kampala price", name: "Suits for sale", category: "Boutiques", loc: "Uganda" },
+  { platform: "youtube_search", ref: "jewelry watches for sale Kampala", name: "Watches for sale", category: "Shops", loc: "Uganda" },
+  { platform: "youtube_search", ref: "skincare products for sale Uganda order", name: "Skincare for sale", category: "Shops", loc: "Uganda" },
+  { platform: "youtube_search", ref: "house for sale Kampala call whatsapp", name: "Houses for sale", category: "Construction", loc: "Uganda" },
+  { platform: "youtube_search", ref: "plots land for sale Uganda call", name: "Land for sale", category: "Construction", loc: "Uganda" },
+  { platform: "youtube_search", ref: "chicks piglets for sale Uganda farm", name: "Livestock for sale", category: "Agriculture", loc: "Uganda" },
+  { platform: "youtube_search", ref: "goats cows for sale Uganda farm price", name: "Animals for sale", category: "Agriculture", loc: "Uganda" },
+  { platform: "youtube_search", ref: "seedlings for sale Uganda farm", name: "Seedlings for sale", category: "Agriculture", loc: "Uganda" },
+  { platform: "youtube_search", ref: "solar for sale Uganda price installation", name: "Solar for sale", category: "Energy", loc: "Uganda" },
+  { platform: "youtube_search", ref: "generators machines for sale Kampala", name: "Machines for sale", category: "Manufacturing", loc: "Uganda" },
+  { platform: "youtube_search", ref: "building materials for sale Kampala price", name: "Building materials for sale", category: "Construction", loc: "Uganda" },
+  { platform: "youtube_search", ref: "spare parts for sale Kampala Kisekka", name: "Spare parts for sale", category: "Shops", loc: "Uganda" },
+  { platform: "youtube_search", ref: "gaming playstation for sale Kampala", name: "Gaming for sale", category: "Technology", loc: "Uganda" },
+  { platform: "youtube_search", ref: "my small business Kampala products we sell", name: "Kampala small sellers", category: "Shops", loc: "Uganda" },
+  { platform: "youtube_search", ref: "Kikuubo wholesale prices Kampala", name: "Kikuubo wholesalers", category: "Shops", loc: "Uganda" },
+  { platform: "youtube_search", ref: "Owino market vendor Kampala", name: "Owino vendors", category: "Boutiques", loc: "Uganda" },
+  { platform: "youtube_search", ref: "handmade crafts for sale Uganda order", name: "Handmade for sale", category: "Shops", loc: "Uganda" },
+  { platform: "youtube_search", ref: "homemade snacks juice for sale Kampala", name: "Homemade food for sale", category: "Restaurants", loc: "Uganda" },
+  { platform: "youtube_search", ref: "bicycles for sale Kampala price", name: "Bicycles for sale", category: "Shops", loc: "Uganda" },
+  { platform: "youtube_search", ref: "baby products for sale Kampala", name: "Baby items for sale", category: "Shops", loc: "Uganda" },
+  { platform: "youtube_search", ref: "hair products braids for sale Kampala", name: "Hair products for sale", category: "Fitness", loc: "Uganda" },
+  { platform: "youtube_search", ref: "sewing tailoring orders Kampala whatsapp", name: "Tailoring orders", category: "Boutiques", loc: "Uganda" },
+  { platform: "youtube_search", ref: "new stock arrived Kampala shop call", name: "New stock Kampala", category: "Shops", loc: "Uganda" },
 ];
 
 // --- Media quality -------------------------------------------------------
@@ -209,6 +251,7 @@ export function isDiscoverSocialImageUrl(u) {
 }
 
 const UA = "Mozilla/5.0 (compatible; ProcinityDiscover/1.0; +https://procinity.app)";
+const BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
 
 function decodeEntities(s) {
   return String(s || "")
@@ -297,9 +340,53 @@ export function parsePinterestFeed(xml, src) {
   return out;
 }
 
+const AGO_UNIT = { second: "second", sec: "second", s: "second", minute: "minute", min: "minute", m: "minute", hour: "hour", hr: "hour", h: "hour", day: "day", d: "day", week: "week", wk: "week", w: "week", month: "month", mo: "month", year: "year", yr: "year", y: "year" };
+const AGO_MS = { second: 1e3, minute: 6e4, hour: 36e5, day: 864e5, week: 6048e5, month: 2592e6, year: 31536e6 };
+
+/** YouTube search results page -> posts from the many accounts it lists. */
+export function parseYouTubeSearchHtml(html, src, now = Date.now()) {
+  const out = [];
+  const m = String(html || "").match(/var ytInitialData = (\{[\s\S]*?\});<\/script>/);
+  if (!m) return out;
+  let data;
+  try { data = JSON.parse(m[1]); } catch { return out; }
+  const seen = new Set();
+  const stack = [data];
+  const found = [];
+  while (stack.length) {
+    const o = stack.pop();
+    if (!o || typeof o !== "object") continue;
+    if (Array.isArray(o)) { for (let i = o.length - 1; i >= 0; i--) stack.push(o[i]); continue; }
+    if (o.videoRenderer && o.videoRenderer.videoId) { found.push(o.videoRenderer); continue; }
+    const vals = Object.values(o);
+    for (let i = vals.length - 1; i >= 0; i--) stack.push(vals[i]);
+  }
+  const text = (t) => (t && (t.simpleText || (Array.isArray(t.runs) ? t.runs.map((r) => r.text || "").join("") : ""))) || "";
+  for (const v of found) {
+    const vid = String(v.videoId || "");
+    if (!/^[\w-]{6,20}$/.test(vid) || seen.has(vid)) continue;
+    const caption = plainText(text(v.title));
+    const name = plainText(text(v.ownerText) || text(v.longBylineText), 150);
+    if (!caption || !name) continue;
+    seen.add(vid);
+    // "2y ago", "3 weeks ago", "8mo ago" -> approximate publish time.
+    const ago = text(v.publishedTimeText).match(/(\d+)\s*(second|sec|minute|min|hour|hr|day|week|wk|month|mo|year|yr|[smhdwy])/i);
+    const unit = ago ? AGO_UNIT[ago[2].toLowerCase()] : "";
+    const createdAt = unit ? now - Number(ago[1]) * AGO_MS[unit] : 0;
+    out.push({
+      id: "youtube_" + vid, platform: "youtube", sourceRef: "search:" + src.ref, name,
+      category: src.category, loc: src.loc || "", caption,
+      image: youtubeThumbUrl(vid, "max"),
+      link: "https://www.youtube.com/watch?v=" + vid,
+      createdAt,
+    });
+  }
+  return out;
+}
+
 function feedUrl(src) {
   if (src.platform === "youtube") return "https://www.youtube.com/feeds/videos.xml?channel_id=" + encodeURIComponent(src.ref);
-  if (src.platform === "youtube_search") return "https://www.youtube.com/feeds/videos.xml?search_query=" + encodeURIComponent(src.ref);
+  if (src.platform === "youtube_search") return "https://www.youtube.com/results?sp=EgIQAQ%253D%253D&search_query=" + encodeURIComponent(src.ref);
   if (src.platform === "pinterest") return "https://www.pinterest.com/" + encodeURIComponent(src.ref) + "/feed.rss";
   return "";
 }
@@ -355,11 +442,16 @@ export async function fetchSocialSourcePosts(src, fetchImpl = fetch) {
   const timer = ctrl ? setTimeout(() => ctrl.abort(), DISCOVER_SOCIAL_RULES.FETCH_TIMEOUT_MS) : null;
   try {
     const res = await fetchImpl(url, {
-      headers: { "User-Agent": UA, Accept: "application/atom+xml, application/rss+xml, application/xml, text/xml" },
+      headers: src.platform === "youtube_search"
+        ? { "User-Agent": BROWSER_UA, "Accept-Language": "en", Accept: "text/html", Cookie: "CONSENT=YES+1; SOCS=CAI" }
+        : { "User-Agent": UA, Accept: "application/atom+xml, application/rss+xml, application/xml, text/xml" },
       signal: ctrl ? ctrl.signal : undefined,
     });
     if (!res.ok) throw new Error("HTTP " + res.status);
     const xml = await res.text();
+    if (src.platform === "youtube_search") {
+      return parseYouTubeSearchHtml(xml, src).slice(0, DISCOVER_SOCIAL_RULES.MAX_POSTS_PER_SOURCE);
+    }
     const posts = (src.platform === "youtube" || src.platform === "youtube_search") ? parseYouTubeFeed(xml, src) : parsePinterestFeed(xml, src);
     return posts.slice(0, DISCOVER_SOCIAL_RULES.MAX_POSTS_PER_SOURCE);
   } finally {
