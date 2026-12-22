@@ -9476,6 +9476,22 @@ window._discEvaluateAwayAndRefresh=function(isColdStart){
   if(!st)return;
   var now=Date.now();
   var bgAt=window._discGetBgAt?window._discGetBgAt():0;
+  // A fresh document/app launch starts a new feed session even if the
+  // previous process left a recent background timestamp in session storage.
+  // This branch runs once per page boot; ordinary visibility returns do not.
+  if(isColdStart&&!st.initChecked){
+    st.initChecked=true;
+    if(window._discSetBgAt)window._discSetBgAt(0);
+    if(!st.loading){
+      if(!window._discHasGoodConnection({isBackgroundRefresh:true})){
+        st.pendingRefresh=true;
+        return;
+      }
+      st.pendingRefresh=true;
+      window.fetchDiscoverReal({autoResume:true});
+    }
+    return;
+  }
   if(bgAt>0){
     if(bgAt>now+60000){
       window._discSetBgAt(0);
@@ -9497,19 +9513,6 @@ window._discEvaluateAwayAndRefresh=function(isColdStart){
       st.pendingRefresh=false;
     }
     return;
-  }
-  if(isColdStart&&!st.initChecked){
-    st.initChecked=true;
-    // Always request the live inventory on a new app session. The cache
-    // remains the instant first paint, but must never suppress a fresh feed.
-    if(!st.loading){
-      if(!window._discHasGoodConnection({isBackgroundRefresh:true})){
-        st.pendingRefresh=true;
-        return;
-      }
-      st.pendingRefresh=true;
-      window.fetchDiscoverReal({autoResume:true});
-    }
   }
 };
 window.ensureDiscoverFresh=function(){
