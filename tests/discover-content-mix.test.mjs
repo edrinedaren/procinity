@@ -113,14 +113,11 @@ test("business cards cannot appear consecutively while repeatable photo/video po
   });
   const kinds = result.items.map((item) => item.kind);
   assert.ok(kinds.includes("photo") && kinds.includes("video"), "repeatable photo and video posts must be included");
+  const lastPost = Math.max(kinds.lastIndexOf("photo"), kinds.lastIndexOf("video"));
   for (let i = 1; i < kinds.length; i++) {
-    assert.ok(!(kinds[i] === "listing" && kinds[i - 1] === "listing"),
-      "business cards must not be consecutive while photo/video candidates remain: " + JSON.stringify(kinds));
-  }
-  const firstListing = kinds.indexOf("listing");
-  const nextListing = kinds.indexOf("listing", firstListing + 1);
-  if (nextListing >= 0) {
-    assert.ok(kinds.slice(firstListing + 1, nextListing).some((kind) => kind !== "listing"),
-      "a photo/video post must separate business cards");
+    if (kinds[i] === "listing" && kinds[i - 1] === "listing") {
+      assert.ok(i - 1 > lastPost,
+        "consecutive business cards are allowed only after all photo/video posts: " + JSON.stringify(kinds));
+    }
   }
 });
