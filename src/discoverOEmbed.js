@@ -274,18 +274,32 @@ export async function ensureDiscoverOEmbedSeeded(env) {
       const parsed = parseOEmbedPostUrl(seed.url);
       if (!parsed) continue;
       const id = oEmbedPostId(parsed.platform, parsed.ref);
-      const row = await env.DB.prepare("SELECT id, dead FROM discover_oembed_posts WHERE id=?").bind(id).first();
-      if (row) continue;
+      const row = await env.DB.prepare(
+        "SELECT id, name, category, location, caption, image, checked_at, dead FROM discover_oembed_posts WHERE id=?"
+      ).bind(id).first();
+      if (row && Number(row.dead)) continue;
+
       const fallbackName = seed.name || (parsed.platform === "tiktok" ? "@" + parsed.handle : parsed.ref);
-      const name = String(fallbackName).trim().slice(0, 150);
-      const caption = defaultCaption(parsed.platform);
+      const name = String((row && row.name) || fallbackName).trim().slice(0, 150);
+      const category = (row && row.category) || seed.category || "";
+      const location = (row && row.location) || seed.loc || "";
+      const caption = (row && row.caption) || defaultCaption(parsed.platform);
       const authorUrl = parsed.platform === "tiktok" ? "https://www.tiktok.com/@" + parsed.handle : "https://www.instagram.com/";
-      await env.DB.prepare(`INSERT INTO discover_oembed_posts (id, platform, post_url, name, category, location, caption, image, embed_html, author_url, checked_at, ok, fails, dead)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,1,0,0)`)
-        .bind(id, parsed.platform, parsed.canonical, name, seed.category || "", seed.loc || "", caption, "", "", authorUrl, now).run();
-      await env.DB.prepare("INSERT OR REPLACE INTO discover_social_posts (id, platform, source_key, business_name, category, location, caption, image, link, created_at, fetched_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-        .bind(id, parsed.platform, oEmbedSourceKey(parsed.platform, parsed.ref), name, seed.category || "", seed.loc || "", caption, oEmbedPosterPath(id), parsed.canonical, now, now).run();
-      seeded++;
+
+      if (!row) {
+        await env.DB.prepare(`INSERT INTO discover_oembed_posts (id, platform, post_url, name, category, location, caption, image, embed_html, author_url, checked_at, ok, fails, dead)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,1,0,0)`)
+          .bind(id, parsed.platform, parsed.canonical, name, category, location, caption, "", "", authorUrl, now).run();
+      }
+
+      // Repair the feed cache even when the catalog row already exists.
+      // An earlier first-request race could create the catalog row, fail to
+      // insert into discover_social_posts, and then be skipped forever.
+      const image = (row && row.image) || oEmbedPosterPath(id);
+      const createdAt = Number((row && row.checked_at) || now) || now;
+      const result = await env.DB.prepare("INSERT OR IGNORE INTO discover_social_posts (id, platform, source_key, business_name, category, location, caption, image, link, created_at, fetched_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+        .bind(id, parsed.platform, oEmbedSourceKey(parsed.platform, parsed.ref), name, category, location, caption, image, parsed.canonical, createdAt, now).run();
+      if (!row || Number(result && result.meta && result.meta.changes) > 0) seeded++;
     }
     return { seeded };
   } catch (err) {
