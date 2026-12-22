@@ -88,14 +88,30 @@ function isSocialImageUrl(u) {
 }
 
 function instaImageFromHtml(html) {
-  const m = String(html || "").match(/https:\/\/[^"'\\\s]+scontent[^"'\\\s]+\.(?:jpg|jpeg|png|webp)[^"'\\\s]*/i);
-  if (!m) return "";
-  try {
-    const u = new URL(m[0].replace(/&amp;/g, "&"));
-    return "https://" + u.host + u.pathname + u.search;
-  } catch {
-    return "";
+  // The HTML image is often a larger rendition than the small thumbnail_url
+  // returned alongside Instagram oEmbed. Collect all CDN image URLs and prefer
+  // an explicitly sized rendition with the largest advertised dimensions.
+  const matches = String(html || "").match(/https:\/\/[^"'\\\s]+scontent[^"'\\\s]+\.(?:jpg|jpeg|png|webp)[^"'\\\s]*/gi) || [];
+  let best = "";
+  let bestSize = -1;
+  for (const raw of matches) {
+    try {
+      const u = new URL(raw.replace(/&amp;/g, "&"));
+      const candidate = "https://" + u.host + u.pathname + u.search;
+      const sizeMatches = [...candidate.matchAll(/(?:s|p)(\d{2,4})x(\d{2,4})|(?:[?&])w=(\d{2,4})/gi)];
+      let size = 0;
+      for (const m of sizeMatches) {
+        const width = Number(m[1] || m[3]) || 0;
+        const height = Number(m[2] || m[3]) || width;
+        size = Math.max(size, Math.min(width, height));
+      }
+      if (size > bestSize) {
+        best = candidate;
+        bestSize = size;
+      }
+    } catch {}
   }
+  return best;
 }
 
 async function oEmbedFetch(url, fetchImpl) {
@@ -239,9 +255,11 @@ async function checkOne(env, { seed, parsed, id, row }, now, report, fetchImpl) 
   const fallbackName = seed.name || (parsed.platform === "tiktok" ? "@" + parsed.handle : parsed.ref);
   const name = String(result.authorName || fallbackName).trim().slice(0, 150) || fallbackName;
   const caption = String(result.title || seed.caption || String(seed.caption || "")).trim().slice(0, 300);
-  const image = (result.thumbnailUrl && isSocialImageUrl(result.thumbnailUrl))
-    ? result.thumbnailUrl
-    : (parsed.platform === "instagram" ? instaImageFromHtml(result.html) : "");
+  const htmlImage = parsed.platform === "instagram" ? instaImageFromHtml(result.html) : "";
+  const thumbnail = result.thumbnailUrl && isSocialImageUrl(result.thumbnailUrl) ? result.thumbnailUrl : "";
+  // Prefer Instagram's embedded media URL when available; oEmbed thumbnail_url
+  // can be a very small preview. TikTok continues to use its official thumbnail.
+  const image = (htmlImage && isSocialImageUrl(htmlImage)) ? htmlImage : thumbnail;
   const authorUrl = parsed.platform === "tiktok" ? "https://www.tiktok.com/@" + parsed.handle : "https://www.instagram.com/";
   await env.DB.prepare(`INSERT INTO discover_oembed_posts (id, platform, post_url, name, category, location, caption, image, embed_html, author_url, checked_at, ok, fails, dead)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,0,0,0)
