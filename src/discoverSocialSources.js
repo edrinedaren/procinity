@@ -360,6 +360,12 @@ export function parsePinterestFeed(xml, src) {
 const AGO_UNIT = { second: "second", sec: "second", s: "second", minute: "minute", min: "minute", m: "minute", hour: "hour", hr: "hour", h: "hour", day: "day", d: "day", week: "week", wk: "week", w: "week", month: "month", mo: "month", year: "year", yr: "year", y: "year" };
 const AGO_MS = { second: 1e3, minute: 6e4, hour: 36e5, day: 864e5, week: 6048e5, month: 2592e6, year: 31536e6 };
 
+// Discover is a business platform: search-sourced posts whose caption is
+// generic entertainment (vlogs, pranks, memes, motivational edits...) are
+// dropped even when they surface in a business-category query. Real business
+// showcase captions (products, menus, collections, offers, locations) pass.
+const ENTERTAINMENT_CAPTION_RE = /\b(?:vlog|vlogging|pranks?|storytime|story time|motivational|reaction|reactions|asmr|fan ?edit|amv|memes?|funny (?:videos?|compilations?)|tiktok compilation|shorts compilation|gaming highlights|try not to laugh)\b/i;
+
 /** YouTube search results page -> posts from the many accounts it lists. */
 export function parseYouTubeSearchHtml(html, src, now = Date.now()) {
   const out = [];
@@ -385,6 +391,7 @@ export function parseYouTubeSearchHtml(html, src, now = Date.now()) {
     const caption = plainText(text(v.title));
     const name = plainText(text(v.ownerText) || text(v.longBylineText), 150);
     if (!caption || !name) continue;
+    if (src.platform === "youtube_search" && ENTERTAINMENT_CAPTION_RE.test(caption)) continue;
     seen.add(vid);
     // "2y ago", "3 weeks ago", "8mo ago" -> approximate publish time.
     const ago = text(v.publishedTimeText).match(/(\d+)\s*(second|sec|minute|min|hour|hr|day|week|wk|month|mo|year|yr|[smhdwy])/i);

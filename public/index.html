@@ -18732,9 +18732,13 @@ function render(){
           :'<div class="name disc-biz-name" data-disc-biz="'+i2+'" data-p="'+i2+'" style="margin-top:4px;font-size:14px;font-family:\'Inter\',system-ui,-apple-system,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--act);font-weight:600;letter-spacing:.3px;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;text-rendering:geometricPrecision;-webkit-font-smoothing:antialiased;cursor:pointer">'+esc(b.n)+'</div>';
         var pOrig=String(pi[0]||""),pYt=window._discYtPhotoInit?window._discYtPhotoInit(pOrig):null,pOpt=pYt?pYt.src:((window._procImgMgr&&window._procImgMgr.optimizeUrl)?window._procImgMgr.optimizeUrl(pOrig):pOrig),pOrigAttr=pYt?pYt.src:pOrig,pYtAttrs=pYt?pYt.attrs:"";
         var oeCover=pOrig.indexOf("/api/discover/social/poster/")===0;
+        var oeMatch=String(b.id||"").match(/^disc_post_soc_(tiktok|instagram)_([\w.-]+)$/);
+        var oeRef=oeMatch?oeMatch[2]:"";
+        var oeLive=oeCover&&!!oeMatch&&oeMatch[1]===String(b.source||"");
         var oeCoverHtml=oeCover?'<div style="position:absolute;inset:0;width:100%;height:100%;background:linear-gradient(135deg,#0c0c0f,#17171c);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px"><div style="width:64px;height:64px;border-radius:50%;border:2px solid #5ce8a9;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="26" height="26" fill="#5ce8a9"><path d="M9 6.5v11l9-5.5z"/></svg></div><span style="color:#7ff0c0;font:600 13px/1 Inter Tight,system-ui,sans-serif;letter-spacing:.3px">'+esc((b.source==="tiktok"?"TikTok":"Instagram")+" \u00b7 "+(b.n||""))+'</span><span style="color:#9a9aa2;font:500 12px/1 Inter,system-ui,sans-serif">Tap Watch to play inside Procinity</span></div>':'';
+        var oeMountHtml=oeLive?'<div data-oe-mount data-oe-platform="'+esc(b.source)+'" data-oe-ref="'+esc(oeRef)+'" data-oe-card style="position:absolute;inset:0;width:100%;height:100%;z-index:2">'+oeCoverHtml+'</div>':'';
         var pPri=pos<6?'loading="eager" fetchpriority="high"':'loading="lazy" fetchpriority="auto"';
-        var card='<div class="card" data-disc-type="post" data-disc-i2="'+i2+'" data-disc-gkey="'+esc(gKey)+'" data-disc-real="1" data-disc-id="'+esc(did)+'" data-disc-biz-key="'+esc(window._discBizKey(b))+'" data-disc-biz-id="'+esc(window._discBusinessId(b))+'" style="border:1px solid #2b2b2e;border-radius:0;background:var(--card);margin-bottom:5.6px;cursor:pointer"><div class="cover" '+(pi.length>1?'data-g="'+esc(gKey)+'"':'')+' style="cursor:pointer;height:auto;aspect-ratio:1/1;position:relative;overflow:hidden;padding:0;font-size:100px;align-items:center;justify-content:center;background:#111114">'+(pi.length>1?galHTML(gKey):(oeCover?oeCoverHtml:'<img '+pPri+' src="'+esc(pOpt)+'" data-orig-src="'+esc(pOrigAttr)+'"'+pYtAttrs+(pOrig.indexOf("http")===0?' referrerpolicy="no-referrer"':'')+' decoding="async" alt="" onload="snapR(this)" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block">'))+(pi.length>1?'':socEmbed)+'</div><div class="pad" style="cursor:pointer;padding:8px 12px 10px;min-height:85px;box-sizing:border-box;overflow:hidden">'+
+        var card='<div class="card" data-disc-type="post" data-disc-i2="'+i2+'" data-disc-gkey="'+esc(gKey)+'" data-disc-real="1" data-disc-id="'+esc(did)+'" data-disc-biz-key="'+esc(window._discBizKey(b))+'" data-disc-biz-id="'+esc(window._discBusinessId(b))+'" style="border:1px solid #2b2b2e;border-radius:0;background:var(--card);margin-bottom:5.6px;cursor:pointer"><div class="cover" '+(pi.length>1?'data-g="'+esc(gKey)+'"':'')+' style="cursor:pointer;height:auto;aspect-ratio:1/1;position:relative;overflow:hidden;padding:0;font-size:100px;align-items:center;justify-content:center;background:#111114">'+(pi.length>1?galHTML(gKey):(oeMountHtml?oeMountHtml:'<img '+pPri+' src="'+esc(pOpt)+'" data-orig-src="'+esc(pOrigAttr)+'"'+pYtAttrs+(pOrig.indexOf("http")===0?' referrerpolicy="no-referrer"':'')+' decoding="async" alt="" onload="snapR(this)" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block">'))+(pi.length>1?'':socEmbed)+'</div><div class="pad" style="cursor:pointer;padding:8px 12px 10px;min-height:85px;box-sizing:border-box;overflow:hidden">'+
           '<div class="row" style="margin-top:0;justify-content:space-between;align-items:center;gap:8px"><span class="mu" style="display:flex;align-items:center;gap:3px;min-width:0;font-family:\'Inter\',system-ui,-apple-system,sans-serif"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(b.loc)+'</span></span><button type="button" data-dm="'+i2+'" aria-label="More options" style="flex:none;width:32px;height:22px;margin-right:6px;border:0;background:none;color:var(--mu);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="display:block"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button></div>'+
           '<p style="margin:4px 48px 0 0;font-size:14px;line-height:1.35;font-family:\'Inter\',system-ui,-apple-system,sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(fmtTextPrice(pText))+'</p>'+
           businessNameHtml+'</div></div>';
@@ -18910,8 +18914,8 @@ window._discEmbedViewer = (function () {
     var el = bodyEl();
     el.innerHTML = "";
     var f = document.createElement("iframe");
-    f.src = "https://www.tiktok.com/player/v1/" + encodeURIComponent(c.ref) + "?music_info=1&description=1&rel=0&autoplay=1&muted=1";
-    f.setAttribute("allow", "encrypted-media; picture-in-picture; fullscreen");
+    f.src = "https://www.tiktok.com/player/v1/" + encodeURIComponent(c.ref) + "?music_info=1&description=1&rel=0&autoplay=1";
+    f.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen");
     f.setAttribute("allowfullscreen", "");
     f.style.cssText = "width:100%;height:100%;min-height:60vh;border:0;background:#000";
     // "load" clears the STALL watchdog only — it proves the frame loaded,
@@ -18984,6 +18988,99 @@ window._discEmbedViewer = (function () {
     }, false);
   }, true);
   return { open: open, close: close };
+})();
+
+// --- Discover: inline autoplay for official TikTok / Instagram embeds ------
+// When an oEmbed video card scrolls into view (>=60% visible) its official
+// player is mounted muted (browser autoplay rules), so playback starts
+// automatically INSIDE Procinity. When the card scrolls away the player is
+// unmounted — that stops playback and its data usage. At most one card plays
+// at a time. Tapping a playing card opens the full viewer, where the platform
+// player's own sound control is available (a tap is a user gesture).
+window._discOEmbedAuto = (function () {
+  var obs = null, domObs = false, mounted = null;
+  function unmount(card) {
+    if (!card) return;
+    var m = card.querySelector("[data-oe-mount]");
+    if (m) m.innerHTML = "";
+  }
+  function mount(card) {
+    var m = card.querySelector("[data-oe-mount]");
+    if (!m || m.querySelector("iframe")) return;
+    m.innerHTML = "";
+    var plat = m.getAttribute("data-oe-platform") || "";
+    var ref = m.getAttribute("data-oe-ref") || "";
+    if (plat === "tiktok") {
+      var f = document.createElement("iframe");
+      f.src = "https://www.tiktok.com/player/v1/" + encodeURIComponent(ref) + "?music_info=1&description=1&rel=0&autoplay=1&muted=1";
+      f.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen");
+      f.setAttribute("allowfullscreen", "");
+      f.setAttribute("title", "TikTok video");
+      f.style.cssText = "width:100%;height:100%;border:0;background:#000;display:block";
+      m.appendChild(f);
+    } else if (plat === "instagram") {
+      var g = document.createElement("iframe");
+      g.src = "https://www.instagram.com/reel/" + encodeURIComponent(ref) + "/embed/";
+      g.setAttribute("title", "Instagram reel");
+      g.style.cssText = "width:100%;height:100%;border:0;background:#000;display:block";
+      m.appendChild(g);
+    }
+  }
+  function pick(entries) {
+    var best = null, bestR = 0, i, en;
+    // Pause-on-scroll-away: when the currently mounted card drops below the
+    // visibility threshold, its player is unmounted immediately.
+    for (i = 0; i < entries.length; i++) {
+      en = entries[i];
+      if (en.target === mounted && (!en.isIntersecting || en.intersectionRatio < 0.6)) { unmount(mounted); mounted = null; }
+      if (en.target !== mounted && en.isIntersecting && en.intersectionRatio > bestR) { best = en.target; bestR = en.intersectionRatio; }
+    }
+    if (!best || bestR < 0.6) return;
+    if (mounted) unmount(mounted);
+    mounted = best;
+    mount(mounted);
+  }
+  function watch(card) {
+    if (typeof IntersectionObserver !== "function") return;
+    if (!obs) obs = new IntersectionObserver(function (entries) { pick(entries); }, { threshold: [0, 0.6, 0.9] });
+    obs.observe(card);
+  }
+  function stopAll() {
+    unmount(mounted);
+    mounted = null;
+  }
+  // Opening the full viewer stops inline playback (never two players at once).
+  document.addEventListener("click", function (e) {
+    if (e.target && e.target.closest && e.target.closest("[data-disc-embed-btn]")) stopAll();
+  }, true);
+  // Newly rendered cards (paging, refresh) are enrolled automatically.
+  function enroll(root) {
+    if (!root) return;
+    var cards = [];
+    if (root.matches && root.matches('.card[data-disc-type="post"]')) cards.push(root);
+    if (root.querySelectorAll) {
+      var found = root.querySelectorAll('.card[data-disc-type="post"]');
+      for (var i = 0; i < found.length; i++) cards.push(found[i]);
+    }
+    for (var j = 0; j < cards.length; j++) {
+      if (cards[j].querySelector("[data-oe-mount]")) watch(cards[j]);
+    }
+  }
+  function initObserver() {
+    var view = document.getElementById("view");
+    if (!view) return;
+    enroll(view); // Include cards already rendered before this manager starts.
+    if (typeof MutationObserver !== "function" || domObs) return;
+    domObs = true;
+    new MutationObserver(function (muts) {
+      for (var i = 0; i < muts.length; i++) {
+        for (var j = 0; j < muts[i].addedNodes.length; j++) enroll(muts[i].addedNodes[j]);
+      }
+    }).observe(view, { childList: true, subtree: true });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initObserver);
+  else initObserver();
+  return { watch: watch, stopAll: stopAll };
 })();
 
 window.openBlockConfirmModal = function(opts) {

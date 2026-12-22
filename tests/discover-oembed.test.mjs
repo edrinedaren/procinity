@@ -96,7 +96,7 @@ function fakeDb() {
     }
     if (/UPDATE discover_oembed_posts SET checked_at=\?, ok=0, fails=\?/i.test(sql)) { const r = oembed.get(String(args[2])); if (r) { r.checked_at = args[0]; r.ok = 0; r.fails = args[1]; } return {}; }
     if (/UPDATE discover_oembed_posts SET checked_at=\?, ok=0 WHERE/i.test(sql)) { const r = oembed.get(String(args[1])); if (r) { r.checked_at = args[0]; r.ok = 0; } return {}; }
-    if (/SET dead=1/i.test(sql)) { const r = oembed.get(String(args[1])); if (r) { r.dead = 1; r.ok = 0; } return {}; }
+    if (/SET dead=1, ok=\?/i.test(sql)) { const r = oembed.get(String(args[2])); if (r) { r.dead = 1; r.ok = args[0]; r.checked_at = args[1]; } return {}; }
     if (/SET fails=\?, ok=0, checked_at=0/i.test(sql)) { const r = oembed.get(String(args[1])); if (r) { r.fails = args[0]; r.ok = 0; r.checked_at = 0; } return {}; }
     if (/SET embed_html=\?/i.test(sql)) { const r = oembed.get(String(args[2])); if (r) { r.embed_html = args[0]; r.checked_at = args[1]; r.ok = 1; r.fails = 0; } return {}; }
     if (/DELETE FROM discover_social_posts WHERE source_key LIKE/i.test(sql)) {
@@ -131,6 +131,7 @@ assert.strictEqual(r1.dead, 1, 'the deleted Instagram post is retired');
 assert.ok(!db.posts.has(DEAD_IG), 'retired post removed from the feed cache');
 const liveTikTok = [...db.posts.values()].find((p) => p.platform === 'tiktok');
 assert.ok(liveTikTok, 'a TikTok post reached the feed cache');
+assert.ok(liveTikTok.caption === '' || !/Business (?:video|post) on/.test(liveTikTok.caption), 'captions are never invented');
 assert.ok(liveTikTok.source_key.startsWith('oembed:'));
 assert.ok(liveTikTok.link.startsWith('https://www.tiktok.com/'));
 assert.ok(liveTikTok.business_name.startsWith('@'), 'handle attribution preserved');
@@ -186,5 +187,25 @@ await syncDiscoverOEmbedSources({ DB: db3 }, { maxSources: 1, fetchImpl: fakeFet
 assert.ok(!db3.posts.has('instagram_999obsolete'), 'stale oEmbed cache row purged');
 assert.ok(db3.posts.has(regId), 'registered oEmbed rows survive the purge');
 assert.ok(db3.posts.has('legacy_rss_1'), 'RSS rows survive the purge');
+
+// --- Monitor revival: bot-walled tombstones recover; verified deaths stay dead ----
+// A row tombstoned WITHOUT ever verifying (old bot-wall bug) is re-checked and,
+// when the platform answers 200 again, returns to the feed cache.
+const db4 = fakeDb();
+await syncDiscoverOEmbedSources({ DB: db4 }, { maxSources: 50, force: true, fetchImpl: fakeFetch });
+const victim = [...db4.oembed.entries()].find(([id, r]) => id.startsWith('tiktok_'));
+victim[1].dead = 1; victim[1].ok = 0; db4.posts.delete(victim[0]);
+const revived = await syncDiscoverOEmbedSources({ DB: db4 }, { maxSources: 50, force: true, fetchImpl: fakeFetch });
+assert.strictEqual(db4.oembed.get(victim[0]).dead, 0, 'bot-walled tombstone is revived by the monitor');
+assert.ok(db4.posts.has(victim[0]), 'revived post returns to the feed cache');
+assert.ok(revived.dead >= 1, 'permanently gone posts are still counted dead, got ' + revived.dead);
+// A post that verified live and then died is never re-checked (stays retired).
+const gone = [...db4.oembed.entries()].find(([id, r]) => id.startsWith('tiktok_') && id !== victim[0]);
+gone[1].dead = 1; gone[1].ok = 1; db4.posts.delete(gone[0]);
+const fetchedUrls = [];
+await syncDiscoverOEmbedSources({ DB: db4 }, { maxSources: 50, force: true, fetchImpl: async (u) => { fetchedUrls.push(String(u)); return { ok: false, status: 404, json: null }; } });
+assert.ok(!fetchedUrls.some((u) => u.includes(gone[1].post_url)), 'verified-then-dead posts are never re-checked');
+assert.strictEqual(db4.oembed.get(gone[0]).dead, 1, 'verified death stays retired');
+assert.ok(!db4.posts.has(gone[0]), 'verified-then-dead post stays out of the feed');
 
 console.log('discover-oembed: all assertions passed');

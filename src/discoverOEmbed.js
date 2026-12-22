@@ -68,7 +68,7 @@ export function registeredOEmbedSourceKeys() {
 
 /** Official TikTok embedded player URL for a post's video id. */
 export function tiktokPlayerSrc(ref) {
-  return "https://www.tiktok.com/player/v1/" + encodeURIComponent(String(ref || "")) + "?music_info=1&description=1&rel=0&autoplay=1&muted=1";
+  return "https://www.tiktok.com/player/v1/" + encodeURIComponent(String(ref || "")) + "?music_info=1&description=1&rel=0&autoplay=1";
 }
 
 /** First-party branded poster path for posts with no platform thumbnail. */
@@ -120,7 +120,10 @@ async function oEmbedFetch(url, fetchImpl) {
  */
 export async function fetchTikTokOEmbed(postUrl, fetchImpl = fetch) {
   const r = await oEmbedFetch("https://www.tiktok.com/oembed?url=" + encodeURIComponent(postUrl), fetchImpl);
-  if (r.status === 404 || r.status === 400) return { permanent: true };
+  // 404 = the post is really gone. 400/403/429 are usually TikTok bot-walling
+// the Worker IP: transient, so seeds are retried — never tombstoned by a block.
+  if (r.status === 404) return { permanent: true };
+  if (r.status === 400 || r.status === 403 || r.status === 429) throw new Error("TikTok oEmbed HTTP " + r.status + " (blocked or rate-limited)");
   if (!r.ok || !r.json || !r.json.html) throw new Error("TikTok oEmbed HTTP " + r.status);
   return {
     html: String(r.json.html),
@@ -147,7 +150,8 @@ export async function fetchInstagramOEmbed(postUrl, token = "", fetchImpl = fetc
     // Missing/expired app authorization, or a rate-limited window: the post
     // itself may be fine, so flag for authorization rather than retire.
     if (code === 104 || code === 15 || code === 190 || code === 200 || code === 4 || code === 32 || sub === 1234567) return { needsAuth: true };
-    return { permanent: true };
+    // Unrecognized body = likely bot-walling or a transient block: retry.
+    throw new Error("Instagram oEmbed HTTP " + r.status + " (blocked or rate-limited)");
   }
   if (!r.ok || !r.json || !r.json.html) throw new Error("Instagram oEmbed HTTP " + r.status);
   return {
@@ -182,20 +186,20 @@ async function ensureTables(env) {
   tablesReady = true;
 }
 
-function defaultCaption(platform) {
-  return platform === "tiktok" ? "Business video on TikTok" : "Business post on Instagram";
-}
-
-async function markDead(env, id, parsed = null, seed = null) {
+async function markDead(env, id, keepOk = 0, parsed = null, seed = null) {
   const postUrl = parsed ? parsed.canonical : id;
   const platform = parsed ? parsed.platform : String(id).split("_")[0];
   await env.DB.batch([
-    // Tombstone row so permanently unavailable seeds are never re-checked.
+    // Tombstone row so unavailable seeds are not re-checked needlessly. keepOk
+    // preserves the row's verification history: a post that verified live and
+    // then disappeared (ok=1) is finally gone, while a row that died without
+    // ever verifying (ok=0 — e.g. a bot-wall victim of earlier code) can be
+    // re-checked and revived by the monitor.
     env.DB.prepare(`INSERT INTO discover_oembed_posts (id, platform, post_url, name, category, location, caption, image, embed_html, author_url, checked_at, ok, fails, dead)
       VALUES (?,?,?,?,?,?,'','','','',?,0,0,1)
       ON CONFLICT(id) DO UPDATE SET dead=1, ok=0, checked_at=excluded.checked_at, fails=0`)
       .bind(id, platform, postUrl, (seed && seed.name) || "", (seed && seed.category) || "", (seed && seed.loc) || "", Date.now()),
-    env.DB.prepare("UPDATE discover_oembed_posts SET dead=1, ok=0, checked_at=? WHERE id=?").bind(Date.now(), id),
+    env.DB.prepare("UPDATE discover_oembed_posts SET dead=1, ok=?, checked_at=? WHERE id=?").bind(keepOk ? 1 : 0, Date.now(), id),
     // Retire the post from the feed cache; the feed engine immediately
     // promotes other content in its place.
     env.DB.prepare("DELETE FROM discover_social_posts WHERE id=?").bind(id),
@@ -226,7 +230,7 @@ async function checkOne(env, { seed, parsed, id, row }, now, report, fetchImpl) 
     return;
   }
   if (result.permanent || ((Number(row && row.fails) || 0) + 1 >= DISCOVER_OEMBED_RULES.MAX_CONSECUTIVE_FAILS)) {
-    await markDead(env, id, parsed, seed);
+    await markDead(env, id, row ? Number(row.ok) === 1 : 0, parsed, seed);
     report.checked++; report.dead++;
     return;
   }
@@ -234,7 +238,7 @@ async function checkOne(env, { seed, parsed, id, row }, now, report, fetchImpl) 
   // Verified live: refresh the catalog row and republish to the feed cache.
   const fallbackName = seed.name || (parsed.platform === "tiktok" ? "@" + parsed.handle : parsed.ref);
   const name = String(result.authorName || fallbackName).trim().slice(0, 150) || fallbackName;
-  const caption = String(result.title || seed.caption || defaultCaption(parsed.platform)).trim().slice(0, 300);
+  const caption = String(result.title || seed.caption || String(seed.caption || "")).trim().slice(0, 300);
   const image = (result.thumbnailUrl && isSocialImageUrl(result.thumbnailUrl))
     ? result.thumbnailUrl
     : (parsed.platform === "instagram" ? instaImageFromHtml(result.html) : "");
@@ -275,20 +279,23 @@ export async function ensureDiscoverOEmbedSeeded(env) {
       if (!parsed) continue;
       const id = oEmbedPostId(parsed.platform, parsed.ref);
       const row = await env.DB.prepare(
-        "SELECT id, name, category, location, caption, image, checked_at, dead FROM discover_oembed_posts WHERE id=?"
+        "SELECT id, name, category, location, caption, image, checked_at, ok, dead FROM discover_oembed_posts WHERE id=?"
       ).bind(id).first();
+      // Never re-publish a tombstone from the seed cache path. The monitor
+      // may re-check unverified tombstones and revive them after a fresh 200.
       if (row && Number(row.dead)) continue;
 
       const fallbackName = seed.name || (parsed.platform === "tiktok" ? "@" + parsed.handle : parsed.ref);
       const name = String((row && row.name) || fallbackName).trim().slice(0, 150);
       const category = (row && row.category) || seed.category || "";
       const location = (row && row.location) || seed.loc || "";
-      const caption = (row && row.caption) || defaultCaption(parsed.platform);
+      const caption = (row && row.caption) || String(seed.caption || "");
       const authorUrl = parsed.platform === "tiktok" ? "https://www.tiktok.com/@" + parsed.handle : "https://www.instagram.com/";
 
       if (!row) {
         await env.DB.prepare(`INSERT INTO discover_oembed_posts (id, platform, post_url, name, category, location, caption, image, embed_html, author_url, checked_at, ok, fails, dead)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?,1,0,0)`)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,1,0,0)
+        ON CONFLICT(id) DO UPDATE SET dead=0, ok=1, fails=0, checked_at=excluded.checked_at`)
           .bind(id, parsed.platform, parsed.canonical, name, category, location, caption, "", "", authorUrl, now).run();
       }
 
@@ -322,7 +329,8 @@ export async function syncDiscoverOEmbedSources(env, { maxSources = 8, force = f
       if (!parsed) continue;
       const id = oEmbedPostId(parsed.platform, parsed.ref);
       const row = state.get(id);
-      if (row && Number(row.dead)) continue;
+      // Verified-then-gone posts stay retired; unverified tombstones are retried.
+      if (row && Number(row.dead) && Number(row.ok) === 1) continue;
       if (!force && row && now - (Number(row.checked_at) || 0) < DISCOVER_OEMBED_RULES.SOURCE_REFRESH_MS) continue;
       due.push({ seed, parsed, id, row });
     }
@@ -362,7 +370,7 @@ export async function reportDiscoverOEmbedUnavailable(env, { id = "", reason = "
     const permanent = /404|deleted|removed|private|unavailable|gone|not_found/.test(String(reason || "").toLowerCase()) ||
       fails >= DISCOVER_OEMBED_RULES.MAX_CONSECUTIVE_FAILS;
     if (permanent) {
-      await markDead(env, pid);
+      await markDead(env, pid, Number(row.ok) === 1);
       return { ok: true, replaced: true, permanent: true };
     }
     // Transient: clear checked_at so the next sync pass re-validates at once.

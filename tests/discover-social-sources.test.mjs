@@ -96,3 +96,14 @@ assert.ok(feed.items.some((it) => String(it.id).startsWith('disc_post_soc_')), '
 assert.ok(feed.pool.businesses >= 90, 'Discover pool has many businesses, got ' + feed.pool.businesses);
 
 console.log('discover-social-sources: ok', after.report, 'businesses', feed.pool.businesses);
+
+// Business-relevance: generic entertainment captions are dropped from search feeds.
+import { parseYouTubeSearchHtml as pYSH } from '../src/discoverSocialSources.js';
+const mixedHtml = '<scr' + 'ipt>var ytInitialData = ' + JSON.stringify({
+  contents: [{ videoRenderer: { videoId: 'biz1234567', title: { runs: [{ text: 'New menu launch at our Kampala restaurant' }] }, ownerText: { runs: [{ text: 'Kampala Kitchen' }] } } },
+              { videoRenderer: { videoId: 'vlog1234567', title: { runs: [{ text: 'MY DAILY VLOG #12 funny moments' }] }, ownerText: { runs: [{ text: 'Random Blogger' }] } } }]
+}) + ';<\/scr' + 'ipt>';
+const mixed = pYSH(mixedHtml, { platform: 'youtube_search', ref: 'Kampala restaurant food', name: 'x', category: 'Restaurants', loc: 'Kampala' });
+assert.strictEqual(mixed.length, 1, 'entertainment caption filtered, business caption kept: ' + JSON.stringify(mixed.map((m2) => m2.caption)));
+assert.strictEqual(mixed[0].id, 'youtube_biz1234567');
+console.log('discover-social-sources: relevance filter ok');

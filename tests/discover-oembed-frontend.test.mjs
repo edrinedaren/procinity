@@ -45,4 +45,75 @@ assert.ok(!/Embeds\.process\(\); \} catch \(e\) \{\} if \(watchdog\)/.test(html)
 // The fallback screen must own the viewer (no watchdog re-fire loop).
 assert.ok(/function fallback\(c, msg\) \{\s*\n\s*if \(watchdog\) \{ clearTimeout\(watchdog\)/.test(html), 'fallback clears the watchdog');
 
+// 5. BEHAVIORAL test of the autoplay manager with a minimal fake DOM:
+// muted autoplay on visible, unmount on scroll-away, one player at a time,
+// viewer tap stops inline playback, Instagram embed URL, no-IO safety.
+{
+  const start = html.indexOf('window._discOEmbedAuto = (function () {');
+  assert.ok(start > 0, 'autoplay manager source present');
+  const end = html.indexOf('})();', start);
+  const mgrSrc = html.slice(start, end + 5);
+  class FakeIO { constructor(cb){ FakeIO.last = this; this.cb = cb; this.observed = []; } observe(t){ this.observed.push(t); } unobserve(){} disconnect(){} }
+  FakeIO.last = null;
+  class FakeEl {
+    constructor(tag){ this.tagName = tag || 'div'; this.children = []; this.attrs = {}; this._html = ''; this.style = { cssText: '' }; }
+    setAttribute(k, v){ this.attrs[k] = v; }
+    getAttribute(k){ return (k in this.attrs) ? this.attrs[k] : null; }
+    appendChild(c){ this.children.push(c); }
+    get firstChild(){ return this.children[0] || null; }
+    set innerHTML(v){ this.children = []; this._html = v; }
+    get innerHTML(){ return this._html; }
+    querySelector(sel){ if (sel === "[data-oe-mount]" && this.mountEl) return this.mountEl; if (sel === "iframe") return this.children.find(c => c.tagName === "iframe") || null; return null; }
+  }
+  globalThis.window = {};
+  globalThis.IntersectionObserver = FakeIO;
+  globalThis.MutationObserver = class { constructor(cb){ this.cb = cb; } observe(){} };
+  const docHandlers = {};
+  globalThis.document = {
+    addEventListener(type, fn){ docHandlers[type] = fn; },
+    getElementById(){ return null; },
+    createElement(tag){ return new FakeEl(tag); },
+  };
+  const dyn = eval; dyn(mgrSrc); // indirect eval: runs the manager in global scope
+  const mgr = globalThis.window._discOEmbedAuto;
+  assert.ok(mgr && mgr.watch && mgr.stopAll, 'manager exports watch/stopAll');
+  // TikTok card: visible -> muted player mounted.
+  const ttCard = new FakeEl('div'); const ttMount = new FakeEl('div');
+  ttMount.attrs['data-oe-platform'] = 'tiktok'; ttMount.attrs['data-oe-ref'] = '7712345';
+  ttMount.appendChild(new FakeEl('div'));
+  ttCard.mountEl = ttMount;
+  mgr.watch(ttCard);
+  const io = FakeIO.last;
+  assert.ok(io, 'IntersectionObserver created');
+  assert.ok(io.observed.includes(ttCard), 'watch registers the card');
+  io.cb([{ target: ttCard, isIntersecting: true, intersectionRatio: 0.8 }]);
+  assert.strictEqual(ttMount.children.length, 1, 'player mounted when visible');
+  assert.ok(ttMount.children[0].src.includes('autoplay=1&muted=1'), 'inline playback is muted autoplay');
+  assert.ok(ttMount.children[0].src.includes('tiktok.com/player/v1/7712345'), 'official TikTok player URL');
+  // Scroll away -> unmounted (playback + data usage stop).
+  io.cb([{ target: ttCard, isIntersecting: false, intersectionRatio: 0 }]);
+  assert.strictEqual(ttMount.children.length, 0, 'player unmounted when the card leaves the screen');
+  // One player at a time: a more visible Instagram card takes over.
+  const igCard = new FakeEl('div'); const igMount = new FakeEl('div');
+  igMount.attrs['data-oe-platform'] = 'instagram'; igMount.attrs['data-oe-ref'] = 'DhG_VqBh5tQ';
+  igMount.appendChild(new FakeEl('div'));
+  igCard.mountEl = igMount;
+  mgr.watch(igCard);
+  io.cb([
+    { target: ttCard, isIntersecting: true, intersectionRatio: 0.9 },
+    { target: igCard, isIntersecting: true, intersectionRatio: 0.95 },
+  ]);
+  assert.strictEqual(ttMount.children.length, 0, 'previous player stopped');
+  assert.strictEqual(igMount.children.length, 1, 'new player mounted');
+  assert.ok(igMount.children[0].src.includes('instagram.com/reel/DhG_VqBh5tQ/embed/'), 'official Instagram embed URL');
+  // Tapping the video (viewer button) stops inline playback: no two players.
+  assert.ok(docHandlers.click, 'viewer-tap listener registered');
+  docHandlers.click({ target: { closest: (sel) => (sel === '[data-disc-embed-btn]' ? {} : null) } });
+  assert.strictEqual(igMount.children.length, 0, 'inline playback stops when the viewer opens');
+  // Platforms without IntersectionObserver: watch() must be a safe no-op.
+  delete globalThis.IntersectionObserver;
+  const dyn2 = eval; dyn2(html.slice(html.indexOf('window._discOEmbedAuto = (function () {'), html.indexOf('})();', html.indexOf('window._discOEmbedAuto = (function () {')) + 5));
+  assert.doesNotThrow(() => globalThis.window._discOEmbedAuto.watch(new FakeEl('div')), 'watch is a safe no-op without IntersectionObserver');
+}
+
 console.log('discover-oembed-frontend: all assertions passed (' + count + ' inline scripts checked)');
