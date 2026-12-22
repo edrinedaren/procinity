@@ -2026,6 +2026,9 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
   // the business is introduced through its posts.
   const socialPerBiz = new Map();
   for (const sp of await getDiscoverSocialPosts(env)) {
+    // Official TikTok/Instagram embeds expose third-party player/profile UI and
+    // are unreliable in the in-app feed. Never surface cached copies.
+    if (sp.platform === "tiktok" || sp.platform === "instagram") continue;
     if (isBannedDiscoverName(sp.name, sp.id) || !isDiscoverSocialImageUrl(sp.image)) continue;
     const nk = discoverNameKey(sp.name);
     if (!nk) continue;
