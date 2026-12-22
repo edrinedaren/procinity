@@ -9547,6 +9547,10 @@ window.fetchDiscoverMore=function(){
       v.appendChild(newNodes[n]);
       if(window._discBindDiscoverCardHandlers)window._discBindDiscoverCardHandlers(newNodes[n]);
     }
+    // A later page may contain posts after listings from an earlier page.
+    // Move all business cards to the true end so posts never sit underneath them.
+    var trailingBizCards=v.querySelectorAll('.card[data-disc-type="biz"]');
+    for(var bi=0;bi<trailingBizCards.length;bi++)v.appendChild(trailingBizCards[bi]);
     if(window._discEnforceFeedVideoCap)window._discEnforceFeedVideoCap();
     if(moreLeft){
       var scrollBottom=(window.innerHeight||document.documentElement.clientHeight||800)+(window.scrollY||window.pageYOffset||0);
@@ -15865,7 +15869,7 @@ function socVideoCardHTML(v){
       +'<div style="width:46px;height:46px;flex:none;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;background:#18181b;border:1px solid #2b2b2e;color:var(--act)">'+avHTML+'</div>'
       +'<div style="min-width:0;flex:1">'
         +'<div style="display:flex;align-items:center;gap:6px;min-width:0">'
-          +'<span class="name" style="font-size:15px;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(displayName)+'</span>'
+          +'<span class="name" style="font-size:15px;color:var(--act);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(displayName)+'</span>'
           +(isProcUser?'<span style="flex:none;font-size:11px;font-weight:600;color:var(--act);border:1px solid rgba(46,255,185,0.35);padding:1px 6px;border-radius:6px">Procinity</span>':'')
         +'</div>'
         +(subLine?'<div class="mu" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(subLine)+'</div>':'')
@@ -15985,7 +15989,7 @@ function externalPostCard(x,opts){
       +'<div style="width:46px;height:46px;flex:none;border-radius:'+(isBsky||isLemmy?'50%':'12px')+';overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;background:#18181b;border:1px solid #2b2b2e;color:var(--act)">'+avHTML+'</div>'
       +'<div style="min-width:0;flex:1">'
         +'<div style="display:flex;align-items:center;gap:6px;min-width:0">'
-          +'<span class="name" style="font-size:15px;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(displayName)+'</span>'
+          +'<span class="name" style="font-size:15px;color:var(--act);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(displayName)+'</span>'
           +(topicBadge?'<span style="flex:none;max-width:45%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:600;color:var(--act);border:1px solid rgba(46,255,185,0.35);padding:1px 6px;border-radius:6px">'+esc(topicBadge)+'</span>':'')
         +'</div>'
         +(subLine?'<div class="mu" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(subLine)+'</div>':'')
@@ -16082,7 +16086,7 @@ function externalCommPost(x){
       +'<div style="width:46px;height:46px;flex:none;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;background:#18181b;border:1px solid #2b2b2e;color:var(--act)">'+avHTML+'</div>'
       +'<div style="min-width:0;flex:1">'
         +'<div style="display:flex;align-items:center;gap:6px;min-width:0">'
-          +'<span class="name" style="font-size:15px;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(authorName)+'</span>'
+          +'<span class="name" style="font-size:15px;color:var(--act);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(authorName)+'</span>'
           +(cName?'<span'+commBadgeClick+'>'+esc(cName)+'</span>':'')
         +'</div>'
         +(subLine?'<div class="mu" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(subLine)+'</div>':'')
@@ -18778,9 +18782,9 @@ function render(){
         var bizAction=v.procinityBusinessId
           ?'<button type="button" data-vid-biz="'+esc(v.procinityBusinessId)+'" onclick="event.stopPropagation();if(window.openRegisteredBusiness)window.openRegisteredBusiness(\''+esc(v.procinityBusinessId)+'\',{source:\'video\',videoId:\''+esc(v.id)+'\'})" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-top:6px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid rgba(46,255,185,.28);background:rgba(46,255,185,.06);color:var(--tx);font:inherit;font-size:13px;cursor:pointer;text-align:left;box-sizing:border-box"><span style="display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden"><span style="color:var(--act);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.businessName||'Verified Business')+'</span>'+verIcon+'</span><span style="color:var(--act);font-size:12px;font-weight:600;flex:none;white-space:nowrap">'+(v.category==='Restaurants'?'Explore Menu ↗':'Explore Business ↗')+'</span></button>'
           :(isPersonalCreator
-            ?'<div style="display:flex;align-items:center;gap:6px;margin-top:4px;min-width:0"><span style="color:var(--tx);font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.author||v.businessName||'Creator')+'</span></div>'
+            ?'<div style="display:flex;align-items:center;gap:6px;margin-top:4px;min-width:0"><span style="color:var(--act);font-weight:600;font-size:13.5px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.author||v.businessName||'Creator')+'</span></div>'
             :(v.businessName
-              ?'<div style="display:flex;align-items:center;gap:4px;margin-top:4px;min-width:0"><span style="color:var(--act);font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.businessName)+'</span>'+verIcon+'</div>'
+              ?'<div style="display:flex;align-items:center;gap:4px;margin-top:4px;min-width:0"><span style="color:var(--act);font-weight:600;font-size:13.5px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.businessName)+'</span>'+verIcon+'</div>'
               :''));
         var origThumb=String(v.thumbnailUrl||"").trim();
         var cachedThumb=(window._discThumbCache&&window._discThumbCache.getSyncUrl)?String(window._discThumbCache.getSyncUrl(v.id)||""):"";
@@ -18956,7 +18960,14 @@ function render(){
           }
         }
       }
-      return interleaved;
+      // Stable partition: photos and videos always precede business cards.
+      // This also keeps listings at the bottom of every newly fetched batch.
+      var postCards=[],businessCards=[];
+      interleaved.forEach(function(html){
+        if(html&&html.indexOf('data-disc-type="biz"')!==-1)businessCards.push(html);
+        else if(html)postCards.push(html);
+      });
+      return postCards.concat(businessCards);
     };
   }
 // --- Discover: official TikTok / Instagram embed viewer ---------------------

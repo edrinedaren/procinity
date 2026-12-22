@@ -379,8 +379,12 @@ export function rankDiscoverFeed({
 
   stats.distinctBusinesses = pageBiz.size;
   const hasMore = unseen.length > 0 || repeatable.some(repeatEligible);
+  // Keep every photo/video post ahead of business listings in each returned
+  // batch. Listings remain available as a fallback after post content.
+  const orderedOut = out.filter((item) => kindOf(item) !== "listing")
+    .concat(out.filter((item) => kindOf(item) === "listing"));
   return {
-    items: out,
+    items: orderedOut,
     stats,
     hasMore,
     unseenBusinessesLeft: unseen.length,
