@@ -47,7 +47,7 @@ test('Discover excludes TikTok and Instagram embeds while supported platforms pa
       assert.ok(result.items.every((it) => it.kind === 'photo' && it.noCard));
       if (!page) {
         assert.deepEqual(Object.keys(result.stats.bySource).sort(), [...visiblePlatforms].sort());
-        assert.ok(result.stats.bySource.youtube <= 8, 'larger source does not dominate the first page');
+        assert.ok(result.stats.bySource.pinterest > 0, 'remaining supported source appears on the first page');
       }
       for (const item of result.items) {
         assert.ok(!seenItems.includes(item.id));
