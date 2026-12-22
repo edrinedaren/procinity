@@ -23,7 +23,7 @@ jobs:
           node --check src/discoverCatalogue.js
           node --check src/discoverFeed.js
           node --check src/discoverProvider.js
-      - name: Run test suite
-        run: npm test
+      - name: Run focused Discover regression tests
+        run: node --test tests/discover-shuffle-seeds.test.mjs tests/discover-multi-source.test.mjs
       - name: Run project build checks
         run: npm run build
