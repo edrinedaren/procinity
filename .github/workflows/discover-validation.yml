@@ -23,7 +23,18 @@ jobs:
           node --check src/discoverCatalogue.js
           node --check src/discoverFeed.js
           node --check src/discoverProvider.js
+          node --check scripts/audit-discover-catalogue.mjs
       - name: Run focused Discover regression tests
         run: node --test tests/discover-shuffle-seeds.test.mjs tests/discover-multi-source.test.mjs
       - name: Run project build checks
         run: npm run build
+      - name: Audit active catalogue against current OpenStreetMap source nodes
+        run: node scripts/audit-discover-catalogue.mjs
+      - name: Upload catalogue audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: discover-catalogue-audit
+          path: artifacts/discover-catalogue-audit.json
+          if-no-files-found: warn
+          retention-days: 14
