@@ -35,23 +35,23 @@ test("content mix is a soft preference when a content type is unavailable", () =
   assert.ok(result.items.every((item) => item.kind === "video"));
 });
 
-test("photo and video candidates from one business remain independently available", () => {
-  const groups = [{
-    key: "one-business",
+test("photo and video candidates from the same businesses remain independently available", () => {
+  const groups = Array.from({ length: 4 }, (_, i) => ({
+    key: "business-" + i,
     category: "Shops",
     items: [
-      { id: "one-photo", kind: "photo", source: "procinity" },
-      { id: "one-video", kind: "video", source: "procinity" }
+      { id: "photo-" + i, kind: "photo", source: "procinity" },
+      { id: "video-" + i, kind: "video", source: "procinity" }
     ]
-  }];
-  const first = rankDiscoverFeed({ groups, seed: 4, limit: 1 });
+  }));
+  const first = rankDiscoverFeed({ groups, seed: 4, limit: 4 });
   const next = rankDiscoverFeed({
-    groups, seed: 4, limit: 1,
-    seen: [first.items[0].bizKey],
-    seenItems: [first.items[0].id]
+    groups, seed: 4, limit: 4,
+    seen: first.items.map((item) => item.bizKey),
+    seenItems: first.items.map((item) => item.id)
   });
-  assert.equal(next.items.length, 1);
-  assert.notEqual(next.items[0].id, first.items[0].id);
+  assert.equal(next.items.length, 4);
+  assert.ok(next.items.every((item) => item.kind === "video"));
 });
 
 test("kind targets are guidance rather than a fixed per-page quota", () => {
