@@ -229,7 +229,7 @@ export function rankDiscoverFeed({
   const imgOf = (it) => String(it.img || it.cardImg || it.imgUrl || (it.video && it.video.videoUrl) || "").trim().toLowerCase();
   const recentImgs = [];
 
-  function pickBest(pool, filter) {
+  function pickBest(pool, filter, deferListingsGlobally = false) {
     let bestIdx = -1;
     let bestItem = null;
     let bestScore = Infinity;
@@ -249,7 +249,7 @@ export function rankDiscoverFeed({
         nonListingAvailable = true;
       }
     }
-    const deferListings = pageListingCount >= listingCap && nonListingAvailable;
+    const deferListings = deferListingsGlobally || (pageListingCount >= listingCap && nonListingAvailable);
     for (const g of pool) {
       if (filter && !filter(g)) continue;
       for (const [, item] of candidates.get(g.key) || []) {
@@ -340,8 +340,31 @@ export function rankDiscoverFeed({
 
   while (out.length < pageSize) {
     const isRepeat = unseen.length === 0;
-    const pool = isRepeat ? repeatable : unseen;
-    const { index, item } = pickBest(pool, isRepeat ? repeatEligible : null);
+    let pool = isRepeat ? repeatable : unseen;
+    let filter = isRepeat ? repeatEligible : null;
+    // Listing eligibility is global, not limited to the currently preferred
+    // unseen/repeat pool. Otherwise an unseen listing can jump ahead of photo
+    // or video posts waiting in the repeatable pool.
+    const hasNonListing = (candidatePool, candidateFilter) => candidatePool.some((candidate) =>
+      (!candidateFilter || candidateFilter(candidate)) &&
+      (candidates.get(candidate.key) || []).some(([, candidateItem]) =>
+        !seenItemSet.has(candidateItem.id) && kindOf(candidateItem) !== "listing"
+      )
+    );
+    const nonListingAvailable = hasNonListing(unseen, null) || hasNonListing(repeatable, repeatEligible);
+    const previousWasListing = out.length > 0 && kindOf(out[out.length - 1]) === "listing";
+    const deferListingsGlobally = nonListingAvailable && (pageListingCount >= listingCap || previousWasListing);
+    let picked = pickBest(pool, filter, deferListingsGlobally);
+    if (picked.index < 0 && deferListingsGlobally) {
+      const alternatePool = isRepeat ? unseen : repeatable;
+      const alternateFilter = isRepeat ? null : repeatEligible;
+      const alternate = pickBest(alternatePool, alternateFilter, true);
+      if (alternate.index >= 0) {
+        pool = alternatePool;
+        picked = alternate;
+      }
+    }
+    const { index, item } = picked;
     if (index < 0) break;
     const g = pool.splice(index, 1)[0];
     emit(g, item, isRepeat);
