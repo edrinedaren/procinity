@@ -7,6 +7,7 @@ import {
   VERIFIED_UGANDA_TRIPS,
   VERIFIED_UGANDA_VEHICLE_RENTALS,
 } from "./bookingsProvider.js";
+import { loadDiscoverCatalogue } from "./discoverCatalogue.js";
 import {
   DISCOVER_FEED_RULES,
   discoverBusinessKey,
@@ -1985,8 +1986,10 @@ export async function buildDiscoverBusinessGroups(env, { origin = "" } = {}) {
 
   // 4. Verified business directory, then 5. verified bookings inventory
   // (real businesses not yet registered). Directory entries win name clashes.
-  const directoryCount = VERIFIED_DISCOVER_BIZ.length;
-  const staticBiz = VERIFIED_DISCOVER_BIZ.concat(getBookingsDiscoverBusinesses());
+  const catalogueBiz = await loadDiscoverCatalogue(env);
+  const directoryBiz = catalogueBiz.length ? catalogueBiz : VERIFIED_DISCOVER_BIZ;
+  const directoryCount = directoryBiz.length;
+  const staticBiz = directoryBiz.concat(getBookingsDiscoverBusinesses());
   for (let si = 0; si < staticBiz.length; si++) {
     const item = staticBiz[si];
     if (!item || !item.id || !item.n) continue;
@@ -2012,7 +2015,7 @@ export async function buildDiscoverBusinessGroups(env, { origin = "" } = {}) {
       tier: 2,
       registeredId: "",
       logo: "",
-      items: [{ ...item, kind: "listing", registered: false, registeredId: "", logo: "", cardImg: "", real: true }],
+      items: [{ ...item, kind: item._kind === "photo" ? "photo" : "listing", registered: false, registeredId: "", logo: "", cardImg: "", real: true }],
     });
     if (si < directoryCount) report.directoryListings++;
     else report.bookingsListings++;
