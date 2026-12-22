@@ -245,6 +245,26 @@ export function rankDiscoverFeed({
     const frequency = new Map();
     for (const source of sourceWindow) frequency.set(source, (frequency.get(source) || 0) + 1);
     const lastSource = sourceWindow[sourceWindow.length - 1];
+    // Select the currently most underrepresented kind among candidates that
+    // are actually eligible in this pool. This is a rolling preference, not a
+    // quota: missing kinds are skipped and the remaining targets are normalized.
+    const availableInPool = new Set();
+    for (const g of pool) {
+      if (filter && !filter(g)) continue;
+      for (const [, item] of candidates.get(g.key) || []) {
+        if (!seenItemSet.has(item.id)) availableInPool.add(kindOf(item));
+      }
+    }
+    let preferredKind = "";
+    let bestKindNeed = -Infinity;
+    for (const kind of ["photo", "video", "listing"]) {
+      if (!availableInPool.has(kind)) continue;
+      const need = activeKindTargets[kind] * (kindWindow.length + 1) - kindCounts[kind];
+      if (need > bestKindNeed) {
+        bestKindNeed = need;
+        preferredKind = kind;
+      }
+    }
     for (let i = 0; i < pool.length; i++) {
       const g = pool[i];
       if (filter && !filter(g)) continue;
@@ -261,11 +281,8 @@ export function rankDiscoverFeed({
           else if (pos >= 0) imagePenalty = 60 + 20 * (recentImgs.length - pos);
         }
         const kind = kindOf(item);
-        // Compare the current count with the target count for this window.
-        // Scaling by window length keeps the preference strong enough to avoid
-        // long blocks of one kind while still allowing any available kind.
-        const kindPenalty = (kindCounts[kind] - activeKindTargets[kind] * kindWindow.length) * 1000;
-        const sc = bizScore + j * 2 + kindPenalty + (frequency.get(src) || 0) * 12 + imagePenalty +
+        if (kind !== preferredKind) continue;
+        const sc = bizScore + j * 2 + (frequency.get(src) || 0) * 12 + imagePenalty +
           (src === lastSource ? 20 : 0) + (recentItemSet.has(item.id) ? 25 : 0);
         if (sc < bestScore) {
           bestScore = sc;
