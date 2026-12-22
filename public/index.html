@@ -15989,7 +15989,7 @@ function externalPostCard(x,opts){
       +'<div style="width:46px;height:46px;flex:none;border-radius:'+(isBsky||isLemmy?'50%':'12px')+';overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;background:#18181b;border:1px solid #2b2b2e;color:var(--act)">'+avHTML+'</div>'
       +'<div style="min-width:0;flex:1">'
         +'<div style="display:flex;align-items:center;gap:6px;min-width:0">'
-          +'<span class="name" style="font-size:15px;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(displayName)+'</span>'
+          +'<span class="name" style="font-size:15px;color:var(--act);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(displayName)+'</span>'
           +(topicBadge?'<span style="flex:none;max-width:45%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:600;color:var(--act);border:1px solid rgba(46,255,185,0.35);padding:1px 6px;border-radius:6px">'+esc(topicBadge)+'</span>':'')
         +'</div>'
         +(subLine?'<div class="mu" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(subLine)+'</div>':'')
@@ -16086,7 +16086,7 @@ function externalCommPost(x){
       +'<div style="width:46px;height:46px;flex:none;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;background:#18181b;border:1px solid #2b2b2e;color:var(--act)">'+avHTML+'</div>'
       +'<div style="min-width:0;flex:1">'
         +'<div style="display:flex;align-items:center;gap:6px;min-width:0">'
-          +'<span class="name" style="font-size:15px;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(authorName)+'</span>'
+          +'<span class="name" style="font-size:15px;color:var(--act);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(authorName)+'</span>'
           +(cName?'<span'+commBadgeClick+'>'+esc(cName)+'</span>':'')
         +'</div>'
         +(subLine?'<div class="mu" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(subLine)+'</div>':'')
