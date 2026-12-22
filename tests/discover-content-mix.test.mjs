@@ -93,9 +93,12 @@ test("unseen business cards wait behind photo and video posts in the repeatable 
       { id: "old-video", kind: "video" },
       { id: "fresh-video", kind: "video" }
     ] },
-    { key: "seen-c", category: "Food", items: [{ id: "old-c", kind: "photo" }] },
-    { key: "seen-d", category: "Retail", items: [{ id: "old-d", kind: "photo" }] },
-    ...Array.from({ length: 4 }, (_, i) => ({
+    ...["c", "d", "e", "f", "g", "h"].map((key) => ({
+      key: "seen-" + key,
+      category: "Retail",
+      items: [{ id: "old-" + key, kind: "photo" }]
+    })),
+    ...Array.from({ length: 2 }, (_, i) => ({
       key: "unseen-listing-" + i,
       category: "Shops",
       items: [{ id: "listing-extra-" + i, kind: "listing" }]
@@ -105,8 +108,8 @@ test("unseen business cards wait behind photo and video posts in the repeatable 
     groups,
     seed: 81,
     limit: 6,
-    seen: ["repeat-photo", "repeat-video", "seen-c", "seen-d"],
-    seenItems: ["old-photo", "old-video", "old-c", "old-d"]
+    seen: ["repeat-photo", "repeat-video", "seen-c", "seen-d", "seen-e", "seen-f", "seen-g", "seen-h"],
+    seenItems: ["old-photo", "old-video", "old-c", "old-d", "old-e", "old-f", "old-g", "old-h"]
   });
   assert.deepEqual(result.items.slice(0, 2).map((item) => item.kind), ["photo", "video"]);
   const firstListing = result.items.findIndex((item) => item.kind === "listing");
