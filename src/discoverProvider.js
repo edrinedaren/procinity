@@ -1847,7 +1847,7 @@ function categoryMatches(itemCat, categoryFilter) {
  * verified bookings inventory (restaurants, hotels, rentals, services, trips)
  * and businesses' public social posts (YouTube, Pinterest).
  */
-export async function buildDiscoverBusinessGroups(env, { origin = "" } = {}) {
+async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
   const groups = new Map();
   const aliasByName = new Map(); // name identity -> canonical business key
   const usedImages = new Set();
@@ -2087,6 +2087,43 @@ export async function buildDiscoverBusinessGroups(env, { origin = "" } = {}) {
     out.push(g);
   }
   return { groups: out, report };
+}
+
+const DISCOVER_GROUPS_CACHE_TTL_MS = 30000;
+let discoverGroupsCache = null;
+let discoverGroupsCachePromise = null;
+let discoverGroupsCachePromiseOrigin = "";
+
+export async function buildDiscoverBusinessGroups(env, { origin = "" } = {}) {
+  const cacheOrigin = String(origin || "");
+  const now = Date.now();
+  if (discoverGroupsCache &&
+      discoverGroupsCache.origin === cacheOrigin &&
+      now - discoverGroupsCache.at < DISCOVER_GROUPS_CACHE_TTL_MS) {
+    return { groups: discoverGroupsCache.groups, report: { ...discoverGroupsCache.report } };
+  }
+
+  if (discoverGroupsCachePromise && discoverGroupsCachePromiseOrigin === cacheOrigin) {
+    return discoverGroupsCachePromise;
+  }
+
+  const pending = buildDiscoverBusinessGroupsUncached(env, { origin: cacheOrigin });
+  discoverGroupsCachePromiseOrigin = cacheOrigin;
+  discoverGroupsCachePromise = pending.then((result) => {
+    discoverGroupsCache = {
+      origin: cacheOrigin,
+      at: Date.now(),
+      groups: result.groups,
+      report: { ...result.report },
+    };
+    return { groups: result.groups, report: { ...result.report } };
+  }).finally(() => {
+    if (discoverGroupsCachePromiseOrigin === cacheOrigin) {
+      discoverGroupsCachePromise = null;
+      discoverGroupsCachePromiseOrigin = "";
+    }
+  });
+  return discoverGroupsCachePromise;
 }
 
 async function fetchDbDiscoverBusinessRows(env) {
