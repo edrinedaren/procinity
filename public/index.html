@@ -19365,8 +19365,6 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
           h='<div class="card pad" style="text-align:center;padding:32px 16px;margin-top:12px"><div class="name" style="font-size:18px">No saved businesses yet</div><div class="mu" style="margin-top:6px;font-size:14px">Tap the menu (···) on any business card and choose Save to keep it here.</div></div>';
         }
       }
-    }else if(window._discLive&&window._discLive.coldStartPending){
-      h='<div class="card pad" role="status" aria-live="polite" style="text-align:center;padding:34px 18px;margin-top:4px"><div style="font-size:22px;margin-bottom:10px;opacity:.8">↻</div><div class="name" style="font-size:16px">Loading fresh posts…</div><div class="mu" style="font-size:13px;margin-top:6px">Getting your latest Discover feed.</div></div>';
     }else if(v.dataset.discRenderKey===_curDiscKey&&v.children&&v.children.length&&!(dvs&&dvs.dirty)){
       _discSkipRebuild=true;
     }else if(dvs&&dvs.preservedFrag&&!dvs.dirty&&dvs.preservedKey===_curDiscKey){
