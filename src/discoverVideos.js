@@ -2,6 +2,7 @@
 // Source: Wikimedia Commons MediaWiki API (CC0, Public domain, CC BY, CC BY-SA with creator attribution).
 // All catalog entries are verified commercial businesses/venues at >=720p HD resolution.
 
+import { TIKTOK_CREATOR_SEEDS } from "./tiktokCreatorsData.js";
 
 export const DEFAULT_RECENT_WINDOW = 120;
 export const RECENT_HISTORY_TTL_MS = 6 * 60 * 60 * 1000;
@@ -3042,8 +3043,678 @@ const SYNC_VERIFY_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const PERSONAL_SOCIAL_SYNC_INTERVAL_MS = 30 * 60 * 1000;
 const MIN_PERSONAL_VIDEO_BYTES_PER_SEC = 135000; // ~1.08 Mbps floor to reject blurry/soft clips
 
-// External TikTok/Instagram creator videos are disabled in Discover.
-export const PERSONAL_CREATOR_SEEDS = Object.freeze([]);
+const BASE_PERSONAL_CREATOR_SEEDS = [
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@mariehilbertt/video/7633858424475880734",
+    category: "Bakeries",
+    location: "New York, USA",
+    fallbackAuthor: "Marie",
+    fallbackCaption: "Weekend coffee run and morning café ritual.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 40,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@alinamm__/video/7716379124134087949",
+    category: "Bakeries",
+    location: "Los Angeles, USA",
+    fallbackAuthor: "Alina",
+    fallbackCaption: "Morning iced coffee stop and neighborhood café stroll.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 19,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@biteswithlily/video/7718694101281000734",
+    category: "Restaurants",
+    location: "Leshan, China",
+    fallbackAuthor: "biteswithlily",
+    fallbackCaption: "Trying local street skewers and classic sweet skin duck.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 86,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@slavinjoshua/video/7598009187993488654",
+    category: "Restaurants",
+    location: "Seoul, South Korea",
+    fallbackAuthor: "Josh Slavin",
+    fallbackCaption: "Evening street food walk through Myeongdong Night Market.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 73,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@riickybby/video/7717717236516982047",
+    category: "Restaurants",
+    location: "Chicago, USA",
+    fallbackAuthor: "riickybby",
+    fallbackCaption: "Homemade ricotta stuffed pasta shells baked in rich tomato sauce.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 60,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@virginiachamlee/video/7712463204009446669",
+    category: "Boutiques",
+    location: "Jacksonville, USA",
+    fallbackAuthor: "Virginia Chamlee",
+    fallbackCaption: "Hunting for vintage décor and secondhand boutique treasures.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 68,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@thriftedbyeli/video/7713013468986674446",
+    category: "Boutiques",
+    location: "Portland, USA",
+    fallbackAuthor: "thriftedbyeli",
+    fallbackCaption: "Personal thrift rack finds and vintage outerwear try-on.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 81,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@wheretonexttt__/video/7718131326251060511",
+    category: "Resorts",
+    location: "Granada, Nicaragua",
+    fallbackAuthor: "Jordynn",
+    fallbackCaption: "Solo travel day arriving by boat and shuttle in Granada.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 89,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@audreypeters/video/7718577709282004238",
+    category: "Resorts",
+    location: "Aspen, USA",
+    fallbackAuthor: "Audrey Peters",
+    fallbackCaption: "Winter alpine getaway and cozy mountain lodge afternoon.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 66,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@emmezhou/video/7711819980844682509",
+    category: "Shops",
+    location: "Brooklyn, USA",
+    fallbackAuthor: "emme zhou",
+    fallbackCaption: "Hand-glazing handmade ceramic charms at the pottery studio.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 63,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@winniezhu/video/7715582002417716511",
+    category: "Resorts",
+    location: "Global Creator",
+    fallbackAuthor: "winnie",
+    fallbackCaption: "Personal travel diary and cozy coastal morning routine.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 81,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@crispychickenlusaniya/video/7719896823615229204",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Crispy Lusaniya Wandegeya",
+    fallbackCaption: "Loaded Kampala crispy grilled chicken lusaniya platter in Wandegeya.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 22,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@therolexguy_ug/video/7625192509496364308",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "The Rolex Guy",
+    fallbackCaption: "Freshly rolled Ugandan street food rolex with eggs, chapati, and spiced vegetables.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 23,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@christellaskitchen/video/7654165474082704647",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Christella's Kitchen",
+    fallbackCaption: "Aromatic Ugandan spiced pilao rice slow-cooked with tender beef and whole spices.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 79,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@christellaskitchen/video/7296828095103913221",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Christella's Kitchen",
+    fallbackCaption: "Rich Ugandan beef pilao served piping hot with fresh kachumbari salad.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 117,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@_thecomfortkitchen/video/7717777787507182871",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "TheComfortKitchen",
+    fallbackCaption: "Steaming spiced chicken pilao platter cooked with fragrant long-grain rice.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 78,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@thecarolinalifestyle/video/7379250082874543402",
+    category: "Restaurants",
+    location: "Global Creator",
+    fallbackAuthor: "Carolina Salazar",
+    fallbackCaption: "Tender flame-grilled chicken marinated in herbs and spices off the hot grill.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 35,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@kagz_kitchen/video/7207067195153730821",
+    category: "Restaurants",
+    location: "East Africa",
+    fallbackAuthor: "Kagz Kitchen",
+    fallbackCaption: "Soft flaky layered East African street chapati fresh off the hot pan.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 30,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@lynvix_achy_22/video/7602670201238310157",
+    category: "Restaurants",
+    location: "East Africa",
+    fallbackAuthor: "Lynvix Kitchen",
+    fallbackCaption: "Spiced goat pilao rice simmered with cardamom, cinnamon, and roasted aromatics.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 35,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@eatsbyteks/video/7381089381106388225",
+    category: "Restaurants",
+    location: "East Africa",
+    fallbackAuthor: "Eatsbyteks",
+    fallbackCaption: "Savory East African beef pilao feast plated with spiced rice and tender beef.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 79,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@masterschickenwandegeya2/video/7467947695915666693",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Wandegeya Birungo Chicken",
+    fallbackCaption: "The big mix spicy Kampala chicken platter fresh from Wandegeya.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 59,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@masterschickenwandegeya2/video/7479334063774453010",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Wandegeya Birungo Chicken",
+    fallbackCaption: "Spicy Kampala chicken and golden chips platter combo from Wandegeya.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 52,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@jaad035/video/7626824214229601544",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "JARDY",
+    fallbackCaption: "Loaded Ugandan lusaniya platter served fresh daily in Kampala.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 19,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@malik_lusaniya/video/7552243359906057528",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Malik Lusaniya",
+    fallbackCaption: "Kampala chicken lusaniya loaded with spiced rice, fries, and grilled chicken.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 19,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@miss.goat.and.chi/video/7538783179839212806",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Miss Goat and Chicken",
+    fallbackCaption: "Charcoal grilled goat and chicken Kampala platter showcase.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 29,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@amuzzcuisine/video/7335827023090240773",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Amuzz Cuisine",
+    fallbackCaption: "Kikomando chopped Ugandan chapati and beans street food favorite.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 57,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@igenmedia/video/7484014720953961733",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Uncle Peace",
+    fallbackCaption: "Kampala street food crispy spiced rice balls made fresh to order.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 35,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@chefsandra47/video/7248588816552889605",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Chef Sandra",
+    fallbackCaption: "Hot Ugandan rolex wrapped with fried eggs and flaky golden chapatis.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 60,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@cook.and.bake.wit/video/7507208188089879814",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Cook and Bake with Favour",
+    fallbackCaption: "Kampala spiced Ugandan fish stew cooked with aromatic curry and herbs.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 102,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@christellaskitchen/video/7571406532806479160",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Christella's Kitchen",
+    fallbackCaption: "Traditional Ugandan katogo and matooke lunch feast in Kampala.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 106,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@christellaskitchen/video/7345058255141342469",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Christella's Kitchen",
+    fallbackCaption: "Home-cooked Ugandan kitchen special with matooke and savory stew.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 98,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@plate_and_palatecatering/video/7608543898981502216",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Plate and Palate Catering",
+    fallbackCaption: "Classic Ugandan katogo breakfast platter served in Kampala.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 21,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@emma_muchomo_uganda/video/7584737254736694539",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Emma Muchomo",
+    fallbackCaption: "Kampala street-style goat stir fry muchomo grilled over charcoal.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 53,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@emma_muchomo_uganda/video/7439787408838741303",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Emma Muchomo",
+    fallbackCaption: "Flame-roasted Ugandan beef muchomo skewers fresh off the Kampala grill.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 95,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@ameh.teurang/video/7513714587892600069",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Ameh Teurang",
+    fallbackCaption: "Ugandan street food muchomo roasted chicken served roadside.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 57,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@historicalcookingrecipes/video/7536192211478777143",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Foodie Lovers",
+    fallbackCaption: "Exploring Kampala's buzzing fast food and street platter stalls in Uganda.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 40,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@international.foodie/video/7369092148530122017",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "International Foodie",
+    fallbackCaption: "Famous Ugandan street food rolex rolled with hot chapati and omelette.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 29,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@chopstick.travel/video/7632028129908870421",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Chopstick Travel",
+    fallbackCaption: "Street-side Ugandan rolex cooked fresh on a sizzling griddle in Uganda.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 89,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@shakira_nabayaza/video/7717989229061541126",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Millennial Traveller",
+    fallbackCaption: "Iconic Ugandan street rolex wrapped hot with flaky chapati and eggs.",
+    knownWidth: 720,
+    knownHeight: 1280,
+    knownDurationSec: 39,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@lifewithlexima/video/7657610196595805458",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Life with Lexima",
+    fallbackCaption: "Homemade Ugandan rolex with soft layered chapati and seasoned egg omelette.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 58,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@spater2566/video/7533426529313819927",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Spater Kitchen",
+    fallbackCaption: "Authentic Ugandan rolex and fast-food platter favorites cooked fresh.",
+    knownWidth: 720,
+    knownHeight: 1280,
+    knownDurationSec: 105,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@lindas.softlife/video/7658327398311611678",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Linda's Kitchen",
+    fallbackCaption: "Trying flavorful East African cuisine and traditional Ugandan plates.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 62,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@kyrabrucek/video/7714797880241900822",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Kyra Bruce",
+    fallbackCaption: "Cooking traditional Ugandan comfort dishes and spiced platters from scratch.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 58,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@musimestastykitchen/video/7571905269584727309",
+    category: "Restaurants",
+    location: "East Africa",
+    fallbackAuthor: "Musime's Tasty Kitchen",
+    fallbackCaption: "Authentic coastal spiced beef pilao slow-cooked with fragrant whole spices.",
+    knownWidth: 720,
+    knownHeight: 1280,
+    knownDurationSec: 69,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@simplyshirley__/video/7543943928840555832",
+    category: "Restaurants",
+    location: "East Africa",
+    fallbackAuthor: "SimplyShirley",
+    fallbackCaption: "Savory spiced beef pilao rice simmered with caramelized onions and garlic.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 62,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@mamas.plate/video/7132486916972367109",
+    category: "Restaurants",
+    location: "East Africa",
+    fallbackAuthor: "Mama's Plate",
+    fallbackCaption: "Rich East African beef pilao plated steaming hot with spiced rice.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 31,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@imella85/video/7116101688720674053",
+    category: "Restaurants",
+    location: "East Africa",
+    fallbackAuthor: "Imella Kitchen",
+    fallbackCaption: "Tender spiced beef pilao cooked in aromatic masala broth.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 63,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@simplydeliciouscooks/video/7571795918756859150",
+    category: "Restaurants",
+    location: "East Africa",
+    fallbackAuthor: "Zubeda",
+    fallbackCaption: "Easy aromatic East African beef pilao rice with whole warm spices.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 95,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@campusmama/video/7608519120614640904",
+    category: "Restaurants",
+    location: "East Africa",
+    fallbackAuthor: "Campusmama",
+    fallbackCaption: "Spiced chicken pilao made with tender seasoned chicken and fragrant rice.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 60,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@tastysahani/video/7437541547278650679",
+    category: "Restaurants",
+    location: "East Africa",
+    fallbackAuthor: "Tasty Sahani",
+    fallbackCaption: "Fragrant chicken pilao simmered in rich chicken stock and pilao masala.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 72,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@kagz_kitchen/video/7214134799227768070",
+    category: "Restaurants",
+    location: "East Africa",
+    fallbackAuthor: "Kagz Kitchen",
+    fallbackCaption: "Golden spiced chicken pilao feast cooked with garlic, ginger, and onions.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 96,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@mamas.plate/video/7451561284627205382",
+    category: "Restaurants",
+    location: "East Africa",
+    fallbackAuthor: "Mama's Plate",
+    fallbackCaption: "Sizzling spiced roasted meat choma platter seasoned with chili and garlic.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 48,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@devourpower/video/7312087185098886431",
+    category: "Restaurants",
+    location: "Global Creator",
+    fallbackAuthor: "DevourPower",
+    fallbackCaption: "Golden crispy fried chicken fast food platter stacked high and served hot.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 21,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@bigbitehalal/video/7709462754813431061",
+    category: "Restaurants",
+    location: "Global Creator",
+    fallbackAuthor: "BigBiteHalal",
+    fallbackCaption: "Juicy hand-seasoned charcoal grilled chicken off the smokey fast food grill.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 49,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@arzcharcoalchicken/video/7716533786439208212",
+    category: "Restaurants",
+    location: "Global Creator",
+    fallbackAuthor: "ARZ Charcoal Chicken",
+    fallbackCaption: "Flame-kissed charcoal grilled chicken browning fresh over glowing coals.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 7,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@nyc_halaleatsnc/video/7602747531629530382",
+    category: "Restaurants",
+    location: "Global Creator",
+    fallbackAuthor: "Halal Grill House",
+    fallbackCaption: "Seasoned grilled chicken and golden spiced rice fast food platter.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 18,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@haazsrestaurant/video/7454757519978745134",
+    category: "Restaurants",
+    location: "Global Creator",
+    fallbackAuthor: "Haazs Grill",
+    fallbackCaption: "Signature spiced grilled chicken over aromatic rice fast food platter.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 52,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@recipesecrets0/video/7710311351784181005",
+    category: "Restaurants",
+    location: "Global Creator",
+    fallbackAuthor: "Recipe Secrets",
+    fallbackCaption: "Charcoal-grilled smoky butter chicken cuts with crisp char marks.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 62,
+  },
+  {
+    platform: "tiktok",
+    postRef: "https://www.tiktok.com/@clairehodginss/video/7401606628820225311",
+    category: "Restaurants",
+    location: "Global Creator",
+    fallbackAuthor: "Claire Hodgins",
+    fallbackCaption: "Juicy herb-marinated grilled chicken fresh off the sizzling grill.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 37,
+  },
+];
+
+export const PERSONAL_CREATOR_SEEDS = BASE_PERSONAL_CREATOR_SEEDS.concat(TIKTOK_CREATOR_SEEDS);
+
+export const PERSONAL_CHALLENGE_TAGS = [
+  { tag: "lusaniya", category: "Restaurants" },
+  { tag: "pilao", category: "Restaurants" },
+  { tag: "ugandanfood", category: "Restaurants" },
+  { tag: "ugandanstreetfood", category: "Restaurants" },
+  { tag: "kampalastreetfood", category: "Restaurants" },
+  { tag: "beefpilau", category: "Restaurants" },
+  { tag: "chickenpilau", category: "Restaurants" },
+  { tag: "grilledchicken", category: "Restaurants" },
+  { tag: "muchomo", category: "Restaurants" },
+  { tag: "chapati", category: "Restaurants" },
+  { tag: "coffeevlog", category: "Bakeries" },
+  { tag: "streetfood", category: "Restaurants" },
+  { tag: "homecooking", category: "Restaurants" },
+  { tag: "thrifting", category: "Boutiques" },
+  { tag: "travelvlog", category: "Resorts" },
+  { tag: "pottery", category: "Shops" },
+];
 
 export function isValidHttpsUrl(u) {
   if (typeof u !== "string") return false;
@@ -3819,9 +4490,7 @@ export async function getActiveDiscoverVideoPool(env, { origin = "" } = {}) {
        ORDER BY created_at DESC, id ASC`
     ).all();
     const rawRows = Array.isArray(res && res.results) ? res.results : [];
-    // Hide legacy cached TikTok/Instagram creator videos without mutating D1.
-    const visibleRows = rawRows.filter((r) => String(r && r.source_provider || "") !== "creator_personal");
-    const annotated = visibleRows.map((r) => {
+    const annotated = rawRows.map((r) => {
       const hasRealMedia =
         isValidHttpsUrl(r && r._raw_up_thumb) ||
         isValidHttpsUrl(r && r._raw_up_video) ||
@@ -4203,9 +4872,93 @@ function parseSeedPostId(postRef) {
   return "";
 }
 
-export async function ensurePersonalCreatorSeeds() {
-  // Deliberately disabled: external social-video sources are not shown in Discover.
-  return false;
+export async function ensurePersonalCreatorSeeds(env) {
+  if (!env || !env.DB) return false;
+  if (personalSeededDbs.has(env.DB)) return true;
+  await ensureDiscoverVideosSeeded(env);
+  const now = Date.now();
+  try {
+    // Preserve existing cached creator rows; avoid unnecessary D1 deletes.
+
+    const extraUrls = String((env && env.CREATOR_TIKTOK_VIDEO_URLS) || "")
+      .split(/[\s,]+/)
+      .map((x) => x.trim())
+      .filter((x) => /^https:\/\/(?:www\.)?tiktok\.com\/@[^/]+\/video\/\d+/i.test(x))
+      .map((postRef) => ({
+        platform: "tiktok",
+        postRef,
+        category: "Shops",
+        location: "Global Creator",
+        fallbackAuthor: "Independent Creator",
+        fallbackCaption: "Personal creator moment",
+        knownWidth: 1080,
+        knownHeight: 1920,
+        knownDurationSec: 20,
+      }));
+    const allSeeds = extraUrls.concat(PERSONAL_CREATOR_SEEDS);
+    for (const seed of allSeeds) {
+      const idSuffix = parseSeedPostId(seed.postRef);
+      if (!idSuffix) continue;
+      const id = `creator_soc_tt_${idSuffix}`;
+      const upstreamPlatform = "tiktok";
+      const author = cleanPersonalCreatorName(seed.fallbackAuthor, "Independent Creator");
+      const caption = cleanPersonalCreatorCaption(seed.fallbackCaption, "Personal creator moment");
+      const category = seed.category || "Shops";
+      const location = seed.location || "Global Creator";
+      const width = Number(seed.knownWidth) || 1080;
+      const height = Number(seed.knownHeight) || 1920;
+      const durationSec = Number(seed.knownDurationSec) || 25;
+      const proxyVideo = `/api/discover/videos/media/${id}`;
+      const proxyVideoLow = `${proxyVideo}?q=h264`;
+      const proxyThumb = `/api/discover/videos/thumb/${id}`;
+
+      await env.DB.prepare(
+        `INSERT INTO discover_videos
+          (id, source_provider, page_id, source_title, source_url, caption, category, location,
+           thumbnail_url, video_url, video_url_low, mime_type, width, height, duration_sec,
+           author, license_name, license_url, status, business_name, business_category, business_url,
+           procinity_business_id, verification_status, verification_source,
+           upstream_platform, upstream_post_ref, upstream_video_url, upstream_video_url_low, upstream_thumb_url, upstream_headers,
+           failure_count, last_verified_at, created_at, updated_at)
+         VALUES (?1, 'creator_personal', NULL, ?2, ?3, ?4, ?5, ?6,
+                 ?7, ?8, ?9, 'video/mp4', ?10, ?11, ?12,
+                 ?13, 'Creator Feed', 'https://procinity.app/discover', 'active', ?13, ?5, ?3,
+                 '', 'verified', 'creator_personal_feed',
+                 ?15, ?3, '', '', '', '',
+                 0, 0, ?14, ?14)
+         ON CONFLICT(id) DO UPDATE SET
+           source_url = CASE WHEN source_url = '' OR source_url LIKE '%procinity.app%' THEN excluded.source_url ELSE source_url END,
+           business_url = CASE WHEN business_url = '' OR business_url LIKE '%procinity.app%' THEN excluded.business_url ELSE business_url END,
+           upstream_platform = CASE WHEN upstream_platform = '' THEN excluded.upstream_platform ELSE upstream_platform END,
+           upstream_post_ref = CASE WHEN upstream_post_ref = '' THEN excluded.upstream_post_ref ELSE upstream_post_ref END,
+           status = CASE WHEN status = 'unavailable' THEN 'unavailable' ELSE 'active' END,
+           verification_status = 'verified'`
+      )
+        .bind(
+          id,
+          caption.slice(0, 80),
+          seed.postRef,
+          caption,
+          category,
+          location,
+          proxyThumb,
+          proxyVideo,
+          proxyVideoLow,
+          width,
+          height,
+          durationSec,
+          author,
+          now,
+          upstreamPlatform
+        )
+        .run();
+    }
+    personalSeededDbs.add(env.DB);
+    return true;
+  } catch (err) {
+    console.warn("[PersonalCreatorSeed Warning]", err && err.message ? err.message : err);
+    return false;
+  }
 }
 
 async function resolveTikTokDirectFallback(postRef, seedMeta = {}) {
@@ -4672,9 +5425,102 @@ async function upsertPersonalCreatorVideo(env, rec) {
   return true;
 }
 
-export function syncPersonalCreatorSocialVideos() {
-  // Do not fetch or republish TikTok/Instagram creator media into Discover.
-  return Promise.resolve({ ok: true, disabled: true, synced: 0 });
+export function syncPersonalCreatorSocialVideos(env, { force = false, includeDiscovery = true, maxItems = 15 } = {}) {
+  if (!env || !env.DB) return Promise.resolve({ ok: false, synced: 0 });
+  if (personalSocialSyncPromise) return personalSocialSyncPromise;
+  const now = Date.now();
+  if (!force && now - lastPersonalSocialSyncAt < PERSONAL_SOCIAL_SYNC_INTERVAL_MS) {
+    return Promise.resolve({ ok: true, skipped: true, synced: 0 });
+  }
+  lastPersonalSocialSyncAt = now;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const itemLimit = Math.max(1, Math.min(25, Number(maxItems) || 15));
+
+  personalSocialSyncPromise = (async () => {
+    try {
+      await ensureDiscoverVideosSeeded(env);
+      await ensurePersonalCreatorSeeds(env);
+
+      let synced = 0;
+      const seenIds = new Set();
+
+      // Check existing rows so we prioritize uncached/stale videos first and stay well inside Worker limits
+      const existingRes = await env.DB.prepare(
+        "SELECT id, upstream_video_url, last_verified_at FROM discover_videos WHERE source_provider = 'creator_personal'"
+      ).all().catch(() => ({ results: [] }));
+      const existingById = new Map((existingRes.results || []).map((r) => [String(r.id), r]));
+      const staleCutoff = Date.now() - 2 * 60 * 60 * 1000;
+
+      // 1. Custom env-supplied TikTok URLs + curated personal creator seeds (uncached first)
+      const extraUrls = String((env && env.CREATOR_TIKTOK_VIDEO_URLS) || "")
+        .split(/[\s,]+/)
+        .map((x) => x.trim())
+        .filter((x) => /^https:\/\/(?:www\.)?tiktok\.com\/@[^/]+\/video\/\d+/i.test(x))
+        .map((postRef) => ({ platform: "tiktok", postRef }));
+
+      const seedQueue = extraUrls
+        .concat(PERSONAL_CREATOR_SEEDS)
+        .filter((seed) => {
+          const idSuffix = parseSeedPostId(seed.postRef);
+          if (!idSuffix) return false;
+          const sid = `creator_soc_tt_${idSuffix}`;
+          const ex = existingById.get(sid);
+          if (!ex) return true;
+          if (!isValidHttpsUrl(ex.upstream_video_url)) return true;
+          return Number(ex.last_verified_at || 0) < staleCutoff;
+        })
+        .sort((a, b) => {
+          const ea = existingById.get(`creator_soc_tt_${parseSeedPostId(a.postRef)}`);
+          const eb = existingById.get(`creator_soc_tt_${parseSeedPostId(b.postRef)}`);
+          const aUncached = !ea || !isValidHttpsUrl(ea.upstream_video_url) ? 0 : 1;
+          const bUncached = !eb || !isValidHttpsUrl(eb.upstream_video_url) ? 0 : 1;
+          return aUncached - bUncached;
+        });
+
+      const batch = seedQueue.slice(0, itemLimit);
+      for (let i = 0; i < batch.length; i++) {
+        if (i > 0) await sleep(650);
+        const seed = batch[i];
+        const rec = await resolveTikTokPersonalVideo(seed.postRef, seed);
+        if (!rec || seenIds.has(rec.id)) continue;
+        seenIds.add(rec.id);
+        if (await upsertPersonalCreatorVideo(env, rec)) synced++;
+      }
+
+      // 2. Discover fresh personal creator videos across lifestyle & Ugandan food tags when subrequest budget allows
+      if (includeDiscovery && synced < itemLimit && PERSONAL_CHALLENGE_TAGS.length > 0) {
+        const startIdx = Math.floor(Date.now() / PERSONAL_SOCIAL_SYNC_INTERVAL_MS) % PERSONAL_CHALLENGE_TAGS.length;
+        const rotatedTags = [
+          PERSONAL_CHALLENGE_TAGS[startIdx],
+          PERSONAL_CHALLENGE_TAGS[(startIdx + 1) % PERSONAL_CHALLENGE_TAGS.length],
+        ];
+        for (const { tag, category } of rotatedTags) {
+          if (synced >= itemLimit) break;
+          await sleep(650);
+          const found = await discoverTikTokChallengeVideos(tag, category, 1);
+          for (const rec of found) {
+            if (!rec || seenIds.has(rec.id)) continue;
+            seenIds.add(rec.id);
+            if (await upsertPersonalCreatorVideo(env, rec)) synced++;
+          }
+        }
+      }
+
+      // 3. Instagram personal creator Reels (Graph API when IG_ACCESS_TOKEN is configured)
+      const igItems = await fetchInstagramPersonalVideos(env);
+      for (const rec of igItems) {
+        if (!rec || seenIds.has(rec.id)) continue;
+        seenIds.add(rec.id);
+        if (await upsertPersonalCreatorVideo(env, rec)) synced++;
+      }
+
+      return { ok: true, synced };
+    } finally {
+      personalSocialSyncPromise = null;
+    }
+  })();
+
+  return personalSocialSyncPromise;
 }
 
 function parseUpstreamHeadersJson(raw) {
