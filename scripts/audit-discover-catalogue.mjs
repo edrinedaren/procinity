@@ -60,11 +60,11 @@ const categoryRules = {
   Boutiques: tags => ["clothes","fashion","shoes","jewelry","boutique"].includes(tags.shop),
   Butchers: tags => tags.shop === "butcher",
   Shops: tags => (Boolean(tags.shop) && tags.shop !== "no") || Boolean(tags.craft),
-  Technology: tags => ["computer","mobile_phone","phone","electronics","hifi","photo"].includes(tags.shop) || ["it","telecommunication","company"].includes(tags.office) || (tags.amenity === "mobile_money" && /telecom/i.test(tags.name || "")),
+  Technology: tags => ["computer","mobile_phone","phone","electronics","hifi","photo"].includes(tags.shop) || ["it","telecommunication","company"].includes(tags.office) || ["internet_cafe"].includes(tags.amenity) || (tags.amenity === "mobile_money" && /telecom/i.test(tags.name || "")),
   Energy: tags => ["fuel","energy","electricity"].includes(tags.amenity) || ["electricity","energy"].includes(tags.office) || (/umeme|electricity|power/i.test(tags.name || "") && tags.office === "company"),
-  Services: tags => ["post_office","social_facility","community_centre"].includes(tags.amenity) || Boolean(tags.office) || ["hairdresser","beauty","art","stationery"].includes(tags.shop) || tags.craft === "photographer" || /babies home|mortuary/i.test(tags.name || ""),
+  Services: tags => ["post_office","social_facility","community_centre"].includes(tags.amenity) || Boolean(tags.office) || ["hairdresser","beauty","art","stationery","cosmetics"].includes(tags.shop) || tags.craft === "photographer" || /babies home|mortuary/i.test(tags.name || ""),
   Fitness: tags => tags.leisure === "fitness_centre" || tags.sport !== undefined,
-  Construction: tags => ["hardware","building_materials","plumbing"].includes(tags.shop) || tags.office === "architect",
+  Construction: tags => ["hardware","building_materials","plumbing"].includes(tags.shop) || tags.office === "architect" || tags.craft === "yes",
 };
 const approvedNameAliases = {
   "cat_346215d83d3d": ["Houghton"],
