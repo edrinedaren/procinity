@@ -25,7 +25,7 @@ jobs:
           node --check src/discoverProvider.js
           node --check scripts/audit-discover-catalogue.mjs
       - name: Run focused Discover regression tests
-        run: node --test tests/discover-shuffle-seeds.test.mjs tests/discover-multi-source.test.mjs
+        run: node --test tests/*.test.mjs
       - name: Run project build checks
         run: npm run build
       - name: Audit active catalogue against current OpenStreetMap source nodes
