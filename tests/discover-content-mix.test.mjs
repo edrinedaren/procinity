@@ -81,3 +81,43 @@ test("business listings beyond their page share are deferred behind photos and v
   assert.equal(listingIndexes.length, 4);
   assert.deepEqual(listingIndexes, [2, 3, 4, 5], "all available photo/video posts must appear before business-card overflow");
 });
+
+
+test("business cards cannot appear consecutively while repeatable photo/video posts remain", () => {
+  const groups = [
+    { key: "repeat-photo", category: "Shops", items: [
+      { id: "old-photo", kind: "photo" },
+      { id: "fresh-photo", kind: "photo" }
+    ] },
+    { key: "repeat-video", category: "Services", items: [
+      { id: "old-video", kind: "video" },
+      { id: "fresh-video", kind: "video" }
+    ] },
+    ...["c", "d", "e", "f", "g", "h"].map((key) => ({
+      key: "seen-" + key,
+      category: "Retail",
+      items: [{ id: "old-" + key, kind: "photo" }]
+    })),
+    ...Array.from({ length: 2 }, (_, i) => ({
+      key: "unseen-listing-" + i,
+      category: "Shops",
+      items: [{ id: "listing-extra-" + i, kind: "listing" }]
+    }))
+  ];
+  const result = rankDiscoverFeed({
+    groups,
+    seed: 81,
+    limit: 6,
+    seen: ["repeat-photo", "repeat-video", "seen-c", "seen-d", "seen-e", "seen-f", "seen-g", "seen-h"],
+    seenItems: ["old-photo", "old-video", "old-c", "old-d", "old-e", "old-f", "old-g", "old-h"]
+  });
+  const kinds = result.items.map((item) => item.kind);
+  assert.ok(kinds.includes("photo") && kinds.includes("video"), "repeatable photo and video posts must be included");
+  const lastPost = Math.max(kinds.lastIndexOf("photo"), kinds.lastIndexOf("video"));
+  for (let i = 1; i < kinds.length; i++) {
+    if (kinds[i] === "listing" && kinds[i - 1] === "listing") {
+      assert.ok(i - 1 > lastPost,
+        "consecutive business cards are allowed only after all photo/video posts: " + JSON.stringify(kinds));
+    }
+  }
+});
