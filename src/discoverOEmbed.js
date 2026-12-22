@@ -161,6 +161,16 @@ let tablesReady = false;
 async function ensureTables(env) {
   if (tablesReady) return;
   await env.DB.batch([
+    // The feed cache must exist before seed publication. The feed endpoint
+    // seeds oEmbed posts before its background social sync is guaranteed to
+    // have created this shared table, so relying on that sync creates a
+    // first-request race and silently drops every initial seed.
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS discover_social_posts (
+      id TEXT PRIMARY KEY, platform TEXT NOT NULL, source_key TEXT NOT NULL,
+      business_name TEXT NOT NULL, category TEXT, location TEXT, caption TEXT,
+      image TEXT NOT NULL, link TEXT, created_at INTEGER NOT NULL DEFAULT 0,
+      fetched_at INTEGER NOT NULL DEFAULT 0)`),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_discover_social_posts_source ON discover_social_posts (source_key, created_at DESC)"),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS discover_oembed_posts (
       id TEXT PRIMARY KEY, platform TEXT NOT NULL, post_url TEXT NOT NULL,
       name TEXT NOT NULL DEFAULT '', category TEXT NOT NULL DEFAULT '', location TEXT NOT NULL DEFAULT '',
