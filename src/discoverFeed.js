@@ -23,7 +23,6 @@ export const DISCOVER_FEED_RULES = Object.freeze({
   SOURCE_WINDOW: 8,
   // Soft content mix, evaluated over a rolling window. These are ranking
   // preferences, not quotas: unavailable content types never block the feed.
-  KIND_WINDOW: 24,
   KIND_TARGETS: Object.freeze({ photo: 0.65, video: 0.275, listing: 0.075 }),
   // Category mix: look-back window and max items of one category inside it.
   CATEGORY_WINDOW: 8,
@@ -149,7 +148,7 @@ export function rankDiscoverFeed({
   };
   const itemKindById = new Map();
   for (const g of byKey.values()) for (const it of g.items) itemKindById.set(it.id, kindOf(it));
-  const kindWindow = seenItemList.slice(-R.KIND_WINDOW).map((id) => itemKindById.get(id)).filter(Boolean);
+  const kindWindow = seenItemList.map((id) => itemKindById.get(id)).filter(Boolean);
   const kindCounts = { photo: 0, video: 0, listing: 0 };
   for (const kind of kindWindow) kindCounts[kind]++;
 
@@ -301,10 +300,6 @@ export function rankDiscoverFeed({
     const emittedKind = kindOf(item);
     kindCounts[emittedKind]++;
     kindWindow.push(emittedKind);
-    if (kindWindow.length > R.KIND_WINDOW) {
-      const removedKind = kindWindow.shift();
-      kindCounts[removedKind] = Math.max(0, kindCounts[removedKind] - 1);
-    }
     const source = sourceOf(item);
     sourceWindow.push(source);
     if (sourceWindow.length > R.SOURCE_WINDOW) sourceWindow.shift();
