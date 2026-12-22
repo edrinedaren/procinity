@@ -21157,8 +21157,13 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
           var ytCardId=card.getAttribute("data-disc-yt-id")||"";
           if(ytCardId){
             var ytPost=BIZ[i2]||null;
-            if(ytPost&&window.openDiscoverPostModal){
-              var ytPostCopy={};for(var yk in ytPost)ytPostCopy[yk]=ytPost[yk];
+            if(window.openDiscoverPostModal){
+              var ytPostCopy={};
+              if(ytPost){for(var yk in ytPost)ytPostCopy[yk]=ytPost[yk];}
+              else{
+                var ytCaption=card.querySelector(".pad p"),ytLoc=card.querySelector(".row .mu span:last-child"),ytName=card.querySelector(".disc-biz-name, .name"),ytThumb=card.querySelector(".cover img");
+                ytPostCopy={n:ytName?ytName.textContent.trim():"YouTube video",loc:ytLoc?ytLoc.textContent.trim():"",t:ytCaption?ytCaption.textContent.trim():"",img:ytThumb?ytThumb.src:"",real:true};
+              }
               ytPostCopy.source="youtube";
               ytPostCopy.sourceUrl=ytPostCopy.sourceUrl||("https://www.youtube.com/watch?v="+ytCardId);
               ytPostCopy.id=ytPostCopy.id||("disc_post_soc_youtube_"+ytCardId);
@@ -21260,7 +21265,7 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
       if(window._discBindDiscoverCardHandlers)window._discBindDiscoverCardHandlers(o);
       document.body.appendChild(o);
       var ytModalAudio=o.querySelector("#dpmYtAudio"),ytModalPlayer=o.querySelector("#dpmYtPlayer"),ytModalMuted=true;
-      if(ytModalAudio&&ytModalPlayer)ytModalAudio.onclick=function(ev){ev.preventDefault();ev.stopPropagation();ytModalMuted=!ytModalMuted;try{ytModalPlayer.contentWindow.postMessage(JSON.stringify({event:"command",func:ytModalMuted?"mute":"unMute",args:[]}),"https://www.youtube-nocookie.com");}catch(ex){}ytModalAudio.textContent=ytModalMuted?"Unmute":"Mute";ytModalAudio.setAttribute("aria-label",ytModalMuted?"Unmute video":"Mute video");};
+      if(ytModalAudio&&ytModalPlayer)ytModalAudio.onclick=function(ev){ev.preventDefault();ev.stopPropagation();var nextMuted=!ytModalMuted,cmd=nextMuted?"mute":"unMute",msg=JSON.stringify({event:"command",func:cmd,args:[]});try{ytModalPlayer.contentWindow.postMessage(msg,"https://www.youtube-nocookie.com");[250,650,1200].forEach(function(delay){setTimeout(function(){if(ytModalPlayer.isConnected){try{ytModalPlayer.contentWindow.postMessage(msg,"https://www.youtube-nocookie.com");}catch(ex){}}},delay);});ytModalMuted=nextMuted;ytModalAudio.textContent=ytModalMuted?"Unmute":"Mute";ytModalAudio.setAttribute("aria-label",ytModalMuted?"Unmute video":"Mute video");}catch(ex){}};
       var mGv=o.querySelector(".disc-photo-frame > .gv");
       if(mGv&&window._discGalSyncRatio){window._discGalSyncRatio(mGv);}
       else{var mIm=o.querySelector(".disc-photo-frame > img");if(mIm&&mIm.complete&&mIm.naturalWidth>0&&mIm.naturalHeight>0&&window.snapR)window.snapR(mIm);}
