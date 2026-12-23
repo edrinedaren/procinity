@@ -5341,9 +5341,6 @@ async function handle(request, env, url, ctx = null) {
     const caption = cleanText(b.caption, 240, "Caption");
     if (!caption || caption.length < 3) throw bad("Enter a descriptive video caption (at least 3 characters).");
     const videoUrl = cleanVideoSourceUrl(b.video_url, bizId);
-    if (videoUrl.startsWith("/api/videos/")) {
-      const vk = extractVideoKey(videoUrl);
-    }
     const rawDur = b.duration_sec != null && b.duration_sec !== "" ? Number(b.duration_sec) : 15;
     if (!Number.isFinite(rawDur) || rawDur <= 0) throw bad("Enter a valid video duration in seconds.");
     if (rawDur > VIDEO_MAX_DURATION_SEC) {
@@ -5475,9 +5472,6 @@ async function handle(request, env, url, ctx = null) {
     }
     if ("video_url" in b) {
       f.video_url = cleanVideoSourceUrl(b.video_url, bizId);
-      if (f.video_url.startsWith("/api/videos/")) {
-        const vk = extractVideoKey(f.video_url);
-      }
       f.video_url_low = f.video_url;
       f.source_url = f.video_url;
       f.mime_type = /\.webm(\?|$)/i.test(f.video_url) ? "video/webm" : "video/mp4";
