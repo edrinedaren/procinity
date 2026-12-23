@@ -4516,6 +4516,8 @@ async function handle(request, env, url, ctx = null) {
       env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_admin_usage_user_last ON admin_usage_sessions(user_id,last_seen_at DESC)"),
       env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_admin_usage_country_last ON admin_usage_sessions(country,last_seen_at DESC)"),
       env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_usage_daily (user_id TEXT NOT NULL,day TEXT NOT NULL,active_seconds INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,day))"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS site_visitors (visitor_id TEXT PRIMARY KEY,first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_visitors_last_seen ON site_visitors(last_seen_at DESC)"),
     ]);
     _adminAnalyticsReadyDbs.add(env.DB);
   }
@@ -4621,6 +4623,18 @@ async function handle(request, env, url, ctx = null) {
     throw bad("Card payments are coming soon. Please use Airtel Money for now.");
   }
 
+  if (path === "analytics/visit" && method === "POST") {
+    await ensureAdminAnalyticsTables(env);
+    const visitor = await currentUser(env, request);
+    if (visitor && visitor.is_admin) return json({ ok:true, ignored:true });
+    const payload = await body();
+    const visitorId = String(payload.visitor_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0,100);
+    if (!visitorId || visitorId.length < 16) throw bad("Invalid visitor identifier.", 400);
+    const now = Date.now();
+    await env.DB.prepare("INSERT INTO site_visitors(visitor_id,first_seen_at,last_seen_at) VALUES(?,?,?) ON CONFLICT(visitor_id) DO UPDATE SET last_seen_at=excluded.last_seen_at").bind(visitorId,now,now).run();
+    return json({ ok:true });
+  }
+
   if (path === "analytics/heartbeat" && method === "POST") {
     const u = await requireUser(env, request);
     await ensureAdminAnalyticsTables(env);
@@ -4709,12 +4723,27 @@ async function handle(request, env, url, ctx = null) {
         const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE " + nonAdminFilter + " AND created_at>=?").bind(now-7*day).first();
         return Number(row && row.n || 0);
       }, null),
+      registered_3d: await read("registered_3d", async () => {
+        if (!userColumns || !userColumns.has("created_at")) return null;
+        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE " + nonAdminFilter + " AND created_at>=?").bind(now-3*day).first();
+        return Number(row && row.n || 0);
+      }, null),
       registered_30d: await read("registered_30d", async () => {
         if (!userColumns || !userColumns.has("created_at")) return null;
         const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE " + nonAdminFilter + " AND created_at>=?").bind(now-30*day).first();
         return Number(row && row.n || 0);
       }, null)
     };
+    const requestedRegistrationDays = Number(url.searchParams.get("registration_days") || 0);
+    const registrationDays = [1,3,7,30].includes(requestedRegistrationDays) ? requestedRegistrationDays : 0;
+    totals.registered_selected = registrationDays ? await read("registered_selected", async () => {
+      const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE " + nonAdminFilter + " AND created_at>=?").bind(now-registrationDays*day).first();
+      return Number(row && row.n || 0);
+    }, null) : totals.total_users;
+    const visitors = await read("visitors", async () => {
+      const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM site_visitors").first();
+      return Number(row && row.n || 0);
+    }, null);
     const registrationMethods = await read("registration_methods", () => env.DB.prepare(
       "SELECT SUM(CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END) AS google_accounts,SUM(CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END) AS password_accounts,(SELECT COUNT(DISTINCT p.user_id) FROM passkeys p JOIN users pu ON pu.id=p.user_id WHERE COALESCE(pu.is_admin,0)=0) AS passkey_accounts FROM users WHERE " + nonAdminFilter
     ).first(), null);
@@ -4740,8 +4769,8 @@ async function handle(request, env, url, ctx = null) {
       ? env.DB.prepare("SELECT COALESCE(AVG(x.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(x.active_seconds),0) AS total_seconds FROM (SELECT s.user_id,SUM(s.active_seconds) AS active_seconds FROM admin_usage_sessions s JOIN users u ON u.id=s.user_id WHERE COALESCE(u.is_admin,0)=0 AND s.last_seen_at>=? GROUP BY s.user_id) x").bind(now-day).first()
       : env.DB.prepare("SELECT COALESCE(AVG(d.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(d.active_seconds),0) AS total_seconds FROM admin_usage_daily d JOIN users u ON u.id=d.user_id WHERE COALESCE(u.is_admin,0)=0 AND d.day>=?").bind(dailyCutoff).first(), null);
     return json({
-      ok:true, generated_at:now, totals, registration_methods:registrationMethods,
-      activity, daily_usage:dailyUsage, daily_usage_days:usageDays,
+      ok:true, generated_at:now, totals, visitors, registration_methods:registrationMethods,
+      activity, daily_usage:dailyUsage, daily_usage_days:usageDays, registration_days:registrationDays,
       registrations:registrationRows, businesses, products, metric_errors:metricErrors,
       tracking_note:"Usage duration is measured from foreground heartbeats sent by non-admin signed-in accounts. Tracking began after this feature was deployed; earlier activity cannot be reconstructed."
     });

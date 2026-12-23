@@ -15060,6 +15060,8 @@ window._adminDash = window._adminDash || null;
 window._adminDashLoading = false;
 window._adminDashErr = "";
 window._adminUsageDays = window._adminUsageDays || 7;
+window._adminRegistrationDays = window._adminRegistrationDays || 0;
+window._adminRegistrationFilterOpen = false;
 window._adminAccountsOpen = false;
 window._adminUploadOpen = false;
 window.openAdminUpload = function(){window._adminUploadOpen=true;render();};
@@ -15072,7 +15074,7 @@ window._adminAccountsErr = "";
 window.loadAdminDashboard = function(){
   if(window._adminDashLoading) return;
   window._adminDashLoading = true; window._adminDashErr = "";
-  _premRequest("GET","admin/analytics?usage_days="+encodeURIComponent(window._adminUsageDays)).then(function(r){
+  _premRequest("GET","admin/analytics?usage_days="+encodeURIComponent(window._adminUsageDays)+"&registration_days="+encodeURIComponent(window._adminRegistrationDays)).then(function(r){
     window._adminDashLoading = false;
     if(r && r.ok && r.d && r.d.ok){ window._adminDash = r.d; window._adminDashErr = ""; }
     else window._adminDashErr = (r && r.d && r.d.error) || "Could not load admin analytics.";
@@ -15139,8 +15141,8 @@ function adminView(){
   return '<div style="display:grid;gap:12px">'+
     '<div class="row"><div><div class="name" style="font-size:22px">Admin dashboard</div><div class="mu">Procinity platform overview</div></div><button class="sec" onclick="loadAdminDashboard()">Refresh</button></div>'+
     (window._adminDashErr?'<div class="card pad" style="border-color:#8b4545;color:#ffaaaa">'+PX.e(window._adminDashErr)+'</div>':"")+(d.metric_errors&&Object.keys(d.metric_errors).length?'<div class="card pad" style="border-color:#8b7545"><b>Some metrics are unavailable</b><div class="mu" style="margin-top:5px">'+PX.e(Object.keys(d.metric_errors).join(", "))+' could not be loaded. Other figures below are returned from the database.</div></div>':"")+
-     '<div class="grid"><button class="card pad" style="min-width:0;text-align:left;cursor:pointer" onclick="openAdminAccounts()"><div class="mu">Registered accounts</div><div style="font-size:25px;font-weight:700;margin-top:5px">'+fmt(t.total_users)+'</div></button>'+card("Active · 24 hours",fmt(a.active_24h),"Signed-in accounts")+card("Premium subscribers",fmt(t.premium_subscribers),"Currently marked Premium")+card("New · 7 days",fmt(t.registered_7d),"Registrations")+card("Average session",mins(a.avg_session_seconds),"Foreground tracked time")+'<div class="card pad" style="min-width:0"><div class="mu">Average daily use</div><div style="font-size:25px;font-weight:700;margin-top:5px">'+mins(du.avg_daily_seconds)+'</div><div class="row" style="margin-top:5px;gap:6px"><select aria-label="Average daily use period" onchange="window._adminUsageDays=Number(this.value);loadAdminDashboard()" style="max-width:115px;padding:5px 22px 5px 7px"><option value="1" '+(window._adminUsageDays===1?'selected':"")+'>24 hours</option><option value="7" '+(window._adminUsageDays===7?'selected':"")+'>7 days</option><option value="30" '+(window._adminUsageDays===30?'selected':"")+'>30 days</option></select></div></div></div>'+
-    '<div class="card pad"><div class="name">Registrations</div><div class="grid" style="margin-top:10px">'+card("Last 24 hours",fmt(t.registered_24h),"")+card("Last 30 days",fmt(t.registered_30d),"")+'</div><div class="mu" style="margin-top:12px">Account methods (accounts may use more than one): Google '+fmt(methods.google_accounts)+' · Password '+fmt(methods.password_accounts)+' · Passkey '+fmt(methods.passkey_accounts)+'</div></div>'+
+     '<div class="grid">'+card("Visitors",fmt(d.visitors),"")+ '<div class="card pad" style="min-width:0"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="mu">Registered accounts</div><button type="button" aria-label="Filter registered accounts" aria-expanded="'+(window._adminRegistrationFilterOpen?'true':'false')+'" onclick="window._adminRegistrationFilterOpen=!window._adminRegistrationFilterOpen;render()" style="border:0;background:transparent;color:var(--tx);padding:2px 4px;cursor:pointer;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button></div><button type="button" onclick="openAdminAccounts()" style="border:0;background:transparent;color:inherit;padding:0;text-align:left;font:inherit;cursor:pointer;width:100%"><div style="font-size:25px;font-weight:700;margin-top:5px">'+fmt(t.registered_selected===undefined?t.total_users:t.registered_selected)+'</div></button>'+(window._adminRegistrationFilterOpen?'<select aria-label="Registered accounts date filter" value="'+(window._adminRegistrationDays||0)+'" onchange="window._adminRegistrationDays=Number(this.value);window.loadAdminDashboard()" style="margin-top:8px;width:100%;padding:6px"><option value="0">All time</option><option value="1" '+(window._adminRegistrationDays===1?'selected':'')+'>Last 24 hours</option><option value="3" '+(window._adminRegistrationDays===3?'selected':'')+'>Last 3 days</option><option value="7" '+(window._adminRegistrationDays===7?'selected':'')+'>Last 7 days</option><option value="30" '+(window._adminRegistrationDays===30?'selected':'')+'>Last 30 days</option></select>':'')+'</div>'+card("Active · 24 hours",fmt(a.active_24h),"Signed-in accounts")+card("Premium subscribers",fmt(t.premium_subscribers),"Currently marked Premium")+card("Average session",mins(a.avg_session_seconds),"Foreground tracked time")+'<div class="card pad" style="min-width:0"><div class="mu">Average daily use</div><div style="font-size:25px;font-weight:700;margin-top:5px">'+mins(du.avg_daily_seconds)+'</div><div class="row" style="margin-top:5px;gap:6px"><select aria-label="Average daily use period" onchange="window._adminUsageDays=Number(this.value);loadAdminDashboard()" style="max-width:115px;padding:5px 22px 5px 7px"><option value="1" '+(window._adminUsageDays===1?'selected':"")+'>24 hours</option><option value="7" '+(window._adminUsageDays===7?'selected':"")+'>7 days</option><option value="30" '+(window._adminUsageDays===30?'selected':"")+'>30 days</option></select></div></div></div>'+
+    '<div class="mu" style="font-size:11px;line-height:1.5">Account methods (accounts may use more than one): Google '+fmt(methods.google_accounts)+' · Password '+fmt(methods.password_accounts)+' · Passkey '+fmt(methods.passkey_accounts)+'</div>'+
     '<div class="mu" style="font-size:11px;line-height:1.5">'+PX.e(d.tracking_note||"Usage is measured for signed-in accounts only.")+'</div>'+
   '</div>';
 }
@@ -18235,6 +18237,19 @@ function feedView(){
   return tabs+cards;
 }
 function meView(){return (S.mt==="Learning"?learningView():S.mt==="Work"?jobsView():S.mt==="Listings"?listingsView():S.mt==="Cart"?cartView():S.mt==="Businesses"?businessesView():S.mt==="BizProfile"?bizManageView():S.mt==="Bookings"?bookingsView():S.mt==="Notifications"?notifView():S.mt==="ShopCur"?curView():S.mt==="DelLoc"?locView():S.mt==="Admin"?adminView():S.mt==="PayM"||S.mt==="Premium"?payView():S.mt==="ShipAddr"?shipView():S.mt==="Settings"?settingsView():(S.mt?"":feedView()))+(S.mt==="Work"||S.mt==="Learning"?'':'<div class="chips" style="display:none;padding:0'+(S.mt==="Work"?';display:none':'')+'">'+["Listings"].map(function(t){return '<button class="chip '+(S.mt===t?'on':'')+'" onclick="S.mt=S.mt===\''+t+'\'?\'\':\''+t+'\';render()">'+t+'</button>'}).join("")+'</div>')}
+(function(){
+  if(!window.__pxVisitorTracked){
+    window.__pxVisitorTracked=true;
+    try{
+      var visitorId=localStorage.getItem("_pxVisitorId");
+      if(!visitorId||!/^[A-Za-z0-9_-]{16,100}$/.test(visitorId)){
+        visitorId=window.crypto&&window.crypto.randomUUID?window.crypto.randomUUID().replace(/-/g,""):String(Date.now())+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
+        localStorage.setItem("_pxVisitorId",visitorId);
+      }
+      _premRequest("POST","analytics/visit",{visitor_id:visitorId});
+    }catch(e){}
+  }
+})();
 (function(){
   if(window.__pxUsageTracker)return;
   window.__pxUsageTracker=true;
