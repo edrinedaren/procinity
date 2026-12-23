@@ -15056,6 +15056,59 @@ window.adminVerifyPayment = function(id, action){
 };
 
 
+window._adminDash = window._adminDash || null;
+window._adminDashLoading = false;
+window._adminDashErr = "";
+window.loadAdminDashboard = function(){
+  if(window._adminDashLoading) return;
+  window._adminDashLoading = true; window._adminDashErr = "";
+  _premRequest("GET","admin/analytics").then(function(r){
+    window._adminDashLoading = false;
+    if(r && r.ok && r.d && r.d.ok){ window._adminDash = r.d; window._adminDashErr = ""; }
+    else window._adminDashErr = (r && r.d && r.d.error) || "Could not load admin analytics.";
+    render();
+  }).catch(function(){ window._adminDashLoading=false; window._adminDashErr="Network error loading admin analytics."; render(); });
+};
+window.adminUploadMedia = function(){
+  var fileEl=document.getElementById("adminMediaFile"),bizEl=document.getElementById("adminMediaBusiness"),prodEl=document.getElementById("adminMediaProduct"),capEl=document.getElementById("adminMediaCaption"),srcEl=document.getElementById("adminMediaSource"),authorEl=document.getElementById("adminMediaAuthor"),msg=document.getElementById("adminUploadMessage");
+  if(!fileEl||!fileEl.files||!fileEl.files[0]||!bizEl||!bizEl.value){ if(msg)msg.textContent="Choose a file and a business first."; return; }
+  var file=fileEl.files[0],bizId=bizEl.value,productId=prodEl?prodEl.value:"",caption=capEl?capEl.value:"",source=srcEl?srcEl.value:"",author=authorEl?authorEl.value:"";
+  if(msg)msg.textContent="Uploading and checking the file…";
+  if(file.type.indexOf("image/")===0){
+    var reader=new FileReader();
+    reader.onload=function(){ _premRequest("POST","admin/uploads/photo",{business_id:bizId,product_id:productId,caption:caption,image:reader.result}).then(function(r){ if(msg)msg.textContent=(r&&r.ok)?"Photo uploaded and added to the business feed.":((r&&r.d&&r.d.error)||"Photo upload failed."); if(r&&r.ok){fileEl.value="";window.loadAdminDashboard();} }); };
+    reader.onerror=function(){if(msg)msg.textContent="Could not read that image file.";}; reader.readAsDataURL(file); return;
+  }
+  if(file.type!=="video/mp4"&&file.type!=="video/webm"){if(msg)msg.textContent="Choose an image, MP4, or WebM file.";return;}
+  var qs="business_id="+encodeURIComponent(bizId)+(productId?"&product_id="+encodeURIComponent(productId):"");
+  fetch("/api/admin/videos/upload?"+qs,{method:"POST",credentials:"include",headers:{"content-type":file.type,"x-video-caption":caption,"x-video-source-url":source,"x-video-author":author},body:file}).then(function(res){return res.json().catch(function(){return {};}).then(function(d){return {ok:res.ok,d:d};});}).then(function(r){if(msg)msg.textContent=r.ok?"Video uploaded, moderated, and attached to the selected business.":((r.d&&r.d.error)||"Video upload failed.");if(r.ok){fileEl.value="";window.loadAdminDashboard();}}).catch(function(){if(msg)msg.textContent="Network error during video upload.";});
+};
+window.adminSelectBusiness = function(){
+  var b=document.getElementById("adminMediaBusiness"),p=document.getElementById("adminMediaProduct"); if(!b||!p)return;
+  var d=window._adminDash||{},items=(d.products||[]).filter(function(x){return String(x.business_id)===String(b.value);});
+  p.innerHTML='<option value="">Business post (no product)</option>'+items.map(function(x){return '<option value="'+PX.e(x.id)+'">'+PX.e(x.name)+'</option>';}).join("");
+};
+function adminView(){
+  if(!window.PX||!PX.u)return '<div class="card pad"><div class="name">Sign in to access Admin.</div></div>';
+  if(!PX.u.is_admin)return '<div class="card pad"><div class="name">Admin access is not active for this account.</div><div class="mu" style="margin-top:6px">The Admin page is protected by server-side permissions.</div></div>';
+  if(!window._adminDash&&!window._adminDashLoading&&!window._adminDashErr)setTimeout(function(){loadAdminDashboard();},0);
+  var d=window._adminDash||{},t=d.totals||{},a=d.activity||{},du=d.daily_usage||{},fmt=function(n){return Number(n||0).toLocaleString();},mins=function(sec){return Math.round(Number(sec||0)/60)+" min";},when=function(v){return v?new Date(Number(v)).toLocaleString():"—";},countryName=function(code){try{return new Intl.DisplayNames(["en"],{type:"region"}).of(String(code||"").toUpperCase())||code;}catch(e){return code||"Unknown";}};
+  var card=function(label,value,sub){return '<div class="card pad" style="min-width:0"><div class="mu">'+label+'</div><div style="font-size:25px;font-weight:700;margin-top:5px">'+value+'</div><div class="mu" style="margin-top:3px">'+(sub||"")+'</div></div>';};
+  var businesses=d.businesses||[],bizOptions=businesses.map(function(x){return '<option value="'+PX.e(x.id)+'">'+PX.e(x.name)+' · '+PX.e(x.location||x.category||"")+'</option>';}).join("");
+  var countries=(d.countries||[]).map(function(x){return '<div class="row" style="padding:9px 0;border-bottom:1px solid var(--bd)"><span>'+PX.e(countryName(x.country))+'</span><b>'+fmt(x.users)+' users</b></div>';}).join("")||'<div class="mu">No country data recorded yet.</div>';
+  var activity=(d.recent_activity||[]).slice(0,25).map(function(x){return '<div style="padding:10px 0;border-bottom:1px solid var(--bd)"><div class="row"><b>'+PX.e(x.name||x.handle||x.email||"Account")+'</b><span class="mu">'+PX.e(countryName(x.country||"Unknown"))+'</span></div><div class="mu" style="margin-top:3px">'+PX.e(x.email||"")+' · Last used '+when(x.last_seen_at)+'</div><div class="mu">Tracked this session: '+mins(x.active_seconds)+'</div></div>';}).join("")||'<div class="mu">No activity has been recorded yet. Tracking starts as signed-in users use the app in the foreground.</div>';
+  var methods=d.registration_methods||{};
+  return '<div style="display:grid;gap:12px">'+
+    '<div class="row"><div><div class="name" style="font-size:22px">Admin dashboard</div><div class="mu">Procinity platform overview</div></div><button class="sec" onclick="loadAdminDashboard()">Refresh</button></div>'+
+    (window._adminDashErr?'<div class="card pad" style="border-color:#8b4545;color:#ffaaaa">'+PX.e(window._adminDashErr)+'</div>':"")+
+    '<div class="grid">'+card("Registered accounts",fmt(t.total_users),"All accounts")+card("Active · 24 hours",fmt(a.active_24h),"Signed-in accounts")+card("Premium subscribers",fmt(t.premium_subscribers),"Currently marked Premium")+card("New · 7 days",fmt(t.registered_7d),"Registrations")+card("Average session",mins(a.avg_session_seconds),"Foreground tracked time")+card("Average daily use",mins(du.avg_daily_seconds),"Per active user-day · last 30 days")+'</div>'+
+    '<div class="card pad"><div class="name">Registrations</div><div class="grid" style="margin-top:10px">'+card("Last 24 hours",fmt(t.registered_24h),"")+card("Last 30 days",fmt(t.registered_30d),"")+'</div><div class="mu" style="margin-top:12px">Account methods (accounts may use more than one): Google '+fmt(methods.google_accounts)+' · Password '+fmt(methods.password_accounts)+' · Passkey '+fmt(methods.passkey_accounts)+'</div></div>'+
+    '<div class="card pad"><div class="name">Countries using Procinity</div><div class="mu" style="margin:4px 0 8px">Ranked by signed-in users active in the last 30 days</div>'+countries+'</div>'+
+    '<div class="card pad"><div class="name">Recent account activity</div><div class="mu" style="margin:4px 0 8px">Last recorded use and the account associated with it</div>'+activity+'</div>'+
+    '<div class="card pad"><div class="name">Upload content</div><div class="mu" style="margin:4px 0 12px">Add a photo or native-playback video to an existing business or product.</div><label class="mu">Business</label><select id="adminMediaBusiness" onchange="adminSelectBusiness()" style="margin:5px 0 10px"><option value="">Choose a business</option>'+bizOptions+'</select><label class="mu">Product (optional)</label><select id="adminMediaProduct" style="margin:5px 0 10px"><option value="">Business post (no product)</option></select><label class="mu">Photo or video file</label><input id="adminMediaFile" type="file" accept="image/*,video/mp4,video/webm" style="margin:5px 0 10px"><input id="adminMediaCaption" placeholder="Caption" style="margin-bottom:8px"><input id="adminMediaAuthor" placeholder="Original creator (optional)" style="margin-bottom:8px"><input id="adminMediaSource" placeholder="Original source URL (optional)" style="margin-bottom:10px"><button class="pri" onclick="adminUploadMedia()" style="width:100%">Upload content</button><div id="adminUploadMessage" class="mu" style="margin-top:9px"></div></div>'+
+    '<div class="mu" style="font-size:11px;line-height:1.5">'+PX.e(d.tracking_note||"Usage is measured for signed-in accounts only.")+'</div>'+
+  '</div>';
+}
 function payView(){
   var isPrem = (typeof S !== "undefined" && S && S.mt === "Premium") || (typeof window !== "undefined" && window.S && window.S.mt === "Premium");
   if(!window.PX || !PX.u){
@@ -18141,7 +18194,21 @@ function feedView(){
   }
   return tabs+cards;
 }
-function meView(){return (S.mt==="Learning"?learningView():S.mt==="Work"?jobsView():S.mt==="Listings"?listingsView():S.mt==="Cart"?cartView():S.mt==="Businesses"?businessesView():S.mt==="BizProfile"?bizManageView():S.mt==="Bookings"?bookingsView():S.mt==="Notifications"?notifView():S.mt==="ShopCur"?curView():S.mt==="DelLoc"?locView():S.mt==="PayM"||S.mt==="Premium"||S.mt==="Admin"?payView():S.mt==="ShipAddr"?shipView():S.mt==="Settings"?settingsView():(S.mt?"":feedView()))+(S.mt==="Work"||S.mt==="Learning"?'':'<div class="chips" style="display:none;padding:0'+(S.mt==="Work"?';display:none':'')+'">'+["Listings"].map(function(t){return '<button class="chip '+(S.mt===t?'on':'')+'" onclick="S.mt=S.mt===\''+t+'\'?\'\':\''+t+'\';render()">'+t+'</button>'}).join("")+'</div>')}
+function meView(){return (S.mt==="Learning"?learningView():S.mt==="Work"?jobsView():S.mt==="Listings"?listingsView():S.mt==="Cart"?cartView():S.mt==="Businesses"?businessesView():S.mt==="BizProfile"?bizManageView():S.mt==="Bookings"?bookingsView():S.mt==="Notifications"?notifView():S.mt==="ShopCur"?curView():S.mt==="DelLoc"?locView():S.mt==="Admin"?adminView():S.mt==="PayM"||S.mt==="Premium"?payView():S.mt==="ShipAddr"?shipView():S.mt==="Settings"?settingsView():(S.mt?"":feedView()))+(S.mt==="Work"||S.mt==="Learning"?'':'<div class="chips" style="display:none;padding:0'+(S.mt==="Work"?';display:none':'')+'">'+["Listings"].map(function(t){return '<button class="chip '+(S.mt===t?'on':'')+'" onclick="S.mt=S.mt===\''+t+'\'?\'\':\''+t+'\';render()">'+t+'</button>'}).join("")+'</div>')}
+(function(){
+  if(window.__pxUsageTracker)return;
+  window.__pxUsageTracker=true;
+  var last=Date.now(),trackedUid="";
+  var visitId=window.__pxUsageVisitId||(window.__pxUsageVisitId=(window.crypto&&window.crypto.randomUUID?window.crypto.randomUUID():String(Date.now())+"-"+Math.random().toString(36).slice(2)));
+  setInterval(function(){
+    var now=Date.now(),uid=(window.PX&&PX.u&&PX.u.id)?String(PX.u.id):"";
+    if(uid!==trackedUid){trackedUid=uid;last=now;if(uid&&document.visibilityState==="visible")_premRequest("POST","analytics/heartbeat",{seconds:0,visit_id:visitId});return;}
+    var elapsed=Math.max(0,Math.min(90,Math.round((now-last)/1000))); last=now;
+    if(document.visibilityState!=="visible"||!uid||elapsed<10)return;
+    _premRequest("POST","analytics/heartbeat",{seconds:elapsed,visit_id:visitId});
+  },60000);
+  document.addEventListener("visibilitychange",function(){last=Date.now();});
+})();
 function profMenu(btn,o){
   var old=o.querySelector("#pgMenu");if(old){old.remove();return}
   if(!o._pmc){o._pmc=1;o.addEventListener("click",function(){var m=o.querySelector("#pgMenu");if(m)m.remove()})}

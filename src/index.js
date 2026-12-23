@@ -1076,6 +1076,7 @@ async function ensureDiscoverVideoBusinessSchema(env) {
       ["upstream_video_url_low", "TEXT DEFAULT ''"],
       ["upstream_thumb_url", "TEXT DEFAULT ''"],
       ["upstream_headers", "TEXT DEFAULT ''"],
+      ["product_id", "TEXT DEFAULT ''"],
     ];
     for (const [col, def] of missingCols) {
       if (!cols.has(col)) {
@@ -4507,6 +4508,17 @@ async function handle(request, env, url, ctx = null) {
 
   // --- premium payments & admin verification ---
   const _paymentsReadyDbs = new WeakSet();
+  const _adminAnalyticsReadyDbs = new WeakSet();
+  async function ensureAdminAnalyticsTables(env) {
+    if (!env || !env.DB || _adminAnalyticsReadyDbs.has(env.DB)) return;
+    await env.DB.batch([
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_usage_sessions (session_id TEXT PRIMARY KEY,user_id TEXT NOT NULL,country TEXT NOT NULL DEFAULT 'Unknown',active_seconds INTEGER NOT NULL DEFAULT 0,first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_admin_usage_user_last ON admin_usage_sessions(user_id,last_seen_at DESC)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_admin_usage_country_last ON admin_usage_sessions(country,last_seen_at DESC)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_usage_daily (user_id TEXT NOT NULL,day TEXT NOT NULL,active_seconds INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,day))"),
+    ]);
+    _adminAnalyticsReadyDbs.add(env.DB);
+  }
   async function ensurePaymentsTable(env) {
     if (!env || !env.DB || _paymentsReadyDbs.has(env.DB)) return;
     await env.DB.batch([
@@ -4609,6 +4621,120 @@ async function handle(request, env, url, ctx = null) {
     throw bad("Card payments are coming soon. Please use Airtel Money for now.");
   }
 
+  if (path === "analytics/heartbeat" && method === "POST") {
+    const u = await requireUser(env, request);
+    await ensureAdminAnalyticsTables(env);
+    const token = cookies(request)[COOKIE];
+    if (!token) throw bad("Please sign in.", 401);
+    const heartbeat = await body();
+    const visitId = String(heartbeat.visit_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0,100);
+    const sessionId = await sha256hex(token + ":" + (visitId || "default"));
+    const now = Date.now();
+    const rawSeconds = Number(heartbeat.seconds);
+    const activeSeconds = Number.isFinite(rawSeconds) ? Math.max(0, Math.min(90, Math.round(rawSeconds))) : 0;
+    const countryRaw = String((request.cf && request.cf.country) || request.headers.get("cf-ipcountry") || "").trim().toUpperCase();
+    const country = /^[A-Z]{2}$/.test(countryRaw) ? countryRaw : "Unknown";
+    await env.DB.prepare("INSERT INTO admin_usage_sessions(session_id,user_id,country,active_seconds,first_seen_at,last_seen_at) VALUES(?,?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET user_id=excluded.user_id,country=CASE WHEN excluded.country<>'Unknown' THEN excluded.country ELSE admin_usage_sessions.country END,active_seconds=admin_usage_sessions.active_seconds+excluded.active_seconds,last_seen_at=excluded.last_seen_at").bind(sessionId,u.id,country,activeSeconds,now,now).run();
+    const dayKey = new Date(now).toISOString().slice(0,10);
+    await env.DB.prepare("INSERT INTO admin_usage_daily(user_id,day,active_seconds) VALUES(?,?,?) ON CONFLICT(user_id,day) DO UPDATE SET active_seconds=admin_usage_daily.active_seconds+excluded.active_seconds").bind(u.id,dayKey,activeSeconds).run();
+    return json({ ok: true });
+  }
+
+  if (path === "admin/analytics" && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureAdminAnalyticsTables(env);
+    await ensurePaymentsTable(env);
+    const now = Date.now();
+    const day = 86400000;
+    const results = await Promise.all([
+      env.DB.prepare("SELECT COUNT(*) AS total_users,SUM(CASE WHEN created_at>=? THEN 1 ELSE 0 END) AS registered_24h,SUM(CASE WHEN created_at>=? THEN 1 ELSE 0 END) AS registered_7d,SUM(CASE WHEN created_at>=? THEN 1 ELSE 0 END) AS registered_30d,SUM(CASE WHEN is_premium=1 THEN 1 ELSE 0 END) AS premium_subscribers FROM users").bind(now-day,now-7*day,now-30*day).first(),
+      env.DB.prepare("SELECT SUM(CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END) AS google_accounts,SUM(CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END) AS password_accounts,(SELECT COUNT(DISTINCT user_id) FROM passkeys) AS passkey_accounts FROM users").first(),
+      env.DB.prepare("SELECT COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN user_id END) AS active_24h,COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN user_id END) AS active_7d,COUNT(DISTINCT user_id) AS tracked_users,COALESCE(AVG(active_seconds),0) AS avg_session_seconds FROM admin_usage_sessions").bind(now-day,now-7*day).first(),
+      env.DB.prepare("SELECT country,COUNT(DISTINCT user_id) AS users,COUNT(*) AS sessions FROM admin_usage_sessions WHERE last_seen_at>=? AND country<>'Unknown' GROUP BY country ORDER BY users DESC,sessions DESC LIMIT 30").bind(now-30*day).all(),
+      env.DB.prepare("SELECT a.user_id,a.country,a.active_seconds,a.first_seen_at,a.last_seen_at,u.name,u.email,u.handle FROM (SELECT *,ROW_NUMBER() OVER(PARTITION BY user_id ORDER BY last_seen_at DESC) AS rn FROM admin_usage_sessions) a JOIN users u ON u.id=a.user_id WHERE a.rn=1 ORDER BY a.last_seen_at DESC LIMIT 50").all(),
+      env.DB.prepare("SELECT date(created_at/1000,'unixepoch') AS day,COUNT(*) AS registrations FROM users WHERE created_at>=? GROUP BY date(created_at/1000,'unixepoch') ORDER BY day DESC LIMIT 30").bind(now-30*day).all(),
+      env.DB.prepare("SELECT id,name,category,location FROM businesses ORDER BY name LIMIT 1000").all(),
+      env.DB.prepare("SELECT id,business_id,name FROM products ORDER BY name LIMIT 2000").all()
+    ]);
+    const dailyCutoff = new Date(now-30*day).toISOString().slice(0,10);
+    const dailyUsage = await env.DB.prepare("SELECT COALESCE(AVG(active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(active_seconds),0) AS total_seconds FROM admin_usage_daily WHERE day>=?").bind(dailyCutoff).first();
+    return json({ ok:true,generated_at:now,totals:results[0]||{},registration_methods:results[1]||{},activity:results[2]||{},daily_usage:dailyUsage||{},countries:(results[3]&&results[3].results)||[],recent_activity:(results[4]&&results[4].results)||[],registrations:(results[5]&&results[5].results)||[],businesses:(results[6]&&results[6].results)||[],products:(results[7]&&results[7].results)||[],tracking_note:"Usage duration counts foreground activity from signed-in accounts only. Country is an approximate Cloudflare country code; anonymous visitors are not included."});
+  }
+  if (path === "admin/uploads/photo" && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureBusinessPostsTable(env);
+    const b = await body();
+    const bizId = cleanText(b.business_id, 100, "Business");
+    const biz = await env.DB.prepare("SELECT id,name FROM businesses WHERE id=?").bind(bizId).first();
+    if (!biz) throw bad("Choose an existing business.", 404);
+    const productId = String(b.product_id || "").trim();
+    let product = null;
+    if (productId) {
+      product = await env.DB.prepare("SELECT id,name,business_id FROM products WHERE id=?").bind(productId).first();
+      if (!product || product.business_id !== bizId) throw bad("The selected product does not belong to this business.", 400);
+    }
+    const caption = cleanText(b.caption || (product ? product.name : biz.name), 240, "Caption");
+    if (!b.image || !String(b.image).startsWith("data:image/")) throw bad("Choose a valid image file.");
+    const image = await processImageUpload(env, String(b.image), "businesses/" + bizId + "/posts", "Admin business post", { userId:u.id,targetType:"admin_business_post",targetId:productId||bizId });
+    const postId = "admin_post_" + crypto.randomUUID();
+    const content = product ? caption + " · Product: " + product.name : caption;
+    const now = Date.now();
+    await env.DB.prepare("INSERT INTO business_posts(id,business_id,user_id,content,image,created_at,updated_at) VALUES(?,?,?,?,?,?,?)").bind(postId,bizId,u.id,content,image,now,now).run();
+    return json({ ok:true,post_id:postId,image_url:image },201);
+  }
+
+  if (path === "admin/videos/upload" && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureDiscoverVideoBusinessSchema(env);
+    const url = new URL(request.url);
+    const bizId = cleanText(url.searchParams.get("business_id"), 100, "Business");
+    const biz = await env.DB.prepare("SELECT id,name,category,location,images,logo FROM businesses WHERE id=?").bind(bizId).first();
+    if (!biz) throw bad("Choose an existing business.", 404);
+    const productId = String(url.searchParams.get("product_id") || "").trim();
+    let product = null;
+    if (productId) {
+      product = await env.DB.prepare("SELECT id,name,business_id FROM products WHERE id=?").bind(productId).first();
+      if (!product || product.business_id !== bizId) throw bad("The selected product does not belong to this business.", 400);
+    }
+    await limit(env, "admin_vid_up:" + u.id, 40, 3600);
+    const rawCt = String(request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    if (rawCt !== "video/mp4" && rawCt !== "video/webm") throw bad("Upload an MP4 or WebM video.", 400);
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (!bytes.byteLength) throw bad("No video file data received.", 400);
+    if (bytes.byteLength > VIDEO_MAX_BYTES) throw bad("Videos must be 50 MB or smaller.", 413);
+    const duration = Number(request.headers.get("x-video-duration") || 15);
+    if (!Number.isFinite(duration) || duration <= 0 || duration > VIDEO_MAX_DURATION_SEC) throw bad("Videos must be " + VIDEO_MAX_DURATION_SEC + " seconds or shorter.", 400);
+    if (rawCt === "video/mp4") {
+      const valid = bytes.byteLength >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
+      if (!valid) throw bad("The selected file is not a valid MP4 video.", 400);
+    } else if (!(bytes.byteLength >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3)) {
+      throw bad("The selected file is not a valid WebM video.", 400);
+    }
+    const ext = rawCt === "video/webm" ? "webm" : "mp4";
+    const key = "businesses/" + bizId + "/videos/" + crypto.randomUUID() + "." + ext;
+    const mod = await moderateUploadedVideo(env, { bytes, contentType:rawCt, userId:u.id, bizId, storageKey:key });
+    if (!mod.allowed) throw bad(mod.reason || "Video did not pass moderation.", mod.httpStatus || 422);
+    const videoUrl = await b2PutObject(env, key, bytes, rawCt, "/api/videos/");
+    const captionRaw = cleanText(request.headers.get("x-video-caption") || (product ? product.name : biz.name), 240, "Caption");
+    const sourceUrlRaw = String(request.headers.get("x-video-source-url") || "").trim();
+    let sourceUrl = "";
+    if (sourceUrlRaw) {
+      let parsed;
+      try { parsed = new URL(sourceUrlRaw); } catch { throw bad("Enter a valid source URL."); }
+      if (!["http:","https:"].includes(parsed.protocol)) throw bad("Source URL must use HTTPS or HTTP.");
+      sourceUrl = parsed.toString().slice(0,1000);
+    }
+    const author = cleanText(request.headers.get("x-video-author") || "", 120, "Creator");
+    const caption = product ? captionRaw + " · Product: " + product.name : captionRaw;
+    const now = Date.now();
+    const thumb = safeParseImages(biz.images)[0] || biz.logo || "";
+    const id = "admin_vid_" + crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO discover_videos(id,source_provider,source_title,source_url,caption,category,location,thumbnail_url,video_url,video_url_low,mime_type,width,height,duration_sec,author,license_name,license_url,status,business_name,business_category,business_url,procinity_business_id,verification_status,verification_source,owner_user_id,last_verified_at,created_at,updated_at,product_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,"admin_upload",product ? product.name : biz.name,sourceUrl,caption,biz.category || "Shops",biz.location || "",thumb,videoUrl,"",rawCt,1280,720,Math.round(mod.durationSec || duration),author,"","","active",biz.name,biz.category || "Shops","",bizId,"unverified","admin_upload",u.id,0,now,now,productId || "").run();
+    return json({ ok:true,video_id:id,video_url:videoUrl },201);
+  }
   if (path === "admin/payments" && method === "GET") {
     await ensurePaymentsTable(env);
     const u = await requireUser(env, request);

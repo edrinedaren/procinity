@@ -27,6 +27,23 @@ CREATE TABLE IF NOT EXISTS sessions (
   ua TEXT
 );
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+CREATE TABLE IF NOT EXISTS admin_usage_sessions (
+  session_id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  country TEXT NOT NULL DEFAULT 'Unknown',
+  active_seconds INTEGER NOT NULL DEFAULT 0,
+  first_seen_at INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_admin_usage_user_last ON admin_usage_sessions(user_id,last_seen_at DESC);
+CREATE INDEX IF NOT EXISTS idx_admin_usage_country_last ON admin_usage_sessions(country,last_seen_at DESC);
+
+CREATE TABLE IF NOT EXISTS admin_usage_daily (
+  user_id TEXT NOT NULL,
+  day TEXT NOT NULL,
+  active_seconds INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(user_id,day)
+);
 
 CREATE TABLE IF NOT EXISTS passkeys (
   id TEXT PRIMARY KEY,
@@ -377,6 +394,7 @@ CREATE TABLE IF NOT EXISTS discover_videos (
   verification_status TEXT NOT NULL DEFAULT 'unverified',
   verification_source TEXT NOT NULL DEFAULT '',
   owner_user_id TEXT,
+  product_id TEXT NOT NULL DEFAULT '',
   upstream_platform TEXT NOT NULL DEFAULT '',
   upstream_post_ref TEXT NOT NULL DEFAULT '',
   upstream_video_url TEXT NOT NULL DEFAULT '',
