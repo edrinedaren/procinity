@@ -289,8 +289,10 @@ export function rankDiscoverFeed({
         const kind = kindOf(item);
         if (kind === "listing" && deferListings) continue;
         if (kind !== preferredKind) continue;
+        const adminRank = Math.max(1, Math.min(10, Number(item.adminRank) || 5));
+        const adminRankAdjustment = (5 - adminRank) * 5;
         const sc = bizScore + j * 2 + (frequency.get(src) || 0) * 12 + imagePenalty +
-          (src === lastSource ? 20 : 0) + (recentItemSet.has(item.id) ? 25 : 0);
+          (src === lastSource ? 20 : 0) + (recentItemSet.has(item.id) ? 25 : 0) + adminRankAdjustment;
         if (sc < bestScore) {
           bestScore = sc;
           bestIdx = i;

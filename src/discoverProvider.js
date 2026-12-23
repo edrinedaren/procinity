@@ -2239,6 +2239,53 @@ function toList(v) {
   return String(v || "").split(",").map((x) => x.trim()).filter(Boolean);
 }
 
+const _discoverAdminOverrideReady = new WeakSet();
+async function ensureDiscoverAdminOverrides(env) {
+  if (!env || !env.DB) return;
+  if (_discoverAdminOverrideReady.has(env.DB)) return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS discover_admin_overrides (item_id TEXT PRIMARY KEY, rank INTEGER NOT NULL DEFAULT 5, frozen INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)").run();
+  _discoverAdminOverrideReady.add(env.DB);
+}
+async function loadDiscoverAdminOverrides(env) {
+  if (!env || !env.DB) return new Map();
+  await ensureDiscoverAdminOverrides(env);
+  const rows = await env.DB.prepare("SELECT item_id,rank,frozen,deleted FROM discover_admin_overrides").all();
+  return new Map((rows.results || []).map((row) => [String(row.item_id), {
+    rank: Math.max(1, Math.min(10, Number(row.rank) || 5)),
+    frozen: Number(row.frozen) === 1,
+    deleted: Number(row.deleted) === 1,
+  }]));
+}
+function applyDiscoverAdminOverrides(groups, overrides) {
+  return groups.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => !(overrides.get(String(item.id)) || {}).deleted).map((item) => {
+      const override = overrides.get(String(item.id)) || {};
+      return { ...item, adminRank: override.rank || 5, adminFrozen: !!override.frozen };
+    }),
+  })).filter((group) => group.items.length);
+}
+export async function getAdminDiscoverItems(env, { origin = "" } = {}) {
+  const built = await buildDiscoverBusinessGroups(env, { origin });
+  const overrides = await loadDiscoverAdminOverrides(env);
+  return applyDiscoverAdminOverrides(built.groups, overrides).flatMap((group) =>
+    group.items.map((item) => ({
+      id: String(item.id),
+      kind: String(item.kind || "photo"),
+      caption: String(item.t || item.caption || item.n || ""),
+      image_url: String(item.img || item.cardImg || item.logo || ""),
+      video_url: String(item.video && item.video.videoUrl || ""),
+      business_name: String(item.n || group.name || ""),
+      category: String(item.c || group.category || "Others"),
+      source: String(item.source || "procinity"),
+      original_url: String(item.sourceUrl || item.originalUrl || item.video && item.video.sourceUrl || ""),
+      created_at: Number(item.createdAt || item.created_at || 0),
+      rank: Number(item.adminRank || 5),
+      frozen: !!item.adminFrozen,
+    }))
+  );
+}
+
 /**
  * Discover feed page. The session is carried by the client:
  *   seen / seenItems     - businesses and items already displayed this session
@@ -2254,8 +2301,13 @@ export async function getDiscoverFeed(env, params = {}) {
   const singleCategory = Boolean(category && category !== "All" && category !== "Browse");
 
   maybeLazySyncDiscoverSocial(env, params.ctx);
-  const { groups, report } = await buildDiscoverBusinessGroups(env, { origin: params.origin || "" });
-  const pool = singleCategory ? groups.filter((g) => categoryMatches(g.category, category)) : groups;
+  const { groups: builtGroups, report } = await buildDiscoverBusinessGroups(env, { origin: params.origin || "" });
+  const overrides = await loadDiscoverAdminOverrides(env);
+  const groups = applyDiscoverAdminOverrides(builtGroups, overrides);
+  const eligibleGroups = groups.map((group) => ({ ...group, items: group.items.filter((item) => !item.adminFrozen) })).filter((group) => group.items.length);
+  const frozenGroups = groups.map((group) => ({ ...group, items: group.items.filter((item) => item.adminFrozen) })).filter((group) => group.items.length);
+  const pool = singleCategory ? eligibleGroups.filter((g) => categoryMatches(g.category, category)) : eligibleGroups;
+  const frozenPool = singleCategory ? frozenGroups.filter((g) => categoryMatches(g.category, category)) : frozenGroups;
 
   const ranked = rankDiscoverFeed({
     groups: pool,
@@ -2268,11 +2320,28 @@ export async function getDiscoverFeed(env, params = {}) {
     singleCategory,
   });
 
+  let finalItems = ranked.items;
+  let hasMore = ranked.hasMore;
+  if (!ranked.hasMore && finalItems.length < limit && frozenPool.length) {
+    const frozenRanked = rankDiscoverFeed({
+      groups: frozenPool,
+      seed,
+      seen: toList(params.seen),
+      seenItems: toList(params.seenItems),
+      recent: toList(params.recent),
+      recentItems: toList(params.recentItems),
+      limit: limit - finalItems.length,
+      singleCategory,
+    });
+    finalItems = finalItems.concat(frozenRanked.items.map((item) => ({ ...item, frozen: true })));
+    hasMore = frozenRanked.hasMore;
+  }
+
   return {
     ok: true,
     provider: "Procinity Discover",
-    items: ranked.items,
-    hasMore: ranked.hasMore,
+    items: finalItems,
+    hasMore,
     seed,
     limit,
     stats: ranked.stats,
