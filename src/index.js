@@ -1459,6 +1459,15 @@ function getConfiguredShoppingPhone(env) {
   return normalizeShoppingPhone(fromEnv || fromProcess);
 }
 
+function getConfiguredShoppingOwnerEmail(env) {
+  const fromEnv = env && typeof env.SHOPPING_MESSAGE_OWNER_EMAIL === "string" ? env.SHOPPING_MESSAGE_OWNER_EMAIL : "";
+  const fromProcess =
+    typeof process !== "undefined" && process && process.env && typeof process.env.SHOPPING_MESSAGE_OWNER_EMAIL === "string"
+      ? process.env.SHOPPING_MESSAGE_OWNER_EMAIL
+      : "";
+  return String(fromEnv || fromProcess || "edrine638@gmail.com").trim().toLowerCase();
+}
+
 function isShoppingDestOwnerEligible(env, user, canonicalPhone) {
   if (!user || !user.id) return false;
   if (Number(user.is_admin || 0) === 1 || user.is_admin === true) return true;
@@ -1541,6 +1550,22 @@ async function resolveVerifiedShoppingDestination(env) {
   const configuredCanonical = getConfiguredShoppingPhone(env);
   const configuredHash = configuredCanonical ? await hashShoppingPhone(configuredCanonical) : "";
   const bootstrapEmail = getBootstrapEmail(env);
+  const shoppingOwnerEmail = getConfiguredShoppingOwnerEmail(env);
+
+  // Shopping placeholder listings route to the explicitly configured store owner.
+  // Resolve by email on the server so the address is never exposed in client data.
+  if (shoppingOwnerEmail) {
+    const owner = await env.DB.prepare(
+      "SELECT u.id, u.email, u.name, u.handle, u.avatar, u.headline, u.location, u.phone AS user_phone, u.state, u.google_sub, u.pw_hash, u.is_admin, " +
+      "COALESCE(ums.is_banned,0) AS is_banned " +
+      "FROM users u LEFT JOIN user_moderation_status ums ON ums.user_id=u.id " +
+      "WHERE lower(trim(u.email))=? LIMIT 1"
+    ).bind(shoppingOwnerEmail).first();
+    if (owner) {
+      if (Number(owner.is_banned || 0) === 1) return { ok: false, reason: "account_unavailable" };
+      return { ok: true, user: owner };
+    }
+  }
 
   const rows = await env.DB.prepare(
     "SELECT d.id AS dest_id, d.user_id, d.phone_hash, d.verified_by_user, d.active, " +
