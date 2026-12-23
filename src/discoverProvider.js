@@ -2007,6 +2007,8 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
   for (let si = 0; si < staticBiz.length; si++) {
     const item = staticBiz[si];
     if (!item || !item.id || !item.n) continue;
+    // Category stock imagery is not a real business photo; keep it out of Discover.
+    if (item.mediaScope === "category") continue;
     if (UNREACHABLE_DISCOVER_IDS.has(item.id) || isBannedDiscoverName(item.n, item.id) || isBannedDiscoverListingName(item.n)) continue;
     if (!isVerifiedOfficialCoverUrl(item.img)) continue;
     const nk = discoverNameKey(item.n);
