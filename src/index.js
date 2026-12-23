@@ -4685,51 +4685,44 @@ async function handle(request, env, url, ctx = null) {
       const info = await env.DB.prepare("PRAGMA table_info(users)").all();
       return new Set((info.results || []).map((c) => c.name));
     }, null);
+    const nonAdminFilter = userColumns && userColumns.has("is_admin") ? "COALESCE(is_admin,0)=0" : "1=1";
     const totals = {
       total_users: await read("total_users", async () => {
-        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first();
+        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE " + nonAdminFilter).first();
         return Number(row && row.n || 0);
       }, null),
       premium_subscribers: await read("premium_subscribers", async () => {
         if (userColumns && userColumns.has("is_premium")) {
-          const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE COALESCE(is_premium,0)=1").first();
+          const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE " + nonAdminFilter + " AND COALESCE(is_premium,0)=1").first();
           return Number(row && row.n || 0);
         }
-        const row = await env.DB.prepare("SELECT COUNT(DISTINCT user_id) AS n FROM payments WHERE status='verified'").first();
+        const row = await env.DB.prepare("SELECT COUNT(DISTINCT p.user_id) AS n FROM payments p JOIN users u ON u.id=p.user_id WHERE p.status='verified' AND COALESCE(u.is_admin,0)=0").first();
         return Number(row && row.n || 0);
       }, null),
       registered_24h: await read("registered_24h", async () => {
         if (!userColumns || !userColumns.has("created_at")) return null;
-        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE created_at>=?").bind(now-day).first();
+        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE " + nonAdminFilter + " AND created_at>=?").bind(now-day).first();
         return Number(row && row.n || 0);
       }, null),
       registered_7d: await read("registered_7d", async () => {
         if (!userColumns || !userColumns.has("created_at")) return null;
-        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE created_at>=?").bind(now-7*day).first();
+        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE " + nonAdminFilter + " AND created_at>=?").bind(now-7*day).first();
         return Number(row && row.n || 0);
       }, null),
       registered_30d: await read("registered_30d", async () => {
         if (!userColumns || !userColumns.has("created_at")) return null;
-        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE created_at>=?").bind(now-30*day).first();
+        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE " + nonAdminFilter + " AND created_at>=?").bind(now-30*day).first();
         return Number(row && row.n || 0);
       }, null)
     };
     const registrationMethods = await read("registration_methods", () => env.DB.prepare(
-      "SELECT SUM(CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END) AS google_accounts,SUM(CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END) AS password_accounts,(SELECT COUNT(DISTINCT user_id) FROM passkeys) AS passkey_accounts FROM users"
+      "SELECT SUM(CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END) AS google_accounts,SUM(CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END) AS password_accounts,(SELECT COUNT(DISTINCT p.user_id) FROM passkeys p JOIN users pu ON pu.id=p.user_id WHERE COALESCE(pu.is_admin,0)=0) AS passkey_accounts FROM users WHERE " + nonAdminFilter
     ).first(), null);
     const activity = await read("activity", () => env.DB.prepare(
-      "SELECT COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN user_id END) AS active_24h,COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN user_id END) AS active_7d,COUNT(DISTINCT user_id) AS tracked_users,COALESCE(AVG(CASE WHEN last_seen_at>=? THEN active_seconds END),0) AS avg_session_seconds FROM admin_usage_sessions"
+      "SELECT COUNT(DISTINCT CASE WHEN s.last_seen_at>=? THEN s.user_id END) AS active_24h,COUNT(DISTINCT CASE WHEN s.last_seen_at>=? THEN s.user_id END) AS active_7d,COUNT(DISTINCT s.user_id) AS tracked_users,COALESCE(AVG(CASE WHEN s.last_seen_at>=? THEN s.active_seconds END),0) AS avg_session_seconds FROM admin_usage_sessions s JOIN users u ON u.id=s.user_id WHERE COALESCE(u.is_admin,0)=0"
     ).bind(now-day,now-7*day,now-30*day).first(), null);
-    const countryRows = await read("countries", async () => {
-      const r = await env.DB.prepare("SELECT country,COUNT(DISTINCT user_id) AS users,COUNT(*) AS sessions FROM admin_usage_sessions WHERE last_seen_at>=? AND country<>'Unknown' GROUP BY country ORDER BY users DESC,sessions DESC LIMIT 30").bind(now-30*day).all();
-      return r.results || [];
-    }, null);
-    const recentRows = await read("recent_activity", async () => {
-      const r = await env.DB.prepare("SELECT a.user_id,a.country,a.active_seconds,a.first_seen_at,a.last_seen_at,u.name,u.email,u.handle FROM (SELECT *,ROW_NUMBER() OVER(PARTITION BY user_id ORDER BY last_seen_at DESC) AS rn FROM admin_usage_sessions) a JOIN users u ON u.id=a.user_id WHERE a.rn=1 ORDER BY a.last_seen_at DESC LIMIT 50").all();
-      return r.results || [];
-    }, null);
     const registrationRows = await read("registrations", async () => {
-      const r = await env.DB.prepare("SELECT date(created_at/1000,'unixepoch') AS day,COUNT(*) AS registrations FROM users WHERE created_at>=? GROUP BY date(created_at/1000,'unixepoch') ORDER BY day DESC LIMIT 30").bind(now-30*day).all();
+      const r = await env.DB.prepare("SELECT date(created_at/1000,'unixepoch') AS day,COUNT(*) AS registrations FROM users WHERE " + nonAdminFilter + " AND created_at>=? GROUP BY date(created_at/1000,'unixepoch') ORDER BY day DESC LIMIT 30").bind(now-30*day).all();
       return r.results || [];
     }, null);
     const businesses = await read("businesses", async () => {
@@ -4744,13 +4737,13 @@ async function handle(request, env, url, ctx = null) {
     const usageDays = [1,7,30].includes(requestedUsageDays) ? requestedUsageDays : 7;
     const dailyCutoff = new Date(now-usageDays*day).toISOString().slice(0,10);
     const dailyUsage = await read("daily_usage", () => usageDays === 1
-      ? env.DB.prepare("SELECT COALESCE(AVG(active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(active_seconds),0) AS total_seconds FROM (SELECT user_id,SUM(active_seconds) AS active_seconds FROM admin_usage_sessions WHERE last_seen_at>=? GROUP BY user_id)").bind(now-day).first()
-      : env.DB.prepare("SELECT COALESCE(AVG(active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(active_seconds),0) AS total_seconds FROM admin_usage_daily WHERE day>=?").bind(dailyCutoff).first(), null);
+      ? env.DB.prepare("SELECT COALESCE(AVG(x.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(x.active_seconds),0) AS total_seconds FROM (SELECT s.user_id,SUM(s.active_seconds) AS active_seconds FROM admin_usage_sessions s JOIN users u ON u.id=s.user_id WHERE COALESCE(u.is_admin,0)=0 AND s.last_seen_at>=? GROUP BY s.user_id) x").bind(now-day).first()
+      : env.DB.prepare("SELECT COALESCE(AVG(d.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(d.active_seconds),0) AS total_seconds FROM admin_usage_daily d JOIN users u ON u.id=d.user_id WHERE COALESCE(u.is_admin,0)=0 AND d.day>=?").bind(dailyCutoff).first(), null);
     return json({
       ok:true, generated_at:now, totals, registration_methods:registrationMethods,
-      activity, daily_usage:dailyUsage, daily_usage_days:usageDays, countries:countryRows, recent_activity:recentRows,
+      activity, daily_usage:dailyUsage, daily_usage_days:usageDays,
       registrations:registrationRows, businesses, products, metric_errors:metricErrors,
-      tracking_note:"Usage duration is measured from foreground heartbeats sent by signed-in accounts. Country is an approximate Cloudflare country code. Tracking began after this feature was deployed; earlier activity cannot be reconstructed."
+      tracking_note:"Usage duration is measured from foreground heartbeats sent by non-admin signed-in accounts. Tracking began after this feature was deployed; earlier activity cannot be reconstructed."
     });
   }
   if (path === "admin/uploads/photo" && method === "POST") {
