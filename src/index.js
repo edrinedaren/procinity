@@ -62,6 +62,7 @@ import {
 } from "./socialVideos.js";
 import {
   MODERATION_RULE_VERSION,
+  hasAiClassifierConfigured,
   ensureModerationTables,
   checkUserModerationStanding,
   isStorageKeyApproved,
@@ -4677,7 +4678,7 @@ async function handle(request, env, url, ctx = null) {
     const rows = await env.DB.prepare(
       "SELECT id,caption,video_url,thumbnail_url,mime_type,duration_sec,author,source_url,creator_url,business_name,procinity_business_id,product_id,category,location,status,created_at FROM discover_videos WHERE source_provider='admin_upload' ORDER BY created_at DESC LIMIT 500"
     ).all();
-    return json({ok:true,videos:rows.results || []});
+    return json({ok:true,videos:rows.results || [],ai_configured:hasAiClassifierConfigured(env)});
   }
 
   if (path.match(/^admin\/videos\/[^/]+\/update$/) && method === "POST") {
