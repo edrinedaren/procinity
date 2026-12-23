@@ -1955,6 +1955,102 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
     }
   }
 
+  // Admin-uploaded Discover photos and videos are first-class feed posts.
+  // They must be included here as well as in the separate Admin Posts library,
+  // including uploads that are not linked to a registered Procinity business.
+  try {
+    const adminPhotos = await env.DB.prepare(
+      "SELECT id,caption,image_url,creator_name,creator_url,original_url,business_name,category,location,created_at " +
+      "FROM admin_discover_posts WHERE status='active' ORDER BY created_at DESC LIMIT 500"
+    ).all();
+    for (const p of adminPhotos.results || []) {
+      if (!p || !p.id || !p.image_url || isBannedDiscoverName(p.business_name || p.creator_name, p.id)) continue;
+      const businessName = String(p.business_name || p.creator_name || "Procinity Discover").trim();
+      const nk = discoverNameKey(businessName);
+      let key = (nk && aliasByName.get(nk)) || "";
+      if (!key) {
+        key = discoverBusinessKey({ name: businessName });
+        if (nk) aliasByName.set(nk, key);
+        groups.set(key, { key, name: businessName, category: mapCategory(p.category || "Others"), subType: "", tier: 0, registeredId: "", logo: "", items: [] });
+      }
+      const g = groups.get(key);
+      if (!g) continue;
+      const added = addContent(g, {
+        id: "disc_admin_photo_" + String(p.id),
+        kind: "photo",
+        source: "admin_upload",
+        sourceUrl: String(p.original_url || ""),
+        creatorUrl: String(p.creator_url || ""),
+        registeredId: g.registeredId || "",
+        registered: Boolean(g.registeredId),
+        n: g.name,
+        c: g.category,
+        e: "📷",
+        loc: String(p.location || ""),
+        hours: "",
+        t: String(p.caption || "").trim(),
+        logo: g.logo || "",
+        cardImg: g.logo || "",
+        img: String(p.image_url || "").trim(),
+        imgs: [String(p.image_url || "").trim()],
+        noCard: true,
+        real: true,
+        createdAt: Number(p.created_at) || 0,
+        contact: p.original_url ? { website: p.original_url } : {},
+      });
+      if (added) { report.photoPosts++; g.tier = 0; }
+    }
+  } catch (err) {
+    console.error("[Discover admin photos]", err && err.message ? err.message : err);
+  }
+
+  try {
+    const adminVideos = await env.DB.prepare(
+      "SELECT id,caption,video_url,thumbnail_url,author,creator_url,source_url,business_name,category,location,created_at " +
+      "FROM discover_videos WHERE source_provider='admin_upload' AND status='active' ORDER BY created_at DESC LIMIT 500"
+    ).all();
+    for (const v of adminVideos.results || []) {
+      if (!v || !v.id || !v.video_url) continue;
+      const businessName = String(v.business_name || v.author || "Procinity Discover").trim();
+      const nk = discoverNameKey(businessName);
+      let key = (nk && aliasByName.get(nk)) || "";
+      if (!key) {
+        key = discoverBusinessKey({ name: businessName });
+        if (nk) aliasByName.set(nk, key);
+        groups.set(key, { key, name: businessName, category: mapCategory(v.category || "Others"), subType: "", tier: 0, registeredId: "", logo: "", items: [] });
+      }
+      const g = groups.get(key);
+      if (!g) continue;
+      const added = addContent(g, {
+        id: "disc_admin_video_" + String(v.id),
+        videoId: String(v.id),
+        kind: "video",
+        source: "admin_upload",
+        sourceUrl: String(v.source_url || ""),
+        video: { videoUrl: String(v.video_url), sourceUrl: String(v.source_url || ""), thumbnailUrl: String(v.thumbnail_url || "") },
+        registeredId: g.registeredId || "",
+        registered: Boolean(g.registeredId),
+        n: g.name,
+        c: g.category,
+        e: "🎬",
+        loc: String(v.location || ""),
+        hours: "",
+        t: String(v.caption || "").trim(),
+        logo: g.logo || "",
+        cardImg: g.logo || "",
+        img: String(v.thumbnail_url || "").trim(),
+        imgs: v.thumbnail_url ? [String(v.thumbnail_url).trim()] : [],
+        noCard: true,
+        real: true,
+        createdAt: Number(v.created_at) || 0,
+        contact: v.source_url ? { website: v.source_url } : {},
+      });
+      if (added) { report.videoPosts++; g.tier = 0; }
+    }
+  } catch (err) {
+    console.error("[Discover admin videos]", err && err.message ? err.message : err);
+  }
+
   // Newest post first inside each business; photo and video posts alternate
   // when a business has both.
   for (const g of groups.values()) {
