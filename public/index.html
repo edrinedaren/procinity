@@ -15066,8 +15066,40 @@ window._adminVisitorsDays = window._adminVisitorsDays || 0;
 window._adminVisitorsFilterOpen = false;
 window._adminAccountsOpen = false;
 window._adminUploadOpen = false;
+window._adminVideosOpen = false;
+window._adminVideos = null;
+window._adminVideosLoading = false;
+window._adminVideosErr = "";
+window._adminVideoEditId = "";
 window.openAdminUpload = function(){window._adminUploadOpen=true;render();};
 window.closeAdminUpload = function(){window._adminUploadOpen=false;render();};
+window.openAdminVideos = function(){window._adminVideosOpen=true;window._adminVideos=null;window._adminVideosErr="";window.loadAdminVideos();};
+window.closeAdminVideos = function(){window._adminVideosOpen=false;window._adminVideoEditId="";render();};
+window.loadAdminVideos = function(){
+  if(window._adminVideosLoading)return;
+  window._adminVideosLoading=true;window._adminVideosErr="";
+  _premRequest("GET","admin/video-library").then(function(r){
+    window._adminVideosLoading=false;
+    if(r&&r.ok&&r.d&&r.d.ok)window._adminVideos=r.d;
+    else window._adminVideosErr=(r&&r.d&&r.d.error)||"Could not load admin videos.";
+    render();
+  }).catch(function(){window._adminVideosLoading=false;window._adminVideosErr="Network error loading admin videos.";render();});
+};
+window.saveAdminVideo = function(id){
+  var el=function(k){return document.getElementById("adminVideo_"+k+"_"+id);};
+  var payload={caption:el("caption")?el("caption").value:"",author:el("author")?el("author").value:"",creator_url:el("creator")?el("creator").value:"",source_url:el("source")?el("source").value:"",business_name:el("business")?el("business").value:""};
+  _premRequest("PATCH","admin/video-library/"+encodeURIComponent(id),payload).then(function(r){
+    if(r&&r.ok&&r.d&&r.d.ok){window._adminVideoEditId="";window._adminVideos=null;window.loadAdminVideos();toast("Video details saved.");}
+    else toast((r&&r.d&&r.d.error)||"Could not save video details.");
+  }).catch(function(){toast("Network error saving video details.");});
+};
+window.deleteAdminVideo = function(id){
+  if(!confirm("Delete this admin video permanently? This cannot be undone."))return;
+  _premRequest("DELETE","admin/video-library/"+encodeURIComponent(id)).then(function(r){
+    if(r&&r.ok&&r.d&&r.d.ok){window._adminVideos=null;window.loadAdminVideos();toast("Video deleted.");}
+    else toast((r&&r.d&&r.d.error)||"Could not delete video.");
+  }).catch(function(){toast("Network error deleting video.");});
+};
 window._adminAccounts = null;
 window._adminAccountsLoading = false;
 window._adminAccountsPage = 1;
@@ -15154,6 +15186,7 @@ function adminView(){
   if(!PX.u.is_admin)return '<div class="card pad"><div class="name">Admin access is not active for this account.</div><div class="mu" style="margin-top:6px">The Admin page is protected by server-side permissions.</div></div>';
   if(window._adminAccountsOpen)return adminAccountsView();
   if(window._adminUploadOpen)return adminUploadView();
+  if(window._adminVideosOpen)return adminVideoLibraryView();
   if(!window._adminDash&&!window._adminDashLoading&&!window._adminDashErr)setTimeout(function(){loadAdminDashboard();},0);
   var d=window._adminDash||{},t=d.totals||{},a=d.activity||{},du=d.daily_usage||{},fmt=function(n){return n===null||n===undefined?"Unavailable":Number(n).toLocaleString();},mins=function(sec){return sec===null||sec===undefined?"Unavailable":Math.round(Number(sec)/60)+" min";},when=function(v){return v?new Date(Number(v)).toLocaleString():"—";},countryName=function(code){try{return new Intl.DisplayNames(["en"],{type:"region"}).of(String(code||"").toUpperCase())||code;}catch(e){return code||"Unknown";}};
   var card=function(label,value,sub){return '<div class="card pad" style="min-width:0"><div class="mu">'+label+'</div><div style="font-size:25px;font-weight:700;margin-top:5px">'+value+'</div><div class="mu" style="margin-top:3px">'+(sub||"")+'</div></div>';};
@@ -15161,6 +15194,7 @@ function adminView(){
   var methods=d.registration_methods||{};
   return '<div style="display:grid;gap:12px">'+
     '<div class="row"><div><div class="name" style="font-size:22px">Admin dashboard</div><div class="mu">Procinity platform overview</div></div><button class="sec" onclick="loadAdminDashboard()">Refresh</button></div>'+
+    '<div class="row" style="gap:8px"><button class="pri" style="flex:1" onclick="openAdminUpload()">Upload content</button><button class="sec" style="flex:1" onclick="openAdminVideos()">Admin videos</button></div>'+
     (window._adminDashErr?'<div class="card pad" style="border-color:#8b4545;color:#ffaaaa">'+PX.e(window._adminDashErr)+'</div>':"")+(d.metric_errors&&Object.keys(d.metric_errors).length?'<div class="card pad" style="border-color:#8b7545"><b>Some metrics are unavailable</b><div class="mu" style="margin-top:5px">'+PX.e(Object.keys(d.metric_errors).join(", "))+' could not be loaded. Other figures below are returned from the database.</div></div>':"")+
      '<div class="grid">'+
     '<div class="card pad" style="min-width:0"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="mu">Visitors</div><button type="button" aria-label="Filter visitors" aria-expanded="'+(window._adminVisitorsFilterOpen?'true':'false')+'" onclick="window._adminVisitorsFilterOpen=!window._adminVisitorsFilterOpen;render()" style="border:0;background:transparent;color:var(--tx);padding:2px 4px;cursor:pointer;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button></div><div style="font-size:25px;font-weight:700;margin-top:5px">'+fmt(d.visitors)+'</div></div>'+
@@ -15171,6 +15205,19 @@ function adminView(){
     '<div class="mu" style="font-size:11px;line-height:1.5">Account methods (accounts may use more than one): Google '+fmt(methods.google_accounts)+' · Password '+fmt(methods.password_accounts)+' · Passkey '+fmt(methods.passkey_accounts)+'</div>'+
     '<div class="mu" style="font-size:11px;line-height:1.5">'+PX.e(d.tracking_note||"Usage is measured for signed-in accounts only.")+'</div>'+
   '</div>';
+}
+function adminVideoLibraryView(){
+  var d=window._adminVideos||{},rows=d.videos||[];
+  if(!window._adminVideos&&!window._adminVideosLoading&&!window._adminVideosErr)setTimeout(function(){loadAdminVideos();},0);
+  var list=rows.map(function(v){
+    var editing=window._adminVideoEditId===v.id;
+    var videoUrl=String(v.video_url||"");
+    return '<div class="card pad" style="display:grid;gap:9px"><div class="row" style="align-items:flex-start;gap:10px">'+(v.thumbnail_url?'<img src="'+PX.e(v.thumbnail_url)+'" style="width:92px;height:68px;object-fit:cover;border-radius:8px">':'<div style="width:92px;height:68px;border-radius:8px;background:#171717;display:grid;place-items:center;color:var(--mu)">Video</div>')+'<div style="min-width:0;flex:1"><b style="overflow-wrap:anywhere">'+PX.e(v.caption||"Untitled video")+'</b><div class="mu" style="margin-top:4px">'+PX.e(v.business_name||"No business name")+' · '+PX.e(v.author||"Creator not specified")+'</div><div class="mu" style="font-size:12px">'+(v.created_at?new Date(Number(v.created_at)).toLocaleString():"")+'</div><a href="'+PX.e(videoUrl)+'" target="_blank" rel="noopener noreferrer" style="color:var(--act)">Open video ↗</a></div></div>'+
+    (editing?'<div style="display:grid;gap:7px"><input id="adminVideo_caption_'+PX.e(v.id)+'" value="'+PX.e(v.caption||"")+'" placeholder="Caption"><input id="adminVideo_author_'+PX.e(v.id)+'" value="'+PX.e(v.author||"")+'" placeholder="Original creator"><input id="adminVideo_creator_'+PX.e(v.id)+'" value="'+PX.e(v.creator_url||"")+'" placeholder="Creator channel URL"><input id="adminVideo_source_'+PX.e(v.id)+'" value="'+PX.e(v.source_url||"")+'" placeholder="Original post URL"><input id="adminVideo_business_'+PX.e(v.id)+'" value="'+PX.e(v.business_name||"")+'" placeholder="Business name"><div class="row"><button class="pri" onclick="saveAdminVideo(\''+PX.e(v.id)+'\')">Save changes</button><button class="sec" onclick="window._adminVideoEditId=\'\';render()">Cancel</button></div></div>':'<div class="row"><button class="sec" onclick="window._adminVideoEditId=\''+PX.e(v.id)+'\';render()">Edit details</button><button class="sec" style="color:#ff8585" onclick="deleteAdminVideo(\''+PX.e(v.id)+'\')">Delete</button></div>')+'</div>';
+  }).join("");
+  return '<div style="display:grid;gap:12px"><div class="row"><div><div class="name" style="font-size:22px">Admin videos</div><div class="mu">'+(window._adminVideosLoading?"Loading…":rows.length+" uploaded videos")+'</div></div><button class="sec" onclick="closeAdminVideos()">Back</button></div>'+
+    (d.ai_configured===false?'<div class="card pad" style="border-color:#8b7545"><b>Video safety verification is not configured</b><div class="mu" style="margin-top:6px">Add GEMINI_API_KEY under Cloudflare Dashboard → Workers & Pages → procinity-ai-studio-transfer → Settings → Variables and Secrets → Add secret. Then redeploy or restart the Worker. Uploads remain blocked until the key is available.</div></div>':"")+
+    (window._adminVideosErr?'<div class="card pad" style="color:#ffaaaa">'+PX.e(window._adminVideosErr)+'</div>':"")+(list||(!window._adminVideosLoading?'<div class="card pad mu">No admin videos found.</div>':""))+'</div>';
 }
 function adminUploadView(){
   var d=window._adminDash||{},businesses=d.businesses||[],bizOptions=businesses.map(function(x){return '<option value="'+PX.e(x.id)+'">'+PX.e(x.name)+' · '+PX.e(x.location||x.category||"")+'</option>';}).join("");
