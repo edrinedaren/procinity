@@ -4740,8 +4740,12 @@ async function handle(request, env, url, ctx = null) {
       const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE " + nonAdminFilter + " AND created_at>=?").bind(now-registrationDays*day).first();
       return Number(row && row.n || 0);
     }, null) : totals.total_users;
+    const requestedVisitorDays = Number(url.searchParams.get("visitor_days") || 0);
+    const visitorDays = [1,3,7,30].includes(requestedVisitorDays) ? requestedVisitorDays : 0;
     const visitors = await read("visitors", async () => {
-      const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM site_visitors").first();
+      const row = visitorDays
+        ? await env.DB.prepare("SELECT COUNT(*) AS n FROM site_visitors WHERE first_seen_at>=?").bind(now-visitorDays*day).first()
+        : await env.DB.prepare("SELECT COUNT(*) AS n FROM site_visitors").first();
       return Number(row && row.n || 0);
     }, null);
     const registrationMethods = await read("registration_methods", () => env.DB.prepare(
@@ -4770,7 +4774,7 @@ async function handle(request, env, url, ctx = null) {
       : env.DB.prepare("SELECT COALESCE(AVG(d.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(d.active_seconds),0) AS total_seconds FROM admin_usage_daily d JOIN users u ON u.id=d.user_id WHERE COALESCE(u.is_admin,0)=0 AND d.day>=?").bind(dailyCutoff).first(), null);
     return json({
       ok:true, generated_at:now, totals, visitors, registration_methods:registrationMethods,
-      activity, daily_usage:dailyUsage, daily_usage_days:usageDays, registration_days:registrationDays,
+      activity, daily_usage:dailyUsage, daily_usage_days:usageDays, registration_days:registrationDays, visitor_days:visitorDays,
       registrations:registrationRows, businesses, products, metric_errors:metricErrors,
       tracking_note:"Usage duration is measured from foreground heartbeats sent by non-admin signed-in accounts. Tracking began after this feature was deployed; earlier activity cannot be reconstructed."
     });
