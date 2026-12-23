@@ -289,7 +289,6 @@ export const APPROVED_DISCOVER_VIDEOS = [
     "status": "active"
   },
   {
-  {
     "id": "wm_149706933",
     "sourceProvider": "wikimedia_commons",
     "pageId": 149706933,

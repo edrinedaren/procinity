@@ -5,12 +5,12 @@ import { buildDiscoverBusinessGroups } from '../src/discoverProvider.js';
 import { discoverNameKey } from '../src/discoverFeed.js';
 
 test('official business photo sources contain distinct businesses and photo assets', () => {
-  assert.equal(DISCOVER_BUSINESS_IMAGE_POSTS.length, 8);
+  assert.equal(DISCOVER_BUSINESS_IMAGE_POSTS.length, 12);
   const businessNames = DISCOVER_BUSINESS_IMAGE_POSTS.map((biz) => discoverNameKey(biz.n));
   assert.equal(new Set(businessNames).size, businessNames.length);
   const postIds = DISCOVER_BUSINESS_IMAGE_POSTS.flatMap((biz) => biz.posts.map((post) => post.id));
   const imageUrls = DISCOVER_BUSINESS_IMAGE_POSTS.flatMap((biz) => biz.posts.map((post) => post.img));
-  assert.equal(postIds.length, 36);
+  assert.equal(postIds.length, 44);
   assert.equal(new Set(postIds).size, postIds.length);
   assert.equal(new Set(imageUrls).size, imageUrls.length);
   for (const biz of DISCOVER_BUSINESS_IMAGE_POSTS) {
@@ -43,6 +43,6 @@ test('official photo posts enter Discover as photo items without D1 writes', asy
     assert.equal(posts.length, biz.posts.length, `missing photo posts for ${biz.n}`);
     assert.ok(posts.every((item) => item.kind === 'photo' && item.noCard && item.sourceUrl === biz.website));
   }
-  assert.equal(report.businessPhotoBusinesses, 8);
-  assert.equal(report.businessPhotoPosts, 36);
+  assert.equal(report.businessPhotoBusinesses, 12);
+  assert.equal(report.businessPhotoPosts, 44);
 });
