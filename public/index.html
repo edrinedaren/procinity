@@ -15062,6 +15062,8 @@ window._adminDashErr = "";
 window._adminUsageDays = window._adminUsageDays || 7;
 window._adminRegistrationDays = window._adminRegistrationDays || 0;
 window._adminRegistrationFilterOpen = false;
+window._adminVisitorsDays = window._adminVisitorsDays || 0;
+window._adminVisitorsFilterOpen = false;
 window._adminAccountsOpen = false;
 window._adminUploadOpen = false;
 window.openAdminUpload = function(){window._adminUploadOpen=true;render();};
@@ -15074,7 +15076,7 @@ window._adminAccountsErr = "";
 window.loadAdminDashboard = function(){
   if(window._adminDashLoading) return;
   window._adminDashLoading = true; window._adminDashErr = "";
-  _premRequest("GET","admin/analytics?usage_days="+encodeURIComponent(window._adminUsageDays)+"&registration_days="+encodeURIComponent(window._adminRegistrationDays)).then(function(r){
+  _premRequest("GET","admin/analytics?usage_days="+encodeURIComponent(window._adminUsageDays)+"&registration_days="+encodeURIComponent(window._adminRegistrationDays)+"&visitor_days="+encodeURIComponent(window._adminVisitorsDays)).then(function(r){
     window._adminDashLoading = false;
     if(r && r.ok && r.d && r.d.ok){ window._adminDash = r.d; window._adminDashErr = ""; }
     else window._adminDashErr = (r && r.d && r.d.error) || "Could not load admin analytics.";
@@ -15101,17 +15103,35 @@ window.openAdminAccounts = function(){
 window.closeAdminAccounts = function(){window._adminAccountsOpen=false;render();};
 window.adminUploadMedia = function(){
   var fileEl=document.getElementById("adminMediaFile"),bizEl=document.getElementById("adminMediaBusiness"),prodEl=document.getElementById("adminMediaProduct"),capEl=document.getElementById("adminMediaCaption"),srcEl=document.getElementById("adminMediaSource"),authorEl=document.getElementById("adminMediaAuthor"),msg=document.getElementById("adminUploadMessage");
-  if(!fileEl||!fileEl.files||!fileEl.files[0]||!bizEl||!bizEl.value){ if(msg)msg.textContent="Choose a file and a business first."; return; }
-  var file=fileEl.files[0],bizId=bizEl.value,productId=prodEl?prodEl.value:"",caption=capEl?capEl.value:"",source=srcEl?srcEl.value:"",author=authorEl?authorEl.value:"";
-  if(msg)msg.textContent="Uploading and checking the file…";
-  if(file.type.indexOf("image/")===0){
-    var reader=new FileReader();
-    reader.onload=function(){ _premRequest("POST","admin/uploads/photo",{business_id:bizId,product_id:productId,caption:caption,image:reader.result}).then(function(r){ if(msg)msg.textContent=(r&&r.ok)?"Photo uploaded and added to the business feed.":((r&&r.d&&r.d.error)||"Photo upload failed."); if(r&&r.ok){fileEl.value="";window.loadAdminDashboard();} }); };
-    reader.onerror=function(){if(msg)msg.textContent="Could not read that image file.";}; reader.readAsDataURL(file); return;
+  var files=fileEl&&fileEl.files?Array.prototype.slice.call(fileEl.files):[];
+  if(!files.length||!bizEl||!bizEl.value){if(msg)msg.textContent="Choose one or more files and a business first.";return;}
+  var bizId=bizEl.value,productId=prodEl?prodEl.value:"",caption=capEl?capEl.value:"",source=srcEl?srcEl.value:"",author=authorEl?authorEl.value:"",index=0,uploaded=0;
+  function next(){
+    if(index>=files.length){
+      if(msg)msg.textContent="Finished: "+uploaded+" of "+files.length+" files uploaded.";
+      if(uploaded===files.length){fileEl.value="";window.loadAdminDashboard();}
+      return;
+    }
+    var file=files[index++];
+    if(msg)msg.textContent="Uploading file "+index+" of "+files.length+"…";
+    function failed(message){if(msg)msg.textContent="Stopped after "+uploaded+" of "+files.length+" files. "+message;}
+    if(file.type.indexOf("image/")===0){
+      var reader=new FileReader();
+      reader.onload=function(){
+        _premRequest("POST","admin/uploads/photo",{business_id:bizId,product_id:productId,caption:caption,image:reader.result}).then(function(r){
+          if(r&&r.ok){uploaded++;next();}else failed((r&&r.d&&r.d.error)||"Photo upload failed.");
+        }).catch(function(){failed("Network error during photo upload.");});
+      };
+      reader.onerror=function(){failed("Could not read "+file.name+".");};
+      reader.readAsDataURL(file);return;
+    }
+    if(file.type!=="video/mp4"&&file.type!=="video/webm"){failed("Unsupported file: "+file.name+". Choose images, MP4, or WebM.");return;}
+    var qs="business_id="+encodeURIComponent(bizId)+(productId?"&product_id="+encodeURIComponent(productId):"");
+    fetch("/api/admin/videos/upload?"+qs,{method:"POST",credentials:"include",headers:{"content-type":file.type,"x-video-caption":caption,"x-video-source-url":source,"x-video-author":author},body:file}).then(function(res){return res.json().catch(function(){return {};}).then(function(d){return {ok:res.ok,d:d};});}).then(function(r){
+      if(r.ok){uploaded++;next();}else failed((r.d&&r.d.error)||"Video upload failed.");
+    }).catch(function(){failed("Network error during video upload.");});
   }
-  if(file.type!=="video/mp4"&&file.type!=="video/webm"){if(msg)msg.textContent="Choose an image, MP4, or WebM file.";return;}
-  var qs="business_id="+encodeURIComponent(bizId)+(productId?"&product_id="+encodeURIComponent(productId):"");
-  fetch("/api/admin/videos/upload?"+qs,{method:"POST",credentials:"include",headers:{"content-type":file.type,"x-video-caption":caption,"x-video-source-url":source,"x-video-author":author},body:file}).then(function(res){return res.json().catch(function(){return {};}).then(function(d){return {ok:res.ok,d:d};});}).then(function(r){if(msg)msg.textContent=r.ok?"Video uploaded, moderated, and attached to the selected business.":((r.d&&r.d.error)||"Video upload failed.");if(r.ok){fileEl.value="";window.loadAdminDashboard();}}).catch(function(){if(msg)msg.textContent="Network error during video upload.";});
+  next();
 };
 window.adminSelectBusiness = function(){
   var b=document.getElementById("adminMediaBusiness"),p=document.getElementById("adminMediaProduct"); if(!b||!p)return;
@@ -15141,7 +15161,12 @@ function adminView(){
   return '<div style="display:grid;gap:12px">'+
     '<div class="row"><div><div class="name" style="font-size:22px">Admin dashboard</div><div class="mu">Procinity platform overview</div></div><button class="sec" onclick="loadAdminDashboard()">Refresh</button></div>'+
     (window._adminDashErr?'<div class="card pad" style="border-color:#8b4545;color:#ffaaaa">'+PX.e(window._adminDashErr)+'</div>':"")+(d.metric_errors&&Object.keys(d.metric_errors).length?'<div class="card pad" style="border-color:#8b7545"><b>Some metrics are unavailable</b><div class="mu" style="margin-top:5px">'+PX.e(Object.keys(d.metric_errors).join(", "))+' could not be loaded. Other figures below are returned from the database.</div></div>':"")+
-     '<div class="grid">'+card("Visitors",fmt(d.visitors),"")+ '<div class="card pad" style="min-width:0"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="mu">Registered accounts</div><button type="button" aria-label="Filter registered accounts" aria-expanded="'+(window._adminRegistrationFilterOpen?'true':'false')+'" onclick="window._adminRegistrationFilterOpen=!window._adminRegistrationFilterOpen;render()" style="border:0;background:transparent;color:var(--tx);padding:2px 4px;cursor:pointer;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button></div><button type="button" onclick="openAdminAccounts()" style="border:0;background:transparent;color:inherit;padding:0;text-align:left;font:inherit;cursor:pointer;width:100%"><div style="font-size:25px;font-weight:700;margin-top:5px">'+fmt(t.registered_selected===undefined?t.total_users:t.registered_selected)+'</div></button>'+(window._adminRegistrationFilterOpen?'<select aria-label="Registered accounts date filter" value="'+(window._adminRegistrationDays||0)+'" onchange="window._adminRegistrationDays=Number(this.value);window.loadAdminDashboard()" style="margin-top:8px;width:100%;padding:6px"><option value="0">All time</option><option value="1" '+(window._adminRegistrationDays===1?'selected':'')+'>Last 24 hours</option><option value="3" '+(window._adminRegistrationDays===3?'selected':'')+'>Last 3 days</option><option value="7" '+(window._adminRegistrationDays===7?'selected':'')+'>Last 7 days</option><option value="30" '+(window._adminRegistrationDays===30?'selected':'')+'>Last 30 days</option></select>':'')+'</div>'+card("Active · 24 hours",fmt(a.active_24h),"Signed-in accounts")+card("Premium subscribers",fmt(t.premium_subscribers),"Currently marked Premium")+card("Average session",mins(a.avg_session_seconds),"Foreground tracked time")+'<div class="card pad" style="min-width:0"><div class="mu">Average daily use</div><div style="font-size:25px;font-weight:700;margin-top:5px">'+mins(du.avg_daily_seconds)+'</div><div class="row" style="margin-top:5px;gap:6px"><select aria-label="Average daily use period" onchange="window._adminUsageDays=Number(this.value);loadAdminDashboard()" style="max-width:115px;padding:5px 22px 5px 7px"><option value="1" '+(window._adminUsageDays===1?'selected':"")+'>24 hours</option><option value="7" '+(window._adminUsageDays===7?'selected':"")+'>7 days</option><option value="30" '+(window._adminUsageDays===30?'selected':"")+'>30 days</option></select></div></div></div>'+
+     '<div class="grid">'+
+    '<div class="card pad" style="min-width:0"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="mu">Visitors</div><button type="button" aria-label="Filter visitors" aria-expanded="'+(window._adminVisitorsFilterOpen?'true':'false')+'" onclick="window._adminVisitorsFilterOpen=!window._adminVisitorsFilterOpen;render()" style="border:0;background:transparent;color:var(--tx);padding:2px 4px;cursor:pointer;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button></div><div style="font-size:25px;font-weight:700;margin-top:5px">'+fmt(d.visitors)+'</div></div>'+
+    '<div class="card pad" style="min-width:0"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="mu">Registered accounts</div><button type="button" aria-label="Filter registered accounts" aria-expanded="'+(window._adminRegistrationFilterOpen?'true':'false')+'" onclick="window._adminRegistrationFilterOpen=!window._adminRegistrationFilterOpen;render()" style="border:0;background:transparent;color:var(--tx);padding:2px 4px;cursor:pointer;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button></div><button type="button" onclick="openAdminAccounts()" style="border:0;background:transparent;color:inherit;padding:0;text-align:left;font:inherit;cursor:pointer;width:100%"><div style="font-size:25px;font-weight:700;margin-top:5px">'+fmt(t.registered_selected===undefined?t.total_users:t.registered_selected)+'</div></button></div>'+
+    card("Active · 24 hours",fmt(a.active_24h),"Signed-in accounts")+card("Premium subscribers",fmt(t.premium_subscribers),"Currently marked Premium")+card("Average session",mins(a.avg_session_seconds),"Foreground tracked time")+'<div class="card pad" style="min-width:0"><div class="mu">Average daily use</div><div style="font-size:25px;font-weight:700;margin-top:5px">'+mins(du.avg_daily_seconds)+'</div><div class="row" style="margin-top:5px;gap:6px"><select aria-label="Average daily use period" onchange="window._adminUsageDays=Number(this.value);loadAdminDashboard()" style="max-width:115px;padding:5px 22px 5px 7px"><option value="1" '+(window._adminUsageDays===1?'selected':"")+'>24 hours</option><option value="7" '+(window._adminUsageDays===7?'selected':"")+'>7 days</option><option value="30" '+(window._adminUsageDays===30?'selected':"")+'>30 days</option></select></div></div></div>'+
+    (window._adminVisitorsFilterOpen?'<div class="card pad"><div class="name">Visitor time filter</div><div class="row" style="flex-wrap:wrap;margin-top:9px;gap:7px">'+[[0,"All time"],[1,"Last 24 hours"],[3,"Last 3 days"],[7,"Last 7 days"],[30,"Last 30 days"]].map(function(o){return '<button class="'+(window._adminVisitorsDays===o[0]?'pri':'sec')+'" onclick="window._adminVisitorsDays='+o[0]+';window.loadAdminDashboard()">'+o[1]+'</button>';}).join("")+'</div></div>':"")+
+    (window._adminRegistrationFilterOpen?'<div class="card pad"><div class="name">Registration time filter</div><div class="row" style="flex-wrap:wrap;margin-top:9px;gap:7px">'+[[0,"All time"],[1,"Last 24 hours"],[3,"Last 3 days"],[7,"Last 7 days"],[30,"Last 30 days"]].map(function(o){return '<button class="'+(window._adminRegistrationDays===o[0]?'pri':'sec')+'" onclick="window._adminRegistrationDays='+o[0]+';window.loadAdminDashboard()">'+o[1]+'</button>';}).join("")+'</div></div>':"")+
     '<div class="mu" style="font-size:11px;line-height:1.5">Account methods (accounts may use more than one): Google '+fmt(methods.google_accounts)+' · Password '+fmt(methods.password_accounts)+' · Passkey '+fmt(methods.passkey_accounts)+'</div>'+
     '<div class="mu" style="font-size:11px;line-height:1.5">'+PX.e(d.tracking_note||"Usage is measured for signed-in accounts only.")+'</div>'+
   '</div>';
@@ -15149,7 +15174,7 @@ function adminView(){
 function adminUploadView(){
   var d=window._adminDash||{},businesses=d.businesses||[],bizOptions=businesses.map(function(x){return '<option value="'+PX.e(x.id)+'">'+PX.e(x.name)+' · '+PX.e(x.location||x.category||"")+'</option>';}).join("");
   return '<div style="display:grid;gap:12px"><div class="row"><div><div class="name" style="font-size:22px">Upload content</div><div class="mu">Add a photo or native-playback video to an existing business or product.</div></div><button class="sec" onclick="closeAdminUpload()">Back</button></div>'+
-    '<div class="card pad"><label class="mu">Business</label><select id="adminMediaBusiness" onchange="adminSelectBusiness()" style="margin:5px 0 10px"><option value="">Choose a business</option>'+bizOptions+'</select><label class="mu">Product (optional)</label><select id="adminMediaProduct" style="margin:5px 0 10px"><option value="">Business post (no product)</option></select><label class="mu">Photo or video file</label><input id="adminMediaFile" type="file" accept="image/*,video/mp4,video/webm" style="margin:5px 0 10px"><input id="adminMediaCaption" placeholder="Caption" style="margin-bottom:8px"><input id="adminMediaAuthor" placeholder="Original creator (optional)" style="margin-bottom:8px"><input id="adminMediaSource" placeholder="Original source URL (optional)" style="margin-bottom:10px"><button class="pri" onclick="adminUploadMedia()" style="width:100%">Upload content</button><div id="adminUploadMessage" class="mu" style="margin-top:9px"></div></div></div>';
+    '<div class="card pad"><label class="mu">Business</label><select id="adminMediaBusiness" onchange="adminSelectBusiness()" style="margin:5px 0 10px"><option value="">Choose a business</option>'+bizOptions+'</select><label class="mu">Product (optional)</label><select id="adminMediaProduct" style="margin:5px 0 10px"><option value="">Business post (no product)</option></select><label class="mu">Photo or video file</label><input id="adminMediaFile" type="file" accept="image/*,video/mp4,video/webm" multiple style="margin:5px 0 10px"><input id="adminMediaCaption" placeholder="Caption" style="margin-bottom:8px"><input id="adminMediaAuthor" placeholder="Original creator (optional)" style="margin-bottom:8px"><input id="adminMediaSource" placeholder="Original source URL (optional)" style="margin-bottom:10px"><button class="pri" onclick="adminUploadMedia()" style="width:100%">Upload content</button><div id="adminUploadMessage" class="mu" style="margin-top:9px"></div></div></div>';
 }
 function payView(){
   var isPrem = (typeof S !== "undefined" && S && S.mt === "Premium") || (typeof window !== "undefined" && window.S && window.S.mt === "Premium");
