@@ -994,6 +994,10 @@ function checkClientData(cdB64, url, type) {
 }
 
 const _bpReadyDbs = new WeakSet();
+async function ensureAdminDiscoverPostsTable(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_discover_posts (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,caption TEXT NOT NULL DEFAULT '',image_url TEXT NOT NULL DEFAULT '',creator_name TEXT NOT NULL DEFAULT '',creator_url TEXT NOT NULL DEFAULT '',original_url TEXT NOT NULL DEFAULT '',business_name TEXT NOT NULL DEFAULT '',business_id TEXT NOT NULL DEFAULT '',category TEXT NOT NULL DEFAULT 'Discover',location TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'active')").run();
+}
+
 async function ensureBusinessPostsTable(env) {
   if (!env || !env.DB || _bpReadyDbs.has(env.DB)) return;
   await env.DB.batch([
@@ -1044,6 +1048,7 @@ async function ensureDiscoverVideoBusinessSchema(env) {
         "business_name TEXT NOT NULL DEFAULT ''," +
         "business_category TEXT NOT NULL DEFAULT ''," +
         "business_url TEXT NOT NULL DEFAULT ''," +
+        "creator_url TEXT NOT NULL DEFAULT ''," +
         "procinity_business_id TEXT NOT NULL DEFAULT ''," +
         "verification_status TEXT NOT NULL DEFAULT 'unverified'," +
         "verification_source TEXT NOT NULL DEFAULT ''," +
@@ -1066,6 +1071,7 @@ async function ensureDiscoverVideoBusinessSchema(env) {
       ["business_name", "TEXT DEFAULT ''"],
       ["business_category", "TEXT DEFAULT ''"],
       ["business_url", "TEXT DEFAULT ''"],
+      ["creator_url", "TEXT DEFAULT ''"],
       ["procinity_business_id", "TEXT DEFAULT ''"],
       ["verification_status", "TEXT DEFAULT 'unverified'"],
       ["verification_source", "TEXT DEFAULT ''"],
@@ -3428,6 +3434,15 @@ async function handle(request, env, url, ctx = null) {
       })().catch(() => {}), postBudgetMs));
 
       tasks.push(withTaskTimeout((async () => {
+        const cond = buildSqlLikeCondition(["caption","creator_name","business_name","category","location"]);
+        const res = await env.DB.prepare("SELECT id,caption,image_url,creator_name,creator_url,original_url,business_name,business_id,category,location,created_at FROM admin_discover_posts WHERE status='active' AND " + cond.sql + " ORDER BY created_at DESC LIMIT 250").bind(...cond.binds).all();
+        for (const p of res.results || []) {
+          if (isEntityBlocked([p.id,p.business_id])) continue;
+          posts.push({id:String(p.id),author_name:p.creator_name || p.business_name || "Procinity Discover",author_handle:"",title:String(p.caption || "").split("\\n")[0].slice(0,110) || "Photo post",heading:p.business_name || "",caption:p.caption || "",content:p.caption || "",description:p.caption || "",image_url:p.image_url || "",original_url:p.original_url || "",creator_url:p.creator_url || "",business_name:p.business_name || "",business_id:p.business_id || "",category:p.category || "Discover",location:p.location || "",created_at:Number(p.created_at) || 0,source_kind:"admin_photo",type:"post"});
+        }
+      })().catch(() => {}), postBudgetMs));
+
+      tasks.push(withTaskTimeout((async () => {
         const cond = buildSqlLikeCondition(["title", "content", "author_name", "author_handle", "topic", "source_name", "external_link_title", "extra_json"]);
         const res = await env.DB.prepare(
           "SELECT id, source_kind, source_name, author_name, author_handle, author_avatar, title, content, image_url, original_url, external_link_title, extra_json, published_ts, topic " +
@@ -3526,6 +3541,7 @@ async function handle(request, env, url, ctx = null) {
             location: v.location || "",
             business_url: v.business_url || "",
             source_url: v.source_url || "",
+            creator_url: v.creator_url || "",
             license_name: v.license_name || "",
             duration_sec: v.duration_sec || 15,
             created_at: Number(v.created_at) || 0,
@@ -4782,24 +4798,29 @@ async function handle(request, env, url, ctx = null) {
   if (path === "admin/uploads/photo" && method === "POST") {
     const u = await requireUser(env, request);
     if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
-    await ensureBusinessPostsTable(env);
+    await ensureAdminDiscoverPostsTable(env);
     const b = await body();
-    const bizId = cleanText(b.business_id, 100, "Business");
-    const biz = await env.DB.prepare("SELECT id,name FROM businesses WHERE id=?").bind(bizId).first();
-    if (!biz) throw bad("Choose an existing business.", 404);
+    const bizId = String(b.business_id || "").trim().slice(0,100);
+    const biz = bizId ? await env.DB.prepare("SELECT id,name,category,location FROM businesses WHERE id=?").bind(bizId).first() : null;
+    if (bizId && !biz) throw bad("The selected business could not be found.", 404);
     const productId = String(b.product_id || "").trim();
     let product = null;
     if (productId) {
+      if (!bizId) throw bad("Choose a business when attaching a product.", 400);
       product = await env.DB.prepare("SELECT id,name,business_id FROM products WHERE id=?").bind(productId).first();
       if (!product || product.business_id !== bizId) throw bad("The selected product does not belong to this business.", 400);
     }
-    const caption = cleanText(b.caption || (product ? product.name : biz.name), 240, "Caption");
+    const caption = cleanText(b.caption || (product ? product.name : (biz ? biz.name : "Photo post")), 240, "Caption");
     if (!b.image || !String(b.image).startsWith("data:image/")) throw bad("Choose a valid image file.");
-    const image = await processImageUpload(env, String(b.image), "businesses/" + bizId + "/posts", "Admin business post", { userId:u.id,targetType:"admin_business_post",targetId:productId||bizId });
-    const postId = "admin_post_" + crypto.randomUUID();
-    const content = product ? caption + " · Product: " + product.name : caption;
+    const creator = cleanText(b.creator_name || "", 120, "Creator");
+    const parseOptionalUrl = (value,label) => { const raw=String(value||"").trim(); if(!raw)return ""; let parsed; try{parsed=new URL(raw);}catch{throw bad("Enter a valid "+label+".");} if(!["http:","https:"].includes(parsed.protocol))throw bad(label+" must use HTTP or HTTPS."); return parsed.toString().slice(0,1000); };
+    const creatorUrl = parseOptionalUrl(b.creator_url,"creator channel URL");
+    const sourceUrl = parseOptionalUrl(b.source_url,"original post URL");
+    const businessName = cleanText(b.business_name || (biz ? biz.name : ""), 160, "Business name");
+    const image = await processImageUpload(env, String(b.image), biz ? "businesses/" + bizId + "/posts" : "discover/admin/photos", "Admin Discover photo", { userId:u.id,targetType:"admin_discover_photo",targetId:productId||bizId||"standalone" });
+    const postId = "admin_photo_" + crypto.randomUUID();
     const now = Date.now();
-    await env.DB.prepare("INSERT INTO business_posts(id,business_id,user_id,content,image,created_at,updated_at) VALUES(?,?,?,?,?,?,?)").bind(postId,bizId,u.id,content,image,now,now).run();
+    await env.DB.prepare("INSERT INTO admin_discover_posts(id,user_id,caption,image_url,creator_name,creator_url,original_url,business_name,business_id,category,location,created_at,status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(postId,u.id,product ? caption + " · Product: " + product.name : caption,image,creator,creatorUrl,sourceUrl,businessName,bizId,biz ? (biz.category || "Discover") : "Discover",biz ? (biz.location || "") : "",now,"active").run();
     return json({ ok:true,post_id:postId,image_url:image },201);
   }
 
@@ -4808,12 +4829,13 @@ async function handle(request, env, url, ctx = null) {
     if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
     await ensureDiscoverVideoBusinessSchema(env);
     const url = new URL(request.url);
-    const bizId = cleanText(url.searchParams.get("business_id"), 100, "Business");
-    const biz = await env.DB.prepare("SELECT id,name,category,location,images,logo FROM businesses WHERE id=?").bind(bizId).first();
-    if (!biz) throw bad("Choose an existing business.", 404);
+    const bizId = String(url.searchParams.get("business_id") || "").trim().slice(0,100);
+    const biz = bizId ? await env.DB.prepare("SELECT id,name,category,location,images,logo FROM businesses WHERE id=?").bind(bizId).first() : null;
+    if (bizId && !biz) throw bad("The selected business could not be found.", 404);
     const productId = String(url.searchParams.get("product_id") || "").trim();
     let product = null;
     if (productId) {
+      if (!bizId) throw bad("Choose a business when attaching a product.", 400);
       product = await env.DB.prepare("SELECT id,name,business_id FROM products WHERE id=?").bind(productId).first();
       if (!product || product.business_id !== bizId) throw bad("The selected product does not belong to this business.", 400);
     }
@@ -4832,7 +4854,7 @@ async function handle(request, env, url, ctx = null) {
       throw bad("The selected file is not a valid WebM video.", 400);
     }
     const ext = rawCt === "video/webm" ? "webm" : "mp4";
-    const key = "businesses/" + bizId + "/videos/" + crypto.randomUUID() + "." + ext;
+    const key = (bizId ? "businesses/" + bizId : "discover/admin") + "/videos/" + crypto.randomUUID() + "." + ext;
     const mod = await moderateUploadedVideo(env, { bytes, contentType:rawCt, userId:u.id, bizId, storageKey:key });
     if (!mod.allowed) throw bad(mod.reason || "Video did not pass moderation.", mod.httpStatus || 422);
     const videoUrl = await b2PutObject(env, key, bytes, rawCt, "/api/videos/");
@@ -4846,11 +4868,15 @@ async function handle(request, env, url, ctx = null) {
       sourceUrl = parsed.toString().slice(0,1000);
     }
     const author = cleanText(request.headers.get("x-video-author") || "", 120, "Creator");
+    const creatorUrlRaw = String(request.headers.get("x-video-creator-url") || "").trim();
+    let creatorUrl = "";
+    if (creatorUrlRaw) { let parsed; try { parsed = new URL(creatorUrlRaw); } catch { throw bad("Enter a valid creator channel URL."); } if (!["http:","https:"].includes(parsed.protocol)) throw bad("Creator URL must use HTTP or HTTPS."); creatorUrl = parsed.toString().slice(0,1000); }
+    const businessName = cleanText(request.headers.get("x-video-business-name") || (biz ? biz.name : ""), 160, "Business name");
     const caption = product ? captionRaw + " · Product: " + product.name : captionRaw;
     const now = Date.now();
-    const thumb = safeParseImages(biz.images)[0] || biz.logo || "";
+    const thumb = biz ? (safeParseImages(biz.images)[0] || biz.logo || "") : "";
     const id = "admin_vid_" + crypto.randomUUID();
-    await env.DB.prepare("INSERT INTO discover_videos(id,source_provider,source_title,source_url,caption,category,location,thumbnail_url,video_url,video_url_low,mime_type,width,height,duration_sec,author,license_name,license_url,status,business_name,business_category,business_url,procinity_business_id,verification_status,verification_source,owner_user_id,last_verified_at,created_at,updated_at,product_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,"admin_upload",product ? product.name : biz.name,sourceUrl,caption,biz.category || "Shops",biz.location || "",thumb,videoUrl,"",rawCt,1280,720,Math.round(mod.durationSec || duration),author,"","","active",biz.name,biz.category || "Shops","",bizId,"unverified","admin_upload",u.id,0,now,now,productId || "").run();
+    await env.DB.prepare("INSERT INTO discover_videos(id,source_provider,source_title,source_url,caption,category,location,thumbnail_url,video_url,video_url_low,mime_type,width,height,duration_sec,author,license_name,license_url,status,business_name,business_category,business_url,creator_url,procinity_business_id,verification_status,verification_source,owner_user_id,last_verified_at,created_at,updated_at,product_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,"admin_upload",product ? product.name : businessName,sourceUrl,caption,biz ? (biz.category || "Shops") : "Discover",biz ? (biz.location || "") : "",thumb,videoUrl,"",rawCt,1280,720,Math.round(mod.durationSec || duration),author,"","","active",businessName,biz ? (biz.category || "Shops") : "","",creatorUrl,bizId,"unverified","admin_upload",u.id,0,now,now,productId || "").run();
     return json({ ok:true,video_id:id,video_url:videoUrl },201);
   }
   if (path === "admin/payments" && method === "GET") {

@@ -15104,8 +15104,9 @@ window.closeAdminAccounts = function(){window._adminAccountsOpen=false;render();
 window.adminUploadMedia = function(){
   var fileEl=document.getElementById("adminMediaFile"),bizEl=document.getElementById("adminMediaBusiness"),prodEl=document.getElementById("adminMediaProduct"),capEl=document.getElementById("adminMediaCaption"),srcEl=document.getElementById("adminMediaSource"),authorEl=document.getElementById("adminMediaAuthor"),msg=document.getElementById("adminUploadMessage");
   var files=fileEl&&fileEl.files?Array.prototype.slice.call(fileEl.files):[];
-  if(!files.length||!bizEl||!bizEl.value){if(msg)msg.textContent="Choose one or more files and a business first.";return;}
-  var bizId=bizEl.value,productId=prodEl?prodEl.value:"",caption=capEl?capEl.value:"",source=srcEl?srcEl.value:"",author=authorEl?authorEl.value:"",index=0,uploaded=0;
+  var bizId=bizEl?bizEl.value:"",productId=prodEl?prodEl.value:"",caption=capEl?capEl.value:"",source=srcEl?srcEl.value:"",author=authorEl?authorEl.value:"",creatorUrlEl=document.getElementById("adminMediaCreatorUrl"),businessNameEl=document.getElementById("adminMediaBusinessName"),creatorUrl=creatorUrlEl?creatorUrlEl.value:"",businessName=businessNameEl?businessNameEl.value:"",index=0,uploaded=0;
+  if(!files.length){if(msg)msg.textContent="Choose at least one file.";return;}
+  if(productId&&!bizId){if(msg)msg.textContent="Choose a business when attaching a product.";return;}
   function next(){
     if(index>=files.length){
       if(msg)msg.textContent="Finished: "+uploaded+" of "+files.length+" files uploaded.";
@@ -15118,7 +15119,7 @@ window.adminUploadMedia = function(){
     if(file.type.indexOf("image/")===0){
       var reader=new FileReader();
       reader.onload=function(){
-        _premRequest("POST","admin/uploads/photo",{business_id:bizId,product_id:productId,caption:caption,image:reader.result}).then(function(r){
+        _premRequest("POST","admin/uploads/photo",{business_id:bizId,product_id:productId,caption:caption,creator_name:author,creator_url:creatorUrl,source_url:source,business_name:businessName,image:reader.result}).then(function(r){
           if(r&&r.ok){uploaded++;next();}else failed((r&&r.d&&r.d.error)||"Photo upload failed.");
         }).catch(function(){failed("Network error during photo upload.");});
       };
@@ -15126,8 +15127,8 @@ window.adminUploadMedia = function(){
       reader.readAsDataURL(file);return;
     }
     if(file.type!=="video/mp4"&&file.type!=="video/webm"){failed("Unsupported file: "+file.name+". Choose images, MP4, or WebM.");return;}
-    var qs="business_id="+encodeURIComponent(bizId)+(productId?"&product_id="+encodeURIComponent(productId):"");
-    fetch("/api/admin/videos/upload?"+qs,{method:"POST",credentials:"include",headers:{"content-type":file.type,"x-video-caption":caption,"x-video-source-url":source,"x-video-author":author},body:file}).then(function(res){return res.json().catch(function(){return {};}).then(function(d){return {ok:res.ok,d:d};});}).then(function(r){
+    var qs=(bizId?"business_id="+encodeURIComponent(bizId):"")+(productId?(bizId?"&":"")+"product_id="+encodeURIComponent(productId):"");
+    fetch("/api/admin/videos/upload"+(qs?"?"+qs:""),{method:"POST",credentials:"include",headers:{"content-type":file.type,"x-video-caption":caption,"x-video-source-url":source,"x-video-author":author,"x-video-creator-url":creatorUrl,"x-video-business-name":businessName},body:file}).then(function(res){return res.json().catch(function(){return {};}).then(function(d){return {ok:res.ok,d:d};});}).then(function(r){
       if(r.ok){uploaded++;next();}else failed((r.d&&r.d.error)||"Video upload failed.");
     }).catch(function(){failed("Network error during video upload.");});
   }
@@ -15173,8 +15174,8 @@ function adminView(){
 }
 function adminUploadView(){
   var d=window._adminDash||{},businesses=d.businesses||[],bizOptions=businesses.map(function(x){return '<option value="'+PX.e(x.id)+'">'+PX.e(x.name)+' · '+PX.e(x.location||x.category||"")+'</option>';}).join("");
-  return '<div style="display:grid;gap:12px"><div class="row"><div><div class="name" style="font-size:22px">Upload content</div><div class="mu">Add a photo or native-playback video to an existing business or product.</div></div><button class="sec" onclick="closeAdminUpload()">Back</button></div>'+
-    '<div class="card pad"><label class="mu">Business</label><select id="adminMediaBusiness" onchange="adminSelectBusiness()" style="margin:5px 0 10px"><option value="">Choose a business</option>'+bizOptions+'</select><label class="mu">Product (optional)</label><select id="adminMediaProduct" style="margin:5px 0 10px"><option value="">Business post (no product)</option></select><label class="mu">Photo or video file</label><input id="adminMediaFile" type="file" accept="image/*,video/mp4,video/webm" multiple style="margin:5px 0 10px"><input id="adminMediaCaption" placeholder="Caption" style="margin-bottom:8px"><input id="adminMediaAuthor" placeholder="Original creator (optional)" style="margin-bottom:8px"><input id="adminMediaSource" placeholder="Original source URL (optional)" style="margin-bottom:10px"><button class="pri" onclick="adminUploadMedia()" style="width:100%">Upload content</button><div id="adminUploadMessage" class="mu" style="margin-top:9px"></div></div></div>';
+  return '<div style="display:grid;gap:12px"><div class="row"><div><div class="name" style="font-size:22px">Upload content</div><div class="mu">Optional business association and original creator attribution.</div></div><button class="sec" onclick="closeAdminUpload()">Back</button></div>'+
+    '<div class="card pad"><label class="mu">Business (optional)</label><select id="adminMediaBusiness" onchange="adminSelectBusiness()" style="margin:5px 0 10px"><option value="">No Procinity business association</option>'+bizOptions+'</select><label class="mu">Business name (optional)</label><input id="adminMediaBusinessName" placeholder="Business name" style="margin:5px 0 10px"><label class="mu">Product (optional)</label><select id="adminMediaProduct" style="margin:5px 0 10px"><option value="">No product</option></select><label class="mu">Photo or video file</label><input id="adminMediaFile" type="file" accept="image/*,video/mp4,video/webm" multiple style="margin:5px 0 10px"><input id="adminMediaCaption" placeholder="Caption" style="margin-bottom:8px"><input id="adminMediaAuthor" placeholder="Original creator / account name (optional)" style="margin-bottom:8px"><input id="adminMediaCreatorUrl" placeholder="Creator original channel URL (optional)" style="margin-bottom:8px"><input id="adminMediaSource" placeholder="Original post URL (optional)" style="margin-bottom:10px"><button class="pri" onclick="adminUploadMedia()" style="width:100%">Upload content</button><div id="adminUploadMessage" class="mu" style="margin-top:9px"></div></div></div>';
 }
 function payView(){
   var isPrem = (typeof S !== "undefined" && S && S.mt === "Premium") || (typeof window !== "undefined" && window.S && window.S.mt === "Premium");
@@ -17313,7 +17314,7 @@ window.openSocialPost=function(postId,opts){
   function draw(){
     var prevScroll=o.scrollTop||0;
     var p=st.post;
-    var origUrl=p?socSafeUrl(p.original_url):"";
+    var origUrl=p?socSafeUrl(p.original_url):"",creatorUrl=p?socSafeUrl(p.creator_url):"";
     var shareTitle=p?(p.title||p.author_name||p.source_name||"Procinity"):"Procinity";
     var agoStr=p?socAgo(p.published_ts||p.published_at):"";
     var topAgoLabel=/^\d+[mhdw]$/.test(agoStr)?(agoStr+" ago"):agoStr;
@@ -17479,7 +17480,7 @@ window.openSocialPost=function(postId,opts){
     var metaLeftHTML=metaSpans.join('<span aria-hidden="true">·</span>');
     var rightMetaAction=(isSocVideo&&p.procinity_business_id)
       ?'<button type="button" id="socPostVidBizBtn" style="border:0;background:none;padding:0;font:inherit;color:var(--act);font-weight:600;cursor:pointer;white-space:nowrap">Explore Business ↗</button>'
-      :(origUrl?'<a href="'+esc(origUrl)+'" target="_blank" rel="noopener noreferrer" data-open-original="1" style="color:var(--act);font-weight:500;text-decoration:none;white-space:nowrap">'+esc(openBtnLabel)+' ↗</a>':'');
+      :(creatorUrl?'<a href="'+esc(creatorUrl)+'" target="_blank" rel="noopener noreferrer" style="color:var(--act);font-weight:500;text-decoration:none;white-space:nowrap">Original creator ↗</a>':"")+(origUrl?'<a href="'+esc(origUrl)+'" target="_blank" rel="noopener noreferrer" data-open-original="1" style="color:var(--act);font-weight:500;text-decoration:none;white-space:nowrap">'+esc(openBtnLabel)+' ↗</a>':'');
 
     o.innerHTML=topBar
       +'<div style="max-width:520px;margin:0 auto;padding:14px 14px 48px">'
@@ -24286,6 +24287,7 @@ window.openGlobalSearch=function(initialQ, initialCategory){
             procinityBusinessId: item.business_id || "",
             businessUrl: item.business_url || "",
             sourceUrl: item.source_url || "",
+            creatorUrl: item.creator_url || "",
             licenseName: item.license_name || ""
           };
         }
@@ -24331,6 +24333,9 @@ window.openGlobalSearch=function(initialQ, initialCategory){
           title: item.title || "",
           content: item.content || item.caption || "",
           image_url: item.image_url || "",
+          original_url: item.original_url || "",
+          creator_url: item.creator_url || "",
+          source_name: item.author_name || "Procinity Discover",
           video_url: item.video_url || "",
           topic: item.topic || "",
           published_ts: item.created_at || 0,
