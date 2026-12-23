@@ -15075,7 +15075,7 @@ window._adminAlgorithmFilter = "All";
 window._adminPosts = null;
 window._adminPostsLoading = false;
 window._adminPostsErr = "";
-window.openAdminPosts = function(){window._adminPostsOpen=true;window._adminVideosOpen=false;window._adminPosts=null;window._adminVideos=null;window._adminVideoEditId="";render();window.loadAdminPosts();window.loadAdminVideos();};
+window.openAdminPosts = function(){window._adminPostsOpen=true;window._adminAlgorithmOpen=false;window._adminVideosOpen=false;window._adminPosts=null;window._adminVideos=null;window._adminVideoEditId="";render();window.loadAdminPosts();window.loadAdminVideos();};
 window.closeAdminPosts = function(){window._adminPostsOpen=false;render();};
 window.openAdminAlgorithm = function(){window._adminAlgorithmOpen=true;window._adminPostsOpen=false;window._adminAlgorithmItems=null;window._adminAlgorithmErr="";window._adminAlgorithmFilter="All";render();window.loadAdminAlgorithm();};
 window.closeAdminAlgorithm = function(){window._adminAlgorithmOpen=false;render();};
