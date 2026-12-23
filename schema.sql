@@ -377,6 +377,7 @@ CREATE TABLE IF NOT EXISTS discover_videos (
   verification_status TEXT NOT NULL DEFAULT 'unverified',
   verification_source TEXT NOT NULL DEFAULT '',
   owner_user_id TEXT,
+  product_id TEXT NOT NULL DEFAULT '',
   upstream_platform TEXT NOT NULL DEFAULT '',
   upstream_post_ref TEXT NOT NULL DEFAULT '',
   upstream_video_url TEXT NOT NULL DEFAULT '',
