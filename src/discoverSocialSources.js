@@ -671,6 +671,8 @@ export async function getDiscoverSocialPosts(env) {
   // Hard exclusion also hides old approved, cached, and curated YouTube posts.
   return [...posts.values()].filter((post) => {
     if (String(post && post.platform || "").toLowerCase() === "youtube") return false;
+    const businessName = String(post && post.name || "").trim().toLowerCase();
+    if (businessName === "kampala fair") return false;
     const qualityText = String(post && post.caption || "");
     return !/\b(postcard|poster|flyer|brochure|menu design|flower bouquet|bouquet of flowers)\b/i.test(qualityText);
   });
