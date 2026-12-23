@@ -1779,7 +1779,7 @@ async function classifyUploadedVideoWithGemini({ bytes, mimeType, env, timeoutMs
     let fileData = uploadData.file;
     for (let attempt=0; fileData.state === "PROCESSING" && attempt<12; attempt++) {
       await new Promise(resolve => setTimeout(resolve, 1000));
-      const statusRes = await fetch("https://generativelanguage.googleapis.com/v1beta/" + encodeURIComponent(fileName) + "?key=" + encodeURIComponent(apiKey), {signal:ctrl.signal});
+      const statusRes = await fetch("https://generativelanguage.googleapis.com/v1beta/files/" + encodeURIComponent(fileName.split("/").pop()) + "?key=" + encodeURIComponent(apiKey), {signal:ctrl.signal});
       if (!statusRes.ok) throw new Error("Gemini video processing status could not be checked.");
       fileData = await statusRes.json();
     }
