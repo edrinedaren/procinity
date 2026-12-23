@@ -13460,8 +13460,20 @@ window._discVideoMgr=(function(){
     if(reason==="thumb_error"){
       _mediaMetrics.fallbackThumbs[s]=1;
       _mediaMetrics.failedRequests.thumb[s]=1;
-    }else{
-      _mediaMetrics.failedRequests.media[s]=1;
+      return;
+    }
+    _mediaMetrics.failedRequests.media[s]=1;
+    // Report only final playback failures (after the built-in retries have
+    // already run). The server suppresses a source after two failed reports.
+    if(typeof fetch==="function"){
+      try{
+        fetch("/api/discover/videos/unavailable",{
+          method:"POST",
+          headers:{"content-type":"application/json"},
+          body:JSON.stringify({id:s,reason:"media_error"}),
+          keepalive:true
+        }).catch(function(){});
+      }catch(e){}
     }
   }
 
