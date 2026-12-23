@@ -4647,19 +4647,54 @@ async function handle(request, env, url, ctx = null) {
     await ensurePaymentsTable(env);
     const now = Date.now();
     const day = 86400000;
-    const results = await Promise.all([
-      env.DB.prepare("SELECT COUNT(*) AS total_users,SUM(CASE WHEN created_at>=? THEN 1 ELSE 0 END) AS registered_24h,SUM(CASE WHEN created_at>=? THEN 1 ELSE 0 END) AS registered_7d,SUM(CASE WHEN created_at>=? THEN 1 ELSE 0 END) AS registered_30d,SUM(CASE WHEN is_premium=1 THEN 1 ELSE 0 END) AS premium_subscribers FROM users").bind(now-day,now-7*day,now-30*day).first(),
-      env.DB.prepare("SELECT SUM(CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END) AS google_accounts,SUM(CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END) AS password_accounts,(SELECT COUNT(DISTINCT user_id) FROM passkeys) AS passkey_accounts FROM users").first(),
-      env.DB.prepare("SELECT COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN user_id END) AS active_24h,COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN user_id END) AS active_7d,COUNT(DISTINCT user_id) AS tracked_users,COALESCE(AVG(active_seconds),0) AS avg_session_seconds FROM admin_usage_sessions").bind(now-day,now-7*day).first(),
-      env.DB.prepare("SELECT country,COUNT(DISTINCT user_id) AS users,COUNT(*) AS sessions FROM admin_usage_sessions WHERE last_seen_at>=? AND country<>'Unknown' GROUP BY country ORDER BY users DESC,sessions DESC LIMIT 30").bind(now-30*day).all(),
-      env.DB.prepare("SELECT a.user_id,a.country,a.active_seconds,a.first_seen_at,a.last_seen_at,u.name,u.email,u.handle FROM (SELECT *,ROW_NUMBER() OVER(PARTITION BY user_id ORDER BY last_seen_at DESC) AS rn FROM admin_usage_sessions) a JOIN users u ON u.id=a.user_id WHERE a.rn=1 ORDER BY a.last_seen_at DESC LIMIT 50").all(),
-      env.DB.prepare("SELECT date(created_at/1000,'unixepoch') AS day,COUNT(*) AS registrations FROM users WHERE created_at>=? GROUP BY date(created_at/1000,'unixepoch') ORDER BY day DESC LIMIT 30").bind(now-30*day).all(),
-      env.DB.prepare("SELECT id,name,category,location FROM businesses ORDER BY name LIMIT 1000").all(),
-      env.DB.prepare("SELECT id,business_id,name FROM products ORDER BY name LIMIT 2000").all()
-    ]);
+    const metricErrors = {};
+    const read = async (key, work, fallback) => {
+      try { return await work(); }
+      catch (err) {
+        metricErrors[key] = "This metric could not be read from the database.";
+        console.error("[Admin Analytics] " + key + ":", err && err.message ? err.message : err);
+        return fallback;
+      }
+    };
+    const totals = await read("totals", () => env.DB.prepare(
+      "SELECT COUNT(*) AS total_users,SUM(CASE WHEN created_at>=? THEN 1 ELSE 0 END) AS registered_24h,SUM(CASE WHEN created_at>=? THEN 1 ELSE 0 END) AS registered_7d,SUM(CASE WHEN created_at>=? THEN 1 ELSE 0 END) AS registered_30d,SUM(CASE WHEN is_premium=1 THEN 1 ELSE 0 END) AS premium_subscribers FROM users"
+    ).bind(now-day,now-7*day,now-30*day).first(), null);
+    const registrationMethods = await read("registration_methods", () => env.DB.prepare(
+      "SELECT SUM(CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END) AS google_accounts,SUM(CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END) AS password_accounts,(SELECT COUNT(DISTINCT user_id) FROM passkeys) AS passkey_accounts FROM users"
+    ).first(), null);
+    const activity = await read("activity", () => env.DB.prepare(
+      "SELECT COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN user_id END) AS active_24h,COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN user_id END) AS active_7d,COUNT(DISTINCT user_id) AS tracked_users,COALESCE(AVG(CASE WHEN last_seen_at>=? THEN active_seconds END),0) AS avg_session_seconds FROM admin_usage_sessions"
+    ).bind(now-day,now-7*day,now-30*day).first(), null);
+    const countryRows = await read("countries", async () => {
+      const r = await env.DB.prepare("SELECT country,COUNT(DISTINCT user_id) AS users,COUNT(*) AS sessions FROM admin_usage_sessions WHERE last_seen_at>=? AND country<>'Unknown' GROUP BY country ORDER BY users DESC,sessions DESC LIMIT 30").bind(now-30*day).all();
+      return r.results || [];
+    }, null);
+    const recentRows = await read("recent_activity", async () => {
+      const r = await env.DB.prepare("SELECT a.user_id,a.country,a.active_seconds,a.first_seen_at,a.last_seen_at,u.name,u.email,u.handle FROM (SELECT *,ROW_NUMBER() OVER(PARTITION BY user_id ORDER BY last_seen_at DESC) AS rn FROM admin_usage_sessions) a JOIN users u ON u.id=a.user_id WHERE a.rn=1 ORDER BY a.last_seen_at DESC LIMIT 50").all();
+      return r.results || [];
+    }, null);
+    const registrationRows = await read("registrations", async () => {
+      const r = await env.DB.prepare("SELECT date(created_at/1000,'unixepoch') AS day,COUNT(*) AS registrations FROM users WHERE created_at>=? GROUP BY date(created_at/1000,'unixepoch') ORDER BY day DESC LIMIT 30").bind(now-30*day).all();
+      return r.results || [];
+    }, null);
+    const businesses = await read("businesses", async () => {
+      const r = await env.DB.prepare("SELECT id,name,category,location FROM businesses ORDER BY name LIMIT 1000").all();
+      return r.results || [];
+    }, null);
+    const products = await read("products", async () => {
+      const r = await env.DB.prepare("SELECT id,business_id,name FROM products ORDER BY name LIMIT 2000").all();
+      return r.results || [];
+    }, null);
     const dailyCutoff = new Date(now-30*day).toISOString().slice(0,10);
-    const dailyUsage = await env.DB.prepare("SELECT COALESCE(AVG(active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(active_seconds),0) AS total_seconds FROM admin_usage_daily WHERE day>=?").bind(dailyCutoff).first();
-    return json({ ok:true,generated_at:now,totals:results[0]||{},registration_methods:results[1]||{},activity:results[2]||{},daily_usage:dailyUsage||{},countries:(results[3]&&results[3].results)||[],recent_activity:(results[4]&&results[4].results)||[],registrations:(results[5]&&results[5].results)||[],businesses:(results[6]&&results[6].results)||[],products:(results[7]&&results[7].results)||[],tracking_note:"Usage duration counts foreground activity from signed-in accounts only. Country is an approximate Cloudflare country code; anonymous visitors are not included."});
+    const dailyUsage = await read("daily_usage", () => env.DB.prepare(
+      "SELECT COALESCE(AVG(active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(active_seconds),0) AS total_seconds FROM admin_usage_daily WHERE day>=?"
+    ).bind(dailyCutoff).first(), null);
+    return json({
+      ok:true, generated_at:now, totals, registration_methods:registrationMethods,
+      activity, daily_usage:dailyUsage, countries:countryRows, recent_activity:recentRows,
+      registrations:registrationRows, businesses, products, metric_errors:metricErrors,
+      tracking_note:"Usage duration is measured from foreground heartbeats sent by signed-in accounts. Country is an approximate Cloudflare country code. Tracking began after this feature was deployed; earlier activity cannot be reconstructed."
+    });
   }
   if (path === "admin/uploads/photo" && method === "POST") {
     const u = await requireUser(env, request);
