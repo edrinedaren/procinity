@@ -17314,7 +17314,7 @@ window.openSocialPost=function(postId,opts){
   function draw(){
     var prevScroll=o.scrollTop||0;
     var p=st.post;
-    var origUrl=p?socSafeUrl(p.original_url):"";
+    var origUrl=p?socSafeUrl(p.original_url):"",creatorUrl=p?socSafeUrl(p.creator_url):"";
     var shareTitle=p?(p.title||p.author_name||p.source_name||"Procinity"):"Procinity";
     var agoStr=p?socAgo(p.published_ts||p.published_at):"";
     var topAgoLabel=/^\d+[mhdw]$/.test(agoStr)?(agoStr+" ago"):agoStr;
@@ -17480,7 +17480,7 @@ window.openSocialPost=function(postId,opts){
     var metaLeftHTML=metaSpans.join('<span aria-hidden="true">·</span>');
     var rightMetaAction=(isSocVideo&&p.procinity_business_id)
       ?'<button type="button" id="socPostVidBizBtn" style="border:0;background:none;padding:0;font:inherit;color:var(--act);font-weight:600;cursor:pointer;white-space:nowrap">Explore Business ↗</button>'
-      :(origUrl?'<a href="'+esc(origUrl)+'" target="_blank" rel="noopener noreferrer" data-open-original="1" style="color:var(--act);font-weight:500;text-decoration:none;white-space:nowrap">'+esc(openBtnLabel)+' ↗</a>':'');
+      :(creatorUrl?'<a href="'+esc(creatorUrl)+'" target="_blank" rel="noopener noreferrer" style="color:var(--act);font-weight:500;text-decoration:none;white-space:nowrap">Original creator ↗</a>':"")+(origUrl?'<a href="'+esc(origUrl)+'" target="_blank" rel="noopener noreferrer" data-open-original="1" style="color:var(--act);font-weight:500;text-decoration:none;white-space:nowrap">'+esc(openBtnLabel)+' ↗</a>':'');
 
     o.innerHTML=topBar
       +'<div style="max-width:520px;margin:0 auto;padding:14px 14px 48px">'
@@ -24332,6 +24332,9 @@ window.openGlobalSearch=function(initialQ, initialCategory){
           title: item.title || "",
           content: item.content || item.caption || "",
           image_url: item.image_url || "",
+          original_url: item.original_url || "",
+          creator_url: item.creator_url || "",
+          source_name: item.author_name || "Procinity Discover",
           video_url: item.video_url || "",
           topic: item.topic || "",
           published_ts: item.created_at || 0,
