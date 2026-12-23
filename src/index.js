@@ -4651,11 +4651,11 @@ async function handle(request, env, url, ctx = null) {
     const hasCreated = cols.has("created_at"), hasHandle = cols.has("handle"), hasName = cols.has("name"), hasEmail = cols.has("email");
     const whereParts = [], binds = [];
     if (search) {
-      const like = "%" + search.replace(/[\\%_]/g, "\\  if (path === "admin/analytics" && method === "GET") {") + "%";
+      const like = "%" + search + "%";
       const terms = [];
-      if (hasName) terms.push("name LIKE ? ESCAPE '\\'");
-      if (hasEmail) terms.push("email LIKE ? ESCAPE '\\'");
-      if (hasHandle) terms.push("handle LIKE ? ESCAPE '\\'");
+      if (hasName) terms.push("name LIKE ?");
+      if (hasEmail) terms.push("email LIKE ?");
+      if (hasHandle) terms.push("handle LIKE ?");
       if (terms.length) { whereParts.push("(" + terms.join(" OR ") + ")"); for (let i=0;i<terms.length;i++) binds.push(like); }
     }
     const where = whereParts.length ? " WHERE " + whereParts.join(" AND ") : "";
