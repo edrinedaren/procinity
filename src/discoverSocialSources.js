@@ -676,6 +676,8 @@ export async function getDiscoverSocialPosts(env) {
     const qualityText = String(post && post.caption || "");
     // Remove the specifically reported unwanted Discover post, including cached/approved copies.
     if (/luiesaint restaurant cafe gilbert/i.test(qualityText) || /luiesaint/i.test(businessName)) return false;
+    // Remove the reported India heritage saree boutiques post from all social feed sources.
+    if (/heritage saree boutiques/i.test(qualityText)) return false;
     return !/\b(postcard|poster|flyer|brochure|menu design|flower bouquet|bouquet of flowers)\b/i.test(qualityText);
   });
 }
