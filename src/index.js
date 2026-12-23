@@ -4744,7 +4744,7 @@ async function handle(request, env, url, ctx = null) {
     const visitorDays = [1,3,7,30].includes(requestedVisitorDays) ? requestedVisitorDays : 0;
     const visitors = await read("visitors", async () => {
       const row = visitorDays
-        ? await env.DB.prepare("SELECT COUNT(*) AS n FROM site_visitors WHERE first_seen_at>=?").bind(now-visitorDays*day).first()
+        ? await env.DB.prepare("SELECT COUNT(*) AS n FROM site_visitors WHERE last_seen_at>=?").bind(now-visitorDays*day).first()
         : await env.DB.prepare("SELECT COUNT(*) AS n FROM site_visitors").first();
       return Number(row && row.n || 0);
     }, null);
