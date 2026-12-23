@@ -4943,7 +4943,8 @@ async function handle(request, env, url, ctx = null) {
     const key = (bizId ? "businesses/" + bizId : "discover/admin") + "/videos/" + crypto.randomUUID() + "." + ext;
     // Store immediately without waiting for Gemini or AI moderation.
     const videoUrl = await b2PutObject(env, key, bytes, rawCt, "/api/videos/");
-    const captionRaw = cleanText(request.headers.get("x-video-caption") || (product ? product.name : (businessName || biz && biz.name || "Video post")), 240, "Caption");
+    const businessName = cleanText(request.headers.get("x-video-business-name") || (biz ? biz.name : ""), 160, "Business name");
+    const captionRaw = cleanText(request.headers.get("x-video-caption") || (product ? product.name : (businessName || "Video post")), 240, "Caption");
     const sourceUrlRaw = String(request.headers.get("x-video-source-url") || "").trim();
     let sourceUrl = "";
     if (sourceUrlRaw) {
@@ -4956,7 +4957,6 @@ async function handle(request, env, url, ctx = null) {
     const creatorUrlRaw = String(request.headers.get("x-video-creator-url") || "").trim();
     let creatorUrl = "";
     if (creatorUrlRaw) { let parsed; try { parsed = new URL(creatorUrlRaw); } catch { throw bad("Enter a valid creator channel URL."); } if (!["http:","https:"].includes(parsed.protocol)) throw bad("Creator URL must use HTTP or HTTPS."); creatorUrl = parsed.toString().slice(0,1000); }
-    const businessName = cleanText(request.headers.get("x-video-business-name") || (biz ? biz.name : ""), 160, "Business name");
     const caption = product ? captionRaw + " · Product: " + product.name : captionRaw;
     const now = Date.now();
     const thumb = biz ? (safeParseImages(biz.images)[0] || biz.logo || "") : "";
