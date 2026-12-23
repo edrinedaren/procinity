@@ -1793,7 +1793,7 @@ async function classifyUploadedVideoWithGemini({ bytes, mimeType, env, timeoutMs
       method:"POST",
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({
-        model:"gemini-4-hydrogen",
+        model:"gemini-3.8-flash",
         input:[
           {type:"video",uri:fileData.uri,mime_type:fileData.mimeType || mimeType || "video/mp4"},
           {type:"text",text:prompt},
