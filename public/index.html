@@ -15119,7 +15119,7 @@ window.adminUploadMedia = function(){
     if(file.type.indexOf("image/")===0){
       var reader=new FileReader();
       reader.onload=function(){
-        _premRequest("POST","admin/uploads/photo",{business_id:bizId,product_id:productId,caption:caption,image:reader.result}).then(function(r){
+        _premRequest("POST","admin/uploads/photo",{business_id:bizId,product_id:productId,caption:caption,creator_name:author,creator_url:creatorUrl,source_url:source,business_name:businessName,image:reader.result}).then(function(r){
           if(r&&r.ok){uploaded++;next();}else failed((r&&r.d&&r.d.error)||"Photo upload failed.");
         }).catch(function(){failed("Network error during photo upload.");});
       };
