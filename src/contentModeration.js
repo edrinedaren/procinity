@@ -1827,7 +1827,7 @@ async function classifyUploadedVideoWithGemini({ bytes, mimeType, env, timeoutMs
   } finally {
     clearTimeout(timer);
     if (fileName) {
-      fetch("https://generativelanguage.googleapis.com/v1beta/" + encodeURIComponent(fileName) + "?key=" + encodeURIComponent(apiKey), {method:"DELETE"}).catch(()=>{});
+      await fetch("https://generativelanguage.googleapis.com/v1beta/files/" + encodeURIComponent(fileName.split("/").pop()) + "?key=" + encodeURIComponent(apiKey), {method:"DELETE"}).catch(()=>{});
     }
   }
 }
@@ -1919,7 +1919,7 @@ export async function moderateUploadedVideo(env, {
       decision: "quarantine",
       category: "verification_unavailable",
       reason: msg,
-      layers: { framesCount: extracted.frames.length, failClosed: true },
+      layers: { framesCount: (extracted.frames || []).length, nativeVideoInspection: !extracted.valid, failClosed: true },
     });
     return {
       allowed: false,
@@ -1953,7 +1953,7 @@ export async function moderateUploadedVideo(env, {
       decision: "block",
       category: aiRes.category,
       reason: msg,
-      layers: { framesCount: extracted.frames.length, ai: aiRes },
+      layers: { framesCount: (extracted.frames || []).length, nativeVideoInspection: !extracted.valid, ai: aiRes },
     });
     return { allowed: false, status: "rejected", httpStatus: 422, sha256: sha, reason: msg, failClosed: false };
   }
@@ -1974,7 +1974,7 @@ export async function moderateUploadedVideo(env, {
     contentHash: sha,
     decision: "allow",
     category: "safe",
-    reason: aiRes.contextNote || "Approved after sampled frame inspection",
+    reason: aiRes.contextNote || (extracted.valid ? "Approved after sampled frame inspection" : "Approved after Gemini native video inspection"),
     layers: { framesCount: extracted.frames.length, ai: aiRes },
   });
 
