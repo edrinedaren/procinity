@@ -42,7 +42,7 @@ import {
   findVerifiedRestaurant,
   warmBookingsDirectory,
 } from "./bookingsProvider.js";
-import { getDiscoverFeed, getLiveDiscoverReal, VERIFIED_DISCOVER_BIZ } from "./discoverProvider.js";
+import { getDiscoverFeed, getLiveDiscoverReal, getAdminDiscoverItems, VERIFIED_DISCOVER_BIZ } from "./discoverProvider.js";
 import { syncDiscoverSocialSources } from "./discoverSocialSources.js";
 import { getDiscoverOEmbedEmbed, ensureDiscoverOEmbedSeeded, oEmbedPosterSvg, reportDiscoverOEmbedUnavailable, syncDiscoverOEmbedSources } from "./discoverOEmbed.js";
 import { syncWikimediaSources } from "./discoverWikimediaSources.js";
@@ -4647,6 +4647,38 @@ async function handle(request, env, url, ctx = null) {
     const dayKey = new Date(now).toISOString().slice(0,10);
     await env.DB.prepare("INSERT INTO admin_usage_daily(user_id,day,active_seconds) VALUES(?,?,?) ON CONFLICT(user_id,day) DO UPDATE SET active_seconds=admin_usage_daily.active_seconds+excluded.active_seconds").bind(u.id,dayKey,activeSeconds).run();
     return json({ ok: true });
+  }
+
+  if (path === "admin/algorithm" && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    const items = await getAdminDiscoverItems(env, { origin: url.origin });
+    return json({ ok:true, items });
+  }
+  if (path.match(/^admin\\/algorithm\\/[^/]+\\/update$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    const id = decodeURIComponent(path.match(/^admin\\/algorithm\\/([^/]+)\\/update$/)[1]);
+    if (!id || id.length > 240) throw bad("Invalid post identifier.", 400);
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS discover_admin_overrides (item_id TEXT PRIMARY KEY, rank INTEGER NOT NULL DEFAULT 5, frozen INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)").run();
+    const b = await body();
+    const action = String(b.action || "rank");
+    if (action === "delete") {
+      await env.DB.prepare("INSERT INTO discover_admin_overrides(item_id,rank,frozen,deleted,updated_at) VALUES(?,5,0,1,?) ON CONFLICT(item_id) DO UPDATE SET deleted=1,updated_at=excluded.updated_at").bind(id,Date.now()).run();
+      return json({ ok:true, deleted:true });
+    }
+    if (action === "freeze") {
+      const frozen = b.frozen === false ? 0 : 1;
+      await env.DB.prepare("INSERT INTO discover_admin_overrides(item_id,rank,frozen,deleted,updated_at) VALUES(?,5,?,0,?) ON CONFLICT(item_id) DO UPDATE SET frozen=excluded.frozen,updated_at=excluded.updated_at").bind(id,frozen,Date.now()).run();
+      return json({ ok:true, frozen:!!frozen });
+    }
+    if (action === "rank") {
+      const rank = Number(b.rank);
+      if (!Number.isInteger(rank) || rank < 1 || rank > 10) throw bad("Rank must be a number from 1 to 10.", 400);
+      await env.DB.prepare("INSERT INTO discover_admin_overrides(item_id,rank,frozen,deleted,updated_at) VALUES(?,?,0,0,?) ON CONFLICT(item_id) DO UPDATE SET rank=excluded.rank,updated_at=excluded.updated_at").bind(id,rank,Date.now()).run();
+      return json({ ok:true, rank });
+    }
+    throw bad("Unknown algorithm action.", 400);
   }
 
   if (path === "admin/posts" && method === "GET") {
