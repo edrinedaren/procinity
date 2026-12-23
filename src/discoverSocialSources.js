@@ -669,7 +669,13 @@ export async function getDiscoverSocialPosts(env) {
   const curated = String(env.DISCOVER_CURATED_POSTS || "").toLowerCase() === "off" ? [] : getCuratedDiscoverSocialPosts();
   for (const post of [...approved, ...cached, ...curated]) if (!posts.has(post.id)) posts.set(post.id, post);
   // Hard exclusion also hides old approved, cached, and curated YouTube posts.
-  return [...posts.values()].filter((post) => String(post && post.platform || "").toLowerCase() !== "youtube");
+  return [...posts.values()].filter((post) => {
+    if (String(post && post.platform || "").toLowerCase() === "youtube") return false;
+    const businessName = String(post && post.name || "").trim().toLowerCase();
+    if (businessName === "kampala fair") return false;
+    const qualityText = String(post && post.caption || "");
+    return !/\b(postcard|poster|flyer|brochure|menu design|flower bouquet|bouquet of flowers)\b/i.test(qualityText);
+  });
 }
 
 /**
