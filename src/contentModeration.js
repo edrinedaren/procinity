@@ -1801,13 +1801,24 @@ async function classifyUploadedVideoWithGemini({ bytes, mimeType, env, timeoutMs
         system_instruction:MODERATION_SYSTEM_INSTRUCTION,
         generation_config:{thinking_level:"low"},
         store:false,
-        response_format:{type:"text",mime_type:"application/json",schema:MODERATION_RESPONSE_SCHEMA},
+        response_format:[{type:"text",mime_type:"application/json",schema:MODERATION_RESPONSE_SCHEMA}],
       }),
       signal:ctrl.signal,
     });
     const interaction = await interactionRes.json().catch(() => null);
-    if (!interactionRes.ok || !interaction) throw new Error("Gemini video safety analysis failed.");
+    if (!interactionRes.ok || !interaction) {
+      const apiMessage = interaction && interaction.error && interaction.error.message
+        ? String(interaction.error.message).replace(/AIza[0-9A-Za-z_-]+/g,"[KEY]").slice(0,240)
+        : "No error details returned.";
+      throw new Error("Gemini video safety analysis failed (HTTP " + interactionRes.status + "): " + apiMessage);
+    }
     let rawText = typeof interaction.output_text === "string" ? interaction.output_text : "";
+    if (!rawText && Array.isArray(interaction.steps)) {
+      rawText = interaction.steps
+        .filter(step=>step && step.type==="model_output" && Array.isArray(step.content))
+        .flatMap(step=>step.content.filter(item=>item && item.type==="text").map(item=>item.text || ""))
+        .join("\n");
+    }
     if (!rawText && Array.isArray(interaction.outputs)) {
       rawText = interaction.outputs.filter(x=>x && x.type==="text").map(x=>x.text || "").join("\n");
     }
