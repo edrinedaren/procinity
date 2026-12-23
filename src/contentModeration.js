@@ -1734,7 +1734,7 @@ export async function moderateUploadedImage(env, {
   };
 }
 
-async function classifyUploadedVideoWithGemini({ bytes, mimeType, env, timeoutMs = 45000 } = {}) {
+async function classifyUploadedVideoWithGemini({ bytes, mimeType, env, timeoutMs = 120000 } = {}) {
   const apiKey = getConfiguredGeminiKey(env);
   if (!apiKey || _invalidGeminiKeys.has(apiKey)) {
     return { ok:false, failClosed:true, decision:"quarantine", category:"verification_unavailable", reason:"Automated video safety verification is not configured right now." };
@@ -1790,22 +1790,23 @@ async function classifyUploadedVideoWithGemini({ bytes, mimeType, env, timeoutMs
       "Return ONLY a JSON object matching the supplied response schema. Allow only when the video is clearly safe; if uncertain, block.",
     ].join("\n");
     const interactionUrl = "https://generativelanguage.googleapis.com/v1beta/interactions?key=" + encodeURIComponent(apiKey);
-    const interactionBody = JSON.stringify({
-      model:"gemini-3.8-flash",
-      input:[
-        {type:"video",uri:fileData.uri,mime_type:fileData.mimeType || mimeType || "video/mp4"},
-        {type:"text",text:prompt},
-      ],
-      system_instruction:MODERATION_SYSTEM_INSTRUCTION,
-      generation_config:{thinking_level:"low"},
-      store:false,
-      response_format:[{type:"text",mime_type:"application/json",schema:MODERATION_RESPONSE_SCHEMA}],
-    });
     let interactionRes;
     let interaction;
-    // Retry transient Gemini capacity/server errors while reusing the uploaded
-    // file. Keep the overall AbortController timeout as the hard upper bound.
-    for (let attempt=0; attempt<4; attempt++) {
+    // Fail over across supported Flash models on transient capacity errors.
+    // Reuse the same uploaded video; the outer timeout remains the hard limit.
+    const fallbackModels = ["gemini-3.8-flash","gemini-3.7-flash","gemini-3.6-flash"];
+    for (let attempt=0; attempt<fallbackModels.length; attempt++) {
+      const interactionBody = JSON.stringify({
+        model:fallbackModels[attempt],
+        input:[
+          {type:"video",uri:fileData.uri,mime_type:fileData.mimeType || mimeType || "video/mp4"},
+          {type:"text",text:prompt},
+        ],
+        system_instruction:MODERATION_SYSTEM_INSTRUCTION,
+        generation_config:{thinking_level:"low"},
+        store:false,
+        response_format:[{type:"text",mime_type:"application/json",schema:MODERATION_RESPONSE_SCHEMA}],
+      });
       interactionRes = await fetch(interactionUrl, {
         method:"POST",
         headers:{"Content-Type":"application/json"},
@@ -1813,8 +1814,8 @@ async function classifyUploadedVideoWithGemini({ bytes, mimeType, env, timeoutMs
         signal:ctrl.signal,
       });
       interaction = await interactionRes.json().catch(() => null);
-      if (interactionRes.ok || ![429,500,502,503,504].includes(interactionRes.status) || attempt===3) break;
-      await new Promise(resolve => setTimeout(resolve, 1000 * (2 ** attempt)));
+      if (interactionRes.ok || ![429,500,502,503,504].includes(interactionRes.status) || attempt===fallbackModels.length-1) break;
+      await new Promise(resolve => setTimeout(resolve, 500));
     }
     if (!interactionRes.ok || !interaction) {
       const apiMessage = interaction && interaction.error && interaction.error.message
@@ -1927,7 +1928,7 @@ export async function moderateUploadedVideo(env, {
         contextLabel:`Sampled video frames (${extracted.frames.length} frames, ${Math.round(extracted.durationSec || 0)}s)`,
         env,timeoutMs:15000,
       })
-    : await classifyUploadedVideoWithGemini({bytes, mimeType:contentType, env, timeoutMs:45000});
+    : await classifyUploadedVideoWithGemini({bytes, mimeType:contentType, env, timeoutMs:120000});
 
   if (!aiRes.ok || aiRes.failClosed) {
     const msg = aiRes.reason || "Video cannot be published until frame safety verification succeeds.";
