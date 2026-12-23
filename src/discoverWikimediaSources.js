@@ -73,6 +73,8 @@ export function parseWikimediaResponse(json, src) {
     if (!file) continue;
     const base = file.replace(/\.\w+$/, "");
     const title = stripHtml((meta.ObjectName || {}).value || base).slice(0, 200);
+    // Keep Discover imagery contemporary and photographic; reject scans and promotional artwork.
+    if (/\\b(postcard|poster|flyer|brochure|menu|advertisement|collage)\\b/i.test(file + " " + title)) continue;
     out.push({
       id: "wikimedia_" + String(page.pageid || base).replace(/[^\w-]/g, "_"),
       platform: "wikimedia",
