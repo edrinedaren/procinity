@@ -307,13 +307,13 @@ async function getSignatureKey(key, dateStamp, regionName, serviceName) {
 function isAllowedB2Key(k) {
   if (typeof k !== "string" || !k) return false;
   if (k.includes("..") || k.includes("//") || k.startsWith("/") || k.endsWith("/")) return false;
-  return /^(users|businesses|products)\/[a-zA-Z0-9_\-\/.]+\.(jpg|jpeg|png|webp|gif)$/.test(k);
+  return /^(users|businesses|products|discover\/admin)\/[a-zA-Z0-9_\-\/.]+\.(jpg|jpeg|png|webp|gif)$/.test(k);
 }
 
 function isAllowedVideoKey(k) {
   if (typeof k !== "string" || !k) return false;
   if (k.includes("..") || k.includes("//") || k.startsWith("/") || k.endsWith("/")) return false;
-  return /^(users|businesses|products)\/[a-zA-Z0-9_\-\/.]+\.(mp4|webm)$/.test(k);
+  return /^(users|businesses|products|discover\/admin)\/[a-zA-Z0-9_\-\/.]+\.(mp4|webm)$/.test(k);
 }
 
 function isAllowedStorageKey(k) {
