@@ -2045,8 +2045,8 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
         items: [],
       };
       groups.set(key, g);
-      report.businessPhotoBusinesses++;
     }
+    let countedBusinessPhotoGroup = false;
     for (const post of Array.isArray(biz.posts) ? biz.posts : []) {
       if (!post || !post.id || !isVerifiedOfficialCoverUrl(post.img)) continue;
       const added = addContent(g, {
@@ -2073,6 +2073,10 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
       });
       if (added) {
         report.businessPhotoPosts++;
+        if (!countedBusinessPhotoGroup) {
+          report.businessPhotoBusinesses++;
+          countedBusinessPhotoGroup = true;
+        }
         g.tier = 0;
       }
     }
