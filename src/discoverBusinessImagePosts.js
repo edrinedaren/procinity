@@ -112,4 +112,49 @@ export const DISCOVER_BUSINESS_IMAGE_POSTS = [
       { id: "avra-jbl-xtreme-4", img: "https://avragadgets.com/media/avragadgets/assets/cb3b22d61d9d4b1ab847cb3384c0f83a.png", caption: "JBL Xtreme 4 portable Bluetooth speaker from AvraGadgets." },
     ],
   },
+
+  {
+    id: "techxpress-uganda",
+    n: "TechXpress UG",
+    c: "Technology",
+    loc: "Kooki Tower, Level 6, Shop 638, Buganda Road, Kampala, Uganda",
+    website: "https://techxpressug.com/",
+    posts: [
+      { id: "techxpress-store-range", img: "https://techxpressug.com/wp-content/uploads/2025/06/TechXpress-Website-landing-Page-2048x1074-1-1400x734.jpg", caption: "TechXpress Uganda's electronics range: smartphones, laptops, gaming, speakers and accessories." },
+    ],
+  },
+  {
+    id: "the-hub-uganda",
+    n: "The Hub Uganda",
+    c: "Technology",
+    loc: "Shop B19, Ivory Plaza, Wilson Road, Kampala, Uganda",
+    website: "https://thehub.ug/",
+    posts: [
+      { id: "thehub-samsung-s26", img: "https://thehub.ug/wp-content/uploads/2026/04/e782bcf1-6d54-4844-8bee-5b002c8c47c0-1-800x800.png", caption: "Samsung Galaxy S26 product showcase from The Hub Uganda." },
+      { id: "thehub-samsung-s26-plus", img: "https://thehub.ug/wp-content/uploads/2026/09/img_3051-800x800.jpeg", caption: "Samsung Galaxy S26+ product showcase from The Hub Uganda." },
+    ],
+  },
+  {
+    id: "smartrendz-uganda",
+    n: "Smartrendz Uganda",
+    c: "Technology",
+    loc: "Shop 311, Level 3, Kooki Tower, Kampala, Uganda",
+    website: "https://www.smartrendz.ug/",
+    posts: [
+      { id: "smartrendz-jbl-partybox", img: "https://www.smartrendz.ug/storage/products/ZV1RTymttjdltcLl65FsvnaL3dGqRxjElDAtBoBC-800.webp", caption: "JBL PartyBox On-The-Go 2 with two wireless microphones, featured by Smartrendz." },
+      { id: "smartrendz-jbl-headphones", img: "https://www.smartrendz.ug/storage/products/b9gwntFLCkN7XVHlXf2rNxA5iokpUxiXLReUK2jB-800.webp", caption: "JBL Live 770NC wireless headphones featured by Smartrendz." },
+    ],
+  },
+  {
+    id: "masters-chicken-wandegeya",
+    n: "Master's Chicken Wandegeya",
+    c: "Restaurants",
+    loc: "Wandegeya Market, South Wing, Kampala, Uganda",
+    website: "https://take.app/masterschickenwandegeya",
+    posts: [
+      { id: "masters-half-chicken-lusaniya", img: "https://cdn3.take.app/media/cm0bdymuw00010clb0t79gftp.jpg?width=3840", caption: "Chicken lusaniya platter with pilawo, chips, avocado, chapati and fresh sides at Master's Chicken Wandegeya." },
+      { id: "masters-full-chicken-lusaniya", img: "https://cdn3.take.app/media/clzis3qdr00090cld1kdtcgr1.jpg?width=3840", caption: "Full chicken lusaniya sharing platter with rice, chicken, chapati, greens and kachumbari." },
+      { id: "masters-chicken-chips", img: "https://cdn3.take.app/media/cm1j33wva00010cky4j6uanr5.jpg?width=3840", caption: "Fried chicken and chips meal from Master's Chicken Wandegeya." },
+    ],
+  },
 ];
