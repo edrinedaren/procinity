@@ -4655,10 +4655,10 @@ async function handle(request, env, url, ctx = null) {
     const items = await getAdminDiscoverItems(env, { origin: url.origin });
     return json({ ok:true, items });
   }
-  if (path.match(/^admin\\/algorithm\\/[^/]+\\/update$/) && method === "POST") {
+  if (path.match(/^admin\/algorithm\/[^/]+\/update$/) && method === "POST") {
     const u = await requireUser(env, request);
     if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
-    const id = decodeURIComponent(path.match(/^admin\\/algorithm\\/([^/]+)\\/update$/)[1]);
+    const id = decodeURIComponent(path.match(/^admin\/algorithm\/([^/]+)\/update$/)[1]);
     if (!id || id.length > 240) throw bad("Invalid post identifier.", 400);
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS discover_admin_overrides (item_id TEXT PRIMARY KEY, rank INTEGER NOT NULL DEFAULT 5, frozen INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)").run();
     const b = await body();
