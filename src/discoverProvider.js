@@ -1832,7 +1832,7 @@ async function fetchDbDiscoverBusinessVideos(env, origin) {
 function isBannedDiscoverName(name, id) {
   const nk = normKey(name);
   const ik = normKey(id);
-  return !nk || nk === "gigi_uganda" || ik === "gigi_uganda" || nk === "bold_in_africa" || ik === "disc_bold_in_africa" || ik === "disc_kiboko_store" || nk.includes("kiboko");
+  return !nk || nk === "bold_in_africa" || ik === "disc_bold_in_africa" || ik === "disc_kiboko_store" || nk.includes("kiboko");
 }
 
 // Remove weak or questionable business listing cards without suppressing any
