@@ -1076,6 +1076,7 @@ async function ensureDiscoverVideoBusinessSchema(env) {
       ["upstream_video_url_low", "TEXT DEFAULT ''"],
       ["upstream_thumb_url", "TEXT DEFAULT ''"],
       ["upstream_headers", "TEXT DEFAULT ''"],
+      ["product_id", "TEXT DEFAULT ''"],
     ];
     for (const [col, def] of missingCols) {
       if (!cols.has(col)) {
