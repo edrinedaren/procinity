@@ -7358,7 +7358,7 @@ async function handle(request, env, url, ctx = null) {
 
     const rows = await env.DB.prepare(
       "SELECT id, user1_id, user2_id, business_id, last_message_text, last_message_at, created_at, updated_at " +
-      "FROM conversations WHERE user1_id=? OR user2_id=? ORDER BY last_message_at DESC LIMIT 50"
+      "FROM conversations WHERE (user1_id=? OR user2_id=?) AND EXISTS (SELECT 1 FROM direct_messages dm WHERE dm.conversation_id=conversations.id) ORDER BY last_message_at DESC LIMIT 50"
     ).bind(user.id, user.id).all();
 
     const convList = rows.results || [];
