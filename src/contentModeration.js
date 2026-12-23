@@ -1975,7 +1975,7 @@ export async function moderateUploadedVideo(env, {
     decision: "allow",
     category: "safe",
     reason: aiRes.contextNote || (extracted.valid ? "Approved after sampled frame inspection" : "Approved after Gemini native video inspection"),
-    layers: { framesCount: extracted.frames.length, ai: aiRes },
+    layers: { framesCount: (extracted.frames || []).length, nativeVideoInspection: !extracted.valid, ai: aiRes },
   });
 
   return {
