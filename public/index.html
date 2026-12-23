@@ -20324,6 +20324,7 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
           if(!vEl)return;
           vEl.dataset.triedLowFallback="";
           vEl.dataset.triedCacheBust="";
+          vEl.dataset.autoRetryCount="0";
           card.dataset.videoFailed="";
           card.dataset.videoFailedAt="";
           var curTh=card.querySelector("img.disc-vid-thumb");
@@ -20836,6 +20837,7 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
           }
           vEl.onloadeddata=function(){
             if(fallbackIfAudioOnlyVideo())return;
+            vEl.dataset.autoRetryCount="0";
             card.dataset.videoFailed="";
             card.dataset.videoFailedAt="";
             removeOverlay(card,"disc-vid-retry-overlay");
@@ -20846,6 +20848,7 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
           };
           vEl.onplaying=function(){
             if(fallbackIfAudioOnlyVideo())return;
+            vEl.dataset.autoRetryCount="0";
             card.dataset.videoFailed="";
             card.dataset.videoFailedAt="";
             card.dataset.autoplayBlocked="";
@@ -20952,6 +20955,25 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
                 });
                 return;
               }
+            }
+            // Retry transient upstream/CDN failures before showing the unavailable overlay.
+            // Keep retries bounded and never mutate signed third-party URLs.
+            var autoRetryCount=Number(vEl.dataset.autoRetryCount||"0");
+            var mediaErrorCode=vEl.error?Number(vEl.error.code):0;
+            var autoRetryLimit=mediaErrorCode===2?2:1;
+            if(netQuality()!=="offline"&&autoRetryCount<autoRetryLimit){
+              vEl.dataset.autoRetryCount=String(autoRetryCount+1);
+              var failedSrc=cur;
+              setTimeout(function(){
+                if(!card.isConnected||netQuality()==="offline"||vEl.getAttribute("src")!==failedSrc)return;
+                var retrySrc=failedSrc.indexOf("/api/discover/videos/media/")!==-1?cacheBust(failedSrc):failedSrc;
+                vEl.setAttribute("src",retrySrc);
+                try{vEl.load();}catch(ex){}
+                if(card.dataset.playing==="1"){
+                  try{var retryPlay=vEl.play();if(retryPlay&&retryPlay.catch)retryPlay.catch(function(){});}catch(ex){}
+                }
+              },autoRetryCount===0?900:2200);
+              return;
             }
             if(window._discVideoMgr&&window._discVideoMgr.recordMediaFailure){
               window._discVideoMgr.recordMediaFailure(vidId,"media_error");
