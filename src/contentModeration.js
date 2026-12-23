@@ -1734,6 +1734,104 @@ export async function moderateUploadedImage(env, {
   };
 }
 
+async function classifyUploadedVideoWithGemini({ bytes, mimeType, env, timeoutMs = 45000 } = {}) {
+  const apiKey = getConfiguredGeminiKey(env);
+  if (!apiKey || _invalidGeminiKeys.has(apiKey)) {
+    return { ok:false, failClosed:true, decision:"quarantine", category:"verification_unavailable", reason:"Automated video safety verification is not configured right now." };
+  }
+  const fileBytes = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || 0);
+  if (!fileBytes.byteLength) return { ok:false, failClosed:true, decision:"quarantine", category:"verification_unavailable", reason:"Video file is empty." };
+  let fileName = "";
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const start = await fetch("https://generativelanguage.googleapis.com/upload/v1beta/files", {
+      method:"POST",
+      headers:{
+        "x-goog-api-key":apiKey,
+        "X-Goog-Upload-Protocol":"resumable",
+        "X-Goog-Upload-Command":"start",
+        "X-Goog-Upload-Header-Content-Length":String(fileBytes.byteLength),
+        "X-Goog-Upload-Header-Content-Type":mimeType || "video/mp4",
+        "Content-Type":"application/json",
+      },
+      body:JSON.stringify({file:{display_name:"procinity-video-moderation"}}),
+      signal:ctrl.signal,
+    });
+    if (!start.ok) throw new Error("Gemini video upload could not be started.");
+    const uploadUrl = start.headers.get("x-goog-upload-url");
+    if (!uploadUrl) throw new Error("Gemini did not return a resumable upload URL.");
+    const uploaded = await fetch(uploadUrl, {
+      method:"POST",
+      headers:{
+        "Content-Length":String(fileBytes.byteLength),
+        "X-Goog-Upload-Offset":"0",
+        "X-Goog-Upload-Command":"upload, finalize",
+      },
+      body:fileBytes,
+      signal:ctrl.signal,
+    });
+    const uploadData = await uploaded.json().catch(() => null);
+    if (!uploaded.ok || !uploadData || !uploadData.file || !uploadData.file.name || !uploadData.file.uri) {
+      throw new Error("Gemini could not accept the video for inspection.");
+    }
+    fileName = String(uploadData.file.name);
+    let fileData = uploadData.file;
+    for (let attempt=0; fileData.state === "PROCESSING" && attempt<12; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      const statusRes = await fetch("https://generativelanguage.googleapis.com/v1beta/" + encodeURIComponent(fileName) + "?key=" + encodeURIComponent(apiKey), {signal:ctrl.signal});
+      if (!statusRes.ok) throw new Error("Gemini video processing status could not be checked.");
+      fileData = await statusRes.json();
+    }
+    if (fileData.state !== "ACTIVE") throw new Error(fileData.state === "FAILED" ? "Gemini could not process this video." : "Video safety inspection is still processing; please retry shortly.");
+    const prompt = [
+      "Inspect the ENTIRE uploaded video for Procinity's strict adult and nudity safety policy.",
+      "Block pornography, explicit sexual activity, visible genitalia, exposed breasts or buttocks in a sexual context, sexual solicitation, and sexually suggestive content intended to arouse.",
+      "Do not mistake ordinary food, fashion, swimwear, medical/educational material, or respectful art for pornography. Assess actual visual context.",
+      "Return ONLY a JSON object matching the supplied response schema. Allow only when the video is clearly safe; if uncertain, block.",
+    ].join("\n");
+    const interactionRes = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions?key=" + encodeURIComponent(apiKey), {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        model:"gemini-4-hydrogen",
+        input:[
+          {type:"video",uri:fileData.uri,mime_type:fileData.mimeType || mimeType || "video/mp4"},
+          {type:"text",text:prompt},
+        ],
+        system_instruction:MODERATION_SYSTEM_INSTRUCTION,
+        generation_config:{thinking_level:"low"},
+        store:false,
+        response_format:{type:"text",mime_type:"application/json",schema:MODERATION_RESPONSE_SCHEMA},
+      }),
+      signal:ctrl.signal,
+    });
+    const interaction = await interactionRes.json().catch(() => null);
+    if (!interactionRes.ok || !interaction) throw new Error("Gemini video safety analysis failed.");
+    let rawText = typeof interaction.output_text === "string" ? interaction.output_text : "";
+    if (!rawText && Array.isArray(interaction.outputs)) {
+      rawText = interaction.outputs.filter(x=>x && x.type==="text").map(x=>x.text || "").join("\n");
+    }
+    const parsed = JSON.parse(String(rawText || ""));
+    if (!parsed || (parsed.decision!=="allow" && parsed.decision!=="block")) throw new Error("Gemini returned an invalid video safety decision.");
+    return {
+      ok:true,failClosed:false,decision:parsed.decision,
+      category:String(parsed.category || (parsed.decision==="block" ? "explicit_sexual" : "safe")),
+      confidence:Number.isFinite(Number(parsed.confidence)) ? Number(parsed.confidence) : 0.9,
+      reason:String(parsed.reason || ""),
+      contextNote:String(parsed.context_note || ""),
+    };
+  } catch (err) {
+    const msg = err && err.name === "AbortError" ? "Video safety inspection timed out; please retry." : String(err && err.message || "Video safety inspection failed.");
+    return {ok:false,failClosed:true,decision:"quarantine",category:"verification_unavailable",reason:msg};
+  } finally {
+    clearTimeout(timer);
+    if (fileName) {
+      fetch("https://generativelanguage.googleapis.com/v1beta/" + encodeURIComponent(fileName) + "?key=" + encodeURIComponent(apiKey), {method:"DELETE"}).catch(()=>{});
+    }
+  }
+}
+
 export async function moderateUploadedVideo(env, {
   bytes,
   contentType = "",
@@ -1792,37 +1890,24 @@ export async function moderateUploadedVideo(env, {
     return { allowed: false, status: "rejected", httpStatus: 422, sha256: sha, reason: msg, failClosed: false };
   }
 
-  // Extract & inspect video frames (fails closed if disguised/corrupted or extraction fails)
+  // Inspect the actual video with Gemini's native video input. This avoids a
+  // separate FFmpeg/frame-extractor service and is shared by admin + business uploads.
   const extracted = await validateVideoContainerAndExtractFrames(bytes, contentType, env);
-  if (!extracted.valid) {
-    const httpStatus = extracted.disguised ? 400 : (extracted.failClosed ? 503 : 400);
+  if (!extracted.valid && extracted.disguised) {
     await recordModerationDecision(env, {
-      targetType: "upload_video",
-      targetId: bizId,
-      userId,
-      contentHash: sha,
-      decision: extracted.failClosed ? "quarantine" : "block",
-      category: extracted.disguised ? "disguised_media" : "verification_unavailable",
-      reason: extracted.reason,
-      layers: { containerOk: false },
+      targetType:"upload_video",targetId:bizId,userId,contentHash:sha,
+      decision:"block",category:"disguised_media",reason:extracted.reason,
+      layers:{containerOk:false},
     });
-    return {
-      allowed: false,
-      status: extracted.disguised ? "rejected" : "quarantined",
-      httpStatus,
-      sha256: sha,
-      reason: extracted.reason,
-      failClosed: !!extracted.failClosed,
-    };
+    return {allowed:false,status:"rejected",httpStatus:400,sha256:sha,reason:extracted.reason,failClosed:false};
   }
-
-  const aiRes = await classifyWithGemini({
-    images: extracted.frames,
-    kind: "upload_video",
-    contextLabel: `Sampled video frames (${extracted.frames.length} frames, ${Math.round(extracted.durationSec || 0)}s)`,
-    env,
-    timeoutMs: 15000,
-  });
+  const aiRes = extracted.valid
+    ? await classifyWithGemini({
+        images:extracted.frames,kind:"upload_video",
+        contextLabel:`Sampled video frames (${extracted.frames.length} frames, ${Math.round(extracted.durationSec || 0)}s)`,
+        env,timeoutMs:15000,
+      })
+    : await classifyUploadedVideoWithGemini({bytes, mimeType:contentType, env, timeoutMs:45000});
 
   if (!aiRes.ok || aiRes.failClosed) {
     const msg = aiRes.reason || "Video cannot be published until frame safety verification succeeds.";
