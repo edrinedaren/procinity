@@ -43,7 +43,7 @@ test('Discover excludes TikTok and Instagram embeds while supported platforms pa
     const seen = [], seenItems = [], sources = new Set();
     for (let page = 0; page < 18; page++) {
       const result = await getDiscoverFeed(env, { seed: 42, seen, seenItems, limit: 24 });
-      assert.equal(result.pool.businesses, 172);
+      assert.equal(result.pool.businesses, 182);
       assert.ok(result.items.every((it) => ['photo', 'listing'].includes(it.kind)));
       if (!page) {
         assert.deepEqual(Object.keys(result.stats.bySource).sort(), [...visiblePlatforms].sort());
@@ -51,14 +51,14 @@ test('Discover excludes TikTok and Instagram embeds while supported platforms pa
       }
       for (const item of result.items) {
         assert.ok(!seenItems.includes(item.id));
-        if (new Set(seen).size < 172) assert.ok(!seen.includes(item.bizKey), 'new businesses come first');
+        if (new Set(seen).size < 182) assert.ok(!seen.includes(item.bizKey), 'new businesses come first');
         seen.push(item.bizKey);
         seenItems.push(item.id);
         sources.add(item.source || 'procinity');
       }
       if (!result.hasMore) break;
     }
-    assert.equal(new Set(seen).size, 172);
+    assert.equal(new Set(seen).size, 182);
     assert.deepEqual([...sources].sort(), [...visiblePlatforms].sort());
   } finally { sql.close(); }
 });
