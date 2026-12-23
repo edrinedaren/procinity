@@ -25217,6 +25217,7 @@ window.pxOpenShoppingMessage=function(target){
       owner_name:ownerName,
       owner_handle:ownerHandle,
       avatar:av,
+      sms_phone:String(t.sms_phone||"0740179564").trim(),
       product_name:String(t.product_name||"").trim()
     }
   });
@@ -25243,6 +25244,7 @@ window.openMessages=function(opts){
   var composeTimer=null;
   var moreMenuClose=null;
   var shopTarget=opts.shoppingTarget?Object.assign({},opts.shoppingTarget):null;
+  if(shopTarget&&shopTarget.is_shopping_placeholder&&!shopTarget.sms_phone)shopTarget.sms_phone="0740179564";
   var shopState={status:"idle",reason:"",title:""};
 
   var o=document.createElement("div");o.id="msgPage";
@@ -25539,6 +25541,7 @@ window.openMessages=function(opts){
             +'</div>'
             +'<p class="mu" style="margin:0;font-size:14px;line-height:1.45">Sign in to start a private Procinity conversation with '+esc(sName)+(shopTarget.product_name?(' regarding '+esc(shopTarget.product_name)):'')+'.</p>'
             +'<button type="button" id="mgShopSignIn" class="pri" style="width:100%;justify-content:center;padding:11px 16px;font-size:15px">Sign in to message '+esc(sName)+'</button>'
+            +'<a id="mgShopSms" class="sec" href="sms:'+encodeURIComponent(shopTarget.sms_phone||"0740179564")+'" style="width:100%;justify-content:center;padding:10px 16px;text-decoration:none;box-sizing:border-box">Send SMS · '+esc(shopTarget.sms_phone||"0740179564")+'</a>'
             +'<button type="button" id="mgShopBackBtn" class="sec" style="width:100%;justify-content:center;padding:10px 16px">Back</button>'
           +'</div>'
         +'</div>';
@@ -25553,6 +25556,7 @@ window.openMessages=function(opts){
             +'<div style="display:grid;gap:8px;margin-top:6px">'
               +'<button type="button" id="mgUnavailCompose" class="pri" style="width:100%;justify-content:center;padding:10px 16px">New Message</button>'
               +'<button type="button" id="mgUnavailInbox" class="sec" style="width:100%;justify-content:center;padding:10px 16px">View Messages Inbox</button>'
+              +'<a id="mgShopSmsFallback" class="sec" href="sms:'+encodeURIComponent(shopTarget.sms_phone||"0740179564")+'" style="width:100%;justify-content:center;padding:10px 16px;text-decoration:none;box-sizing:border-box">Send SMS · '+esc(shopTarget.sms_phone||"0740179564")+'</a>'
               +'<button type="button" id="mgUnavailBack" class="sec" style="width:100%;justify-content:center;padding:10px 16px">Back</button>'
             +'</div>'
           +'</div>'
