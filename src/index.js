@@ -4649,6 +4649,28 @@ async function handle(request, env, url, ctx = null) {
     return json({ ok: true });
   }
 
+  if (path === "admin/posts" && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureAdminDiscoverPostsTable(env);
+    await ensureDiscoverVideoBusinessSchema(env);
+    const photos = await env.DB.prepare("SELECT id,caption,image_url,creator_name,creator_url,original_url,business_name,business_id,category,location,created_at FROM admin_discover_posts WHERE status='active' ORDER BY created_at DESC LIMIT 500").all();
+    const videos = await env.DB.prepare("SELECT id,caption,video_url,thumbnail_url,author,creator_url,source_url,business_name,procinity_business_id,category,location,created_at FROM discover_videos WHERE source_provider='admin_upload' ORDER BY created_at DESC LIMIT 500").all();
+    return json({ok:true,photos:photos.results||[],videos:videos.results||[]});
+  }
+  if (path.match(/^admin\/posts\/photos\/[^/]+\/delete$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureAdminDiscoverPostsTable(env);
+    const id = decodeURIComponent(path.match(/^admin\/posts\/photos\/([^/]+)\/delete$/)[1]);
+    const row = await env.DB.prepare("SELECT id,image_url FROM admin_discover_posts WHERE id=?").bind(id).first();
+    if (!row) throw bad("Admin photo not found.", 404);
+    await env.DB.prepare("DELETE FROM admin_discover_posts WHERE id=?").bind(id).run();
+    const key = extractB2Key(row.image_url);
+    if (key) await b2DeleteObject(env,key);
+    return json({ok:true,deleted:true});
+  }
+
   if (path === "admin/videos" && method === "GET") {
     const u = await requireUser(env, request);
     if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
