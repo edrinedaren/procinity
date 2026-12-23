@@ -821,7 +821,7 @@ async function requireUser(env, request) {
 }
 
 function isPremiumUser(u) {
-  return !!(u && (u.is_premium === 1 || u.is_premium === true || u.plan === "premium"));
+  return !!(u && (u.is_admin === 1 || u.is_admin === true || u.is_premium === 1 || u.is_premium === true || u.plan === "premium"));
 }
 function userBizLimit(u) {
   return isPremiumUser(u) ? BIZ_MAX_PER_USER : BIZ_MAX_FREE;
@@ -4656,9 +4656,39 @@ async function handle(request, env, url, ctx = null) {
         return fallback;
       }
     };
-    const totals = await read("totals", () => env.DB.prepare(
-      "SELECT COUNT(*) AS total_users,SUM(CASE WHEN created_at>=? THEN 1 ELSE 0 END) AS registered_24h,SUM(CASE WHEN created_at>=? THEN 1 ELSE 0 END) AS registered_7d,SUM(CASE WHEN created_at>=? THEN 1 ELSE 0 END) AS registered_30d,SUM(CASE WHEN is_premium=1 THEN 1 ELSE 0 END) AS premium_subscribers FROM users"
-    ).bind(now-day,now-7*day,now-30*day).first(), null);
+    const userColumns = await read("user_columns", async () => {
+      const info = await env.DB.prepare("PRAGMA table_info(users)").all();
+      return new Set((info.results || []).map((c) => c.name));
+    }, null);
+    const totals = {
+      total_users: await read("total_users", async () => {
+        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first();
+        return Number(row && row.n || 0);
+      }, null),
+      premium_subscribers: await read("premium_subscribers", async () => {
+        if (userColumns && userColumns.has("is_premium")) {
+          const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE COALESCE(is_premium,0)=1").first();
+          return Number(row && row.n || 0);
+        }
+        const row = await env.DB.prepare("SELECT COUNT(DISTINCT user_id) AS n FROM payments WHERE status='verified'").first();
+        return Number(row && row.n || 0);
+      }, null),
+      registered_24h: await read("registered_24h", async () => {
+        if (!userColumns || !userColumns.has("created_at")) return null;
+        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE created_at>=?").bind(now-day).first();
+        return Number(row && row.n || 0);
+      }, null),
+      registered_7d: await read("registered_7d", async () => {
+        if (!userColumns || !userColumns.has("created_at")) return null;
+        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE created_at>=?").bind(now-7*day).first();
+        return Number(row && row.n || 0);
+      }, null),
+      registered_30d: await read("registered_30d", async () => {
+        if (!userColumns || !userColumns.has("created_at")) return null;
+        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE created_at>=?").bind(now-30*day).first();
+        return Number(row && row.n || 0);
+      }, null)
+    };
     const registrationMethods = await read("registration_methods", () => env.DB.prepare(
       "SELECT SUM(CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END) AS google_accounts,SUM(CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END) AS password_accounts,(SELECT COUNT(DISTINCT user_id) FROM passkeys) AS passkey_accounts FROM users"
     ).first(), null);
