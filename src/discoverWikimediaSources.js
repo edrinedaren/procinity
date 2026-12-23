@@ -45,7 +45,7 @@ export const DISCOVER_WIKIMEDIA_RULES = Object.freeze({
   SOURCE_REFRESH_MS: 12 * 60 * 60 * 1000,
   FETCH_TIMEOUT_MS: 8000,
   MAX_POSTS_PER_SOURCE: 40,
-  MIN_WIDTH: 800,
+  MIN_WIDTH: 1200,
   API: "https://commons.wikimedia.org/w/api.php",
 });
 
