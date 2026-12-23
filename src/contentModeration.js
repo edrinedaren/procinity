@@ -1764,7 +1764,6 @@ async function classifyUploadedVideoWithGemini({ bytes, mimeType, env, timeoutMs
     const uploaded = await fetch(uploadUrl, {
       method:"POST",
       headers:{
-        "Content-Length":String(fileBytes.byteLength),
         "X-Goog-Upload-Offset":"0",
         "X-Goog-Upload-Command":"upload, finalize",
       },
