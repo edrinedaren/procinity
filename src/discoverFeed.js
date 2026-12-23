@@ -19,7 +19,7 @@ export const DISCOVER_FEED_RULES = Object.freeze({
   // Distinct other businesses that must be introduced before a business may
   // appear again with another post. Raised from 20 so the same business is
   // held back even longer now that the content pool is much larger.
-  REPEAT_GAP: 30,
+  REPEAT_GAP: 45,
   SOURCE_WINDOW: 8,
   // Soft content mix, evaluated over a rolling window. These are ranking
   // preferences, not quotas: unavailable content types never block the feed.
@@ -129,7 +129,7 @@ export function rankDiscoverFeed({
     if (items.length) byKey.set(g.key, { ...g, items });
   }
   const totalBusinesses = byKey.size;
-  const effGap = Math.min(R.REPEAT_GAP, Math.max(3, Math.floor((totalBusinesses - 1) * 0.75)));
+  const effGap = Math.min(R.REPEAT_GAP, Math.max(5, Math.floor((totalBusinesses - 1) * 0.9)));
 
   // Rank of each business in earlier-session history: 0 = longest ago.
   const recentRank = new Map();
@@ -214,8 +214,8 @@ export function rankDiscoverFeed({
   }
 
   const tierWeight = [0, 5, 10];
-  const SHUFFLE_WEIGHT = 24;
-  const RECENT_PENALTY_MAX = 40;
+  const SHUFFLE_WEIGHT = 8;
+  const RECENT_PENALTY_MAX = 160;
   function baseScore(g) {
     let s = tierWeight[Math.min(2, Math.max(0, g.tier | 0))] + jitter(seed, g.key) * SHUFFLE_WEIGHT;
     if (recentRank.has(g.key)) s += RECENT_PENALTY_MAX * ((recentRank.get(g.key) + 1) / recentLen);
