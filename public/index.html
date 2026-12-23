@@ -15066,6 +15066,30 @@ window._adminVisitorsDays = window._adminVisitorsDays || 0;
 window._adminVisitorsFilterOpen = false;
 window._adminAccountsOpen = false;
 window._adminVideosOpen = false;
+window._adminPostsOpen = false;
+window._adminPosts = null;
+window._adminPostsLoading = false;
+window._adminPostsErr = "";
+window.openAdminPosts = function(){window._adminPostsOpen=true;window._adminPosts=null;window.loadAdminPosts();};
+window.closeAdminPosts = function(){window._adminPostsOpen=false;render();};
+window.loadAdminPosts = function(){
+  if(window._adminPostsLoading)return;
+  window._adminPostsLoading=true;window._adminPostsErr="";
+  _premRequest("GET","admin/posts").then(function(r){
+    window._adminPostsLoading=false;
+    if(r&&r.ok&&r.d&&r.d.ok)window._adminPosts=r.d;
+    else window._adminPostsErr=(r&&r.d&&r.d.error)||"Could not load admin posts.";
+    render();
+  }).catch(function(){window._adminPostsLoading=false;window._adminPostsErr="Network error loading admin posts.";render();});
+};
+window.deleteAdminPhoto = function(id){
+  if(!confirm("Delete this uploaded photo permanently?"))return;
+  _premRequest("POST","admin/posts/photos/"+encodeURIComponent(id)+"/delete",{}).then(function(r){
+    if(!r||!r.ok){toast((r&&r.d&&r.d.error)||"Could not delete photo.");return;}
+    toast("Photo deleted.");window.loadAdminPosts();
+  }).catch(function(){toast("Network error deleting photo.");});
+};
+
 window._adminVideos = null;
 window._adminVideosLoading = false;
 window._adminVideosErr = "";
@@ -15172,6 +15196,13 @@ window.adminSelectBusiness = function(){
   var d=window._adminDash||{},items=(d.products||[]).filter(function(x){return String(x.business_id)===String(b.value);});
   p.innerHTML='<option value="">Business post (no product)</option>'+items.map(function(x){return '<option value="'+PX.e(x.id)+'">'+PX.e(x.name)+'</option>';}).join("");
 };
+function adminPostsView(){
+  var photos=window._adminPosts&&window._adminPosts.photos||[],videos=window._adminPosts&&window._adminPosts.videos||[];
+  if(!window._adminPosts&&!window._adminPostsLoading&&!window._adminPostsErr)setTimeout(function(){loadAdminPosts();},0);
+  var items=photos.map(function(p){return {id:p.id,type:"Photo",caption:p.caption||"Untitled photo",url:p.image_url,created_at:p.created_at,photo:true};}).concat(videos.map(function(v){return {id:v.id,type:"Video",caption:v.caption||"Untitled video",video_url:v.video_url,created_at:v.created_at,photo:false};})).sort(function(a,b){return Number(b.created_at||0)-Number(a.created_at||0);});
+  var list=items.map(function(p){var media=p.photo?'<img src="'+PX.e(p.url||"")+'" alt="" style="width:100%;max-height:220px;object-fit:cover;border-radius:9px">':'<video src="'+PX.e(p.video_url||"")+'" controls preload="metadata" style="width:100%;max-height:240px;border-radius:9px"></video>';return '<div class="card pad" style="display:grid;gap:8px">'+media+'<div class="row"><b>'+PX.e(p.type)+'</b><span class="mu">'+PX.e(p.caption)+'</span></div><div class="row"><span class="mu">'+(p.created_at?new Date(Number(p.created_at)).toLocaleString():"")+'</span><button class="sec" style="color:#ff8585" onclick="'+(p.photo?'deleteAdminPhoto':'deleteAdminVideo')+'(\''+PX.e(p.id)+'\')">Delete</button></div></div>';}).join("");
+  return '<div style="display:grid;gap:12px"><div class="row"><div><div class="name" style="font-size:22px">Admin posts</div><div class="mu">'+(window._adminPostsLoading?"Loading…":items.length+" uploaded posts · "+photos.length+" photos · "+videos.length+" videos")+'</div></div><div class="row"><button class="sec" onclick="loadAdminPosts()">Refresh</button><button class="sec" onclick="closeAdminPosts()">Back</button></div></div>'+(window._adminPostsErr?'<div class="card pad" style="color:#ffaaaa">'+PX.e(window._adminPostsErr)+'</div>':"")+(list||(!window._adminPostsLoading?'<div class="card pad mu">No admin-uploaded posts found.</div>':""))+'</div>';
+}
 function adminVideosView(){
   var rows=window._adminVideos||[],editing=window._adminVideoEditId,fmt=function(v){return v?new Date(Number(v)).toLocaleString():"—";};
   if(!window._adminVideos&&!window._adminVideosLoading&&!window._adminVideosErr)setTimeout(function(){loadAdminVideos();},0);
@@ -15199,6 +15230,7 @@ function adminAccountsView(){
 function adminView(){
   if(!window.PX||!PX.u)return '<div class="card pad"><div class="name">Sign in to access Admin.</div></div>';
   if(!PX.u.is_admin)return '<div class="card pad"><div class="name">Admin access is not active for this account.</div><div class="mu" style="margin-top:6px">The Admin page is protected by server-side permissions.</div></div>';
+  if(window._adminPostsOpen)return adminPostsView();
   if(window._adminAccountsOpen)return adminAccountsView();
   if(window._adminVideosOpen)return adminVideosView();
   if(window._adminUploadOpen)return adminUploadView();
@@ -15208,7 +15240,7 @@ function adminView(){
   var businesses=d.businesses||[],bizOptions=businesses.map(function(x){return '<option value="'+PX.e(x.id)+'">'+PX.e(x.name)+' · '+PX.e(x.location||x.category||"")+'</option>';}).join("");
   var methods=d.registration_methods||{};
   return '<div style="display:grid;gap:12px">'+
-    '<div class="row"><div><div class="name" style="font-size:22px">Admin dashboard</div><div class="mu">Procinity platform overview</div></div><div class="row" style="gap:7px"><button class="sec" onclick="openAdminVideos()">Admin videos</button><button class="sec" onclick="loadAdminDashboard()">Refresh</button></div></div>'+
+    '<div class="row"><div><div class="name" style="font-size:22px">Admin dashboard</div><div class="mu">Procinity platform overview</div></div><div class="row" style="gap:7px"><button class="sec" onclick="openAdminPosts()">Admin posts</button><button class="sec" onclick="loadAdminDashboard()">Refresh</button></div></div>'+
     (window._adminDashErr?'<div class="card pad" style="border-color:#8b4545;color:#ffaaaa">'+PX.e(window._adminDashErr)+'</div>':"")+(d.metric_errors&&Object.keys(d.metric_errors).length?'<div class="card pad" style="border-color:#8b7545"><b>Some metrics are unavailable</b><div class="mu" style="margin-top:5px">'+PX.e(Object.keys(d.metric_errors).join(", "))+' could not be loaded. Other figures below are returned from the database.</div></div>':"")+
      '<div class="grid">'+
     '<div class="card pad" style="min-width:0"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="mu">Visitors</div><button type="button" aria-label="Filter visitors" aria-expanded="'+(window._adminVisitorsFilterOpen?'true':'false')+'" onclick="window._adminVisitorsFilterOpen=!window._adminVisitorsFilterOpen;render()" style="border:0;background:transparent;color:var(--tx);padding:2px 4px;cursor:pointer;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button></div><div style="font-size:25px;font-weight:700;margin-top:5px">'+fmt(d.visitors)+'</div></div>'+
@@ -19044,7 +19076,7 @@ function render(){
   var inWork=(S.tab==="me"&&(S.mt==="Work"||S.mt==="BizProfile"||S.mt==="Businesses"||S.mt==="Settings"||S.mt==="Listings"||S.mt==="Learning"||(fromP&&(S.mt==="Bookings"||S.mt==="Cart"||S.mt==="Notifications"||S.mt==="ShopCur"||S.mt==="DelLoc"||S.mt==="PayM"||S.mt==="Premium"||S.mt==="ShipAddr"))))||S.tab==="people";
   var _mp=$("msgBtn").querySelector("path");_mp.setAttribute("d",inWork?"M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z":"M4 7h16M4 12h16M4 17h16");_mp.setAttribute("fill",inWork?"currentColor":"none");_mp.setAttribute("stroke",inWork?"none":"currentColor");
   $("msgBtn").setAttribute("aria-label",inWork?"Back":"Menu");$("msgBtn").style.marginLeft=inWork?(S.mt==="Bookings"&&S.tab==="me"?"-10px":"-11px"):"0";
-  (function(){var mb=$("msgBtn"),im=mb.querySelector("img");var avSrc=(window.PX&&PX.u&&PX.u.avatar)?PX.u.avatar:"/assets/aistudio/icon-maskable-512_ea8ee004.png";if(!im){im=document.createElement("img");im.alt="";im.style.cssText="width:30px;height:30px;border-radius:50%;object-fit:cover;object-position:50% 22%;display:block;border:1px solid rgba(255,255,255,0.7)";mb.appendChild(im)}im.src=avSrc;mb.querySelector("svg").style.display=inWork?"block":"none";im.style.display=inWork?"none":"block"})();
+  (function(){var mb=$("msgBtn"),im=mb.querySelector("img"),adminHere=S.mt==="Admin"&&window.PX&&PX.u&&PX.u.is_admin;if(adminHere){if(im)im.style.display="none";var sv=mb.querySelector("svg");if(sv)sv.style.display="none";mb.textContent="Admin posts";mb.style.width="auto";mb.style.padding="0 10px";mb.style.fontSize="12px";mb.style.fontWeight="600";mb.style.whiteSpace="nowrap";mb.onclick=function(){window.openAdminPosts()};return;}var avSrc=(window.PX&&PX.u&&PX.u.avatar)?PX.u.avatar:"/assets/aistudio/icon-maskable-512_ea8ee004.png";if(!im){im=document.createElement("img");im.alt="";im.style.cssText="width:30px;height:30px;border-radius:50%;object-fit:cover;object-position:50% 22%;display:block;border:1px solid rgba(255,255,255,0.7)";mb.appendChild(im)}im.src=avSrc;mb.querySelector("svg").style.display=inWork?"block":"none";im.style.display=inWork?"none":"block"})();
   $("msgBtn").onclick=S.tab==="people"?function(){S.q="";$("q").value="";S.tab="me";S.mt=S.fromSocial?"":"Work";S.fromSocial=0;window.scrollTo(0,0);render()}:inWork?function(){if(S.mt==="Learning"&&(S.learnCourseId||S.learnStudyId)){S.learnCourseId="";S.learnViewMode="";S.learnStudyId="";window.scrollTo(0,0);render();return}if(S.mt==="Bookings"&&S.bko){S.bko=0;window.scrollTo(0,0);render();return}if(S.mt==="BizProfile"&&S.from!=="profile"){S.mt="Work";window.scrollTo(0,0);render();return}if(S.mt==="ShipAddr"&&S.fromDel){S.fromDel=0;S.mt="DelLoc";window.scrollTo(0,0);render();return}S.mt="";window.scrollTo(0,0);if(S.from==="profile"){S.from="";S.tab="profile";render()}else{render();openMenu()}}:function(){openMenu()};
   $("locBtn").className="chip"+(S.near?" on":"");
   var feedHome=S.tab==="me"&&!S.mt;$("q").parentNode.style.marginTop=feedHome?"20px":"";$("chips").style.padding=feedHome?"0":"";$("chips").parentNode.style.display=(onWorkPg||(S.tab==="me"&&S.mt==="Learning"))?"none":"";$("q").style.display=S.tab==="profile"||(S.tab==="me"&&!feedHome)?"none":"";document.querySelector("h1").style.marginBottom=onWorkPg?"2px":"";$("view").style.paddingTop=onWorkPg?"0":"";
