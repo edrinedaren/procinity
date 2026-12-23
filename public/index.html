@@ -15070,7 +15070,7 @@ window._adminPostsOpen = false;
 window._adminPosts = null;
 window._adminPostsLoading = false;
 window._adminPostsErr = "";
-window.openAdminPosts = function(){window._adminPostsOpen=true;window._adminPosts=null;window.loadAdminPosts();};
+window.openAdminPosts = function(){window._adminPostsOpen=true;window._adminVideosOpen=false;window._adminPosts=null;window._adminVideos=null;window._adminVideoEditId="";window.loadAdminPosts();window.loadAdminVideos();};
 window.closeAdminPosts = function(){window._adminPostsOpen=false;render();};
 window.loadAdminPosts = function(){
   if(window._adminPostsLoading)return;
@@ -15118,7 +15118,7 @@ window.saveAdminVideo = function(id){
   var val=function(k){var el=document.getElementById("adminVideoEdit_"+k);return el?el.value:"";};
   _premRequest("POST","admin/videos/"+encodeURIComponent(id)+"/update",{caption:val("caption"),author:val("author"),creator_url:val("creator_url"),source_url:val("source_url"),business_name:val("business_name"),business_id:val("business_id")}).then(function(r){
     if(!r||!r.ok){toast((r&&r.d&&r.d.error)||"Could not save video details.");return;}
-    window._adminVideoEditId="";toast("Video details updated.");window.loadAdminVideos();
+    window._adminVideoEditId="";toast("Video details updated.");window.loadAdminVideos();window.loadAdminPosts();
   }).catch(function(){toast("Network error saving video details.");});
 };
 window.deleteAdminVideo = function(id){
@@ -15239,7 +15239,7 @@ function adminView(){
   if(!PX.u.is_admin)return '<div class="card pad"><div class="name">Admin access is not active for this account.</div><div class="mu" style="margin-top:6px">The Admin page is protected by server-side permissions.</div></div>';
   if(window._adminPostsOpen)return adminPostsView();
   if(window._adminAccountsOpen)return adminAccountsView();
-  if(window._adminVideosOpen)return adminVideosView();
+
   if(window._adminUploadOpen)return adminUploadView();
   if(!window._adminDash&&!window._adminDashLoading&&!window._adminDashErr)setTimeout(function(){loadAdminDashboard();},0);
   var d=window._adminDash||{},t=d.totals||{},a=d.activity||{},du=d.daily_usage||{},fmt=function(n){return n===null||n===undefined?"Unavailable":Number(n).toLocaleString();},mins=function(sec){return sec===null||sec===undefined?"Unavailable":Math.round(Number(sec)/60)+" min";},when=function(v){return v?new Date(Number(v)).toLocaleString():"—";},countryName=function(code){try{return new Intl.DisplayNames(["en"],{type:"region"}).of(String(code||"").toUpperCase())||code;}catch(e){return code||"Unknown";}};
@@ -19083,7 +19083,7 @@ function render(){
   var inWork=(S.tab==="me"&&(S.mt==="Work"||S.mt==="BizProfile"||S.mt==="Businesses"||S.mt==="Settings"||S.mt==="Listings"||S.mt==="Learning"||(fromP&&(S.mt==="Bookings"||S.mt==="Cart"||S.mt==="Notifications"||S.mt==="ShopCur"||S.mt==="DelLoc"||S.mt==="PayM"||S.mt==="Premium"||S.mt==="ShipAddr"))))||S.tab==="people";
   var _mp=$("msgBtn").querySelector("path");_mp.setAttribute("d",inWork?"M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z":"M4 7h16M4 12h16M4 17h16");_mp.setAttribute("fill",inWork?"currentColor":"none");_mp.setAttribute("stroke",inWork?"none":"currentColor");
   $("msgBtn").setAttribute("aria-label",inWork?"Back":"Menu");$("msgBtn").style.marginLeft=inWork?(S.mt==="Bookings"&&S.tab==="me"?"-10px":"-11px"):"0";
-  (function(){var mb=$("msgBtn"),im=mb.querySelector("img"),adminHere=S.mt==="Admin"&&window.PX&&PX.u&&PX.u.is_admin;if(adminHere){if(im)im.style.display="none";var sv=mb.querySelector("svg");if(sv)sv.style.display="none";var tag=mb.querySelector("[data-admin-posts-label]");if(!tag){tag=document.createElement("span");tag.setAttribute("data-admin-posts-label","1");tag.textContent="Admin posts";mb.appendChild(tag)}mb.style.width="auto";mb.style.padding="0 10px";mb.style.fontSize="12px";mb.style.fontWeight="600";mb.style.whiteSpace="nowrap";mb.onclick=function(){window.openAdminPosts()};return;}var avSrc=(window.PX&&PX.u&&PX.u.avatar)?PX.u.avatar:"/assets/aistudio/icon-maskable-512_ea8ee004.png";if(!im){im=document.createElement("img");im.alt="";im.style.cssText="width:30px;height:30px;border-radius:50%;object-fit:cover;object-position:50% 22%;display:block;border:1px solid rgba(255,255,255,0.7)";mb.appendChild(im)}im.src=avSrc;mb.querySelector("svg").style.display=inWork?"block":"none";im.style.display=inWork?"none":"block"})();
+  (function(){var mb=$("msgBtn"),im=mb.querySelector("img"),adminHere=S.mt==="Admin"&&window.PX&&PX.u&&PX.u.is_admin;if(adminHere){if(im)im.style.display="none";var sv=mb.querySelector("svg");if(sv)sv.style.display="none";var tag=mb.querySelector("[data-admin-posts-label]");if(!tag){tag=document.createElement("span");tag.setAttribute("data-admin-posts-label","1");tag.textContent="Admin posts";mb.appendChild(tag)}mb.style.width="auto";mb.style.padding="0 10px";mb.style.fontSize="12px";mb.style.fontWeight="600";mb.style.whiteSpace="nowrap";mb.style.color="#fff";mb.style.background="var(--act)";mb.style.borderColor="var(--act)";mb.onclick=function(){window.openAdminPosts()};return;}var staleTag=mb.querySelector("[data-admin-posts-label]");if(staleTag)staleTag.remove();mb.style.width="";mb.style.padding="";mb.style.fontSize="";mb.style.fontWeight="";mb.style.whiteSpace="";mb.style.color="";mb.style.background="";mb.style.borderColor="";var avSrc=(window.PX&&PX.u&&PX.u.avatar)?PX.u.avatar:"/assets/aistudio/icon-maskable-512_ea8ee004.png";if(!im){im=document.createElement("img");im.alt="";im.style.cssText="width:30px;height:30px;border-radius:50%;object-fit:cover;object-position:50% 22%;display:block;border:1px solid rgba(255,255,255,0.7)";mb.appendChild(im)}im.src=avSrc;mb.querySelector("svg").style.display=inWork?"block":"none";im.style.display=inWork?"none":"block"})();
   $("msgBtn").onclick=S.tab==="people"?function(){S.q="";$("q").value="";S.tab="me";S.mt=S.fromSocial?"":"Work";S.fromSocial=0;window.scrollTo(0,0);render()}:inWork?function(){if(S.mt==="Learning"&&(S.learnCourseId||S.learnStudyId)){S.learnCourseId="";S.learnViewMode="";S.learnStudyId="";window.scrollTo(0,0);render();return}if(S.mt==="Bookings"&&S.bko){S.bko=0;window.scrollTo(0,0);render();return}if(S.mt==="BizProfile"&&S.from!=="profile"){S.mt="Work";window.scrollTo(0,0);render();return}if(S.mt==="ShipAddr"&&S.fromDel){S.fromDel=0;S.mt="DelLoc";window.scrollTo(0,0);render();return}S.mt="";window.scrollTo(0,0);if(S.from==="profile"){S.from="";S.tab="profile";render()}else{render();openMenu()}}:function(){openMenu()};
   $("locBtn").className="chip"+(S.near?" on":"");
   var feedHome=S.tab==="me"&&!S.mt;$("q").parentNode.style.marginTop=feedHome?"20px":"";$("chips").style.padding=feedHome?"0":"";$("chips").parentNode.style.display=(onWorkPg||(S.tab==="me"&&S.mt==="Learning"))?"none":"";$("q").style.display=S.tab==="profile"||(S.tab==="me"&&!feedHome)?"none":"";document.querySelector("h1").style.marginBottom=onWorkPg?"2px":"";$("view").style.paddingTop=onWorkPg?"0":"";
