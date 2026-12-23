@@ -4654,6 +4654,80 @@ async function handle(request, env, url, ctx = null) {
     const dailyUsage = await env.DB.prepare("SELECT COALESCE(AVG(daily_seconds),0) AS avg_daily_seconds,COALESCE(SUM(daily_seconds),0) AS total_seconds FROM (SELECT user_id,date(last_seen_at/1000,'unixepoch') AS day,SUM(active_seconds) AS daily_seconds FROM admin_usage_sessions WHERE last_seen_at>=? GROUP BY user_id,date(last_seen_at/1000,'unixepoch'))").bind(now-30*day).first();
     return json({ ok:true,generated_at:now,totals:results[0]||{},registration_methods:results[1]||{},activity:results[2]||{},daily_usage:dailyUsage||{},countries:(results[3]&&results[3].results)||[],recent_activity:(results[4]&&results[4].results)||[],registrations:(results[5]&&results[5].results)||[],businesses:(results[6]&&results[6].results)||[],products:(results[7]&&results[7].results)||[],tracking_note:"Usage duration counts foreground activity from signed-in accounts only. Country is an approximate Cloudflare country code; anonymous visitors are not included."});
   }
+  if (path === "admin/uploads/photo" && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureBusinessPostsTable(env);
+    const b = await body();
+    const bizId = cleanText(b.business_id, 100, "Business");
+    const biz = await env.DB.prepare("SELECT id,name FROM businesses WHERE id=?").bind(bizId).first();
+    if (!biz) throw bad("Choose an existing business.", 404);
+    const productId = String(b.product_id || "").trim();
+    let product = null;
+    if (productId) {
+      product = await env.DB.prepare("SELECT id,name,business_id FROM products WHERE id=?").bind(productId).first();
+      if (!product || product.business_id !== bizId) throw bad("The selected product does not belong to this business.", 400);
+    }
+    const caption = cleanText(b.caption || (product ? product.name : biz.name), 240, "Caption");
+    if (!b.image || !String(b.image).startsWith("data:image/")) throw bad("Choose a valid image file.");
+    const image = await processImageUpload(env, String(b.image), "businesses/" + bizId + "/posts", "Admin business post", { userId:u.id,targetType:"admin_business_post",targetId:productId||bizId });
+    const postId = "admin_post_" + crypto.randomUUID();
+    const content = product ? caption + " · Product: " + product.name : caption;
+    const now = Date.now();
+    await env.DB.prepare("INSERT INTO business_posts(id,business_id,user_id,content,image,created_at,updated_at) VALUES(?,?,?,?,?,?,?)").bind(postId,bizId,u.id,content,image,now,now).run();
+    return json({ ok:true,post_id:postId,image_url:image },201);
+  }
+
+  if (path === "admin/videos/upload" && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureDiscoverVideoBusinessSchema(env);
+    const url = new URL(request.url);
+    const bizId = cleanText(url.searchParams.get("business_id"), 100, "Business");
+    const biz = await env.DB.prepare("SELECT id,name,category,location,images,logo FROM businesses WHERE id=?").bind(bizId).first();
+    if (!biz) throw bad("Choose an existing business.", 404);
+    const productId = String(url.searchParams.get("product_id") || "").trim();
+    let product = null;
+    if (productId) {
+      product = await env.DB.prepare("SELECT id,name,business_id FROM products WHERE id=?").bind(productId).first();
+      if (!product || product.business_id !== bizId) throw bad("The selected product does not belong to this business.", 400);
+    }
+    await limit(env, "admin_vid_up:" + u.id, 40, 3600);
+    const rawCt = String(request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    if (rawCt !== "video/mp4" && rawCt !== "video/webm") throw bad("Upload an MP4 or WebM video.", 400);
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (!bytes.byteLength) throw bad("No video file data received.", 400);
+    if (bytes.byteLength > VIDEO_MAX_BYTES) throw bad("Videos must be 50 MB or smaller.", 413);
+    const duration = Number(request.headers.get("x-video-duration") || 15);
+    if (!Number.isFinite(duration) || duration <= 0 || duration > VIDEO_MAX_DURATION_SEC) throw bad("Videos must be " + VIDEO_MAX_DURATION_SEC + " seconds or shorter.", 400);
+    if (rawCt === "video/mp4") {
+      const valid = bytes.byteLength >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
+      if (!valid) throw bad("The selected file is not a valid MP4 video.", 400);
+    } else if (!(bytes.byteLength >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3)) {
+      throw bad("The selected file is not a valid WebM video.", 400);
+    }
+    const ext = rawCt === "video/webm" ? "webm" : "mp4";
+    const key = "businesses/" + bizId + "/videos/" + crypto.randomUUID() + "." + ext;
+    const mod = await moderateUploadedVideo(env, { bytes, contentType:rawCt, userId:u.id, bizId, storageKey:key });
+    if (!mod.allowed) throw bad(mod.reason || "Video did not pass moderation.", mod.httpStatus || 422);
+    const videoUrl = await b2PutObject(env, key, bytes, rawCt, "/api/videos/");
+    const captionRaw = cleanText(request.headers.get("x-video-caption") || (product ? product.name : biz.name), 240, "Caption");
+    const sourceUrlRaw = String(request.headers.get("x-video-source-url") || "").trim();
+    let sourceUrl = "";
+    if (sourceUrlRaw) {
+      let parsed;
+      try { parsed = new URL(sourceUrlRaw); } catch { throw bad("Enter a valid source URL."); }
+      if (!["http:","https:"].includes(parsed.protocol)) throw bad("Source URL must use HTTPS or HTTP.");
+      sourceUrl = parsed.toString().slice(0,1000);
+    }
+    const author = cleanText(request.headers.get("x-video-author") || "", 120, "Creator");
+    const caption = product ? captionRaw + " · Product: " + product.name : captionRaw;
+    const now = Date.now();
+    const thumb = safeParseImages(biz.images)[0] || biz.logo || "";
+    const id = "admin_vid_" + crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO discover_videos(id,source_provider,source_title,source_url,caption,category,location,thumbnail_url,video_url,video_url_low,mime_type,width,height,duration_sec,author,license_name,license_url,status,business_name,business_category,business_url,procinity_business_id,verification_status,verification_source,owner_user_id,last_verified_at,created_at,updated_at,product_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,"admin_upload",product ? product.name : biz.name,sourceUrl,caption,biz.category || "Shops",biz.location || "",thumb,videoUrl,"",rawCt,1280,720,Math.round(mod.durationSec || duration),author,"","","active",biz.name,biz.category || "Shops","",bizId,"unverified","admin_upload",u.id,0,now,now,productId || "").run();
+    return json({ ok:true,video_id:id,video_url:videoUrl },201);
+  }
   if (path === "admin/payments" && method === "GET") {
     await ensurePaymentsTable(env);
     const u = await requireUser(env, request);
