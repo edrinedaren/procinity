@@ -1044,6 +1044,7 @@ async function ensureDiscoverVideoBusinessSchema(env) {
         "business_name TEXT NOT NULL DEFAULT ''," +
         "business_category TEXT NOT NULL DEFAULT ''," +
         "business_url TEXT NOT NULL DEFAULT ''," +
+        "creator_url TEXT NOT NULL DEFAULT ''," +
         "procinity_business_id TEXT NOT NULL DEFAULT ''," +
         "verification_status TEXT NOT NULL DEFAULT 'unverified'," +
         "verification_source TEXT NOT NULL DEFAULT ''," +
@@ -1066,6 +1067,7 @@ async function ensureDiscoverVideoBusinessSchema(env) {
       ["business_name", "TEXT DEFAULT ''"],
       ["business_category", "TEXT DEFAULT ''"],
       ["business_url", "TEXT DEFAULT ''"],
+      ["creator_url", "TEXT DEFAULT ''"],
       ["procinity_business_id", "TEXT DEFAULT ''"],
       ["verification_status", "TEXT DEFAULT 'unverified'"],
       ["verification_source", "TEXT DEFAULT ''"],
@@ -3526,6 +3528,7 @@ async function handle(request, env, url, ctx = null) {
             location: v.location || "",
             business_url: v.business_url || "",
             source_url: v.source_url || "",
+            creator_url: v.creator_url || "",
             license_name: v.license_name || "",
             duration_sec: v.duration_sec || 15,
             created_at: Number(v.created_at) || 0,
@@ -4808,12 +4811,13 @@ async function handle(request, env, url, ctx = null) {
     if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
     await ensureDiscoverVideoBusinessSchema(env);
     const url = new URL(request.url);
-    const bizId = cleanText(url.searchParams.get("business_id"), 100, "Business");
-    const biz = await env.DB.prepare("SELECT id,name,category,location,images,logo FROM businesses WHERE id=?").bind(bizId).first();
-    if (!biz) throw bad("Choose an existing business.", 404);
+    const bizId = String(url.searchParams.get("business_id") || "").trim().slice(0,100);
+    const biz = bizId ? await env.DB.prepare("SELECT id,name,category,location,images,logo FROM businesses WHERE id=?").bind(bizId).first() : null;
+    if (bizId && !biz) throw bad("The selected business could not be found.", 404);
     const productId = String(url.searchParams.get("product_id") || "").trim();
     let product = null;
     if (productId) {
+      if (!bizId) throw bad("Choose a business when attaching a product.", 400);
       product = await env.DB.prepare("SELECT id,name,business_id FROM products WHERE id=?").bind(productId).first();
       if (!product || product.business_id !== bizId) throw bad("The selected product does not belong to this business.", 400);
     }
@@ -4832,7 +4836,7 @@ async function handle(request, env, url, ctx = null) {
       throw bad("The selected file is not a valid WebM video.", 400);
     }
     const ext = rawCt === "video/webm" ? "webm" : "mp4";
-    const key = "businesses/" + bizId + "/videos/" + crypto.randomUUID() + "." + ext;
+    const key = (bizId ? "businesses/" + bizId : "discover/admin") + "/videos/" + crypto.randomUUID() + "." + ext;
     const mod = await moderateUploadedVideo(env, { bytes, contentType:rawCt, userId:u.id, bizId, storageKey:key });
     if (!mod.allowed) throw bad(mod.reason || "Video did not pass moderation.", mod.httpStatus || 422);
     const videoUrl = await b2PutObject(env, key, bytes, rawCt, "/api/videos/");
@@ -4846,11 +4850,15 @@ async function handle(request, env, url, ctx = null) {
       sourceUrl = parsed.toString().slice(0,1000);
     }
     const author = cleanText(request.headers.get("x-video-author") || "", 120, "Creator");
+    const creatorUrlRaw = String(request.headers.get("x-video-creator-url") || "").trim();
+    let creatorUrl = "";
+    if (creatorUrlRaw) { let parsed; try { parsed = new URL(creatorUrlRaw); } catch { throw bad("Enter a valid creator channel URL."); } if (!["http:","https:"].includes(parsed.protocol)) throw bad("Creator URL must use HTTP or HTTPS."); creatorUrl = parsed.toString().slice(0,1000); }
+    const businessName = cleanText(request.headers.get("x-video-business-name") || (biz ? biz.name : ""), 160, "Business name");
     const caption = product ? captionRaw + " · Product: " + product.name : captionRaw;
     const now = Date.now();
-    const thumb = safeParseImages(biz.images)[0] || biz.logo || "";
+    const thumb = biz ? (safeParseImages(biz.images)[0] || biz.logo || "") : "";
     const id = "admin_vid_" + crypto.randomUUID();
-    await env.DB.prepare("INSERT INTO discover_videos(id,source_provider,source_title,source_url,caption,category,location,thumbnail_url,video_url,video_url_low,mime_type,width,height,duration_sec,author,license_name,license_url,status,business_name,business_category,business_url,procinity_business_id,verification_status,verification_source,owner_user_id,last_verified_at,created_at,updated_at,product_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,"admin_upload",product ? product.name : biz.name,sourceUrl,caption,biz.category || "Shops",biz.location || "",thumb,videoUrl,"",rawCt,1280,720,Math.round(mod.durationSec || duration),author,"","","active",biz.name,biz.category || "Shops","",bizId,"unverified","admin_upload",u.id,0,now,now,productId || "").run();
+    await env.DB.prepare("INSERT INTO discover_videos(id,source_provider,source_title,source_url,caption,category,location,thumbnail_url,video_url,video_url_low,mime_type,width,height,duration_sec,author,license_name,license_url,status,business_name,business_category,business_url,creator_url,procinity_business_id,verification_status,verification_source,owner_user_id,last_verified_at,created_at,updated_at,product_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,"admin_upload",product ? product.name : businessName,sourceUrl,caption,biz ? (biz.category || "Shops") : "Discover",biz ? (biz.location || "") : "",thumb,videoUrl,"",rawCt,1280,720,Math.round(mod.durationSec || duration),author,"","","active",businessName,biz ? (biz.category || "Shops") : "","",creatorUrl,bizId,"unverified","admin_upload",u.id,0,now,now,productId || "").run();
     return json({ ok:true,video_id:id,video_url:videoUrl },201);
   }
   if (path === "admin/payments" && method === "GET") {
