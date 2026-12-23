@@ -4743,9 +4743,9 @@ async function handle(request, env, url, ctx = null) {
     const requestedUsageDays = Number(url.searchParams.get("usage_days") || 7);
     const usageDays = [1,7,30].includes(requestedUsageDays) ? requestedUsageDays : 7;
     const dailyCutoff = new Date(now-usageDays*day).toISOString().slice(0,10);
-    const dailyUsage = await read("daily_usage", () => env.DB.prepare(
-      "SELECT COALESCE(AVG(active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(active_seconds),0) AS total_seconds FROM admin_usage_daily WHERE day>=?"
-    ).bind(dailyCutoff).first(), null);
+    const dailyUsage = await read("daily_usage", () => usageDays === 1
+      ? env.DB.prepare("SELECT COALESCE(AVG(active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(active_seconds),0) AS total_seconds FROM (SELECT user_id,SUM(active_seconds) AS active_seconds FROM admin_usage_sessions WHERE last_seen_at>=? GROUP BY user_id)").bind(now-day).first()
+      : env.DB.prepare("SELECT COALESCE(AVG(active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(active_seconds),0) AS total_seconds FROM admin_usage_daily WHERE day>=?").bind(dailyCutoff).first(), null);
     return json({
       ok:true, generated_at:now, totals, registration_methods:registrationMethods,
       activity, daily_usage:dailyUsage, daily_usage_days:usageDays, countries:countryRows, recent_activity:recentRows,
