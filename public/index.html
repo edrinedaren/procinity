@@ -25060,32 +25060,7 @@ window.openConversation=function(recipientOrConvId,opts){
 
   function fetchConversationData(){
     if(!currentConvId&&currentRecipientId){
-      fetch("/api/conversations",{
-        method:"POST",
-        headers:{"content-type":"application/json"},
-        credentials:"same-origin",
-        body:JSON.stringify({recipient_id:currentRecipientId,business_id:opts.business_id||null})
-      })
-      .then(function(r){return r.json().catch(function(){return {}}).then(function(d){return {ok:r.ok,d:d};})})
-      .then(function(res){
-        var d=res.d||{};
-        if(res.ok&&d.ok){
-          loadError="";
-          if(d.conversation&&d.conversation.id)currentConvId=d.conversation.id;
-          if(d.recipient)updateHeader(d.recipient);
-          if(Array.isArray(d.messages)){
-            messages=d.messages;
-            drawMessages();
-          }
-          var mp=$("msgPage");
-          if(mp&&mp._pxRefresh)mp._pxRefresh();
-        }else if(!res.ok||d.error){
-          loadError=d.error||"Recipient user not found.";
-          if(o._pollTimer)clearInterval(o._pollTimer);
-          drawMessages();
-        }
-      })
-      .catch(function(){});
+      return;
     }else if(currentConvId){
       fetch("/api/conversations/"+encodeURIComponent(currentConvId),{credentials:"same-origin"})
       .then(function(r){return r.json().catch(function(){return {}}).then(function(d){return {ok:r.ok,d:d};})})
@@ -25164,8 +25139,10 @@ window.openConversation=function(recipientOrConvId,opts){
           currentConvId=d.conversation.id;
         }
         drawMessages();
+        toast("Delivered");
         var mp=$("msgPage");
         if(mp&&mp._pxRefresh)mp._pxRefresh();
+        if(window._pxRefreshMessageUnread)window._pxRefreshMessageUnread();
       }else{
         toast((d&&d.error)||"Could not send message.");
       }
@@ -25453,13 +25430,15 @@ window.openMessages=function(opts){
               handle:co.handle||"",
               av:co.avatar||"",
               em:init,
-              pv:c.last_message_text||"Conversation started",
+              pv:c.last_message_text||"",
               t:c.last_message_at?socAgo(c.last_message_at):"",
               un:Boolean(c.unread_count>0),
               biz:Boolean(c.business_id),
               shop:Boolean(c.business_id)
             };
           });
+          var unreadTotal=d.conversations.reduce(function(sum,c){return sum+Math.max(0,Number(c.unread_count||0));},0);
+          window._pxSetUnreadMessageCount&&window._pxSetUnreadMessageCount(unreadTotal);
           if(viewMode==="inbox")listDraw();
         }
       }).catch(function(){});
