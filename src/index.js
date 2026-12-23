@@ -4515,6 +4515,7 @@ async function handle(request, env, url, ctx = null) {
       env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_usage_sessions (session_id TEXT PRIMARY KEY,user_id TEXT NOT NULL,country TEXT NOT NULL DEFAULT 'Unknown',active_seconds INTEGER NOT NULL DEFAULT 0,first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL)"),
       env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_admin_usage_user_last ON admin_usage_sessions(user_id,last_seen_at DESC)"),
       env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_admin_usage_country_last ON admin_usage_sessions(country,last_seen_at DESC)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_usage_daily (user_id TEXT NOT NULL,day TEXT NOT NULL,active_seconds INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,day))"),
     ]);
     _adminAnalyticsReadyDbs.add(env.DB);
   }
@@ -4632,6 +4633,8 @@ async function handle(request, env, url, ctx = null) {
     const countryRaw = String((request.cf && request.cf.country) || request.headers.get("cf-ipcountry") || "").trim().toUpperCase();
     const country = /^[A-Z]{2}$/.test(countryRaw) ? countryRaw : "Unknown";
     await env.DB.prepare("INSERT INTO admin_usage_sessions(session_id,user_id,country,active_seconds,first_seen_at,last_seen_at) VALUES(?,?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET user_id=excluded.user_id,country=CASE WHEN excluded.country<>'Unknown' THEN excluded.country ELSE admin_usage_sessions.country END,active_seconds=admin_usage_sessions.active_seconds+excluded.active_seconds,last_seen_at=excluded.last_seen_at").bind(sessionId,u.id,country,activeSeconds,now,now).run();
+    const dayKey = new Date(now).toISOString().slice(0,10);
+    await env.DB.prepare("INSERT INTO admin_usage_daily(user_id,day,active_seconds) VALUES(?,?,?) ON CONFLICT(user_id,day) DO UPDATE SET active_seconds=admin_usage_daily.active_seconds+excluded.active_seconds").bind(u.id,dayKey,activeSeconds).run();
     return json({ ok: true });
   }
 
@@ -4647,12 +4650,13 @@ async function handle(request, env, url, ctx = null) {
       env.DB.prepare("SELECT SUM(CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END) AS google_accounts,SUM(CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END) AS password_accounts,(SELECT COUNT(DISTINCT user_id) FROM passkeys) AS passkey_accounts FROM users").first(),
       env.DB.prepare("SELECT COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN user_id END) AS active_24h,COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN user_id END) AS active_7d,COUNT(DISTINCT user_id) AS tracked_users,COALESCE(AVG(active_seconds),0) AS avg_session_seconds FROM admin_usage_sessions").bind(now-day,now-7*day).first(),
       env.DB.prepare("SELECT country,COUNT(DISTINCT user_id) AS users,COUNT(*) AS sessions FROM admin_usage_sessions WHERE last_seen_at>=? AND country<>'Unknown' GROUP BY country ORDER BY users DESC,sessions DESC LIMIT 30").bind(now-30*day).all(),
-      env.DB.prepare("SELECT a.user_id,a.country,a.active_seconds,a.first_seen_at,a.last_seen_at,u.name,u.email,u.handle FROM admin_usage_sessions a JOIN users u ON u.id=a.user_id ORDER BY a.last_seen_at DESC LIMIT 50").all(),
+      env.DB.prepare("SELECT a.user_id,a.country,a.active_seconds,a.first_seen_at,a.last_seen_at,u.name,u.email,u.handle FROM (SELECT *,ROW_NUMBER() OVER(PARTITION BY user_id ORDER BY last_seen_at DESC) AS rn FROM admin_usage_sessions) a JOIN users u ON u.id=a.user_id WHERE a.rn=1 ORDER BY a.last_seen_at DESC LIMIT 50").all(),
       env.DB.prepare("SELECT date(created_at/1000,'unixepoch') AS day,COUNT(*) AS registrations FROM users WHERE created_at>=? GROUP BY date(created_at/1000,'unixepoch') ORDER BY day DESC LIMIT 30").bind(now-30*day).all(),
       env.DB.prepare("SELECT id,name,category,location FROM businesses ORDER BY name LIMIT 1000").all(),
       env.DB.prepare("SELECT id,business_id,name FROM products ORDER BY name LIMIT 2000").all()
     ]);
-    const dailyUsage = await env.DB.prepare("SELECT COALESCE(AVG(daily_seconds),0) AS avg_daily_seconds,COALESCE(SUM(daily_seconds),0) AS total_seconds FROM (SELECT user_id,date(last_seen_at/1000,'unixepoch') AS day,SUM(active_seconds) AS daily_seconds FROM admin_usage_sessions WHERE last_seen_at>=? GROUP BY user_id,date(last_seen_at/1000,'unixepoch'))").bind(now-30*day).first();
+    const dailyCutoff = new Date(now-30*day).toISOString().slice(0,10);
+    const dailyUsage = await env.DB.prepare("SELECT COALESCE(AVG(active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(active_seconds),0) AS total_seconds FROM admin_usage_daily WHERE day>=?").bind(dailyCutoff).first();
     return json({ ok:true,generated_at:now,totals:results[0]||{},registration_methods:results[1]||{},activity:results[2]||{},daily_usage:dailyUsage||{},countries:(results[3]&&results[3].results)||[],recent_activity:(results[4]&&results[4].results)||[],registrations:(results[5]&&results[5].results)||[],businesses:(results[6]&&results[6].results)||[],products:(results[7]&&results[7].results)||[],tracking_note:"Usage duration counts foreground activity from signed-in accounts only. Country is an approximate Cloudflare country code; anonymous visitors are not included."});
   }
   if (path === "admin/uploads/photo" && method === "POST") {
