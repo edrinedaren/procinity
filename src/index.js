@@ -4911,7 +4911,7 @@ async function handle(request, env, url, ctx = null) {
     const mod = await moderateUploadedVideo(env, { bytes, contentType:rawCt, userId:u.id, bizId, storageKey:key });
     if (!mod.allowed) throw bad(mod.reason || "Video did not pass moderation.", mod.httpStatus || 422);
     const videoUrl = await b2PutObject(env, key, bytes, rawCt, "/api/videos/");
-    const captionRaw = cleanText(request.headers.get("x-video-caption") || (product ? product.name : biz.name), 240, "Caption");
+    const captionRaw = cleanText(request.headers.get("x-video-caption") || (product ? product.name : (businessName || biz && biz.name || "Video post")), 240, "Caption");
     const sourceUrlRaw = String(request.headers.get("x-video-source-url") || "").trim();
     let sourceUrl = "";
     if (sourceUrlRaw) {
