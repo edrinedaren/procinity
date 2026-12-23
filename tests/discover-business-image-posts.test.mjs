@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DISCOVER_BUSINESS_IMAGE_POSTS } from '../src/discoverBusinessImagePosts.js';
-import { buildDiscoverBusinessGroups, discoverNameKey } from '../src/discoverProvider.js';
+import { buildDiscoverBusinessGroups } from '../src/discoverProvider.js';
+import { discoverNameKey } from '../src/discoverFeed.js';
 
 test('official business photo sources contain distinct businesses and photo assets', () => {
   assert.equal(DISCOVER_BUSINESS_IMAGE_POSTS.length, 8);
