@@ -4626,9 +4626,11 @@ async function handle(request, env, url, ctx = null) {
     await ensureAdminAnalyticsTables(env);
     const token = cookies(request)[COOKIE];
     if (!token) throw bad("Please sign in.", 401);
-    const sessionId = await sha256hex(token);
+    const heartbeat = await body();
+    const visitId = String(heartbeat.visit_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0,100);
+    const sessionId = await sha256hex(token + ":" + (visitId || "default"));
     const now = Date.now();
-    const rawSeconds = Number((await body()).seconds);
+    const rawSeconds = Number(heartbeat.seconds);
     const activeSeconds = Number.isFinite(rawSeconds) ? Math.max(0, Math.min(90, Math.round(rawSeconds))) : 0;
     const countryRaw = String((request.cf && request.cf.country) || request.headers.get("cf-ipcountry") || "").trim().toUpperCase();
     const country = /^[A-Z]{2}$/.test(countryRaw) ? countryRaw : "Unknown";
