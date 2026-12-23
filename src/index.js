@@ -4640,6 +4640,31 @@ async function handle(request, env, url, ctx = null) {
     return json({ ok: true });
   }
 
+  if (path === "admin/accounts" && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    const info = await env.DB.prepare("PRAGMA table_info(users)").all();
+    const cols = new Set((info.results || []).map((c) => c.name));
+    const page = Math.max(1, Math.min(100000, Number(url.searchParams.get("page") || 1) || 1));
+    const limitRows = 50;
+    const search = String(url.searchParams.get("q") || "").trim().slice(0, 120);
+    const hasCreated = cols.has("created_at"), hasHandle = cols.has("handle"), hasName = cols.has("name"), hasEmail = cols.has("email");
+    const whereParts = [], binds = [];
+    if (search) {
+      const like = "%" + search + "%";
+      const terms = [];
+      if (hasName) terms.push("name LIKE ?");
+      if (hasEmail) terms.push("email LIKE ?");
+      if (hasHandle) terms.push("handle LIKE ?");
+      if (terms.length) { whereParts.push("(" + terms.join(" OR ") + ")"); for (let i=0;i<terms.length;i++) binds.push(like); }
+    }
+    const where = whereParts.length ? " WHERE " + whereParts.join(" AND ") : "";
+    const totalRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM users" + where).bind(...binds).first();
+    const fields = ["id", hasName ? "name" : "'' AS name", hasEmail ? "email" : "'' AS email", hasHandle ? "handle" : "'' AS handle", hasCreated ? "created_at" : "NULL AS created_at", cols.has("is_admin") ? "is_admin" : "0 AS is_admin", cols.has("is_premium") ? "is_premium" : "0 AS is_premium"];
+    const rows = await env.DB.prepare("SELECT " + fields.join(",") + " FROM users" + where + " ORDER BY " + (hasCreated ? "created_at DESC" : "id DESC") + " LIMIT ? OFFSET ?").bind(...binds,limitRows,(page-1)*limitRows).all();
+    return json({ ok:true, total:Number(totalRow && totalRow.n || 0), page, page_size:limitRows, accounts:rows.results || [] });
+  }
+
   if (path === "admin/analytics" && method === "GET") {
     const u = await requireUser(env, request);
     if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
@@ -4715,13 +4740,15 @@ async function handle(request, env, url, ctx = null) {
       const r = await env.DB.prepare("SELECT id,business_id,name FROM products ORDER BY name LIMIT 2000").all();
       return r.results || [];
     }, null);
-    const dailyCutoff = new Date(now-30*day).toISOString().slice(0,10);
-    const dailyUsage = await read("daily_usage", () => env.DB.prepare(
-      "SELECT COALESCE(AVG(active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(active_seconds),0) AS total_seconds FROM admin_usage_daily WHERE day>=?"
-    ).bind(dailyCutoff).first(), null);
+    const requestedUsageDays = Number(url.searchParams.get("usage_days") || 7);
+    const usageDays = [1,7,30].includes(requestedUsageDays) ? requestedUsageDays : 7;
+    const dailyCutoff = new Date(now-usageDays*day).toISOString().slice(0,10);
+    const dailyUsage = await read("daily_usage", () => usageDays === 1
+      ? env.DB.prepare("SELECT COALESCE(AVG(active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(active_seconds),0) AS total_seconds FROM (SELECT user_id,SUM(active_seconds) AS active_seconds FROM admin_usage_sessions WHERE last_seen_at>=? GROUP BY user_id)").bind(now-day).first()
+      : env.DB.prepare("SELECT COALESCE(AVG(active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(active_seconds),0) AS total_seconds FROM admin_usage_daily WHERE day>=?").bind(dailyCutoff).first(), null);
     return json({
       ok:true, generated_at:now, totals, registration_methods:registrationMethods,
-      activity, daily_usage:dailyUsage, countries:countryRows, recent_activity:recentRows,
+      activity, daily_usage:dailyUsage, daily_usage_days:usageDays, countries:countryRows, recent_activity:recentRows,
       registrations:registrationRows, businesses, products, metric_errors:metricErrors,
       tracking_note:"Usage duration is measured from foreground heartbeats sent by signed-in accounts. Country is an approximate Cloudflare country code. Tracking began after this feature was deployed; earlier activity cannot be reconstructed."
     });
