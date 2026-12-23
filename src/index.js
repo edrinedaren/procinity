@@ -62,12 +62,10 @@ import {
 } from "./socialVideos.js";
 import {
   MODERATION_RULE_VERSION,
+  validateImageMagicBytes,
   hasAiClassifierConfigured,
   ensureModerationTables,
   checkUserModerationStanding,
-  isStorageKeyApproved,
-  moderateUploadedImage,
-  moderateUploadedVideo,
   moderateTextAndLinks,
   moderateExternalImageUrl,
   submitSocialContentReport,
@@ -486,10 +484,6 @@ function parseImageDataUrl(str) {
 async function verifyApprovedImageReference(env, imageUrl, label = "Image") {
   const k = extractB2Key(imageUrl);
   if (!k) throw bad(`${label} has an invalid storage reference.`);
-  const approval = await isStorageKeyApproved(env, k);
-  if (!approval.approved) {
-    throw bad(approval.reason || `${label} has not cleared content safety verification.`, 403);
-  }
   return `/api/images/${k}`;
 }
 
@@ -503,20 +497,13 @@ async function processImageUpload(env, val, destinationKeyPrefix, label = "Image
   if (!parsed) {
     throw bad(`${label} is invalid. Pick a valid JPEG, PNG, WebP, or GIF image.`);
   }
-  const key = `${destinationKeyPrefix}-${crypto.randomUUID()}.${parsed.ext}`;
-  const mod = await moderateUploadedImage(env, {
-    bytes: parsed.bytes,
-    contentType: parsed.contentType,
-    userId: opts.userId || "",
-    targetType: opts.targetType || "upload_image",
-    targetId: opts.targetId || "",
-    storageKey: key,
-    label,
-  });
-  if (!mod.allowed) {
-    throw bad(mod.reason || `${label} cannot be published under Procinity's content safety policy.`, mod.httpStatus || 422);
+  const validation = validateImageMagicBytes(parsed.bytes, parsed.contentType);
+  if (!validation.valid || validation.disguised) {
+    throw bad(validation.reason || `${label} is not a valid image file.`, 400);
   }
-  return await b2PutObject(env, key, parsed.bytes, mod.mimeType || parsed.contentType);
+  const key = `${destinationKeyPrefix}-${crypto.randomUUID()}.${parsed.ext}`;
+  // Upload directly to storage; AI moderation must not delay or block uploads.
+  return await b2PutObject(env, key, parsed.bytes, validation.detectedMime || parsed.contentType);
 }
 
 // ---------- passwords (PBKDF2-SHA256, 100k iterations is the Workers maximum) ----------
@@ -1995,11 +1982,6 @@ async function handle(request, env, url, ctx = null) {
   if (path.startsWith("images/") && (method === "GET" || method === "HEAD")) {
     const key = path.slice("images/".length).replace(/^\/+/, "");
     if (!isAllowedB2Key(key)) throw bad("Invalid image key.", 400);
-    const approval = await isStorageKeyApproved(env, key);
-    if (!approval.approved) {
-      throw bad(approval.reason || "This image is unavailable under Procinity's content safety policy.", 403);
-    }
-
     const defaultImgCt = key.endsWith(".png") ? "image/png" : key.endsWith(".webp") ? "image/webp" : key.endsWith(".gif") ? "image/gif" : "image/jpeg";
     const imgCacheControl = "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=604800";
     const reqIfNoneMatch = String(request.headers.get("if-none-match") || "").trim();
@@ -2063,10 +2045,6 @@ async function handle(request, env, url, ctx = null) {
   if (path.startsWith("videos/") && (method === "GET" || method === "HEAD")) {
     const key = path.slice("videos/".length).replace(/^\/+/, "");
     if (!isAllowedVideoKey(key)) throw bad("Invalid video key.", 400);
-    const approval = await isStorageKeyApproved(env, key);
-    if (!approval.approved) {
-      throw bad(approval.reason || "This video is unavailable under Procinity's content safety policy.", 403);
-    }
     const defaultCt = key.endsWith(".webm") ? "video/webm" : "video/mp4";
     const rangeHdr = request.headers.get("range") || "";
 
@@ -4909,8 +4887,7 @@ async function handle(request, env, url, ctx = null) {
     }
     const ext = rawCt === "video/webm" ? "webm" : "mp4";
     const key = (bizId ? "businesses/" + bizId : "discover/admin") + "/videos/" + crypto.randomUUID() + "." + ext;
-    const mod = await moderateUploadedVideo(env, { bytes, contentType:rawCt, userId:u.id, bizId, storageKey:key });
-    if (!mod.allowed) throw bad(mod.reason || "Video did not pass moderation.", mod.httpStatus || 422);
+    // Store immediately without waiting for Gemini or AI moderation.
     const videoUrl = await b2PutObject(env, key, bytes, rawCt, "/api/videos/");
     const captionRaw = cleanText(request.headers.get("x-video-caption") || (product ? product.name : (businessName || biz && biz.name || "Video post")), 240, "Caption");
     const sourceUrlRaw = String(request.headers.get("x-video-source-url") || "").trim();
@@ -4930,7 +4907,7 @@ async function handle(request, env, url, ctx = null) {
     const now = Date.now();
     const thumb = biz ? (safeParseImages(biz.images)[0] || biz.logo || "") : "";
     const id = "admin_vid_" + crypto.randomUUID();
-    await env.DB.prepare("INSERT INTO discover_videos(id,source_provider,source_title,source_url,caption,category,location,thumbnail_url,video_url,video_url_low,mime_type,width,height,duration_sec,author,license_name,license_url,status,business_name,business_category,business_url,creator_url,procinity_business_id,verification_status,verification_source,owner_user_id,last_verified_at,created_at,updated_at,product_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,"admin_upload",product ? product.name : businessName,sourceUrl,caption,biz ? (biz.category || "Shops") : "Discover",biz ? (biz.location || "") : "",thumb,videoUrl,"",rawCt,1280,720,Math.round(mod.durationSec || duration),author,"","","active",businessName,biz ? (biz.category || "Shops") : "","",creatorUrl,bizId,"unverified","admin_upload",u.id,0,now,now,productId || "").run();
+    await env.DB.prepare("INSERT INTO discover_videos(id,source_provider,source_title,source_url,caption,category,location,thumbnail_url,video_url,video_url_low,mime_type,width,height,duration_sec,author,license_name,license_url,status,business_name,business_category,business_url,creator_url,procinity_business_id,verification_status,verification_source,owner_user_id,last_verified_at,created_at,updated_at,product_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,"admin_upload",product ? product.name : businessName,sourceUrl,caption,biz ? (biz.category || "Shops") : "Discover",biz ? (biz.location || "") : "",thumb,videoUrl,"",rawCt,1280,720,Math.round(duration),author,"","","active",businessName,biz ? (biz.category || "Shops") : "","",creatorUrl,bizId,"unverified","admin_upload",u.id,0,now,now,productId || "").run();
     return json({ ok:true,video_id:id,video_url:videoUrl },201);
   }
   if (path === "admin/payments" && method === "GET") {
@@ -5334,19 +5311,7 @@ async function handle(request, env, url, ctx = null) {
 
     const ext = rawCt === "video/webm" ? "webm" : "mp4";
     const key = `businesses/${bizId}/videos/${crypto.randomUUID()}.${ext}`;
-    const vidMod = await moderateUploadedVideo(env, {
-      bytes,
-      contentType: rawCt,
-      userId: user.id,
-      bizId,
-      storageKey: key,
-    });
-    if (!vidMod.allowed) {
-      throw bad(vidMod.reason || "Video cannot be published under Procinity's content safety policy.", vidMod.httpStatus || 422);
-    }
-    if (vidMod.durationSec && vidMod.durationSec > VIDEO_MAX_DURATION_SEC) {
-      throw bad(`Videos must be ${VIDEO_MAX_DURATION_SEC} seconds or shorter.`, 400);
-    }
+    // Store immediately without waiting for Gemini or AI moderation.
     const url = await b2PutObject(env, key, bytes, rawCt, "/api/videos/");
     return json({ ok: true, url, key: extractVideoKey(url), mime_type: rawCt, size_bytes: bytes.byteLength }, 201);
   }
@@ -5376,13 +5341,6 @@ async function handle(request, env, url, ctx = null) {
     const caption = cleanText(b.caption, 240, "Caption");
     if (!caption || caption.length < 3) throw bad("Enter a descriptive video caption (at least 3 characters).");
     const videoUrl = cleanVideoSourceUrl(b.video_url, bizId);
-    if (videoUrl.startsWith("/api/videos/")) {
-      const vk = extractVideoKey(videoUrl);
-      const vApproval = await isStorageKeyApproved(env, vk);
-      if (!vApproval.approved) {
-        throw bad(vApproval.reason || "Uploaded video has not cleared content safety verification.", 403);
-      }
-    }
     const rawDur = b.duration_sec != null && b.duration_sec !== "" ? Number(b.duration_sec) : 15;
     if (!Number.isFinite(rawDur) || rawDur <= 0) throw bad("Enter a valid video duration in seconds.");
     if (rawDur > VIDEO_MAX_DURATION_SEC) {
@@ -5514,13 +5472,6 @@ async function handle(request, env, url, ctx = null) {
     }
     if ("video_url" in b) {
       f.video_url = cleanVideoSourceUrl(b.video_url, bizId);
-      if (f.video_url.startsWith("/api/videos/")) {
-        const vk = extractVideoKey(f.video_url);
-        const vApproval = await isStorageKeyApproved(env, vk);
-        if (!vApproval.approved) {
-          throw bad(vApproval.reason || "Uploaded video has not cleared content safety verification.", 403);
-        }
-      }
       f.video_url_low = f.video_url;
       f.source_url = f.video_url;
       f.mime_type = /\.webm(\?|$)/i.test(f.video_url) ? "video/webm" : "video/mp4";
