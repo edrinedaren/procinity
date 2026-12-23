@@ -3299,17 +3299,6 @@ const BASE_PERSONAL_CREATOR_SEEDS = [
   },
   {
     platform: "tiktok",
-    postRef: "https://www.tiktok.com/@malik_lusaniya/video/7552243359906057528",
-    category: "Restaurants",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Malik Lusaniya",
-    fallbackCaption: "Kampala chicken lusaniya loaded with spiced rice, fries, and grilled chicken.",
-    knownWidth: 1080,
-    knownHeight: 1920,
-    knownDurationSec: 19,
-  },
-  {
-    platform: "tiktok",
     postRef: "https://www.tiktok.com/@miss.goat.and.chi/video/7538783179839212806",
     category: "Restaurants",
     location: "Kampala, Uganda",
@@ -4490,7 +4479,16 @@ export async function getActiveDiscoverVideoPool(env, { origin = "" } = {}) {
        ORDER BY created_at DESC, id ASC`
     ).all();
     const rawRows = Array.isArray(res && res.results) ? res.results : [];
-    const annotated = rawRows.map((r) => {
+    // Malik Lusaniya's TikTok source persistently fails playback; keep it out
+    // even if an older copy remains in the database.
+    const blockedPostRefs = new Set([
+      "https://www.tiktok.com/@malik_lusaniya/video/7552243359906057528",
+    ]);
+    const playableCandidates = rawRows.filter((r) =>
+      !blockedPostRefs.has(String((r && r._raw_post_ref) || "")) &&
+      String((r && r.author) || "").trim().toLowerCase() !== "malik lusaniya"
+    );
+    const annotated = playableCandidates.map((r) => {
       const hasRealMedia =
         isValidHttpsUrl(r && r._raw_up_thumb) ||
         isValidHttpsUrl(r && r._raw_up_video) ||
@@ -4646,11 +4644,11 @@ export async function reportUnavailableDiscoverVideo(env, { id = "", reason = ""
     }
     const now = Date.now();
     const nextFails = Number(row.failure_count || 0) + 1;
-    // CRITICAL: Never deactivate a valid post just because its media or thumbnail fails.
-    // Media playback validity is separate from post validity.
-    // Deactivation is strictly reserved for genuine moderation takedowns or author deletion.
+    // A single media failure can be transient. Deactivate only after repeated
+    // final playback failures; explicit moderation/author takedowns remain immediate.
     const isExplicitRemoval = /moderation_removed|deleted_by_author|dmca_takedown|unauthorized_content|admin_purge/i.test(String(reason));
-    const shouldDeactivate = isExplicitRemoval;
+    const isPersistentPlaybackFailure = String(reason) === "media_error" && nextFails >= 2;
+    const shouldDeactivate = isExplicitRemoval || isPersistentPlaybackFailure;
 
     if (shouldDeactivate) {
       await env.DB.prepare(
