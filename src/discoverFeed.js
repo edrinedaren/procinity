@@ -353,7 +353,9 @@ export function rankDiscoverFeed({
     );
     const nonListingAvailable = hasNonListing(unseen, null) || hasNonListing(repeatable, repeatEligible);
     const previousWasListing = out.length > 0 && kindOf(out[out.length - 1]) === "listing";
-    const deferListingsGlobally = nonListingAvailable && (pageListingCount >= listingCap || previousWasListing);
+    // Keep every business listing card behind all eligible photo and video
+    // posts, including posts waiting in the repeatable-business pool.
+    const deferListingsGlobally = nonListingAvailable;
     let picked = pickBest(pool, filter, deferListingsGlobally);
     if (picked.index < 0 && deferListingsGlobally) {
       const alternatePool = isRepeat ? unseen : repeatable;
