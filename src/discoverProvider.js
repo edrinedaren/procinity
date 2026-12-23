@@ -1926,7 +1926,7 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
   // 2. Video posts by registered businesses.
   for (const v of await fetchDbDiscoverBusinessVideos(env, origin)) {
     const g = groups.get(keyByRegisteredId.get(String(v.procinityBusinessId)) || "");
-    if (!g) continue;
+    if (!g || isBannedDiscoverName(g.name, v.id)) continue;
     const added = addContent(g, {
       id: `disc_post_vid_${v.id}`,
       videoId: String(v.id),
