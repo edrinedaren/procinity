@@ -15082,6 +15082,13 @@ window.loadAdminPosts = function(){
     render();
   }).catch(function(){window._adminPostsLoading=false;window._adminPostsErr="Network error loading admin posts.";render();});
 };
+window.deleteAdminPostVideo = function(id){
+  if(!confirm("Delete this uploaded video permanently?"))return;
+  _premRequest("POST","admin/videos/"+encodeURIComponent(id)+"/delete",{}).then(function(r){
+    if(!r||!r.ok){toast((r&&r.d&&r.d.error)||"Could not delete video.");return;}
+    toast("Video deleted.");window.loadAdminPosts();
+  }).catch(function(){toast("Network error deleting video.");});
+};
 window.deleteAdminPhoto = function(id){
   if(!confirm("Delete this uploaded photo permanently?"))return;
   _premRequest("POST","admin/posts/photos/"+encodeURIComponent(id)+"/delete",{}).then(function(r){
@@ -15200,7 +15207,7 @@ function adminPostsView(){
   var photos=window._adminPosts&&window._adminPosts.photos||[],videos=window._adminPosts&&window._adminPosts.videos||[];
   if(!window._adminPosts&&!window._adminPostsLoading&&!window._adminPostsErr)setTimeout(function(){loadAdminPosts();},0);
   var items=photos.map(function(p){return {id:p.id,type:"Photo",caption:p.caption||"Untitled photo",url:p.image_url,created_at:p.created_at,photo:true};}).concat(videos.map(function(v){return {id:v.id,type:"Video",caption:v.caption||"Untitled video",video_url:v.video_url,created_at:v.created_at,photo:false};})).sort(function(a,b){return Number(b.created_at||0)-Number(a.created_at||0);});
-  var list=items.map(function(p){var media=p.photo?'<img src="'+PX.e(p.url||"")+'" alt="" style="width:100%;max-height:220px;object-fit:cover;border-radius:9px">':'<video src="'+PX.e(p.video_url||"")+'" controls preload="metadata" style="width:100%;max-height:240px;border-radius:9px"></video>';return '<div class="card pad" style="display:grid;gap:8px">'+media+'<div class="row"><b>'+PX.e(p.type)+'</b><span class="mu">'+PX.e(p.caption)+'</span></div><div class="row"><span class="mu">'+(p.created_at?new Date(Number(p.created_at)).toLocaleString():"")+'</span><button class="sec" style="color:#ff8585" onclick="'+(p.photo?'deleteAdminPhoto':'deleteAdminVideo')+'(\''+PX.e(p.id)+'\')">Delete</button></div></div>';}).join("");
+  var list=items.map(function(p){var media=p.photo?'<img src="'+PX.e(p.url||"")+'" alt="" style="width:100%;max-height:220px;object-fit:cover;border-radius:9px">':'<video src="'+PX.e(p.video_url||"")+'" controls preload="metadata" style="width:100%;max-height:240px;border-radius:9px"></video>';return '<div class="card pad" style="display:grid;gap:8px">'+media+'<div class="row"><b>'+PX.e(p.type)+'</b><span class="mu">'+PX.e(p.caption)+'</span></div><div class="row"><span class="mu">'+(p.created_at?new Date(Number(p.created_at)).toLocaleString():"")+'</span><button class="sec" style="color:#ff8585" onclick="'+(p.photo?'deleteAdminPhoto':'deleteAdminPostVideo')+'(\''+PX.e(p.id)+'\')">Delete</button></div></div>';}).join("");
   return '<div style="display:grid;gap:12px"><div class="row"><div><div class="name" style="font-size:22px">Admin posts</div><div class="mu">'+(window._adminPostsLoading?"Loading…":items.length+" uploaded posts · "+photos.length+" photos · "+videos.length+" videos")+'</div></div><div class="row"><button class="sec" onclick="loadAdminPosts()">Refresh</button><button class="sec" onclick="closeAdminPosts()">Back</button></div></div>'+(window._adminPostsErr?'<div class="card pad" style="color:#ffaaaa">'+PX.e(window._adminPostsErr)+'</div>':"")+(list||(!window._adminPostsLoading?'<div class="card pad mu">No admin-uploaded posts found.</div>':""))+'</div>';
 }
 function adminVideosView(){
