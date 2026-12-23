@@ -157,4 +157,40 @@ export const DISCOVER_BUSINESS_IMAGE_POSTS = [
       { id: "masters-chicken-chips", img: "https://cdn3.take.app/media/cm1j33wva00010cky4j6uanr5.jpg?width=3840", caption: "Fried chicken and chips meal from Master's Chicken Wandegeya." },
     ],
   },
+
+  {
+    id: "karveli-restaurant",
+    n: "Karveli Restaurant & Bakery",
+    c: "Restaurants",
+    loc: "Lumumba Avenue, Kampala, Uganda",
+    website: "https://karvelifood.com/",
+    posts: [
+      { id: "karveli-doughnuts", img: "https://karvelifood.com/wp-content/uploads/2026/05/Slider3.jpg", caption: "Freshly prepared doughnuts from Karveli's Kampala bakery." },
+      { id: "karveli-pork-ribs", img: "https://karvelifood.com/wp-content/uploads/2026/05/Honolulu-Pork-Ribs.jpg", caption: "Honolulu pork ribs from Karveli's restaurant menu." },
+    ],
+  },
+  {
+    id: "cafesserie-kampala",
+    n: "Cafesserie",
+    c: "Restaurants",
+    loc: "Acacia Mall, Kololo, Kampala, Uganda",
+    website: "https://cafesserie.com/kampala-acacia-mall/",
+    posts: [
+      { id: "cafesserie-gallery-01", img: "https://cafesserie.com/wp-content/uploads/cache/2022/09/DSC_7253-2/872806546.jpg", caption: "A fresh look inside the Cafesserie brand gallery." },
+      { id: "cafesserie-gallery-02", img: "https://cafesserie.com/wp-content/uploads/cache/2022/09/DSC_7414-2-scaled/729126948.jpg", caption: "Cafesserie's restaurant and food experience." },
+      { id: "cafesserie-burger", img: "https://cafesserie.com/wp-content/uploads/cache/2022/09/Bacon-Burger-2-2/1173932256.jpg", caption: "Bacon burger from Cafesserie's Kampala menu." },
+    ],
+  },
+  {
+    id: "kampala-serena-hotel",
+    n: "Kampala Serena Hotel",
+    c: "Resorts",
+    loc: "Kintu Road, Kampala, Uganda",
+    website: "https://www.serenahotels.com/kampala",
+    posts: [
+      { id: "serena-pool", img: "https://image-tc.galaxy.tf/wijpeg-emu7mgfn0p3zbfq2rell7p6gm/swimming-pool-aerial-kshu.jpg?width=2560", caption: "The swimming pool and landscaped gardens at Kampala Serena Hotel." },
+      { id: "serena-suite", img: "https://image-tc.galaxy.tf/wijpeg-dz5b44fxjywcmtf5edmrdc9po/royal-suite-kshu.jpg?width=2560", caption: "A guest suite at Kampala Serena Hotel." },
+      { id: "serena-dining", img: "https://image-tc.galaxy.tf/wijpeg-6syxt8js88tomqqxmko2bd1k8/dining-at-lakes-kshu.jpg?width=2560", caption: "Guests dining at The Lakes restaurant at Kampala Serena Hotel." },
+    ],
+  },
 ];
