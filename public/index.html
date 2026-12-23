@@ -15104,8 +15104,9 @@ window.closeAdminAccounts = function(){window._adminAccountsOpen=false;render();
 window.adminUploadMedia = function(){
   var fileEl=document.getElementById("adminMediaFile"),bizEl=document.getElementById("adminMediaBusiness"),prodEl=document.getElementById("adminMediaProduct"),capEl=document.getElementById("adminMediaCaption"),srcEl=document.getElementById("adminMediaSource"),authorEl=document.getElementById("adminMediaAuthor"),msg=document.getElementById("adminUploadMessage");
   var files=fileEl&&fileEl.files?Array.prototype.slice.call(fileEl.files):[];
-  if(!files.length||!bizEl||!bizEl.value){if(msg)msg.textContent="Choose one or more files and a business first.";return;}
-  var bizId=bizEl.value,productId=prodEl?prodEl.value:"",caption=capEl?capEl.value:"",source=srcEl?srcEl.value:"",author=authorEl?authorEl.value:"",index=0,uploaded=0;
+  var bizId=bizEl?bizEl.value:"",productId=prodEl?prodEl.value:"",caption=capEl?capEl.value:"",source=srcEl?srcEl.value:"",author=authorEl?authorEl.value:"",creatorUrlEl=document.getElementById("adminMediaCreatorUrl"),businessNameEl=document.getElementById("adminMediaBusinessName"),creatorUrl=creatorUrlEl?creatorUrlEl.value:"",businessName=businessNameEl?businessNameEl.value:"",index=0,uploaded=0;
+  if(!files.length){if(msg)msg.textContent="Choose at least one file.";return;}
+  if(productId&&!bizId){if(msg)msg.textContent="Choose a business when attaching a product.";return;}
   function next(){
     if(index>=files.length){
       if(msg)msg.textContent="Finished: "+uploaded+" of "+files.length+" files uploaded.";
@@ -15126,8 +15127,8 @@ window.adminUploadMedia = function(){
       reader.readAsDataURL(file);return;
     }
     if(file.type!=="video/mp4"&&file.type!=="video/webm"){failed("Unsupported file: "+file.name+". Choose images, MP4, or WebM.");return;}
-    var qs="business_id="+encodeURIComponent(bizId)+(productId?"&product_id="+encodeURIComponent(productId):"");
-    fetch("/api/admin/videos/upload?"+qs,{method:"POST",credentials:"include",headers:{"content-type":file.type,"x-video-caption":caption,"x-video-source-url":source,"x-video-author":author},body:file}).then(function(res){return res.json().catch(function(){return {};}).then(function(d){return {ok:res.ok,d:d};});}).then(function(r){
+    var qs=(bizId?"business_id="+encodeURIComponent(bizId):"")+(productId?(bizId?"&":"")+"product_id="+encodeURIComponent(productId):"");
+    fetch("/api/admin/videos/upload"+(qs?"?"+qs:""),{method:"POST",credentials:"include",headers:{"content-type":file.type,"x-video-caption":caption,"x-video-source-url":source,"x-video-author":author,"x-video-creator-url":creatorUrl,"x-video-business-name":businessName},body:file}).then(function(res){return res.json().catch(function(){return {};}).then(function(d){return {ok:res.ok,d:d};});}).then(function(r){
       if(r.ok){uploaded++;next();}else failed((r.d&&r.d.error)||"Video upload failed.");
     }).catch(function(){failed("Network error during video upload.");});
   }
@@ -15173,8 +15174,8 @@ function adminView(){
 }
 function adminUploadView(){
   var d=window._adminDash||{},businesses=d.businesses||[],bizOptions=businesses.map(function(x){return '<option value="'+PX.e(x.id)+'">'+PX.e(x.name)+' · '+PX.e(x.location||x.category||"")+'</option>';}).join("");
-  return '<div style="display:grid;gap:12px"><div class="row"><div><div class="name" style="font-size:22px">Upload content</div><div class="mu">Add a photo or native-playback video to an existing business or product.</div></div><button class="sec" onclick="closeAdminUpload()">Back</button></div>'+
-    '<div class="card pad"><label class="mu">Business</label><select id="adminMediaBusiness" onchange="adminSelectBusiness()" style="margin:5px 0 10px"><option value="">Choose a business</option>'+bizOptions+'</select><label class="mu">Product (optional)</label><select id="adminMediaProduct" style="margin:5px 0 10px"><option value="">Business post (no product)</option></select><label class="mu">Photo or video file</label><input id="adminMediaFile" type="file" accept="image/*,video/mp4,video/webm" multiple style="margin:5px 0 10px"><input id="adminMediaCaption" placeholder="Caption" style="margin-bottom:8px"><input id="adminMediaAuthor" placeholder="Original creator (optional)" style="margin-bottom:8px"><input id="adminMediaSource" placeholder="Original source URL (optional)" style="margin-bottom:10px"><button class="pri" onclick="adminUploadMedia()" style="width:100%">Upload content</button><div id="adminUploadMessage" class="mu" style="margin-top:9px"></div></div></div>';
+  return '<div style="display:grid;gap:12px"><div class="row"><div><div class="name" style="font-size:22px">Upload content</div><div class="mu">Optional business association and original creator attribution.</div></div><button class="sec" onclick="closeAdminUpload()">Back</button></div>'+
+    '<div class="card pad"><label class="mu">Business (optional)</label><select id="adminMediaBusiness" onchange="adminSelectBusiness()" style="margin:5px 0 10px"><option value="">No Procinity business association</option>'+bizOptions+'</select><label class="mu">Business name (optional)</label><input id="adminMediaBusinessName" placeholder="Business name" style="margin:5px 0 10px"><label class="mu">Product (optional)</label><select id="adminMediaProduct" style="margin:5px 0 10px"><option value="">No product</option></select><label class="mu">Photo or video file</label><input id="adminMediaFile" type="file" accept="image/*,video/mp4,video/webm" multiple style="margin:5px 0 10px"><input id="adminMediaCaption" placeholder="Caption" style="margin-bottom:8px"><input id="adminMediaAuthor" placeholder="Original creator / account name (optional)" style="margin-bottom:8px"><input id="adminMediaCreatorUrl" placeholder="Creator original channel URL (optional)" style="margin-bottom:8px"><input id="adminMediaSource" placeholder="Original post URL (optional)" style="margin-bottom:10px"><button class="pri" onclick="adminUploadMedia()" style="width:100%">Upload content</button><div id="adminUploadMessage" class="mu" style="margin-top:9px"></div></div></div>';
 }
 function payView(){
   var isPrem = (typeof S !== "undefined" && S && S.mt === "Premium") || (typeof window !== "undefined" && window.S && window.S.mt === "Premium");
