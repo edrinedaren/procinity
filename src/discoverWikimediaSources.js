@@ -34,6 +34,11 @@ export const DISCOVER_WIKIMEDIA_SOURCES = [
   { ref: 'jewelry shop display filetype:bitmap', name: "Jewelry stores", category: "Shops", loc: "International" },
   { ref: 'safari lodge OR "game reserve" filetype:bitmap', name: "Safari lodges", category: "Resorts", loc: "Africa" },
   { ref: 'street food vendor africa filetype:bitmap', name: "Street food Africa", category: "Restaurants", loc: "Africa" },
+  // Focused, small batches: only the strongest relevant Commons matches are surfaced.
+  { ref: '"Ugandan food" OR "Lusaniya" OR "matooke" OR "rolex" filetype:bitmap', name: "Ugandan food & Lusaniya", category: "Restaurants", loc: "Uganda", maxPosts: 8 },
+  { ref: '"grilled chicken" OR "roast chicken" food platter filetype:bitmap', name: "Chicken & restaurant dishes", category: "Restaurants", loc: "International", maxPosts: 8 },
+  { ref: 'smartphone OR laptop OR electronics product photography filetype:bitmap', name: "Electronics & gadgets", category: "Shops", loc: "International", maxPosts: 8 },
+  { ref: '"football match" OR "soccer match" action filetype:bitmap', name: "Football & soccer action", category: "Entertainment", loc: "International", maxPosts: 8 },
 ];
 
 export const DISCOVER_WIKIMEDIA_RULES = Object.freeze({
@@ -83,7 +88,7 @@ export function parseWikimediaResponse(json, src) {
       createdAt: Date.now(),
     });
   }
-  return out.slice(0, DISCOVER_WIKIMEDIA_RULES.MAX_POSTS_PER_SOURCE);
+  return out.slice(0, Math.min(DISCOVER_WIKIMEDIA_RULES.MAX_POSTS_PER_SOURCE, Math.max(1, Number(src && src.maxPosts) || DISCOVER_WIKIMEDIA_RULES.MAX_POSTS_PER_SOURCE)));
 }
 
 export function wikimediaSourceKey(src) {
