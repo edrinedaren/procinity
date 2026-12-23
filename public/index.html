@@ -18198,11 +18198,13 @@ function meView(){return (S.mt==="Learning"?learningView():S.mt==="Work"?jobsVie
 (function(){
   if(window.__pxUsageTracker)return;
   window.__pxUsageTracker=true;
-  var last=Date.now();
+  var last=Date.now(),trackedUid="";
   var visitId=window.__pxUsageVisitId||(window.__pxUsageVisitId=(window.crypto&&window.crypto.randomUUID?window.crypto.randomUUID():String(Date.now())+"-"+Math.random().toString(36).slice(2)));
   setInterval(function(){
-    var now=Date.now(),elapsed=Math.max(0,Math.min(90,Math.round((now-last)/1000))); last=now;
-    if(document.visibilityState!=="visible"||!window.PX||!PX.u||!PX.u.id||elapsed<10)return;
+    var now=Date.now(),uid=(window.PX&&PX.u&&PX.u.id)?String(PX.u.id):"";
+    if(uid!==trackedUid){trackedUid=uid;last=now;if(uid&&document.visibilityState==="visible")_premRequest("POST","analytics/heartbeat",{seconds:0,visit_id:visitId});return;}
+    var elapsed=Math.max(0,Math.min(90,Math.round((now-last)/1000))); last=now;
+    if(document.visibilityState!=="visible"||!uid||elapsed<10)return;
     _premRequest("POST","analytics/heartbeat",{seconds:elapsed,visit_id:visitId});
   },60000);
   document.addEventListener("visibilitychange",function(){last=Date.now();});
