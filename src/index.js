@@ -4670,6 +4670,59 @@ async function handle(request, env, url, ctx = null) {
     return json({ ok: true });
   }
 
+  if (path === "admin/videos" && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureDiscoverVideoBusinessSchema(env);
+    const rows = await env.DB.prepare(
+      "SELECT id,caption,video_url,thumbnail_url,mime_type,duration_sec,author,source_url,creator_url,business_name,procinity_business_id,product_id,category,location,status,created_at FROM discover_videos WHERE source_provider='admin_upload' ORDER BY created_at DESC LIMIT 500"
+    ).all();
+    return json({ok:true,videos:rows.results || []});
+  }
+
+  if (path.match(/^admin\/videos\/[^/]+\/update$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureDiscoverVideoBusinessSchema(env);
+    const id = decodeURIComponent(path.match(/^admin\/videos\/([^/]+)\/update$/)[1]);
+    const row = await env.DB.prepare("SELECT id FROM discover_videos WHERE id=? AND source_provider='admin_upload'").bind(id).first();
+    if (!row) throw bad("Admin video not found.", 404);
+    const b = await body();
+    const caption = cleanText(b.caption || "", 240, "Caption");
+    if (!caption) throw bad("Caption is required.");
+    const sourceUrlRaw = String(b.source_url || "").trim();
+    let sourceUrl = "";
+    if (sourceUrlRaw) { let parsed; try { parsed = new URL(sourceUrlRaw); } catch { throw bad("Enter a valid original post URL."); } if (!["http:","https:"].includes(parsed.protocol)) throw bad("Original post URL must use HTTP or HTTPS."); sourceUrl = parsed.toString().slice(0,1000); }
+    const creatorUrlRaw = String(b.creator_url || "").trim();
+    let creatorUrl = "";
+    if (creatorUrlRaw) { let parsed; try { parsed = new URL(creatorUrlRaw); } catch { throw bad("Enter a valid creator channel URL."); } if (!["http:","https:"].includes(parsed.protocol)) throw bad("Creator URL must use HTTP or HTTPS."); creatorUrl = parsed.toString().slice(0,1000); }
+    const author = cleanText(b.author || "", 120, "Creator");
+    const businessName = cleanText(b.business_name || "", 160, "Business name");
+    const businessId = String(b.business_id || "").trim().slice(0,100);
+    let biz = null;
+    if (businessId) {
+      biz = await env.DB.prepare("SELECT id,name,category,location FROM businesses WHERE id=?").bind(businessId).first();
+      if (!biz) throw bad("The selected Procinity business could not be found.", 404);
+    }
+    await env.DB.prepare("UPDATE discover_videos SET caption=?,source_title=?,source_url=?,author=?,creator_url=?,business_name=?,procinity_business_id=?,business_category=?,category=?,location=?,updated_at=? WHERE id=? AND source_provider='admin_upload'")
+      .bind(caption,businessName,sourceUrl,author,creatorUrl,businessName,businessId,biz ? (biz.category || "") : "",biz ? (biz.category || "Discover") : "Discover",biz ? (biz.location || "") : "",Date.now(),id).run();
+    const updated = await env.DB.prepare("SELECT id,caption,video_url,thumbnail_url,mime_type,duration_sec,author,source_url,creator_url,business_name,procinity_business_id,product_id,category,location,status,created_at FROM discover_videos WHERE id=?").bind(id).first();
+    return json({ok:true,video:updated});
+  }
+
+  if (path.match(/^admin\/videos\/[^/]+\/delete$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureDiscoverVideoBusinessSchema(env);
+    const id = decodeURIComponent(path.match(/^admin\/videos\/([^/]+)\/delete$/)[1]);
+    const row = await env.DB.prepare("SELECT id,video_url,video_url_low,thumbnail_url FROM discover_videos WHERE id=? AND source_provider='admin_upload'").bind(id).first();
+    if (!row) throw bad("Admin video not found.", 404);
+    await env.DB.prepare("DELETE FROM discover_videos WHERE id=? AND source_provider='admin_upload'").bind(id).run();
+    const keys = [extractVideoKey(row.video_url),extractVideoKey(row.video_url_low),extractB2Key(row.thumbnail_url)].filter(Boolean);
+    for (const key of new Set(keys)) await b2DeleteObject(env,key);
+    return json({ok:true,deleted:true});
+  }
+
   if (path === "admin/accounts" && method === "GET") {
     const u = await requireUser(env, request);
     if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
@@ -4858,7 +4911,7 @@ async function handle(request, env, url, ctx = null) {
     const mod = await moderateUploadedVideo(env, { bytes, contentType:rawCt, userId:u.id, bizId, storageKey:key });
     if (!mod.allowed) throw bad(mod.reason || "Video did not pass moderation.", mod.httpStatus || 422);
     const videoUrl = await b2PutObject(env, key, bytes, rawCt, "/api/videos/");
-    const captionRaw = cleanText(request.headers.get("x-video-caption") || (product ? product.name : biz.name), 240, "Caption");
+    const captionRaw = cleanText(request.headers.get("x-video-caption") || (product ? product.name : (businessName || biz && biz.name || "Video post")), 240, "Caption");
     const sourceUrlRaw = String(request.headers.get("x-video-source-url") || "").trim();
     let sourceUrl = "";
     if (sourceUrlRaw) {

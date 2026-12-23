@@ -15065,6 +15065,39 @@ window._adminRegistrationFilterOpen = false;
 window._adminVisitorsDays = window._adminVisitorsDays || 0;
 window._adminVisitorsFilterOpen = false;
 window._adminAccountsOpen = false;
+window._adminVideosOpen = false;
+window._adminVideos = null;
+window._adminVideosLoading = false;
+window._adminVideosErr = "";
+window._adminVideoEditId = "";
+window.openAdminVideos = function(){window._adminVideosOpen=true;window._adminVideos=null;window._adminVideoEditId="";window.loadAdminVideos();};
+window.closeAdminVideos = function(){window._adminVideosOpen=false;window._adminVideoEditId="";render();};
+window.loadAdminVideos = function(){
+  if(window._adminVideosLoading)return;
+  window._adminVideosLoading=true;window._adminVideosErr="";
+  _premRequest("GET","admin/videos").then(function(r){
+    window._adminVideosLoading=false;
+    if(r&&r.ok&&r.d&&r.d.ok)window._adminVideos=r.d.videos||[];
+    else window._adminVideosErr=(r&&r.d&&r.d.error)||"Could not load admin videos.";
+    render();
+  }).catch(function(){window._adminVideosLoading=false;window._adminVideosErr="Network error loading admin videos.";render();});
+};
+window.editAdminVideo = function(id){window._adminVideoEditId=String(id||"");render();};
+window.saveAdminVideo = function(id){
+  var val=function(k){var el=document.getElementById("adminVideoEdit_"+k);return el?el.value:"";};
+  _premRequest("POST","admin/videos/"+encodeURIComponent(id)+"/update",{caption:val("caption"),author:val("author"),creator_url:val("creator_url"),source_url:val("source_url"),business_name:val("business_name"),business_id:val("business_id")}).then(function(r){
+    if(!r||!r.ok){toast((r&&r.d&&r.d.error)||"Could not save video details.");return;}
+    window._adminVideoEditId="";toast("Video details updated.");window.loadAdminVideos();
+  }).catch(function(){toast("Network error saving video details.");});
+};
+window.deleteAdminVideo = function(id){
+  if(!confirm("Delete this uploaded video permanently?"))return;
+  _premRequest("POST","admin/videos/"+encodeURIComponent(id)+"/delete",{}).then(function(r){
+    if(!r||!r.ok){toast((r&&r.d&&r.d.error)||"Could not delete video.");return;}
+    toast("Video deleted.");window.loadAdminVideos();
+  }).catch(function(){toast("Network error deleting video.");});
+};
+
 window._adminUploadOpen = false;
 window.openAdminUpload = function(){window._adminUploadOpen=true;render();};
 window.closeAdminUpload = function(){window._adminUploadOpen=false;render();};
@@ -15139,6 +15172,20 @@ window.adminSelectBusiness = function(){
   var d=window._adminDash||{},items=(d.products||[]).filter(function(x){return String(x.business_id)===String(b.value);});
   p.innerHTML='<option value="">Business post (no product)</option>'+items.map(function(x){return '<option value="'+PX.e(x.id)+'">'+PX.e(x.name)+'</option>';}).join("");
 };
+function adminVideosView(){
+  var rows=window._adminVideos||[],editing=window._adminVideoEditId,fmt=function(v){return v?new Date(Number(v)).toLocaleString():"—";};
+  if(!window._adminVideos&&!window._adminVideosLoading&&!window._adminVideosErr)setTimeout(function(){loadAdminVideos();},0);
+  var list=rows.map(function(v){
+    var title=v.caption||"Untitled video";
+    var video=v.video_url||"";
+    var edit=editing===v.id;
+    var businesses=(window._adminDash&&window._adminDash.businesses)||[];
+    var opts='<option value="">No Procinity business association</option>'+businesses.map(function(b){return '<option value="'+PX.e(b.id)+'" '+(String(v.procinity_business_id||"")===String(b.id)?'selected':"")+'>'+PX.e(b.name)+'</option>';}).join("");
+    var editor=edit?'<div class="card pad" style="margin-top:10px;display:grid;gap:8px"><label class="mu">Caption</label><textarea id="adminVideoEdit_caption" rows="3">'+PX.e(v.caption||"")+'</textarea><label class="mu">Original creator / account</label><input id="adminVideoEdit_author" value="'+PX.e(v.author||"")+'"><label class="mu">Creator channel URL</label><input id="adminVideoEdit_creator_url" value="'+PX.e(v.creator_url||"")+'"><label class="mu">Original post URL</label><input id="adminVideoEdit_source_url" value="'+PX.e(v.source_url||"")+'"><label class="mu">Business name</label><input id="adminVideoEdit_business_name" value="'+PX.e(v.business_name||"")+'"><label class="mu">Procinity business association (optional)</label><select id="adminVideoEdit_business_id">'+opts+'</select><div class="row" style="gap:8px"><button class="pri" onclick="saveAdminVideo(\''+PX.e(v.id)+'\')">Save changes</button><button class="sec" onclick="editAdminVideo(\'\')">Cancel</button></div></div>':"";
+    return '<div class="card pad" style="display:grid;gap:8px"><div class="row" style="align-items:flex-start;gap:10px">'+(v.thumbnail_url?'<img src="'+PX.e(v.thumbnail_url)+'" style="width:92px;height:68px;object-fit:cover;border-radius:8px">':'<div style="width:92px;height:68px;border-radius:8px;background:var(--sf);display:grid;place-items:center">▶</div>')+'<div style="min-width:0;flex:1"><b style="display:block;overflow-wrap:anywhere">'+PX.e(title)+'</b><div class="mu" style="margin-top:4px">'+PX.e(v.business_name||"No business name")+' · '+fmt(v.created_at)+'</div><div class="mu">'+PX.e(v.author||"Creator not specified")+'</div></div></div>'+(video?'<a href="'+PX.e(video)+'" target="_blank" rel="noopener noreferrer">Open video ↗</a>':"")+'<div class="row" style="gap:8px"><button class="sec" onclick="editAdminVideo(\''+PX.e(v.id)+'\')">Edit details</button><button class="sec" style="color:#ff8585" onclick="deleteAdminVideo(\''+PX.e(v.id)+'\')">Delete</button></div>'+editor+'</div>';
+  }).join("");
+  return '<div style="display:grid;gap:12px"><div class="row"><div><div class="name" style="font-size:22px">Admin videos</div><div class="mu">'+(window._adminVideosLoading?"Loading…":rows.length+" uploaded videos")+'</div></div><div class="row" style="gap:7px"><button class="sec" onclick="loadAdminVideos()">Refresh</button><button class="sec" onclick="closeAdminVideos()">Back</button></div></div>'+(window._adminVideosErr?'<div class="card pad" style="color:#ffaaaa">'+PX.e(window._adminVideosErr)+'</div>':"")+(list||(!window._adminVideosLoading?'<div class="card pad mu">No admin-uploaded videos found.</div>':""))+'</div>';
+}
 function adminAccountsView(){
   var d=window._adminAccounts||{},rows=d.accounts||[],fmt=function(v){return v?new Date(Number(v)).toLocaleDateString():"—";};
   if(!window._adminAccounts&&!window._adminAccountsLoading&&!window._adminAccountsErr)setTimeout(function(){loadAdminAccounts(1,"");},0);
@@ -15153,6 +15200,7 @@ function adminView(){
   if(!window.PX||!PX.u)return '<div class="card pad"><div class="name">Sign in to access Admin.</div></div>';
   if(!PX.u.is_admin)return '<div class="card pad"><div class="name">Admin access is not active for this account.</div><div class="mu" style="margin-top:6px">The Admin page is protected by server-side permissions.</div></div>';
   if(window._adminAccountsOpen)return adminAccountsView();
+  if(window._adminVideosOpen)return adminVideosView();
   if(window._adminUploadOpen)return adminUploadView();
   if(!window._adminDash&&!window._adminDashLoading&&!window._adminDashErr)setTimeout(function(){loadAdminDashboard();},0);
   var d=window._adminDash||{},t=d.totals||{},a=d.activity||{},du=d.daily_usage||{},fmt=function(n){return n===null||n===undefined?"Unavailable":Number(n).toLocaleString();},mins=function(sec){return sec===null||sec===undefined?"Unavailable":Math.round(Number(sec)/60)+" min";},when=function(v){return v?new Date(Number(v)).toLocaleString():"—";},countryName=function(code){try{return new Intl.DisplayNames(["en"],{type:"region"}).of(String(code||"").toUpperCase())||code;}catch(e){return code||"Unknown";}};
@@ -15160,7 +15208,7 @@ function adminView(){
   var businesses=d.businesses||[],bizOptions=businesses.map(function(x){return '<option value="'+PX.e(x.id)+'">'+PX.e(x.name)+' · '+PX.e(x.location||x.category||"")+'</option>';}).join("");
   var methods=d.registration_methods||{};
   return '<div style="display:grid;gap:12px">'+
-    '<div class="row"><div><div class="name" style="font-size:22px">Admin dashboard</div><div class="mu">Procinity platform overview</div></div><button class="sec" onclick="loadAdminDashboard()">Refresh</button></div>'+
+    '<div class="row"><div><div class="name" style="font-size:22px">Admin dashboard</div><div class="mu">Procinity platform overview</div></div><div class="row" style="gap:7px"><button class="sec" onclick="openAdminVideos()">Admin videos</button><button class="sec" onclick="loadAdminDashboard()">Refresh</button></div></div>'+
     (window._adminDashErr?'<div class="card pad" style="border-color:#8b4545;color:#ffaaaa">'+PX.e(window._adminDashErr)+'</div>':"")+(d.metric_errors&&Object.keys(d.metric_errors).length?'<div class="card pad" style="border-color:#8b7545"><b>Some metrics are unavailable</b><div class="mu" style="margin-top:5px">'+PX.e(Object.keys(d.metric_errors).join(", "))+' could not be loaded. Other figures below are returned from the database.</div></div>':"")+
      '<div class="grid">'+
     '<div class="card pad" style="min-width:0"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="mu">Visitors</div><button type="button" aria-label="Filter visitors" aria-expanded="'+(window._adminVisitorsFilterOpen?'true':'false')+'" onclick="window._adminVisitorsFilterOpen=!window._adminVisitorsFilterOpen;render()" style="border:0;background:transparent;color:var(--tx);padding:2px 4px;cursor:pointer;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button></div><div style="font-size:25px;font-weight:700;margin-top:5px">'+fmt(d.visitors)+'</div></div>'+
