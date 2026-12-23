@@ -1410,20 +1410,66 @@ window._procImgMgr = window._procImgMgr || (function(){
     return false;
   }
 
+  function isAvatarImage(img){
+    if(!img||!img.parentNode)return false;
+    var p=img.parentNode;
+    for(var depth=0;p&&depth<3;depth++,p=p.parentElement){
+      var radius=String((p.style&&p.style.borderRadius)||"");
+      if(!radius&&typeof getComputedStyle==="function"){
+        try{radius=getComputedStyle(p).borderRadius||""}catch(e){}
+      }
+      if(/50%|9999px/.test(radius))return true;
+    }
+    return false;
+  }
+
+  function avatarInitials(img){
+    var label=String((img&&img.dataset&&(img.dataset.init||img.dataset.avatarName))||img&&img.alt||"").trim();
+    if(!label&&img&&img.parentElement){
+      var card=img.parentElement.parentElement;
+      var name=card&&card.querySelector?card.querySelector(".name,[data-user-name]"):null;
+      if(name)label=String(name.textContent||"").trim();
+      if(!label)label=String(img.parentElement.getAttribute("aria-label")||img.parentElement.getAttribute("title")||"").trim();
+    }
+    var words=label.replace(/^@/,"").replace(/[^a-zA-Z0-9\\s]/g," ").trim().split(/\\s+/).filter(Boolean);
+    return words.length>1?(words[0][0]+words[1][0]).toUpperCase():(words[0]||"P").slice(0,2).toUpperCase();
+  }
+
   function clearUnavailable(img){
     if (!img) return;
     var p = img.parentNode;
     if (p && p.querySelector) {
       var ov = p.querySelector(".proc-img-unavail");
       if (ov) ov.remove();
+      var fb=p.querySelector(".proc-avatar-fallback");
+      if(fb)fb.remove();
     }
     img.style.display = "block";
     img.style.visibility = "visible";
     pendingRetry.delete(img);
   }
 
+  function showAvatarFallback(img){
+    var p=img&&img.parentNode;
+    if(!p)return false;
+    img.style.display="none";
+    img.style.visibility="hidden";
+    if(p.style&&(!p.style.position||p.style.position==="static"))p.style.position="relative";
+    var fb=p.querySelector&&p.querySelector(".proc-avatar-fallback");
+    if(!fb){
+      fb=document.createElement("span");
+      fb.className="proc-avatar-fallback";
+      fb.style.cssText="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:inherit;background:#18181b;color:var(--act);font:700 15px/1 system-ui,sans-serif;pointer-events:none";
+      p.appendChild(fb);
+    }
+    fb.textContent=avatarInitials(img);
+    pendingRetry.add(img);
+    return true;
+  }
+
   function showUnavailable(img, label){
     if (!img || !img.parentNode) return;
+    if(isAvatarImage(img)){showAvatarFallback(img);return;}
     var p = img.parentNode;
     img.style.display = "none";
     img.style.visibility = "hidden";
