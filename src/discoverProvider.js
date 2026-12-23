@@ -8,6 +8,7 @@ import {
   VERIFIED_UGANDA_VEHICLE_RENTALS,
 } from "./bookingsProvider.js";
 import { loadDiscoverCatalogue } from "./discoverCatalogue.js";
+import { DISCOVER_BUSINESS_IMAGE_POSTS } from "./discoverBusinessImagePosts.js";
 import {
   DISCOVER_FEED_RULES,
   discoverBusinessKey,
@@ -1851,7 +1852,7 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
   const groups = new Map();
   const aliasByName = new Map(); // name identity -> canonical business key
   const usedImages = new Set();
-  const report = { photoPosts: 0, videoPosts: 0, registeredListings: 0, directoryListings: 0, bookingsListings: 0, socialPosts: 0, socialBusinesses: 0, droppedDuplicates: 0 };
+  const report = { photoPosts: 0, videoPosts: 0, registeredListings: 0, directoryListings: 0, bookingsListings: 0, businessPhotoPosts: 0, businessPhotoBusinesses: 0, socialPosts: 0, socialBusinesses: 0, droppedDuplicates: 0 };
 
   const dbBusinesses = await fetchDbDiscoverBusinessRows(env);
   // Oldest registration owns the name, so duplicate registrations of one
@@ -2019,6 +2020,62 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
     });
     if (si < directoryCount) report.directoryListings++;
     else report.bookingsListings++;
+  }
+
+  // 6. Official business photo posts sourced from the businesses' own public
+  // websites. These are independent posts, not extra copies of catalogue
+  // gallery images. They attach to an existing canonical business if present.
+  for (const biz of DISCOVER_BUSINESS_IMAGE_POSTS) {
+    if (!biz || !biz.id || !biz.n || isBannedDiscoverName(biz.n, biz.id)) continue;
+    const nk = discoverNameKey(biz.n);
+    if (!nk) continue;
+    let key = aliasByName.get(nk);
+    let g = key ? groups.get(key) : null;
+    if (!g) {
+      key = discoverBusinessKey({ name: biz.n });
+      aliasByName.set(nk, key);
+      g = {
+        key,
+        name: biz.n,
+        category: mapCategory(biz.c),
+        subType: "",
+        tier: 0,
+        registeredId: "",
+        logo: "",
+        items: [],
+      };
+      groups.set(key, g);
+      report.businessPhotoBusinesses++;
+    }
+    for (const post of Array.isArray(biz.posts) ? biz.posts : []) {
+      if (!post || !post.id || !isVerifiedOfficialCoverUrl(post.img)) continue;
+      const added = addContent(g, {
+        id: `disc_post_official_${post.id}`,
+        kind: "photo",
+        source: "procinity",
+        sourceUrl: biz.website,
+        registeredId: g.registeredId || "",
+        registered: Boolean(g.registeredId),
+        n: g.name,
+        c: g.category,
+        e: g.category === "Restaurants" ? "🍽️" : g.category === "Technology" ? "📱" : "🛍️",
+        loc: biz.loc || "Uganda",
+        hours: "",
+        t: String(post.caption || "").trim(),
+        logo: g.logo || "",
+        cardImg: g.logo || "",
+        img: post.img.trim(),
+        imgs: [post.img.trim()],
+        noCard: true,
+        real: true,
+        createdAt: Number(post.createdAt) || 0,
+        contact: biz.website ? { website: biz.website } : {},
+      });
+      if (added) {
+        report.businessPhotoPosts++;
+        g.tier = 0;
+      }
+    }
   }
 
   // 6. Cached and approved social posts published by businesses. They
