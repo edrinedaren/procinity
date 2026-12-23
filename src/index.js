@@ -314,7 +314,7 @@ function isAllowedB2Key(k) {
 function isAllowedVideoKey(k) {
   if (typeof k !== "string" || !k) return false;
   if (k.includes("..") || k.includes("//") || k.startsWith("/") || k.endsWith("/")) return false;
-  return /^(users|businesses|products)\/[a-zA-Z0-9_\-\/.]+\.(mp4|webm)$/.test(k);
+  return /^(users|businesses|products|discover\/admin)\/[a-zA-Z0-9_\-\/.]+\.(mp4|webm)$/.test(k);
 }
 
 function isAllowedStorageKey(k) {
@@ -4668,6 +4668,50 @@ async function handle(request, env, url, ctx = null) {
     const dayKey = new Date(now).toISOString().slice(0,10);
     await env.DB.prepare("INSERT INTO admin_usage_daily(user_id,day,active_seconds) VALUES(?,?,?) ON CONFLICT(user_id,day) DO UPDATE SET active_seconds=admin_usage_daily.active_seconds+excluded.active_seconds").bind(u.id,dayKey,activeSeconds).run();
     return json({ ok: true });
+  }
+
+  if (path === "admin/video-library" && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureDiscoverVideoBusinessSchema(env);
+    const r = await env.DB.prepare("SELECT id,caption,source_url,author,creator_url,business_name,procinity_business_id,video_url,thumbnail_url,mime_type,duration_sec,created_at,status FROM discover_videos WHERE source_provider='admin_upload' ORDER BY created_at DESC LIMIT 300").all();
+    return json({ok:true,videos:r.results||[],ai_configured:hasAiClassifierConfigured(env)});
+  }
+
+  if (path.match(/^admin\/video-library\/([^/]+)$/) && (method === "PATCH" || method === "DELETE")) {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureDiscoverVideoBusinessSchema(env);
+    let videoId = "";
+    try { videoId = decodeURIComponent(path.match(/^admin\/video-library\/([^/]+)$/)[1]); } catch { throw bad("Invalid video ID."); }
+    const existing = await env.DB.prepare("SELECT id,video_url,source_provider FROM discover_videos WHERE id=?").bind(videoId).first();
+    if (!existing || existing.source_provider !== "admin_upload") throw bad("Admin video not found.", 404);
+    if (method === "DELETE") {
+      const key = extractVideoKey(existing.video_url);
+      if (key) await b2DeleteObject(env,key);
+      await env.DB.prepare("DELETE FROM discover_videos WHERE id=? AND source_provider='admin_upload'").bind(videoId).run();
+      return json({ok:true,deleted:true});
+    }
+    const b = await body();
+    const caption = cleanText(b.caption,240,"Caption");
+    const author = cleanText(b.author || "",120,"Creator");
+    const businessName = cleanText(b.business_name || "",160,"Business name");
+    const validateOptionalUrl = (value,label) => {
+      const raw=String(value||"").trim(); if(!raw)return "";
+      let parsed; try{parsed=new URL(raw);}catch{throw bad("Enter a valid "+label+".");}
+      if(!["http:","https:"].includes(parsed.protocol))throw bad(label+" must use HTTP or HTTPS.");
+      return parsed.toString().slice(0,1000);
+    };
+    const sourceUrl = validateOptionalUrl(b.source_url,"original post URL");
+    const creatorUrl = validateOptionalUrl(b.creator_url,"creator channel URL");
+    await env.DB.prepare("UPDATE discover_videos SET caption=?,source_url=?,author=?,creator_url=?,business_name=?,source_title=?,updated_at=? WHERE id=? AND source_provider='admin_upload'").bind(caption,sourceUrl,author,creatorUrl,businessName,businessName,Date.now(),videoId).run();
+    return json({ok:true,updated:true});
+  }
+
+  if (path === "admin/ai-status" && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    return json({ok:true,gemini_configured:hasAiClassifierConfigured(env)});
   }
 
   if (path === "admin/accounts" && method === "GET") {
