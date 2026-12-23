@@ -14,6 +14,10 @@ compatibility_flags = ["nodejs_compat"]
 # instead of deleting them on every deploy. Secrets are always kept.
 keep_vars = true
 
+[vars]
+# Only this Google-verified account can receive the one-time admin bootstrap.
+ADMIN_BOOTSTRAP_EMAIL = "edrine638@gmail.com"
+
 # ---- Static assets: your Procinity frontend (index.html, auth.js, images, icons ...) ----
 [assets]
 directory = "./public"
