@@ -1835,6 +1835,19 @@ function isBannedDiscoverName(name, id) {
   return !nk || nk === "bold_in_africa" || ik === "disc_bold_in_africa" || ik === "disc_kiboko_store" || nk.includes("kiboko");
 }
 
+// Remove weak or questionable business listing cards without suppressing any
+// independently published photo or video posts from the same businesses.
+function isBannedDiscoverListingName(name) {
+  const nk = normKey(name);
+  return [
+    "simba_online",
+    "spot_clean_drycleaners",
+    "abraynz_collections",
+    "forest_cottages",
+    "the_nile_porch_restaurant",
+  ].includes(nk);
+}
+
 function categoryMatches(itemCat, categoryFilter) {
   if (!categoryFilter || categoryFilter === "All" || categoryFilter === "Browse") return true;
   if (categoryFilter === "Hotels" || categoryFilter === "Resorts") return itemCat === "Hotels" || itemCat === "Resorts";
@@ -1959,7 +1972,7 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
   for (const g of groups.values()) {
     if (g.items.length) continue;
     const row = g.row;
-    if (isBannedDiscoverName(row.name, row.id)) continue;
+    if (isBannedDiscoverName(row.name, row.id) || isBannedDiscoverListingName(row.name)) continue;
     const imgs = row.imgs.filter((u) => !usedImages.has(imageIdentity(u)));
     if (!imgs.length) continue;
     // Listing covers must not reserve images used by real feed posts.
@@ -1994,7 +2007,7 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
   for (let si = 0; si < staticBiz.length; si++) {
     const item = staticBiz[si];
     if (!item || !item.id || !item.n) continue;
-    if (UNREACHABLE_DISCOVER_IDS.has(item.id) || isBannedDiscoverName(item.n, item.id)) continue;
+    if (UNREACHABLE_DISCOVER_IDS.has(item.id) || isBannedDiscoverName(item.n, item.id) || isBannedDiscoverListingName(item.n)) continue;
     if (!isVerifiedOfficialCoverUrl(item.img)) continue;
     const nk = discoverNameKey(item.n);
     if (!nk || aliasByName.has(nk)) {
