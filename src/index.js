@@ -62,6 +62,7 @@ import {
 } from "./socialVideos.js";
 import {
   MODERATION_RULE_VERSION,
+  validateImageMagicBytes,
   hasAiClassifierConfigured,
   ensureModerationTables,
   checkUserModerationStanding,
@@ -496,9 +497,13 @@ async function processImageUpload(env, val, destinationKeyPrefix, label = "Image
   if (!parsed) {
     throw bad(`${label} is invalid. Pick a valid JPEG, PNG, WebP, or GIF image.`);
   }
+  const validation = validateImageMagicBytes(parsed.bytes, parsed.contentType);
+  if (!validation.valid || validation.disguised) {
+    throw bad(validation.reason || `${label} is not a valid image file.`, 400);
+  }
   const key = `${destinationKeyPrefix}-${crypto.randomUUID()}.${parsed.ext}`;
   // Upload directly to storage; AI moderation must not delay or block uploads.
-  return await b2PutObject(env, key, parsed.bytes, parsed.contentType);
+  return await b2PutObject(env, key, parsed.bytes, validation.detectedMime || parsed.contentType);
 }
 
 // ---------- passwords (PBKDF2-SHA256, 100k iterations is the Workers maximum) ----------
