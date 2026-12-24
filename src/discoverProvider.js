@@ -1901,8 +1901,12 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
       report.droppedDuplicates++;
       return false;
     }
+    const isAdminUpload = String(item.source || "").toLowerCase() === "admin_upload";
     const imgKey = imageIdentity(item.kind === "video" ? (item.video && item.video.videoUrl) : item.img);
-    if (imgKey) {
+    // Admin editorial uploads are individually managed in Algorithm. Never
+    // discard one because another feed source happens to reference the same
+    // media URL; that deduplication silently removed valid admin videos.
+    if (imgKey && !isAdminUpload) {
       if (usedImages.has(imgKey)) {
         report.droppedDuplicates++;
         return false;
