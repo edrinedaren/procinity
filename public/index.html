@@ -15259,7 +15259,20 @@ window.adminUploadMedia = function(){
     }
     if(file.type!=="video/mp4"&&file.type!=="video/webm"){failed("Unsupported file: "+file.name+". Choose images, MP4, or WebM.");return;}
     var qs=(bizId?"business_id="+encodeURIComponent(bizId):"")+(productId?(bizId?"&":"")+"product_id="+encodeURIComponent(productId):"");
-    fetch("/api/admin/videos/upload"+(qs?"?"+qs:""),{method:"POST",credentials:"include",headers:{"content-type":file.type,"x-video-caption":caption,"x-video-source-url":source,"x-video-author":author,"x-video-creator-url":creatorUrl,"x-video-business-name":businessName},body:file}).then(function(res){return res.json().catch(function(){return {};}).then(function(d){return {ok:res.ok,d:d};});}).then(function(r){
+    function readVideoDimensions(file){
+      return new Promise(function(resolve){
+        var objectUrl="",probe=document.createElement("video"),finished=false;
+        function done(){if(finished)return;finished=true;var w=Number(probe.videoWidth)||0,h=Number(probe.videoHeight)||0;probe.onloadedmetadata=null;probe.onerror=null;probe.removeAttribute("src");try{probe.load();}catch(e){}if(objectUrl)try{URL.revokeObjectURL(objectUrl);}catch(e){}resolve({width:w,height:h});}
+        probe.preload="metadata";probe.muted=true;probe.playsInline=true;
+        probe.onloadedmetadata=done;probe.onerror=done;
+        try{objectUrl=URL.createObjectURL(file);probe.src=objectUrl;}catch(e){done();}
+        setTimeout(done,8000);
+      });
+    }
+    readVideoDimensions(file).then(function(dimensions){
+      var headers={"content-type":file.type,"x-video-caption":caption,"x-video-source-url":source,"x-video-author":author,"x-video-creator-url":creatorUrl,"x-video-business-name":businessName,"x-video-width":String(dimensions.width||1280),"x-video-height":String(dimensions.height||720)};
+      return fetch("/api/admin/videos/upload"+(qs?"?"+qs:""),{method:"POST",credentials:"include",headers:headers,body:file});
+    }).then(function(res){return res.json().catch(function(){return {};}).then(function(d){return {ok:res.ok,d:d};});}).then(function(r){
       if(r.ok){uploaded++;next();}else failed((r.d&&r.d.error)||"Video upload failed.");
     }).catch(function(){failed("Network error during video upload.");});
   }
