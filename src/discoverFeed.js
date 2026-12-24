@@ -125,11 +125,7 @@ export function rankDiscoverFeed({
   const byKey = new Map();
   for (const g of groups) {
     if (!g || !g.key || !Array.isArray(g.items) || byKey.has(g.key)) continue;
-    // Discover is a posts-only feed. Business directory/listing cards must
-    // never enter the candidate pool, regardless of ranking or pagination.
-    const items = g.items.filter((item) =>
-      item && item.id && String(item.kind || "photo").toLowerCase() !== "listing"
-    );
+    const items = g.items.filter((item) => item && item.id);
     if (items.length) byKey.set(g.key, { ...g, items });
   }
   const totalBusinesses = byKey.size;
