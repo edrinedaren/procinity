@@ -95,6 +95,30 @@ function cleanKeyList(list, max) {
 }
 
 /**
+ * Editorial admin posts are a first-class Discover lane. They are not subject
+ * to business-repeat, category, source, or content-mix suppression. The caller
+ * supplies only active, unfrozen, non-deleted groups and applies category
+ * filtering before calling this helper.
+ */
+export function buildAdminEditorialLane(groups = [], { seenItems = [] } = {}) {
+  const seen = new Set((Array.isArray(seenItems) ? seenItems : []).map((id) => String(id)));
+  return (Array.isArray(groups) ? groups : [])
+    .flatMap((group) => (Array.isArray(group && group.items) ? group.items : [])
+      .filter((item) => item && item.id && String(item.source || "").toLowerCase() === "admin_upload" && !seen.has(String(item.id)))
+      .map((item) => ({
+        ...item,
+        bizKey: group.key,
+        c: item.c || group.category,
+        repeat: false,
+      })))
+    .sort((a, b) =>
+      (Number(b.adminRank) || 5) - (Number(a.adminRank) || 5) ||
+      (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0) ||
+      String(a.id).localeCompare(String(b.id))
+    );
+}
+
+/**
  * groups: [{ key, name, category, subType, tier, items: [{ id, kind, createdAt, ... }] }]
  *   tier 0 = registered business with posts, 1 = registered business listing,
  *   2 = verified directory business.
