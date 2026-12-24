@@ -44,5 +44,5 @@ if(u.origin===location.origin&&u.pathname.startsWith("/api/images/")){
 }
 if(u.origin!==location.origin||u.pathname.startsWith("/api/"))return;
 if(u.pathname.includes("/images/")||u.pathname.includes("/assets/")||u.pathname.includes("/vendor/")||u.pathname.includes("/icons/")){e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(n=>{if(n&&n.ok){const cp=n.clone();caches.open(V).then(c=>c.put(e.request,cp));}return n})))}
-else if(e.request.mode==="navigate"||u.pathname==="/"||u.pathname==="/index.html"||u.pathname==="/auth.js"||u.pathname==="/sw.js"){e.respondWith(fetch(e.request,{cache:"no-store"}).catch(()=>caches.match(e.request)))}
+else if(e.request.mode==="navigate"||u.pathname==="/"||u.pathname==="/index.html"||u.pathname==="/auth.js"||u.pathname==="/sw.js"){e.respondWith((async()=>{try{return await fetch(e.request,{cache:"no-store",signal:AbortSignal.timeout(12000)})}catch(err){return (await caches.match(e.request))||new Response("Unable to refresh while offline",{status:503,headers:{"cache-control":"no-store","content-type":"text/plain"}})}})())}
 else{e.respondWith(fetch(e.request,{cache:"no-cache"}).then(n=>{if(n&&n.ok){const cp=n.clone();caches.open(V).then(c=>c.put(e.request,cp));}return n}).catch(()=>caches.match(e.request)))}});
