@@ -170,17 +170,33 @@ export function rankDiscoverFeed({
     return kind === "video" ? "video" : kind === "listing" ? "listing" : "photo";
   }
 
+  const ADMIN_RANK_WEIGHTS = [0, 0.12, 0.20, 0.35, 0.60, 1.00, 1.08, 1.45, 2.00, 3.00, 4.50];
+  function itemRankWeight(item) {
+    if (String(item && item.source || "").toLowerCase() !== "admin_upload") return 1;
+    const rank = Math.min(10, Math.max(1, Number(item.adminRank) || 5));
+    return ADMIN_RANK_WEIGHTS[rank];
+  }
+  function candidateLotteryKey(item) {
+    const random = Math.max(1e-9, jitter(seed, "discover-candidate:" + String(item && item.id)));
+    return -Math.log(random) / itemRankWeight(item);
+  }
+
   function nextItems(g) {
     const choices = new Map();
     for (const it of g.items) {
       if (seenItemSet.has(it.id)) continue;
       const source = sourceOf(it);
       // Keep photo and video candidates from the same source independently
-      // available; otherwise the first photo could hide every video for that
-      // business until the business-repeat phase.
+      // available. For multiple admin posts of the same kind from one business,
+      // use their rank-weighted lottery rather than letting array order decide.
       const choiceKey = source + ":" + kindOf(it);
       const existing = choices.get(choiceKey);
-      if (!existing || (recentItemSet.has(existing.id) && !recentItemSet.has(it.id))) choices.set(choiceKey, it);
+      const recentPreferred = existing && recentItemSet.has(existing.id) && !recentItemSet.has(it.id);
+      const adminLotteryPreferred = existing &&
+        source === "admin_upload" &&
+        !recentPreferred &&
+        candidateLotteryKey(it) < candidateLotteryKey(existing);
+      if (!existing || recentPreferred || adminLotteryPreferred) choices.set(choiceKey, it);
     }
     return [...choices.entries()].map(([key, item]) => [
       key.slice(0, key.lastIndexOf(":")),
@@ -240,12 +256,9 @@ export function rankDiscoverFeed({
   // Rank 5 is the neutral baseline. Rank 6 is marginally stronger; 7 and
   // above rise progressively. Lower ranks have materially lower odds of
   // winning early slots. Ordinary posts use the same neutral baseline.
-  const ADMIN_RANK_WEIGHTS = [0, 0.12, 0.20, 0.35, 0.60, 1.00, 1.08, 1.45, 2.00, 3.00, 4.50];
   function weightedShufflePenalty(item) {
-    const isAdmin = String(item && item.source || "").toLowerCase() === "admin_upload";
-    const rank = isAdmin ? Math.min(10, Math.max(1, Number(item.adminRank) || 5)) : 5;
     const random = Math.max(1e-9, jitter(seed, "discover-item:" + String(item && item.id)));
-    return (-Math.log(random) / ADMIN_RANK_WEIGHTS[rank]) * 4;
+    return (-Math.log(random) / itemRankWeight(item)) * 4;
   }
 
   function pickBest(pool, filter, deferListingsGlobally = false) {
