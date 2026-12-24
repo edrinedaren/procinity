@@ -4950,6 +4950,10 @@ async function handle(request, env, url, ctx = null) {
     if (bytes.byteLength > VIDEO_MAX_BYTES) throw bad("Videos must be 50 MB or smaller.", 413);
     const duration = Number(request.headers.get("x-video-duration") || 15);
     if (!Number.isFinite(duration) || duration <= 0 || duration > VIDEO_MAX_DURATION_SEC) throw bad("Videos must be " + VIDEO_MAX_DURATION_SEC + " seconds or shorter.", 400);
+    const requestedWidth = Number(request.headers.get("x-video-width") || 0);
+    const requestedHeight = Number(request.headers.get("x-video-height") || 0);
+    const videoWidth = Number.isFinite(requestedWidth) && requestedWidth >= 1 && requestedWidth <= 16384 ? Math.round(requestedWidth) : 1280;
+    const videoHeight = Number.isFinite(requestedHeight) && requestedHeight >= 1 && requestedHeight <= 16384 ? Math.round(requestedHeight) : 720;
     if (rawCt === "video/mp4") {
       const valid = bytes.byteLength >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
       if (!valid) throw bad("The selected file is not a valid MP4 video.", 400);
@@ -4978,7 +4982,7 @@ async function handle(request, env, url, ctx = null) {
     const now = Date.now();
     const thumb = biz ? (safeParseImages(biz.images)[0] || biz.logo || "") : "";
     const id = "admin_vid_" + crypto.randomUUID();
-    await env.DB.prepare("INSERT INTO discover_videos(id,source_provider,source_title,source_url,caption,category,location,thumbnail_url,video_url,video_url_low,mime_type,width,height,duration_sec,author,license_name,license_url,status,business_name,business_category,business_url,creator_url,procinity_business_id,verification_status,verification_source,owner_user_id,last_verified_at,created_at,updated_at,product_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,"admin_upload",product ? product.name : businessName,sourceUrl,caption,biz ? (biz.category || "Shops") : "Discover",biz ? (biz.location || "") : "",thumb,videoUrl,"",rawCt,1280,720,Math.round(duration),author,"","","active",businessName,biz ? (biz.category || "Shops") : "","",creatorUrl,bizId,"unverified","admin_upload",u.id,0,now,now,productId || "").run();
+    await env.DB.prepare("INSERT INTO discover_videos(id,source_provider,source_title,source_url,caption,category,location,thumbnail_url,video_url,video_url_low,mime_type,width,height,duration_sec,author,license_name,license_url,status,business_name,business_category,business_url,creator_url,procinity_business_id,verification_status,verification_source,owner_user_id,last_verified_at,created_at,updated_at,product_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,"admin_upload",product ? product.name : businessName,sourceUrl,caption,biz ? (biz.category || "Shops") : "Discover",biz ? (biz.location || "") : "",thumb,videoUrl,"",rawCt,videoWidth,videoHeight,Math.round(duration),author,"","","active",businessName,biz ? (biz.category || "Shops") : "","",creatorUrl,bizId,"unverified","admin_upload",u.id,0,now,now,productId || "").run();
     return json({ ok:true,video_id:id,video_url:videoUrl },201);
   }
   if (path === "admin/payments" && method === "GET") {
