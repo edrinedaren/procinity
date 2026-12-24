@@ -4720,6 +4720,25 @@ async function handle(request, env, url, ctx = null) {
     return json({ok:true,deleted:true});
   }
 
+  if (path.match(/^admin\\/posts\\/photos\\/([^/]+)\\/update$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureAdminDiscoverPostsTable(env);
+    const id = decodeURIComponent(path.match(/^admin\\/posts\\/photos\\/([^/]+)\\/update$/)[1]);
+    const row = await env.DB.prepare("SELECT id FROM admin_discover_posts WHERE id=?").bind(id).first();
+    if (!row) throw bad("Admin photo not found.", 404);
+    const b = await body();
+    const caption = cleanText(b.caption || "", 240, "Caption");
+    if (!caption) throw bad("Caption is required.");
+    const creator = cleanText(b.creator_name || "", 120, "Creator");
+    const businessName = cleanText(b.business_name || "", 160, "Business name");
+    const parseOptionalUrl = (value,label) => { const raw=String(value||"").trim(); if(!raw)return ""; let parsed; try{parsed=new URL(raw);}catch{throw bad("Enter a valid "+label+".");} if(!["http:","https:"].includes(parsed.protocol))throw bad(label+" must use HTTP or HTTPS."); return parsed.toString().slice(0,1000); };
+    const creatorUrl = parseOptionalUrl(b.creator_url,"creator channel URL");
+    const sourceUrl = parseOptionalUrl(b.source_url,"original post URL");
+    await env.DB.prepare("UPDATE admin_discover_posts SET caption=?,creator_name=?,creator_url=?,original_url=?,business_name=? WHERE id=?").bind(caption,creator,creatorUrl,sourceUrl,businessName,id).run();
+    return json({ok:true,updated:true});
+  }
+
   if (path === "admin/videos" && method === "GET") {
     const u = await requireUser(env, request);
     if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
