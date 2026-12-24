@@ -39,6 +39,11 @@ export const DISCOVER_WIKIMEDIA_SOURCES = [
   { ref: '"grilled chicken" OR "roast chicken" food platter filetype:bitmap', name: "Chicken & restaurant dishes", category: "Restaurants", loc: "International", maxPosts: 8 },
   { ref: 'smartphone OR laptop OR electronics product photography filetype:bitmap', name: "Electronics & gadgets", category: "Shops", loc: "International", maxPosts: 8 },
   { ref: '"football match" OR "soccer match" action filetype:bitmap', name: "Football & soccer action", category: "Entertainment", loc: "International", maxPosts: 8 },
+  {"ref":"\"Fried chicken in serving tray\" filetype:bitmap","name":"Ugandan fried chicken photography","category":"Restaurants","loc":"Uganda","maxPosts":6},
+  {"ref":"\"Roasted chicken leg on a stick\" filetype:bitmap","name":"Ugandan roasted chicken","category":"Restaurants","loc":"Uganda","maxPosts":6},
+  {"ref":"\"Local food in Uganda\" OR \"Ugandan food buffet\" filetype:bitmap","name":"Ugandan food plates & buffets","category":"Restaurants","loc":"Uganda","maxPosts":6},
+  {"ref":"smartphone product photography OR laptop product photography filetype:bitmap","name":"Modern electronics product photography","category":"Shops","loc":"International","maxPosts":6},
+  {"ref":"\"football match\" OR \"soccer match\" action stadium filetype:bitmap","name":"Football match action photography","category":"Entertainment","loc":"International","maxPosts":6},
 ];
 
 export const DISCOVER_WIKIMEDIA_RULES = Object.freeze({
