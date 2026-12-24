@@ -4940,10 +4940,11 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     const creatorUrl = parseOptionalUrl(b.creator_url,"creator channel URL");
     const sourceUrl = parseOptionalUrl(b.source_url,"original post URL");
     const businessName = cleanText(b.business_name || (biz ? biz.name : ""), 160, "Business name");
+    const location = cleanText(b.location || (biz ? biz.location : ""), 200, "Location");
     const image = await processImageUpload(env, String(b.image), biz ? "businesses/" + bizId + "/posts" : "discover/admin/photos", "Admin Discover photo", { userId:u.id,targetType:"admin_discover_photo",targetId:productId||bizId||"standalone" });
     const postId = "admin_photo_" + crypto.randomUUID();
     const now = Date.now();
-    await env.DB.prepare("INSERT INTO admin_discover_posts(id,user_id,caption,image_url,creator_name,creator_url,original_url,business_name,business_id,category,location,created_at,status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(postId,u.id,product ? caption + " · Product: " + product.name : caption,image,creator,creatorUrl,sourceUrl,businessName,bizId,biz ? (biz.category || "Discover") : "Discover",biz ? (biz.location || "") : "",now,"active").run();
+    await env.DB.prepare("INSERT INTO admin_discover_posts(id,user_id,caption,image_url,creator_name,creator_url,original_url,business_name,business_id,category,location,created_at,status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(postId,u.id,product ? caption + " · Product: " + product.name : caption,image,creator,creatorUrl,sourceUrl,businessName,bizId,biz ? (biz.category || "Discover") : "Discover",location,now,"active").run();
     return json({ ok:true,post_id:postId,image_url:image },201);
   }
 
@@ -4985,6 +4986,7 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     // Store immediately without waiting for Gemini or AI moderation.
     const videoUrl = await b2PutObject(env, key, bytes, rawCt, "/api/videos/");
     const businessName = cleanText(request.headers.get("x-video-business-name") || (biz ? biz.name : ""), 160, "Business name");
+    const location = cleanText(request.headers.get("x-video-location") || (biz ? biz.location : ""), 200, "Location");
     const captionRaw = cleanText(request.headers.get("x-video-caption") || (product ? product.name : (businessName || biz && biz.name || "Video post")), 240, "Caption");
     const sourceUrlRaw = String(request.headers.get("x-video-source-url") || "").trim();
     let sourceUrl = "";
@@ -5002,7 +5004,7 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     const now = Date.now();
     const thumb = biz ? (safeParseImages(biz.images)[0] || biz.logo || "") : "";
     const id = "admin_vid_" + crypto.randomUUID();
-    await env.DB.prepare("INSERT INTO discover_videos(id,source_provider,source_title,source_url,caption,category,location,thumbnail_url,video_url,video_url_low,mime_type,width,height,duration_sec,author,license_name,license_url,status,business_name,business_category,business_url,creator_url,procinity_business_id,verification_status,verification_source,owner_user_id,last_verified_at,created_at,updated_at,product_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,"admin_upload",product ? product.name : businessName,sourceUrl,caption,biz ? (biz.category || "Shops") : "Discover",biz ? (biz.location || "") : "",thumb,videoUrl,"",rawCt,videoWidth,videoHeight,Math.round(duration),author,"","","active",businessName,biz ? (biz.category || "Shops") : "","",creatorUrl,bizId,"unverified","admin_upload",u.id,0,now,now,productId || "").run();
+    await env.DB.prepare("INSERT INTO discover_videos(id,source_provider,source_title,source_url,caption,category,location,thumbnail_url,video_url,video_url_low,mime_type,width,height,duration_sec,author,license_name,license_url,status,business_name,business_category,business_url,creator_url,procinity_business_id,verification_status,verification_source,owner_user_id,last_verified_at,created_at,updated_at,product_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,"admin_upload",product ? product.name : businessName,sourceUrl,caption,biz ? (biz.category || "Shops") : "Discover",location,thumb,videoUrl,"",rawCt,videoWidth,videoHeight,Math.round(duration),author,"","","active",businessName,biz ? (biz.category || "Shops") : "","",creatorUrl,bizId,"unverified","admin_upload",u.id,0,now,now,productId || "").run();
     return json({ ok:true,video_id:id,video_url:videoUrl },201);
   }
   if (path === "admin/payments" && method === "GET") {
