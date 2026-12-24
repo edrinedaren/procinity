@@ -289,3 +289,20 @@ test("multiple admin videos from one business stay rank-eligible in the same fee
     "admin-video-10", "admin-video-9", "admin-video-8"
   ]);
 });
+
+test("ranked admin video is not hidden by an ordinary video from the same business", () => {
+  const groups = [
+    { key: "mixed-video-business", category: "Food", tier: 0, items: [
+      { id: "ordinary-video", kind: "video", source: "procinity" },
+      { id: "ranked-admin-video", kind: "video", source: "admin_upload", adminRank: 10 }
+    ] },
+    ...Array.from({ length: 8 }, (_, i) => ({
+      key: "mixed-video-other-" + i,
+      category: "Shops",
+      tier: 0,
+      items: [{ id: "mixed-photo-" + i, kind: "photo", source: "procinity" }]
+    }))
+  ];
+  const result = rankDiscoverFeed({ groups, seed: 23, limit: 1 });
+  assert.equal(result.items[0]?.id, "ranked-admin-video");
+});
