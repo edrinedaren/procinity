@@ -270,3 +270,22 @@ test("admin upload rank controls ordering independently of content kind", () => 
     "admin-video-rank-8", "admin-photo-rank-7"
   ]);
 });
+
+test("multiple admin videos from one business stay rank-eligible in the same feed page", () => {
+  const groups = [
+    { key: "same-admin-business", category: "Food", items: [
+      { id: "admin-video-10", kind: "video", source: "admin_upload", adminRank: 10 },
+      { id: "admin-video-9", kind: "video", source: "admin_upload", adminRank: 9 },
+      { id: "admin-video-8", kind: "video", source: "admin_upload", adminRank: 8 }
+    ] },
+    ...Array.from({ length: 12 }, (_, i) => ({
+      key: "ordinary-feed-business-" + i,
+      category: "Shops",
+      items: [{ id: "ordinary-feed-photo-" + i, kind: "photo", source: "procinity" }]
+    }))
+  ];
+  const result = rankDiscoverFeed({ groups, seed: 31, limit: 3 });
+  assert.deepEqual(result.items.map((item) => item.id), [
+    "admin-video-10", "admin-video-9", "admin-video-8"
+  ]);
+});
