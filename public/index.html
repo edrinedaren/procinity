@@ -15079,18 +15079,25 @@ window._adminVideosOpen = false;
 window._adminPostsOpen = false;
 window._adminAlgorithmOpen = false;
 window._adminAlgorithmItems = null;
-// Close Admin Algorithm post menus when the user interacts elsewhere or scrolls.
+// Dismiss Admin Posts / Admin Algorithm option popups on any outside tap or swipe.
 if(!window._adminAlgorithmDismissBound){
   window._adminAlgorithmDismissBound=true;
-  document.addEventListener("click",function(e){
+  window._dismissAdminPostMenus=function(target){
     document.querySelectorAll('details[open]').forEach(function(menu){
-      if(menu.querySelector('summary[aria-label="Post options"]')&&!menu.contains(e.target))menu.removeAttribute("open");
+      if(menu.querySelector('summary[aria-label="Post options"]')&&!menu.contains(target))menu.removeAttribute("open");
     });
-  });
+  };
+  document.addEventListener("pointerdown",function(e){
+    window._dismissAdminPostMenus(e.target);
+  },true);
+  document.addEventListener("touchstart",function(e){
+    window._dismissAdminPostMenus(e.target);
+  },{capture:true,passive:true});
+  document.addEventListener("touchmove",function(e){
+    window._dismissAdminPostMenus(e.target);
+  },{capture:true,passive:true});
   document.addEventListener("scroll",function(){
-    document.querySelectorAll('details[open]').forEach(function(menu){
-      if(menu.querySelector('summary[aria-label="Post options"]'))menu.removeAttribute("open");
-    });
+    window._dismissAdminPostMenus(null);
   },true);
 }
 window._adminAlgorithmLoading = false;
