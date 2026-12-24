@@ -260,16 +260,14 @@ export function rankDiscoverFeed({
       }
     }
     const availablePoolTargetTotal = [...availableInPool].reduce((sum, kind) => sum + R.KIND_TARGETS[kind], 0);
-    let preferredKind = "";
+    const kindNeedByType = Object.create(null);
     let bestKindNeed = -Infinity;
     for (const kind of ["photo", "video", "listing"]) {
       if (!availableInPool.has(kind)) continue;
       const activeTarget = R.KIND_TARGETS[kind] / Math.max(0.0001, availablePoolTargetTotal);
       const need = activeTarget * (kindWindow.length + 1) - kindCounts[kind];
-      if (need > bestKindNeed) {
-        bestKindNeed = need;
-        preferredKind = kind;
-      }
+      kindNeedByType[kind] = need;
+      if (need > bestKindNeed) bestKindNeed = need;
     }
     for (let i = 0; i < pool.length; i++) {
       const g = pool[i];
@@ -288,11 +286,18 @@ export function rankDiscoverFeed({
         }
         const kind = kindOf(item);
         if (kind === "listing" && deferListings) continue;
-        if (kind !== preferredKind) continue;
+        // Content mix is a soft preference, not a hard gate. A strongly ranked
+        // admin video must remain eligible even while photos are under target.
+        const kindNeed = kindNeedByType[kind] === undefined ? 0 : kindNeedByType[kind];
+        const kindBalancePenalty = Math.max(0, bestKindNeed - kindNeed) * 10;
+        // Rank 5 is neutral; each step changes the score by 10 points.
+        // Rank 6 is only a modest lift, while rank 10 can beat normal mix
+        // preferences. Lower ranks are meaningfully pushed back.
         const adminRank = Math.max(1, Math.min(10, Number(item.adminRank) || 5));
-        const adminRankAdjustment = (5 - adminRank) * 5;
+        const adminRankAdjustment = (5 - adminRank) * 10;
         const sc = bizScore + j * 2 + (frequency.get(src) || 0) * 12 + imagePenalty +
-          (src === lastSource ? 20 : 0) + (recentItemSet.has(item.id) ? 25 : 0) + adminRankAdjustment;
+          (src === lastSource ? 20 : 0) + (recentItemSet.has(item.id) ? 25 : 0) +
+          kindBalancePenalty + adminRankAdjustment;
         if (sc < bestScore) {
           bestScore = sc;
           bestIdx = i;
