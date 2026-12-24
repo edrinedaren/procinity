@@ -13156,8 +13156,16 @@ window._discVideoMgr=(function(){
     var st=_getDiscoverDomStats();
     if(!st)return;
     var maxAllowed=Math.floor((st.nonVideoCount*0.20)/0.80);
-    while(st.videoCards.length>maxAllowed){
-      var rem=st.videoCards.pop();
+    // Admin-uploaded videos are editorial posts. They must never be removed
+    // by the ordinary Discover video-share quota.
+    var adminVideoCount=0;
+    var ordinaryVideoCards=[];
+    st.videoCards.forEach(function(card){
+      if(card&&card.getAttribute&&card.getAttribute("data-disc-admin-upload")==="1")adminVideoCount++;
+      else ordinaryVideoCards.push(card);
+    });
+    while(ordinaryVideoCards.length>maxAllowed){
+      var rem=ordinaryVideoCards.pop();
       if(rem){
         var ve=rem.querySelector&&rem.querySelector("video");
         if(ve){try{ve.pause();ve.removeAttribute("src");ve.load();}catch(e){}}
@@ -13165,7 +13173,7 @@ window._discVideoMgr=(function(){
       }
     }
     _sessionNonVideo=st.nonVideoCount;
-    _sessionVideo=st.videoCards.length;
+    _sessionVideo=adminVideoCount+ordinaryVideoCards.length;
     var tt=0;
     st.videoCards.forEach(function(el){
       var vidId=el.getAttribute("data-disc-video-id")||el.getAttribute("data-disc-id")||"";
@@ -19214,7 +19222,7 @@ function render(){
         var loadAttr=isEager?'loading="eager" fetchpriority="high"':'loading="lazy" fetchpriority="auto"';
         var imgAttrOrig=origThumb?' data-orig-src="'+esc(origThumb)+'"':'';
         var imgAttrCached=cachedThumb?' data-thumb-cached="1"':'';
-        return '<div class="card" data-disc-type="video" data-disc-video-id="'+esc(v.id)+'" data-vid-duration="'+esc(v.durationSec||15)+'" data-disc-id="ext_vid_'+esc(v.id)+'" data-disc-biz-id="'+esc(window._discVideoBusinessId(v))+'" data-disc-cat="'+esc(v.category)+'" style="border:1px solid #2b2b2e;border-radius:0;background:var(--card);margin-bottom:5.6px;cursor:pointer">'+
+        return '<div class="card" data-disc-type="video" data-disc-admin-upload="'+(String(v.sourceProvider||"").toLowerCase()==="admin_upload"?"1":"0")+'" data-disc-video-id="'+esc(v.id)+'" data-vid-duration="'+esc(v.durationSec||15)+'" data-disc-id="ext_vid_'+esc(v.id)+'" data-disc-biz-id="'+esc(window._discVideoBusinessId(v))+'" data-disc-cat="'+esc(v.category)+'" style="border:1px solid #2b2b2e;border-radius:0;background:var(--card);margin-bottom:5.6px;cursor:pointer">'+
           '<div class="cover" style="cursor:pointer;height:auto;aspect-ratio:'+ar+';position:relative;overflow:hidden;padding:0;background:#0a0a0c">'+
             catBadge+
             (thumbSrc?'<img class="disc-vid-thumb" '+loadAttr+' decoding="async" referrerpolicy="no-referrer" src="'+esc(thumbSrc)+'"'+imgAttrOrig+imgAttrCached+' alt="'+esc(v.caption)+'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;z-index:1">':'')+
