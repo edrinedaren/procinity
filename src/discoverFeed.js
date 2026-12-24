@@ -174,6 +174,14 @@ export function rankDiscoverFeed({
     const choices = new Map();
     for (const it of g.items) {
       if (seenItemSet.has(it.id)) continue;
+      const isAdminUpload = String(it.source || "").toLowerCase() === "admin_upload";
+      // Every admin upload remains an independent candidate. Do not collapse
+      // multiple editorial posts from one business into a single source/kind
+      // slot; ordinary source balancing must never hide an admin post.
+      if (isAdminUpload) {
+        choices.set("admin_upload:" + String(it.id), it);
+        continue;
+      }
       const source = sourceOf(it);
       // Keep photo and video candidates from the same source independently
       // available; otherwise the first photo could hide every video for that
@@ -182,7 +190,10 @@ export function rankDiscoverFeed({
       const existing = choices.get(choiceKey);
       if (!existing || (recentItemSet.has(existing.id) && !recentItemSet.has(it.id))) choices.set(choiceKey, it);
     }
-    return [...choices.entries()].map(([key, item]) => [key.slice(0, key.lastIndexOf(":")), item]);
+    return [...choices.entries()].map(([key, item]) => [
+      key.startsWith("admin_upload:") ? "admin_upload" : key.slice(0, key.lastIndexOf(":")),
+      item,
+    ]);
   }
 
   function distinctSinceLast(key) {
@@ -301,20 +312,17 @@ export function rankDiscoverFeed({
           else if (pos >= 0) imagePenalty = 60 + 20 * (recentImgs.length - pos);
         }
         const kind = kindOf(item);
-        if (kind === "listing" && deferListings) continue;
-        // Content mix is a soft preference, not a hard gate. A strongly ranked
-        // admin video must remain eligible even while photos are under target.
-        const kindNeed = kindNeedByType[kind] === undefined ? 0 : kindNeedByType[kind];
-        // Admin uploads are exempt from content-mix pressure. Rank is their
-        // editorial priority signal; ordinary posts retain the soft mix.
-        const kindBalancePenalty = isAdminUpload ? 0 : Math.max(0, bestKindNeed - kindNeed) * 10;
-        // Rank 5 is neutral. Each step is deliberately large enough to make
-        // the selected admin rank control ordering rather than feed balancing.
+        if (kind === "listing" && deferListings && !isAdminUpload) continue;
+        // Admin uploads bypass ordinary distribution pressure entirely:
+        // business/category repetition, source balancing, content mix,
+        // thumbnail repetition, and earlier-session recency. Their Admin
+        // Algorithm rank is the only ordering score applied to them.
         const adminRank = Math.max(1, Math.min(10, Number(item.adminRank) || 5));
-        const adminRankAdjustment = isAdminUpload ? (5 - adminRank) * 100 : 0;
-        const sc = bizScore + j * 2 + (frequency.get(src) || 0) * 12 + imagePenalty +
-          (src === lastSource ? 20 : 0) + (recentItemSet.has(item.id) ? 25 : 0) +
-          kindBalancePenalty + adminRankAdjustment;
+        const sc = isAdminUpload
+          ? (5 - adminRank) * 100 + jitter(seed, item.id) * 0.01
+          : bizScore + j * 2 + (frequency.get(src) || 0) * 12 + imagePenalty +
+            (src === lastSource ? 20 : 0) + (recentItemSet.has(item.id) ? 25 : 0) +
+            Math.max(0, bestKindNeed - (kindNeedByType[kind] === undefined ? 0 : kindNeedByType[kind])) * 10;
         if (sc < bestScore) {
           bestScore = sc;
           bestIdx = i;
