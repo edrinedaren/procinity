@@ -19309,7 +19309,8 @@ function render(){
       function feedVideoCard(b,pos){
         var fv=b.video;
         if(!fv||!fv.id||!fv.videoUrl)return '';
-        if(window._discVideoMgr&&window._discVideoMgr.adoptVideo&&!window._discVideoMgr.adoptVideo(fv))return '';
+        // Admin editorial uploads are controlled by Admin Algorithm, not the viewer's ordinary video-pool suppression maps.
+        if(String(fv.sourceProvider||"").toLowerCase()!=="admin_upload"&&window._discVideoMgr&&window._discVideoMgr.adoptVideo&&!window._discVideoMgr.adoptVideo(fv))return '';
         return videoCardHTML(fv,pos);
       }
       var guardOff=!!(buildOpts.noVideos||(window.S&&(S.cat==="Saved"||String(S.q||"").trim()!=="")));
@@ -19319,12 +19320,15 @@ function render(){
       (list||[]).forEach(function(b){
         if(!b||!b.real)return;
         var bizId=window._discBusinessId(b);
-        if(guard&&!guardOff&&!guard.allow(bizId,b))return;
+        var isAdminUpload=String(b.source||"").toLowerCase()==="admin_upload";
+        // Admin uploads bypass the client-side business-repeat guard.
+        if(!isAdminUpload&&guard&&!guardOff&&!guard.allow(bizId,b))return;
         var isVideoPost=b.kind==="video";
-        var isPhotoPost=!isVideoPost&&String(b.id||"").indexOf("disc_post_")===0;
+        // Admin photos have disc_admin_photo_ IDs, not the older disc_post_ prefix.
+        var isPhotoPost=!isVideoPost&&(String(b.id||"").indexOf("disc_post_")===0||(isAdminUpload&&b.kind==="photo"));
         var cardHtmlStr=isVideoPost?feedVideoCard(b,interleaved.length):(isPhotoPost?postCard(b,interleaved.length):(b.noCard?'':bizCard(b)));
         if(!cardHtmlStr)return;
-        if(guard)guard.push(bizId);
+        if(guard&&!isAdminUpload)guard.push(bizId);
         if(isVideoPost&&b.video)feedVideoIds.push(String(b.video.id));
         interleaved.push(cardHtmlStr);
       });
