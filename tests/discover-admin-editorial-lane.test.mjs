@@ -78,3 +78,26 @@ test("two admin posts are kept well apart in the Discover feed", () => {
       "two admin posts should not appear only a few posts apart");
   }
 });
+
+
+test("admin ranks influence randomized priority without fixing the same order", () => {
+  const admins = [
+    { id: "pinterest-high", adminRank: 10 },
+    { id: "pinterest-low", adminRank: 2 },
+  ];
+  const regular = Array.from({ length: 40 }, (_, i) => ({ id: "regular-" + i }));
+  const orders = new Set();
+  const positionsBySeed = [];
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+    const mixed = interleaveAdminEditorialLane(admins, regular, seed);
+    const positions = mixed.map((item, index) => ({ id: item.id, index }))
+      .filter((entry) => entry.id.startsWith("pinterest-"));
+    assert.ok(Math.abs(positions[1].index - positions[0].index) >= 10,
+      "admin Pinterest posts should be spread apart");
+    orders.add(positions.map((entry) => entry.id).join("|"));
+    positionsBySeed.push(positions);
+  }
+  assert.equal(orders.size, 2, "the higher-ranked post should not always occupy the same relative slot");
+  assert.ok(new Set(positionsBySeed.map((p) => p.map((x) => x.index).join(","))).size > 5,
+    "admin post positions should vary across refresh seeds");
+});
