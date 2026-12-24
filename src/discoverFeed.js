@@ -95,68 +95,6 @@ function cleanKeyList(list, max) {
 }
 
 /**
- * Editorial admin posts are a first-class Discover lane. They are not subject
- * to business-repeat, category, source, or content-mix suppression. The caller
- * supplies only active, unfrozen, non-deleted groups and applies category
- * filtering before calling this helper.
- */
-export function buildAdminEditorialLane(groups = [], { seenItems = [] } = {}) {
-  const seen = new Set((Array.isArray(seenItems) ? seenItems : []).map((id) => String(id)));
-  return (Array.isArray(groups) ? groups : [])
-    .flatMap((group) => (Array.isArray(group && group.items) ? group.items : [])
-      .filter((item) => item && item.id && String(item.source || "").toLowerCase() === "admin_upload" && !seen.has(String(item.id)))
-      .map((item) => ({
-        ...item,
-        bizKey: group.key,
-        c: item.c || group.category,
-        repeat: false,
-      })))
-    .sort((a, b) =>
-      (Number(b.adminRank) || 5) - (Number(a.adminRank) || 5) ||
-      (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0) ||
-      String(a.id).localeCompare(String(b.id))
-    );
-}
-
-/**
- * Mix admin editorial posts into the ordinary ranked feed. Ordinary item order
- * remains intact; each refresh seed gives admin posts new positions. Higher
- * admin ranks bias placement toward the front without pinning posts to the top.
- */
-export function interleaveAdminEditorialLane(adminItems = [], regularItems = [], seed = 1) {
-  const regular = Array.isArray(regularItems) ? regularItems : [];
-  const admins = Array.isArray(adminItems) ? adminItems : [];
-  const count = admins.length;
-  if (!count) return regular.slice();
-
-  const span = Math.max(1, regular.length);
-  const spacing = span / count;
-  const entries = regular.map((item, index) => ({ item, position: index + 0.5, order: index }));
-
-  // Rank influences the odds of receiving an earlier slot, not a fixed slot.
-  // A seeded weighted shuffle means equal-ranked posts move around on refresh,
-  // and changing ranks changes their odds without making their order predictable.
-  const rankedShuffle = admins.map((item, index) => {
-    const rank = Math.min(10, Math.max(1, Number(item && item.adminRank) || 5));
-    const weight = 0.75 + (rank / 10) * 1.5;
-    const random = Math.max(1e-9, jitter(seed, "admin-slot:" + String(item && item.id)));
-    return { item, index, key: -Math.log(random) / weight };
-  }).sort((a, b) => a.key - b.key || a.index - b.index);
-
-  rankedShuffle.forEach(({ item, index }, slot) => {
-    const center = (slot + 0.5) * spacing;
-    const jitterRange = spacing * 0.3;
-    const random = jitter(seed, "admin-position:" + String(item && item.id));
-    const offset = (random * 2 - 1) * jitterRange;
-    const position = Math.max(0, Math.min(span, center + offset));
-    entries.push({ item, position, order: regular.length + index });
-  });
-
-  entries.sort((a, b) => a.position - b.position || a.order - b.order);
-  return entries.map((entry) => entry.item);
-}
-
-/**
  * groups: [{ key, name, category, subType, tier, items: [{ id, kind, createdAt, ... }] }]
  *   tier 0 = registered business with posts, 1 = registered business listing,
  *   2 = verified directory business.
@@ -236,14 +174,6 @@ export function rankDiscoverFeed({
     const choices = new Map();
     for (const it of g.items) {
       if (seenItemSet.has(it.id)) continue;
-      const isAdminUpload = String(it.source || "").toLowerCase() === "admin_upload";
-      // Every admin upload remains an independent candidate. Do not collapse
-      // multiple editorial posts from one business into a single source/kind
-      // slot; ordinary source balancing must never hide an admin post.
-      if (isAdminUpload) {
-        choices.set("admin_upload:" + String(it.id), it);
-        continue;
-      }
       const source = sourceOf(it);
       // Keep photo and video candidates from the same source independently
       // available; otherwise the first photo could hide every video for that
@@ -253,7 +183,7 @@ export function rankDiscoverFeed({
       if (!existing || (recentItemSet.has(existing.id) && !recentItemSet.has(it.id))) choices.set(choiceKey, it);
     }
     return [...choices.entries()].map(([key, item]) => [
-      key.startsWith("admin_upload:") ? "admin_upload" : key.slice(0, key.lastIndexOf(":")),
+      key.slice(0, key.lastIndexOf(":")),
       item,
     ]);
   }
@@ -287,16 +217,8 @@ export function rankDiscoverFeed({
     const choices = nextItems(g);
     if (!choices.length) continue;
     candidates.set(g.key, choices);
-    // High-ranked admin uploads are explicit editorial priorities. Do not
-    // make them wait behind the business repeat gap just because another post
-    // from the same business was already shown in this feed session.
-    // Every admin upload is an explicit editorial candidate. Its rank, not
-    // the business repeat gap, decides when it competes with ordinary posts.
-    const hasAdminUpload = choices.some(([, item]) =>
-      String(item.source || "").toLowerCase() === "admin_upload" &&
-      !seenItemSet.has(item.id)
-    );
-    if (!seenSet.has(g.key) || hasAdminUpload) unseen.push(g);
+    // Admin uploads follow the same unseen-business and repeat-gap rules.
+    if (!seenSet.has(g.key)) unseen.push(g);
     else repeatable.push(g);
   }
 
@@ -314,7 +236,17 @@ export function rankDiscoverFeed({
 
   const IMAGE_WINDOW = 8;
   const imgOf = (it) => String(it.img || it.cardImg || it.imgUrl || (it.video && it.video.videoUrl) || "").trim().toLowerCase();
-  const recentImgs = [];
+
+  // Rank 5 is the neutral baseline. Rank 6 is marginally stronger; 7 and
+  // above rise progressively. Lower ranks have materially lower odds of
+  // winning early slots. Ordinary posts use the same neutral baseline.
+  const ADMIN_RANK_WEIGHTS = [0, 0.12, 0.20, 0.35, 0.60, 1.00, 1.08, 1.45, 2.00, 3.00, 4.50];
+  function weightedShufflePenalty(item) {
+    const isAdmin = String(item && item.source || "").toLowerCase() === "admin_upload";
+    const rank = isAdmin ? Math.min(10, Math.max(1, Number(item.adminRank) || 5)) : 5;
+    const random = Math.max(1e-9, jitter(seed, "discover-item:" + String(item && item.id)));
+    return (-Math.log(random) / ADMIN_RANK_WEIGHTS[rank]) * 4;
+  }
 
   function pickBest(pool, filter, deferListingsGlobally = false) {
     let bestIdx = -1;
@@ -364,27 +296,19 @@ export function rankDiscoverFeed({
       for (let j = 0; j < entries.length; j++) {
         const [src, item] = entries[j];
         if (seenItemSet.has(item.id)) continue;
-        const isAdminUpload = String(item.source || "").toLowerCase() === "admin_upload";
         let imagePenalty = 0;
-        // Editorial uploads must not be suppressed by thumbnail repetition.
-        const iu = isAdminUpload ? "" : imgOf(item);
+        const iu = imgOf(item);
         if (iu) {
           const pos = recentImgs.lastIndexOf(iu);
           if (pos === recentImgs.length - 1) imagePenalty = 4000;
           else if (pos >= 0) imagePenalty = 60 + 20 * (recentImgs.length - pos);
         }
         const kind = kindOf(item);
-        if (kind === "listing" && deferListings && !isAdminUpload) continue;
-        // Admin uploads bypass ordinary distribution pressure entirely:
-        // business/category repetition, source balancing, content mix,
-        // thumbnail repetition, and earlier-session recency. Their Admin
-        // Algorithm rank is the only ordering score applied to them.
-        const adminRank = Math.max(1, Math.min(10, Number(item.adminRank) || 5));
-        const sc = isAdminUpload
-          ? (5 - adminRank) * 100 + jitter(seed, item.id) * 0.01
-          : bizScore + j * 2 + (frequency.get(src) || 0) * 12 + imagePenalty +
-            (src === lastSource ? 20 : 0) + (recentItemSet.has(item.id) ? 25 : 0) +
-            Math.max(0, bestKindNeed - (kindNeedByType[kind] === undefined ? 0 : kindNeedByType[kind])) * 10;
+        if (kind === "listing" && deferListings) continue;
+        const sc = bizScore + j * 2 + (frequency.get(src) || 0) * 12 + imagePenalty +
+          (src === lastSource ? 20 : 0) + (recentItemSet.has(item.id) ? 25 : 0) +
+          Math.max(0, bestKindNeed - (kindNeedByType[kind] === undefined ? 0 : kindNeedByType[kind])) * 10 +
+          weightedShufflePenalty(item);
         if (sc < bestScore) {
           bestScore = sc;
           bestIdx = i;
@@ -467,14 +391,9 @@ export function rankDiscoverFeed({
     const next = nextItems(g);
     if (next.length) {
       candidates.set(g.key, next);
-      // Keep a business in the editorial-priority pool while it still has
-      // unseen admin uploads, so multiple ranked uploads are not separated
-      // by the ordinary business repeat gap.
-      if (next.some(([, nextItem]) => String(nextItem.source || "").toLowerCase() === "admin_upload")) {
-        unseen.push(g);
-      } else {
-        repeatable.push(g);
-      }
+      // Every source re-enters the same repeatable pool after its business
+      // has appeared; admin uploads cannot bypass the repeat gap.
+      repeatable.push(g);
     } else {
       candidates.delete(g.key);
     }
