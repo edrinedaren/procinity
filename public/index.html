@@ -18430,31 +18430,36 @@ function feedView(){
 }
 function meView(){return (S.mt==="Learning"?learningView():S.mt==="Work"?jobsView():S.mt==="Listings"?listingsView():S.mt==="Cart"?cartView():S.mt==="Businesses"?businessesView():S.mt==="BizProfile"?bizManageView():S.mt==="Bookings"?bookingsView():S.mt==="Notifications"?notifView():S.mt==="ShopCur"?curView():S.mt==="DelLoc"?locView():S.mt==="Admin"?adminView():S.mt==="PayM"||S.mt==="Premium"?payView():S.mt==="ShipAddr"?shipView():S.mt==="Settings"?settingsView():(S.mt?"":feedView()))+(S.mt==="Work"||S.mt==="Learning"?'':'<div class="chips" style="display:none;padding:0'+(S.mt==="Work"?';display:none':'')+'">'+["Listings"].map(function(t){return '<button class="chip '+(S.mt===t?'on':'')+'" onclick="S.mt=S.mt===\''+t+'\'?\'\':\''+t+'\';render()">'+t+'</button>'}).join("")+'</div>')}
 (function(){
-  if(!window.__pxVisitorTracked){
-    window.__pxVisitorTracked=true;
-    try{
-      var visitorId=localStorage.getItem("_pxVisitorId");
-      if(!visitorId||!/^[A-Za-z0-9_-]{16,100}$/.test(visitorId)){
-        visitorId=window.crypto&&window.crypto.randomUUID?window.crypto.randomUUID().replace(/-/g,""):String(Date.now())+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
-        localStorage.setItem("_pxVisitorId",visitorId);
-      }
-      _premRequest("POST","analytics/visit",{visitor_id:visitorId});
-    }catch(e){}
+  function getVisitorId(){
+    var visitorId=localStorage.getItem("_pxVisitorId");
+    if(!visitorId||!/^[A-Za-z0-9_-]{16,100}$/.test(visitorId)){
+      visitorId=window.crypto&&window.crypto.randomUUID?window.crypto.randomUUID().replace(/-/g,""):String(Date.now())+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
+      localStorage.setItem("_pxVisitorId",visitorId);
+    }
+    return visitorId;
   }
+  try{
+    var visitorId=getVisitorId();
+    _premRequest("POST","analytics/visit",{visitor_id:visitorId}).catch(function(){});
+  }catch(e){}
 })();
 (function(){
   if(window.__pxUsageTracker)return;
   window.__pxUsageTracker=true;
-  var last=Date.now(),trackedUid="";
+  var last=Date.now(),visitorId="";
+  try{visitorId=localStorage.getItem("_pxVisitorId")||"";}catch(e){}
+  if(!/^[A-Za-z0-9_-]{16,100}$/.test(visitorId)){
+    visitorId=window.crypto&&window.crypto.randomUUID?window.crypto.randomUUID().replace(/-/g,""):String(Date.now())+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
+    try{localStorage.setItem("_pxVisitorId",visitorId);}catch(e){}
+  }
   var visitId=window.__pxUsageVisitId||(window.__pxUsageVisitId=(window.crypto&&window.crypto.randomUUID?window.crypto.randomUUID():String(Date.now())+"-"+Math.random().toString(36).slice(2)));
-  setInterval(function(){
-    var now=Date.now(),uid=(window.PX&&PX.u&&PX.u.id)?String(PX.u.id):"";
-    if(uid!==trackedUid){trackedUid=uid;last=now;if(uid&&document.visibilityState==="visible")_premRequest("POST","analytics/heartbeat",{seconds:0,visit_id:visitId});return;}
-    var elapsed=Math.max(0,Math.min(90,Math.round((now-last)/1000))); last=now;
-    if(document.visibilityState!=="visible"||!uid||elapsed<10)return;
-    _premRequest("POST","analytics/heartbeat",{seconds:elapsed,visit_id:visitId});
-  },60000);
-  document.addEventListener("visibilitychange",function(){last=Date.now();});
+  function heartbeat(){
+    var now=Date.now(),elapsed=Math.max(0,Math.min(30,Math.round((now-last)/1000)));last=now;
+    if(document.visibilityState!=="visible"||elapsed<10)return;
+    _premRequest("POST","analytics/heartbeat",{visitor_id:visitorId,seconds:elapsed,visit_id:visitId}).catch(function(){});
+  }
+  setInterval(heartbeat,15000);
+  document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")last=Date.now();else heartbeat();});
 })();
 function profMenu(btn,o){
   var old=o.querySelector("#pgMenu");if(old){old.remove();return}
