@@ -56,5 +56,7 @@ test("admin posts are interleaved instead of pinned to the first positions", () 
   assert.equal(first.length, 33);
   assert.ok(firstAdminPositions.some((position) => position >= 3));
   assert.notDeepEqual(firstAdminPositions, secondAdminPositions);
+  const gaps = firstAdminPositions.slice(1).map((position, i) => position - firstAdminPositions[i]);
+  assert.ok(gaps.every((gap) => gap >= 7), "admin posts should be separated by at least seven feed positions");
   assert.deepEqual(first.filter((item) => item.id.startsWith("regular-")).map((item) => item.id), regular.map((item) => item.id));
 });
