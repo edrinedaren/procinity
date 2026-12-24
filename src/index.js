@@ -4720,11 +4720,12 @@ async function handle(request, env, url, ctx = null) {
     return json({ok:true,deleted:true});
   }
 
-  if (path.match(/^admin\\/posts\\/photos\\/([^/]+)\\/update$/) && method === "POST") {
+if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method === "POST") {
     const u = await requireUser(env, request);
     if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
     await ensureAdminDiscoverPostsTable(env);
-    const id = decodeURIComponent(path.match(/^admin\\/posts\\/photos\\/([^/]+)\\/update$/)[1]);
+    const id = decodeURIComponent(path.slice("admin/posts/photos/".length, -"/update".length));
+    if (!id || id.includes("/")) throw bad("Invalid admin photo identifier.", 400);
     const row = await env.DB.prepare("SELECT id FROM admin_discover_posts WHERE id=?").bind(id).first();
     if (!row) throw bad("Admin photo not found.", 404);
     const b = await body();
