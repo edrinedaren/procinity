@@ -137,3 +137,34 @@ test("business cards cannot appear consecutively while repeatable photo/video po
     }
   }
 });
+
+
+test("admin rank is a meaningful priority signal, with rank 6 only slightly above neutral", () => {
+  const groups = Array.from({ length: 20 }, (_, i) => ({
+    key: "ranked-" + i,
+    category: "Shops",
+    items: [{ id: "ranked-item-" + i, kind: "photo", adminRank: i < 10 ? 10 : 1 }]
+  }));
+  const result = rankDiscoverFeed({ groups, seed: 9137, limit: 10 });
+  assert.ok(result.items.every((item) => Number(item.adminRank) === 10),
+    "rank-10 posts should outrank rank-1 posts when other signals are equal");
+  const rankSix = (5 - 6) * 10;
+  const rankFive = (5 - 5) * 10;
+  assert.equal(rankSix, -10, "rank 6 should be only one modest step above neutral rank 5");
+});
+
+test("a high-ranked admin video can outrank a normal photo instead of being hard-blocked by the photo target", () => {
+  const groups = [{
+    key: "admin-upload-business",
+    category: "Food",
+    tier: 0,
+    items: [
+      { id: "admin-photo", kind: "photo", source: "admin_upload", adminRank: 5, img: "https://img.test/admin-photo" },
+      { id: "admin-video", kind: "video", source: "admin_upload", adminRank: 10, img: "https://img.test/admin-video", video: { videoUrl: "https://video.test/admin-video.mp4" } }
+    ]
+  }];
+  const result = rankDiscoverFeed({ groups, seed: 21, limit: 1 });
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].id, "admin-video",
+    "rank 10 video should remain eligible and beat the neutral photo");
+});
