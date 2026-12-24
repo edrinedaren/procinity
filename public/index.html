@@ -15246,7 +15246,7 @@ window.closeAdminAccounts = function(){window._adminAccountsOpen=false;render();
 window.adminUploadMedia = function(){
   var fileEl=document.getElementById("adminMediaFile"),bizEl=document.getElementById("adminMediaBusiness"),prodEl=document.getElementById("adminMediaProduct"),capEl=document.getElementById("adminMediaCaption"),srcEl=document.getElementById("adminMediaSource"),authorEl=document.getElementById("adminMediaAuthor"),msg=document.getElementById("adminUploadMessage");
   var files=fileEl&&fileEl.files?Array.prototype.slice.call(fileEl.files):[];
-  var bizId=bizEl?bizEl.value:"",productId=prodEl?prodEl.value:"",caption=capEl?capEl.value:"",source=srcEl?srcEl.value:"",author=authorEl?authorEl.value:"",creatorUrlEl=document.getElementById("adminMediaCreatorUrl"),businessNameEl=document.getElementById("adminMediaBusinessName"),creatorUrl=creatorUrlEl?creatorUrlEl.value:"",businessName=businessNameEl?businessNameEl.value:"",index=0,uploaded=0;
+  var bizId=bizEl?bizEl.value:"",productId=prodEl?prodEl.value:"",caption=capEl?capEl.value:"",source=srcEl?srcEl.value:"",author=authorEl?authorEl.value:"",creatorUrlEl=document.getElementById("adminMediaCreatorUrl"),businessNameEl=document.getElementById("adminMediaBusinessName"),locationEl=document.getElementById("adminMediaLocation"),creatorUrl=creatorUrlEl?creatorUrlEl.value:"",businessName=businessNameEl?businessNameEl.value:"",location=locationEl?locationEl.value.trim():"",index=0,uploaded=0;
   if(!files.length){if(msg)msg.textContent="Choose at least one file.";return;}
   if(productId&&!bizId){if(msg)msg.textContent="Choose a business when attaching a product.";return;}
   function next(){
@@ -15261,7 +15261,7 @@ window.adminUploadMedia = function(){
     if(file.type.indexOf("image/")===0){
       var reader=new FileReader();
       reader.onload=function(){
-        _premRequest("POST","admin/uploads/photo",{business_id:bizId,product_id:productId,caption:caption,creator_name:author,creator_url:creatorUrl,source_url:source,business_name:businessName,image:reader.result}).then(function(r){
+        _premRequest("POST","admin/uploads/photo",{business_id:bizId,product_id:productId,caption:caption,creator_name:author,creator_url:creatorUrl,source_url:source,business_name:businessName,location:location,image:reader.result}).then(function(r){
           if(r&&r.ok){uploaded++;next();}else failed((r&&r.d&&r.d.error)||"Photo upload failed.");
         }).catch(function(){failed("Network error during photo upload.");});
       };
@@ -15281,13 +15281,26 @@ window.adminUploadMedia = function(){
       });
     }
     readVideoDimensions(file).then(function(dimensions){
-      var headers={"content-type":file.type,"x-video-caption":caption,"x-video-source-url":source,"x-video-author":author,"x-video-creator-url":creatorUrl,"x-video-business-name":businessName,"x-video-width":String(dimensions.width||1280),"x-video-height":String(dimensions.height||720)};
+      var headers={"content-type":file.type,"x-video-caption":caption,"x-video-source-url":source,"x-video-author":author,"x-video-creator-url":creatorUrl,"x-video-business-name":businessName,"x-video-location":location,"x-video-width":String(dimensions.width||1280),"x-video-height":String(dimensions.height||720)};
       return fetch("/api/admin/videos/upload"+(qs?"?"+qs:""),{method:"POST",credentials:"include",headers:headers,body:file});
     }).then(function(res){return res.json().catch(function(){return {};}).then(function(d){return {ok:res.ok,d:d};});}).then(function(r){
       if(r.ok){uploaded++;next();}else failed((r.d&&r.d.error)||"Video upload failed.");
     }).catch(function(){failed("Network error during video upload.");});
   }
   next();
+};
+window.adminUseUploadLocation = function(){
+  var field=document.getElementById("adminMediaLocation"),msg=document.getElementById("adminUploadMessage");
+  if(!field)return;
+  if(!navigator.geolocation){if(msg)msg.textContent="Location access is not supported by this browser.";return;}
+  if(msg)msg.textContent="Requesting location permission…";
+  navigator.geolocation.getCurrentPosition(function(pos){
+    var lat=Number(pos.coords.latitude),lon=Number(pos.coords.longitude);
+    if(!Number.isFinite(lat)||!Number.isFinite(lon)){if(msg)msg.textContent="Could not read your location.";return;}
+    field.value=lat.toFixed(5)+", "+lon.toFixed(5);
+    if(msg)msg.textContent="Location found. Looking up the place name…";
+    fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lon),{headers:{"Accept":"application/json"}}).then(function(r){if(!r.ok)throw new Error("lookup failed");return r.json();}).then(function(d){var address=d&&d.address||{},parts=[];["neighbourhood","suburb","city_district","city","town","village","county","state","country"].forEach(function(k){var v=address[k];if(v&&parts.indexOf(v)===-1)parts.push(v);});if(parts.length)field.value=parts.join(", ");if(msg)msg.textContent=parts.length?"Location filled automatically.":"Coordinates filled; you can edit the location.";}).catch(function(){if(msg)msg.textContent="Coordinates filled. Enter a place name if preferred.";});
+  },function(err){var message=err&&err.code===1?"Location permission was denied. You can type the location manually.":err&&err.code===3?"Location request timed out. Try again or enter it manually.":"Could not get your location. You can enter it manually.";if(msg)msg.textContent=message;},{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
 };
 window.adminSelectBusiness = function(){
   var b=document.getElementById("adminMediaBusiness"),p=document.getElementById("adminMediaProduct"); if(!b||!p)return;
@@ -15385,7 +15398,7 @@ function adminView(){
 function adminUploadView(){
   var d=window._adminDash||{},businesses=d.businesses||[],bizOptions=businesses.map(function(x){return '<option value="'+PX.e(x.id)+'">'+PX.e(x.name)+' · '+PX.e(x.location||x.category||"")+'</option>';}).join("");
   return '<div style="display:grid;gap:12px"><div class="row"><div><div class="name" style="font-size:22px">Upload content</div><div class="mu">Optional business association and original creator attribution.</div></div><button class="sec" onclick="closeAdminUpload()">Back</button></div>'+
-    '<div class="card pad"><label class="mu">Business (optional)</label><select id="adminMediaBusiness" onchange="adminSelectBusiness()" style="margin:5px 0 10px"><option value="">No Procinity business association</option>'+bizOptions+'</select><label class="mu">Business name (optional)</label><input id="adminMediaBusinessName" placeholder="Business name" style="margin:5px 0 10px"><label class="mu">Product (optional)</label><select id="adminMediaProduct" style="margin:5px 0 10px"><option value="">No product</option></select><label class="mu">Photo or video file</label><input id="adminMediaFile" type="file" accept="image/*,video/mp4,video/webm" multiple style="margin:5px 0 10px"><input id="adminMediaCaption" placeholder="Caption" style="margin-bottom:8px"><input id="adminMediaAuthor" placeholder="Original creator / account name (optional)" style="margin-bottom:8px"><input id="adminMediaCreatorUrl" placeholder="Creator original channel URL (optional)" style="margin-bottom:8px"><input id="adminMediaSource" placeholder="Original post URL (optional)" style="margin-bottom:10px"><button class="pri" onclick="adminUploadMedia()" style="width:100%">Upload content</button><div id="adminUploadMessage" class="mu" style="margin-top:9px"></div></div></div>';
+    '<div class="card pad"><label class="mu">Business (optional)</label><select id="adminMediaBusiness" onchange="adminSelectBusiness()" style="margin:5px 0 10px"><option value="">No Procinity business association</option>'+bizOptions+'</select><label class="mu">Business name (optional)</label><input id="adminMediaBusinessName" placeholder="Business name" style="margin:5px 0 10px"><label class="mu">Location (optional)</label><div style="display:flex;gap:8px;margin:5px 0 10px"><input id="adminMediaLocation" placeholder="City, area, or address" style="flex:1;min-width:0;margin:0"><button type="button" class="sec" onclick="adminUseUploadLocation()" style="white-space:nowrap;padding:8px 10px">Use my location</button></div><label class="mu">Product (optional)</label><select id="adminMediaProduct" style="margin:5px 0 10px"><option value="">No product</option></select><label class="mu">Photo or video file</label><input id="adminMediaFile" type="file" accept="image/*,video/mp4,video/webm" multiple style="margin:5px 0 10px"><input id="adminMediaCaption" placeholder="Caption" style="margin-bottom:8px"><input id="adminMediaAuthor" placeholder="Original creator / account name (optional)" style="margin-bottom:8px"><input id="adminMediaCreatorUrl" placeholder="Creator original channel URL (optional)" style="margin-bottom:8px"><input id="adminMediaSource" placeholder="Original post URL (optional)" style="margin-bottom:10px"><button class="pri" onclick="adminUploadMedia()" style="width:100%">Upload content</button><div id="adminUploadMessage" class="mu" style="margin-top:9px"></div></div></div>';
 }
 function payView(){
   var isPrem = (typeof S !== "undefined" && S && S.mt === "Premium") || (typeof window !== "undefined" && window.S && window.S.mt === "Premium");
