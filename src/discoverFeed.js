@@ -239,7 +239,11 @@ export function rankDiscoverFeed({
   }
 
   const tierWeight = [0, 5, 10];
-  const SHUFFLE_WEIGHT = 8;
+  // A refresh must materially reshuffle eligible businesses, not merely
+  // perturb a nearly fixed order. This seeded range is intentionally large
+  // enough to compete with tier ordering while repeat/category/content rules
+  // still apply as separate constraints.
+  const SHUFFLE_WEIGHT = 120;
   const RECENT_PENALTY_MAX = 160;
   function baseScore(g) {
     let s = tierWeight[Math.min(2, Math.max(0, g.tier | 0))] + jitter(seed, g.key) * SHUFFLE_WEIGHT;
