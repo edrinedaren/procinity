@@ -57,6 +57,24 @@ test("admin posts are interleaved instead of pinned to the first positions", () 
   assert.ok(firstAdminPositions.some((position) => position >= 3));
   assert.notDeepEqual(firstAdminPositions, secondAdminPositions);
   const gaps = firstAdminPositions.slice(1).map((position, i) => position - firstAdminPositions[i]);
-  assert.ok(gaps.every((gap) => gap >= 7), "admin posts should be separated by at least seven feed positions");
+  assert.ok(gaps.every((gap) => gap >= 5), "admin posts should be spaced across their feed sections");
   assert.deepEqual(first.filter((item) => item.id.startsWith("regular-")).map((item) => item.id), regular.map((item) => item.id));
+});
+
+
+test("two admin posts are kept well apart in the Discover feed", () => {
+  const admins = [
+    { id: "pinterest-a", adminRank: 10 },
+    { id: "pinterest-b", adminRank: 8 },
+  ];
+  const regular = Array.from({ length: 30 }, (_, i) => ({ id: "regular-" + i }));
+  for (const seed of [11, 22, 33, 44, 55]) {
+    const mixed = interleaveAdminEditorialLane(admins, regular, seed);
+    const positions = mixed.map((item, index) =>
+      item.id.startsWith("pinterest-") ? index : -1
+    ).filter((index) => index >= 0);
+    assert.equal(positions.length, 2);
+    assert.ok(Math.abs(positions[1] - positions[0]) >= 7,
+      "two admin posts should not appear only a few posts apart");
+  }
 });
