@@ -392,7 +392,14 @@ export function rankDiscoverFeed({
     const next = nextItems(g);
     if (next.length) {
       candidates.set(g.key, next);
-      repeatable.push(g);
+      // Keep a business in the editorial-priority pool while it still has
+      // unseen admin uploads, so multiple ranked uploads are not separated
+      // by the ordinary business repeat gap.
+      if (next.some(([, nextItem]) => String(nextItem.source || "").toLowerCase() === "admin_upload")) {
+        unseen.push(g);
+      } else {
+        repeatable.push(g);
+      }
     } else {
       candidates.delete(g.key);
     }
