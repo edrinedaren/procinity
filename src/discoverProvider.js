@@ -16,6 +16,7 @@ import {
   discoverNameKey,
   rankDiscoverFeed,
   buildAdminEditorialLane,
+  interleaveAdminEditorialLane,
 } from "./discoverFeed.js";
 import { getActiveDiscoverVideoPool } from "./discoverVideos.js";
 import { DISCOVER_SOCIAL_RULES, getDiscoverSocialPosts, isDiscoverSocialImageUrl, maybeLazySyncDiscoverSocial } from "./discoverSocialSources.js";
@@ -2442,8 +2443,8 @@ export async function getDiscoverFeed(env, params = {}) {
     seenItems: toList(params.seenItems),
   });
   const adminEditorialIds = new Set(adminEditorialLane.map((item) => String(item.id)));
-  let finalItems = adminEditorialLane
-    .concat(ranked.items.filter((item) => !adminEditorialIds.has(String(item.id))))
+  const regularRankedItems = ranked.items.filter((item) => !adminEditorialIds.has(String(item.id)));
+  let finalItems = interleaveAdminEditorialLane(adminEditorialLane, regularRankedItems, seed)
     .slice(0, limit);
   let hasMore = ranked.hasMore || adminEditorialLane.length > limit;
   if (!ranked.hasMore && finalItems.length < limit && frozenPool.length) {
