@@ -209,7 +209,15 @@ export function rankDiscoverFeed({
     const choices = nextItems(g);
     if (!choices.length) continue;
     candidates.set(g.key, choices);
-    if (!seenSet.has(g.key)) unseen.push(g);
+    // High-ranked admin uploads are explicit editorial priorities. Do not
+    // make them wait behind the business repeat gap just because another post
+    // from the same business was already shown in this feed session.
+    const hasPriorityAdminItem = choices.some(([, item]) =>
+      String(item.source || "").toLowerCase() === "admin_upload" &&
+      Number(item.adminRank) >= 8 &&
+      !seenItemSet.has(item.id)
+    );
+    if (!seenSet.has(g.key) || hasPriorityAdminItem) unseen.push(g);
     else repeatable.push(g);
   }
 
@@ -294,7 +302,8 @@ export function rankDiscoverFeed({
         // Rank 6 is only a modest lift, while rank 10 can beat normal mix
         // preferences. Lower ranks are meaningfully pushed back.
         const adminRank = Math.max(1, Math.min(10, Number(item.adminRank) || 5));
-        const adminRankAdjustment = (5 - adminRank) * 10;
+        const adminRankAdjustment = (5 - adminRank) * 10 -
+          (adminRank >= 10 ? 400 : adminRank >= 9 ? 260 : adminRank >= 8 ? 120 : 0);
         const sc = bizScore + j * 2 + (frequency.get(src) || 0) * 12 + imagePenalty +
           (src === lastSource ? 20 : 0) + (recentItemSet.has(item.id) ? 25 : 0) +
           kindBalancePenalty + adminRankAdjustment;
