@@ -4513,6 +4513,9 @@ async function handle(request, env, url, ctx = null) {
       env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_usage_daily (user_id TEXT NOT NULL,day TEXT NOT NULL,active_seconds INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,day))"),
       env.DB.prepare("CREATE TABLE IF NOT EXISTS site_visitors (visitor_id TEXT PRIMARY KEY,first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL)"),
       env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_visitors_last_seen ON site_visitors(last_seen_at DESC)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS site_usage_sessions (session_id TEXT PRIMARY KEY,visitor_id TEXT NOT NULL,active_seconds INTEGER NOT NULL DEFAULT 0,first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_usage_last_seen ON site_usage_sessions(last_seen_at DESC)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS site_usage_daily (visitor_id TEXT NOT NULL,day TEXT NOT NULL,active_seconds INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(visitor_id,day))"),
     ]);
     _adminAnalyticsReadyDbs.add(env.DB);
   }
@@ -4620,8 +4623,6 @@ async function handle(request, env, url, ctx = null) {
 
   if (path === "analytics/visit" && method === "POST") {
     await ensureAdminAnalyticsTables(env);
-    const visitor = await currentUser(env, request);
-    if (visitor && visitor.is_admin) return json({ ok:true, ignored:true });
     const payload = await body();
     const visitorId = String(payload.visitor_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0,100);
     if (!visitorId || visitorId.length < 16) throw bad("Invalid visitor identifier.", 400);
@@ -4631,21 +4632,18 @@ async function handle(request, env, url, ctx = null) {
   }
 
   if (path === "analytics/heartbeat" && method === "POST") {
-    const u = await requireUser(env, request);
     await ensureAdminAnalyticsTables(env);
-    const token = cookies(request)[COOKIE];
-    if (!token) throw bad("Please sign in.", 401);
     const heartbeat = await body();
+    const visitorId = String(heartbeat.visitor_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0,100);
+    if (!visitorId || visitorId.length < 16) throw bad("Invalid visitor identifier.", 400);
     const visitId = String(heartbeat.visit_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0,100);
-    const sessionId = await sha256hex(token + ":" + (visitId || "default"));
+    const sessionId = await sha256hex(visitorId + ":" + (visitId || "default"));
     const now = Date.now();
     const rawSeconds = Number(heartbeat.seconds);
-    const activeSeconds = Number.isFinite(rawSeconds) ? Math.max(0, Math.min(90, Math.round(rawSeconds))) : 0;
-    const countryRaw = String((request.cf && request.cf.country) || request.headers.get("cf-ipcountry") || "").trim().toUpperCase();
-    const country = /^[A-Z]{2}$/.test(countryRaw) ? countryRaw : "Unknown";
-    await env.DB.prepare("INSERT INTO admin_usage_sessions(session_id,user_id,country,active_seconds,first_seen_at,last_seen_at) VALUES(?,?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET user_id=excluded.user_id,country=CASE WHEN excluded.country<>'Unknown' THEN excluded.country ELSE admin_usage_sessions.country END,active_seconds=admin_usage_sessions.active_seconds+excluded.active_seconds,last_seen_at=excluded.last_seen_at").bind(sessionId,u.id,country,activeSeconds,now,now).run();
+    const activeSeconds = Number.isFinite(rawSeconds) ? Math.max(0, Math.min(30, Math.round(rawSeconds))) : 0;
+    await env.DB.prepare("INSERT INTO site_usage_sessions(session_id,visitor_id,active_seconds,first_seen_at,last_seen_at) VALUES(?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET active_seconds=site_usage_sessions.active_seconds+excluded.active_seconds,last_seen_at=excluded.last_seen_at").bind(sessionId,visitorId,activeSeconds,now,now).run();
     const dayKey = new Date(now).toISOString().slice(0,10);
-    await env.DB.prepare("INSERT INTO admin_usage_daily(user_id,day,active_seconds) VALUES(?,?,?) ON CONFLICT(user_id,day) DO UPDATE SET active_seconds=admin_usage_daily.active_seconds+excluded.active_seconds").bind(u.id,dayKey,activeSeconds).run();
+    await env.DB.prepare("INSERT INTO site_usage_daily(visitor_id,day,active_seconds) VALUES(?,?,?) ON CONFLICT(visitor_id,day) DO UPDATE SET active_seconds=site_usage_daily.active_seconds+excluded.active_seconds").bind(visitorId,dayKey,activeSeconds).run();
     return json({ ok: true });
   }
 
@@ -4854,7 +4852,7 @@ async function handle(request, env, url, ctx = null) {
       "SELECT SUM(CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END) AS google_accounts,SUM(CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END) AS password_accounts,(SELECT COUNT(DISTINCT p.user_id) FROM passkeys p JOIN users pu ON pu.id=p.user_id WHERE COALESCE(pu.is_admin,0)=0) AS passkey_accounts FROM users WHERE " + nonAdminFilter
     ).first(), null);
     const activity = await read("activity", () => env.DB.prepare(
-      "SELECT COUNT(DISTINCT CASE WHEN s.last_seen_at>=? THEN s.user_id END) AS active_24h,COUNT(DISTINCT CASE WHEN s.last_seen_at>=? THEN s.user_id END) AS active_7d,COUNT(DISTINCT s.user_id) AS tracked_users,COALESCE(AVG(CASE WHEN s.last_seen_at>=? THEN s.active_seconds END),0) AS avg_session_seconds FROM admin_usage_sessions s JOIN users u ON u.id=s.user_id WHERE COALESCE(u.is_admin,0)=0"
+      "SELECT COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN visitor_id END) AS active_24h,COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN visitor_id END) AS active_7d,COUNT(DISTINCT visitor_id) AS tracked_users,COALESCE(AVG(CASE WHEN last_seen_at>=? THEN active_seconds END),0) AS avg_session_seconds FROM site_usage_sessions"
     ).bind(now-day,now-7*day,now-30*day).first(), null);
     const registrationRows = await read("registrations", async () => {
       const r = await env.DB.prepare("SELECT date(created_at/1000,'unixepoch') AS day,COUNT(*) AS registrations FROM users WHERE " + nonAdminFilter + " AND created_at>=? GROUP BY date(created_at/1000,'unixepoch') ORDER BY day DESC LIMIT 30").bind(now-30*day).all();
@@ -4872,13 +4870,13 @@ async function handle(request, env, url, ctx = null) {
     const usageDays = [1,7,30].includes(requestedUsageDays) ? requestedUsageDays : 7;
     const dailyCutoff = new Date(now-usageDays*day).toISOString().slice(0,10);
     const dailyUsage = await read("daily_usage", () => usageDays === 1
-      ? env.DB.prepare("SELECT COALESCE(AVG(x.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(x.active_seconds),0) AS total_seconds FROM (SELECT s.user_id,SUM(s.active_seconds) AS active_seconds FROM admin_usage_sessions s JOIN users u ON u.id=s.user_id WHERE COALESCE(u.is_admin,0)=0 AND s.last_seen_at>=? GROUP BY s.user_id) x").bind(now-day).first()
-      : env.DB.prepare("SELECT COALESCE(AVG(d.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(d.active_seconds),0) AS total_seconds FROM admin_usage_daily d JOIN users u ON u.id=d.user_id WHERE COALESCE(u.is_admin,0)=0 AND d.day>=?").bind(dailyCutoff).first(), null);
+      ? env.DB.prepare("SELECT COALESCE(AVG(x.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(x.active_seconds),0) AS total_seconds FROM (SELECT visitor_id,SUM(active_seconds) AS active_seconds FROM site_usage_sessions WHERE last_seen_at>=? GROUP BY visitor_id) x").bind(now-day).first()
+      : env.DB.prepare("SELECT COALESCE(AVG(d.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(d.active_seconds),0) AS total_seconds FROM site_usage_daily d WHERE d.day>=?").bind(dailyCutoff).first(), null);
     return json({
       ok:true, generated_at:now, totals, visitors, registration_methods:registrationMethods,
       activity, daily_usage:dailyUsage, daily_usage_days:usageDays, registration_days:registrationDays, visitor_days:visitorDays,
       registrations:registrationRows, businesses, products, metric_errors:metricErrors,
-      tracking_note:"Usage duration is measured from foreground heartbeats sent by non-admin signed-in accounts. Tracking began after this feature was deployed; earlier activity cannot be reconstructed."
+      tracking_note:"Visitors and foreground time are measured from browser heartbeats for signed-in and anonymous visitors. Tracking began after this feature was deployed; earlier activity cannot be reconstructed."
     });
   }
   if (path === "admin/uploads/photo" && method === "POST") {
