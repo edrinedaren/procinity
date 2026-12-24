@@ -4626,6 +4626,15 @@ async function handle(request, env, url, ctx = null) {
     const payload = await body();
     const visitorId = String(payload.visitor_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0,100);
     if (!visitorId || visitorId.length < 16) throw bad("Invalid visitor identifier.", 400);
+    const trackingUser = await currentUser(env, request);
+    if (trackingUser && (trackingUser.is_admin === 1 || trackingUser.is_admin === true)) {
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM site_usage_sessions WHERE visitor_id=?").bind(visitorId),
+        env.DB.prepare("DELETE FROM site_usage_daily WHERE visitor_id=?").bind(visitorId),
+        env.DB.prepare("DELETE FROM site_visitors WHERE visitor_id=?").bind(visitorId)
+      ]);
+      return json({ ok:true, ignored:true });
+    }
     const now = Date.now();
     await env.DB.prepare("INSERT INTO site_visitors(visitor_id,first_seen_at,last_seen_at) VALUES(?,?,?) ON CONFLICT(visitor_id) DO UPDATE SET last_seen_at=excluded.last_seen_at").bind(visitorId,now,now).run();
     return json({ ok:true });
@@ -4636,6 +4645,15 @@ async function handle(request, env, url, ctx = null) {
     const heartbeat = await body();
     const visitorId = String(heartbeat.visitor_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0,100);
     if (!visitorId || visitorId.length < 16) throw bad("Invalid visitor identifier.", 400);
+    const trackingUser = await currentUser(env, request);
+    if (trackingUser && (trackingUser.is_admin === 1 || trackingUser.is_admin === true)) {
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM site_usage_sessions WHERE visitor_id=?").bind(visitorId),
+        env.DB.prepare("DELETE FROM site_usage_daily WHERE visitor_id=?").bind(visitorId),
+        env.DB.prepare("DELETE FROM site_visitors WHERE visitor_id=?").bind(visitorId)
+      ]);
+      return json({ ok:true, ignored:true });
+    }
     const visitId = String(heartbeat.visit_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0,100);
     const sessionId = await sha256hex(visitorId + ":" + (visitId || "default"));
     const now = Date.now();
