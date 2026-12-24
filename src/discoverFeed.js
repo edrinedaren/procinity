@@ -119,6 +119,26 @@ export function buildAdminEditorialLane(groups = [], { seenItems = [] } = {}) {
 }
 
 /**
+ * Mix admin editorial posts into the ordinary ranked feed. Ordinary item order
+ * remains intact; each refresh seed gives admin posts new positions. Higher
+ * admin ranks bias placement toward the front without pinning posts to the top.
+ */
+export function interleaveAdminEditorialLane(adminItems = [], regularItems = [], seed = 1) {
+  const regular = Array.isArray(regularItems) ? regularItems : [];
+  const admins = Array.isArray(adminItems) ? adminItems : [];
+  const span = Math.max(1, regular.length);
+  const entries = regular.map((item, index) => ({ item, position: index + 0.5, order: index }));
+  admins.forEach((item, index) => {
+    const rank = Math.min(10, Math.max(1, Number(item && item.adminRank) || 5));
+    const exponent = 1.35 - ((rank - 1) / 9) * 0.7;
+    const randomPosition = Math.pow(jitter(seed, "admin:" + String(item.id)), exponent) * span;
+    entries.push({ item, position: randomPosition, order: regular.length + index });
+  });
+  entries.sort((a, b) => a.position - b.position || a.order - b.order);
+  return entries.map((entry) => entry.item);
+}
+
+/**
  * groups: [{ key, name, category, subType, tier, items: [{ id, kind, createdAt, ... }] }]
  *   tier 0 = registered business with posts, 1 = registered business listing,
  *   2 = verified directory business.
