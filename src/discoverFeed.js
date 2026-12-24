@@ -126,14 +126,33 @@ export function buildAdminEditorialLane(groups = [], { seenItems = [] } = {}) {
 export function interleaveAdminEditorialLane(adminItems = [], regularItems = [], seed = 1) {
   const regular = Array.isArray(regularItems) ? regularItems : [];
   const admins = Array.isArray(adminItems) ? adminItems : [];
+  const count = admins.length;
+  if (!count) return regular.slice();
+
   const span = Math.max(1, regular.length);
+  const spacing = span / count;
   const entries = regular.map((item, index) => ({ item, position: index + 0.5, order: index }));
-  admins.forEach((item, index) => {
+
+  // Give each admin post its own section of the feed. Random jitter stays
+  // inside the middle half of that section, guaranteeing meaningful distance
+  // between admin posts while still changing their positions on refresh.
+  // Higher-ranked posts receive earlier sections; rank never pins them to the top.
+  const rankedAdmins = admins.slice().sort((a, b) =>
+    (Number(b && b.adminRank) || 5) - (Number(a && a.adminRank) || 5) ||
+    String(a && a.id).localeCompare(String(b && b.id))
+  );
+  rankedAdmins.forEach((item, index) => {
     const rank = Math.min(10, Math.max(1, Number(item && item.adminRank) || 5));
-    const exponent = 1.35 - ((rank - 1) / 9) * 0.7;
-    const randomPosition = Math.pow(jitter(seed, "admin:" + String(item.id)), exponent) * span;
-    entries.push({ item, position: randomPosition, order: regular.length + index });
+    const rankBias = (10 - rank) / 9;
+    const center = (index + 0.5) * spacing;
+    const jitterRange = spacing * 0.25;
+    const random = jitter(seed, "admin:" + String(item && item.id));
+    const randomOffset = (random * 2 - 1) * jitterRange;
+    const rankOffset = rankBias * Math.min(spacing * 0.08, span * 0.04);
+    const position = Math.max(0, Math.min(span, center + randomOffset + rankOffset));
+    entries.push({ item, position, order: regular.length + index });
   });
+
   entries.sort((a, b) => a.position - b.position || a.order - b.order);
   return entries.map((entry) => entry.item);
 }
