@@ -217,3 +217,56 @@ test("rank-10 admin uploads strongly outrank ordinary photos", () => {
   const result = rankDiscoverFeed({ groups, seed: 9137, limit: 1 });
   assert.equal(result.items[0]?.id, "admin-rank-10");
 });
+
+test("admin videos bypass content mix and business repeat restrictions at every rank", () => {
+  const groups = [
+    {
+      key: "admin-business",
+      category: "Food",
+      tier: 0,
+      items: [
+        { id: "already-shown", kind: "photo", source: "procinity" },
+        { id: "admin-rank-6-video", kind: "video", source: "admin_upload", adminRank: 6,
+          img: "https://img.test/admin-video",
+          video: { videoUrl: "https://video.test/admin-video.mp4" } }
+      ]
+    },
+    ...Array.from({ length: 16 }, (_, i) => ({
+      key: "ordinary-business-" + i,
+      category: "Shops",
+      tier: 0,
+      items: [{ id: "ordinary-photo-" + i, kind: "photo", source: "procinity" }]
+    }))
+  ];
+  const result = rankDiscoverFeed({
+    groups,
+    seed: 42,
+    limit: 1,
+    seen: ["admin-business"],
+    seenItems: ["already-shown"]
+  });
+  assert.equal(result.items[0]?.id, "admin-rank-6-video",
+    "an admin-ranked video must not wait for the business repeat gap or photo target");
+});
+
+test("admin upload rank controls ordering independently of content kind", () => {
+  const groups = [
+    { key: "admin-rank-8", category: "Food", items: [
+      { id: "admin-video-rank-8", kind: "video", source: "admin_upload", adminRank: 8,
+        img: "https://img.test/shared" }
+    ] },
+    { key: "admin-rank-7", category: "Food", items: [
+      { id: "admin-photo-rank-7", kind: "photo", source: "admin_upload", adminRank: 7,
+        img: "https://img.test/shared" }
+    ] },
+    ...Array.from({ length: 10 }, (_, i) => ({
+      key: "ordinary-" + i,
+      category: "Shops",
+      items: [{ id: "ordinary-photo-" + i, kind: "photo", source: "procinity" }]
+    }))
+  ];
+  const result = rankDiscoverFeed({ groups, seed: 17, limit: 2 });
+  assert.deepEqual(result.items.map((item) => item.id), [
+    "admin-video-rank-8", "admin-photo-rank-7"
+  ]);
+});
