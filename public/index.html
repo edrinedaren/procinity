@@ -32058,27 +32058,13 @@ function learningView() {
   '</div>';
 }
 
-window.hardReloadApp = async function () {
+window.hardReloadApp = function () {
   try { toast("Refreshing app..."); } catch (e) {}
-  try {
-    if ("serviceWorker" in navigator) {
-      var regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map(function (r) { return r.unregister(); }));
-    }
-  } catch (e) {}
-  try {
-    if ("caches" in window) {
-      var keys = await caches.keys();
-      await Promise.all(keys.map(function (k) { return caches.delete(k); }));
-    }
-  } catch (e) {}
-  try {
-    var u = new URL(location.href);
-    u.searchParams.set("_r", Date.now().toString(36));
-    location.replace(u.toString());
-  } catch (e) {
-    location.reload();
-  }
+  // Navigate immediately with a unique URL. Cache/service-worker cleanup must
+  // never be allowed to block the refresh.
+  var u = new URL(location.href);
+  u.searchParams.set("_r", Date.now().toString(36));
+  location.replace(u.toString());
 };
 
 render();
