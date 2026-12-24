@@ -15,6 +15,7 @@ import {
   discoverBusinessKey,
   discoverNameKey,
   rankDiscoverFeed,
+  buildAdminEditorialLane,
 } from "./discoverFeed.js";
 import { getActiveDiscoverVideoPool } from "./discoverVideos.js";
 import { DISCOVER_SOCIAL_RULES, getDiscoverSocialPosts, isDiscoverSocialImageUrl, maybeLazySyncDiscoverSocial } from "./discoverSocialSources.js";
@@ -2433,21 +2434,18 @@ export async function getDiscoverFeed(env, params = {}) {
     singleCategory,
   });
 
-  // Admin videos have a dedicated editorial lane. They must not depend on
-  // ordinary business/category/source distribution to reach Discover. Keep
-  // freeze/delete controls authoritative, and use Admin Algorithm rank only
-  // to order the active uploads within this lane.
-  const seenAdminIds = new Set(toList(params.seenItems).map(String));
-  const adminVideoLane = pool.flatMap((group) => group.items
-    .filter((item) => String(item.source || "").toLowerCase() === "admin_upload" &&
-      String(item.kind || "").toLowerCase() === "video" && !seenAdminIds.has(String(item.id)))
-    .map((item) => ({ ...item, bizKey: group.key, c: item.c || group.category, repeat: false })))
-    .sort((a, b) => (Number(b.adminRank) || 5) - (Number(a.adminRank) || 5) ||
-      (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-
-  const adminVideoIds = new Set(adminVideoLane.map((item) => String(item.id)));
-  let finalItems = adminVideoLane.concat(ranked.items.filter((item) => !adminVideoIds.has(String(item.id)))).slice(0, limit);
-  let hasMore = ranked.hasMore || adminVideoLane.length > limit;
+  // Every active admin photo and video is delivered through the editorial
+  // lane before ordinary Discover ranking. This makes admin publishing visible
+  // by default instead of allowing business/category/source balancing to hide
+  // it. Freeze and delete have already been applied above; rank orders the lane.
+  const adminEditorialLane = buildAdminEditorialLane(pool, {
+    seenItems: toList(params.seenItems),
+  });
+  const adminEditorialIds = new Set(adminEditorialLane.map((item) => String(item.id)));
+  let finalItems = adminEditorialLane
+    .concat(ranked.items.filter((item) => !adminEditorialIds.has(String(item.id))))
+    .slice(0, limit);
+  let hasMore = ranked.hasMore || adminEditorialLane.length > limit;
   if (!ranked.hasMore && finalItems.length < limit && frozenPool.length) {
     const frozenRanked = rankDiscoverFeed({
       groups: frozenPool,
