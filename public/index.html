@@ -19971,7 +19971,11 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
       var distVal=function(b){var n=parseFloat(b.d);return isFinite(n)?n:999999};
       var l=BIZ.filter(function(b){
         var idx=BIZ.indexOf(b),bk=window._discBizKey(b);
-        return b&&b.real&&IMGS[idx]&&!(S.hidden&&S.hidden[idx])&&!(S.hiddenKeys&&S.hiddenKeys[bk])&&!(S.blocked&&S.blocked[idx])&&!(S.blockedKeys&&S.blockedKeys[bk])&&(!S.cat||catMatch(b.c,S.cat))&&match(b.n+b.c+b.t);
+        // Admin video uploads can be playable without a thumbnail. Do not let
+        // the ordinary image-slot requirement discard them before card render.
+        var hasAdminVideo=!!(b&&b.source==="admin_upload"&&b.kind==="video"&&b.video&&typeof b.video.videoUrl==="string"&&b.video.videoUrl.trim());
+        var hasMedia=!!IMGS[idx]||hasAdminVideo;
+        return b&&b.real&&hasMedia&&!(S.hidden&&S.hidden[idx])&&!(S.hiddenKeys&&S.hiddenKeys[bk])&&!(S.blocked&&S.blocked[idx])&&!(S.blockedKeys&&S.blockedKeys[bk])&&(!S.cat||catMatch(b.c,S.cat))&&match(b.n+b.c+b.t);
       }).sort(function(a,b){return S.near?distVal(a)-distVal(b):0});
       if(window._discVideoMgr){
         var _hk=S&&S.hiddenKeys?Object.keys(S.hiddenKeys).length:0;
