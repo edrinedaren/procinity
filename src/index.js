@@ -4768,7 +4768,6 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     if (creatorUrlRaw) { let parsed; try { parsed = new URL(creatorUrlRaw); } catch { throw bad("Enter a valid creator channel URL."); } if (!["http:","https:"].includes(parsed.protocol)) throw bad("Creator URL must use HTTP or HTTPS."); creatorUrl = parsed.toString().slice(0,1000); }
     const author = cleanText(b.author || "", 120, "Creator");
     const businessName = cleanText(b.business_name || "", 160, "Business name");
-    const location = "location" in b ? cleanText(b.location || "", 200, "Location") : "";
     const businessId = String(b.business_id || "").trim().slice(0,100);
     let biz = null;
     if (businessId) {
@@ -4776,7 +4775,7 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
       if (!biz) throw bad("The selected Procinity business could not be found.", 404);
     }
     await env.DB.prepare("UPDATE discover_videos SET caption=?,source_title=?,source_url=?,author=?,creator_url=?,business_name=?,procinity_business_id=?,business_category=?,category=?,location=?,updated_at=? WHERE id=? AND source_provider='admin_upload'")
-      .bind(caption,businessName,sourceUrl,author,creatorUrl,businessName,businessId,biz ? (biz.category || "") : "",biz ? (biz.category || "Discover") : "Discover",location,Date.now(),id).run();
+      .bind(caption,businessName,sourceUrl,author,creatorUrl,businessName,businessId,biz ? (biz.category || "") : "",biz ? (biz.category || "Discover") : "Discover",biz ? (biz.location || "") : "",Date.now(),id).run();
     const updated = await env.DB.prepare("SELECT id,caption,video_url,thumbnail_url,mime_type,duration_sec,author,source_url,creator_url,business_name,procinity_business_id,product_id,category,location,status,created_at FROM discover_videos WHERE id=?").bind(id).first();
     return json({ok:true,video:updated});
   }
