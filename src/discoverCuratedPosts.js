@@ -160,4 +160,7 @@ export const DISCOVER_CURATED_POSTS = [
   {"platform": "youtube", "ref": "w0rbKo57lGk", "name": "SafiJuniorDayandBoardingSchool", "category": "Education", "loc": "Kampala, Uganda", "caption": "Safi Junior Day and Boarding School Promotional Video - Day and Boarding School in Uganda"},
   {"platform": "youtube", "ref": "Mf6NORc8cMY", "name": "Kampala International University", "category": "Education", "loc": "Kampala, Uganda", "caption": "Welcome to Kampala International University"},
   {"platform": "youtube", "ref": "yzj2X8WuIW8", "name": "Kampala International University", "category": "Education", "loc": "Kampala, Uganda", "caption": "KIU - The Great University"},
+  {"platform":"youtube","ref":"6Ul2WkE_2wY","name":"BLACKLYF","category":"Shops","loc":"Kampala, Uganda","caption":"Inside the BLACKLYF Store at Acacia Mall — speakers, headphones and smart wearables"},
+  {"platform":"youtube","ref":"gCHYpS_nzTI","name":"RFC Gulu","category":"Restaurants","loc":"Gulu, Uganda","caption":"Chicken and Fries at RFC Gulu — local restaurant food feature"},
+  {"platform":"youtube","ref":"76G5VITZNXU","name":"Fay Kakai","category":"Restaurants","loc":"Kampala, Uganda","caption":"Where to Eat in Kampala — local Ugandan rolex and luwombo food tour"},
 ];
