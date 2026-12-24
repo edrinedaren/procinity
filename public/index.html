@@ -8832,7 +8832,9 @@ window._discNormalizeRealItem=function(item){
   var logoUrl=(typeof item.logo==="string"&&item.logo.trim()&&!/icon-maskable-512|unsplash\.com|pexels\.com|pixabay\.com/i.test(item.logo))?item.logo.trim():"";
   var cardImgUrl=(typeof item.cardImg==="string"&&item.cardImg.trim())?item.cardImg.trim():logoUrl;
   var mainImg=isGoodCover(item.img)?item.img.trim():(imgs[0]||"");
-  if(!mainImg)return null;
+  // Video posts can be playable without a separate thumbnail image.
+  var hasPlayableVideo=item.kind==="video"&&item.video&&typeof item.video.videoUrl==="string"&&item.video.videoUrl.trim();
+  if(!mainImg&&!hasPlayableVideo)return null;
   if(!imgs.length){
     var fallbackImgs=REAL_BIZ_POSTS[item.n];
     imgs=(Array.isArray(fallbackImgs)&&fallbackImgs.length)?fallbackImgs.filter(isGoodCover):[mainImg];
