@@ -14,8 +14,7 @@ import {
   DISCOVER_FEED_RULES,
   discoverBusinessKey,
   discoverNameKey,
-  rankDiscoverFeed,
-  buildAdminEditorialLane,
+  rankDiscoverFeed
   interleaveAdminEditorialLane,
 } from "./discoverFeed.js";
 import { getActiveDiscoverVideoPool } from "./discoverVideos.js";
@@ -2435,18 +2434,10 @@ export async function getDiscoverFeed(env, params = {}) {
     singleCategory,
   });
 
-  // Every active admin photo and video is delivered through the editorial
-  // lane before ordinary Discover ranking. This makes admin publishing visible
-  // by default instead of allowing business/category/source balancing to hide
-  // it. Freeze and delete have already been applied above; rank orders the lane.
-  const adminEditorialLane = buildAdminEditorialLane(pool, {
-    seenItems: toList(params.seenItems),
-  });
-  const adminEditorialIds = new Set(adminEditorialLane.map((item) => String(item.id)));
-  const regularRankedItems = ranked.items.filter((item) => !adminEditorialIds.has(String(item.id)));
-  let finalItems = interleaveAdminEditorialLane(adminEditorialLane, regularRankedItems, seed)
-    .slice(0, limit);
-  let hasMore = ranked.hasMore || adminEditorialLane.length > limit;
+  // Admin uploads compete inside the normal Discover ranking. Rank changes
+  // their weighted selection odds only; it does not grant feed priority.
+  let finalItems = ranked.items.slice();
+  let hasMore = ranked.hasMore;
   if (!ranked.hasMore && finalItems.length < limit && frozenPool.length) {
     const frozenRanked = rankDiscoverFeed({
       groups: frozenPool,
