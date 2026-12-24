@@ -212,12 +212,13 @@ export function rankDiscoverFeed({
     // High-ranked admin uploads are explicit editorial priorities. Do not
     // make them wait behind the business repeat gap just because another post
     // from the same business was already shown in this feed session.
-    const hasPriorityAdminItem = choices.some(([, item]) =>
+    // Every admin upload is an explicit editorial candidate. Its rank, not
+    // the business repeat gap, decides when it competes with ordinary posts.
+    const hasAdminUpload = choices.some(([, item]) =>
       String(item.source || "").toLowerCase() === "admin_upload" &&
-      Number(item.adminRank) >= 8 &&
       !seenItemSet.has(item.id)
     );
-    if (!seenSet.has(g.key) || hasPriorityAdminItem) unseen.push(g);
+    if (!seenSet.has(g.key) || hasAdminUpload) unseen.push(g);
     else repeatable.push(g);
   }
 
@@ -285,8 +286,10 @@ export function rankDiscoverFeed({
       for (let j = 0; j < entries.length; j++) {
         const [src, item] = entries[j];
         if (seenItemSet.has(item.id)) continue;
+        const isAdminUpload = String(item.source || "").toLowerCase() === "admin_upload";
         let imagePenalty = 0;
-        const iu = imgOf(item);
+        // Editorial uploads must not be suppressed by thumbnail repetition.
+        const iu = isAdminUpload ? "" : imgOf(item);
         if (iu) {
           const pos = recentImgs.lastIndexOf(iu);
           if (pos === recentImgs.length - 1) imagePenalty = 4000;
@@ -297,13 +300,13 @@ export function rankDiscoverFeed({
         // Content mix is a soft preference, not a hard gate. A strongly ranked
         // admin video must remain eligible even while photos are under target.
         const kindNeed = kindNeedByType[kind] === undefined ? 0 : kindNeedByType[kind];
-        const kindBalancePenalty = Math.max(0, bestKindNeed - kindNeed) * 10;
-        // Rank 5 is neutral; each step changes the score by 10 points.
-        // Rank 6 is only a modest lift, while rank 10 can beat normal mix
-        // preferences. Lower ranks are meaningfully pushed back.
+        // Admin uploads are exempt from content-mix pressure. Rank is their
+        // editorial priority signal; ordinary posts retain the soft mix.
+        const kindBalancePenalty = isAdminUpload ? 0 : Math.max(0, bestKindNeed - kindNeed) * 10;
+        // Rank 5 is neutral. Each step is deliberately large enough to make
+        // the selected admin rank control ordering rather than feed balancing.
         const adminRank = Math.max(1, Math.min(10, Number(item.adminRank) || 5));
-        const adminRankAdjustment = (5 - adminRank) * 10 -
-          (adminRank >= 10 ? 400 : adminRank >= 9 ? 260 : adminRank >= 8 ? 120 : 0);
+        const adminRankAdjustment = isAdminUpload ? (5 - adminRank) * 100 : 0;
         const sc = bizScore + j * 2 + (frequency.get(src) || 0) * 12 + imagePenalty +
           (src === lastSource ? 20 : 0) + (recentItemSet.has(item.id) ? 25 : 0) +
           kindBalancePenalty + adminRankAdjustment;
@@ -389,7 +392,14 @@ export function rankDiscoverFeed({
     const next = nextItems(g);
     if (next.length) {
       candidates.set(g.key, next);
-      repeatable.push(g);
+      // Keep a business in the editorial-priority pool while it still has
+      // unseen admin uploads, so multiple ranked uploads are not separated
+      // by the ordinary business repeat gap.
+      if (next.some(([, nextItem]) => String(nextItem.source || "").toLowerCase() === "admin_upload")) {
+        unseen.push(g);
+      } else {
+        repeatable.push(g);
+      }
     } else {
       candidates.delete(g.key);
     }
