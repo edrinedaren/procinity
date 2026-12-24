@@ -14,8 +14,7 @@ import {
   DISCOVER_FEED_RULES,
   discoverBusinessKey,
   discoverNameKey,
-  rankDiscoverFeed
-  interleaveAdminEditorialLane,
+  rankDiscoverFeed,
 } from "./discoverFeed.js";
 import { getActiveDiscoverVideoPool } from "./discoverVideos.js";
 import { DISCOVER_SOCIAL_RULES, getDiscoverSocialPosts, isDiscoverSocialImageUrl, maybeLazySyncDiscoverSocial } from "./discoverSocialSources.js";
