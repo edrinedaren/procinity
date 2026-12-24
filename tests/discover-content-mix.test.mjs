@@ -168,3 +168,52 @@ test("a high-ranked admin video can outrank a normal photo instead of being hard
   assert.equal(result.items[0].id, "admin-video",
     "rank 10 video should remain eligible and beat the neutral photo");
 });
+
+
+test("rank-8 to rank-10 admin uploads bypass the business repeat gap", () => {
+  const groups = [
+    {
+      key: "already-seen-business",
+      category: "Food",
+      tier: 0,
+      items: [
+        { id: "already-shown-photo", kind: "photo", source: "procinity" },
+        { id: "priority-admin-video", kind: "video", source: "admin_upload", adminRank: 10,
+          img: "https://img.test/priority-admin-video",
+          video: { videoUrl: "https://video.test/priority-admin-video.mp4" } }
+      ]
+    },
+    ...Array.from({ length: 12 }, (_, i) => ({
+      key: "unseen-business-" + i,
+      category: "Shops",
+      tier: 0,
+      items: [{ id: "normal-photo-" + i, kind: "photo", source: "procinity" }]
+    }))
+  ];
+  const result = rankDiscoverFeed({
+    groups,
+    seed: 21,
+    limit: 1,
+    seen: ["already-seen-business"],
+    seenItems: ["already-shown-photo"]
+  });
+  assert.equal(result.items[0]?.id, "priority-admin-video",
+    "rank-10 admin video must not be blocked by the business repeat gap");
+});
+
+test("rank-10 admin uploads strongly outrank ordinary photos", () => {
+  const groups = [
+    { key: "admin", category: "Food", tier: 0, items: [
+      { id: "admin-rank-10", kind: "video", source: "admin_upload", adminRank: 10,
+        img: "https://img.test/admin-rank-10" }
+    ] },
+    ...Array.from({ length: 12 }, (_, i) => ({
+      key: "normal-" + i,
+      category: "Shops",
+      tier: 0,
+      items: [{ id: "ordinary-" + i, kind: "photo", source: "procinity" }]
+    }))
+  ];
+  const result = rankDiscoverFeed({ groups, seed: 9137, limit: 1 });
+  assert.equal(result.items[0]?.id, "admin-rank-10");
+});
