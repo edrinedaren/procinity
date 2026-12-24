@@ -4639,6 +4639,7 @@ async function handle(request, env, url, ctx = null) {
     const visitId = String(heartbeat.visit_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0,100);
     const sessionId = await sha256hex(visitorId + ":" + (visitId || "default"));
     const now = Date.now();
+    await env.DB.prepare("INSERT INTO site_visitors(visitor_id,first_seen_at,last_seen_at) VALUES(?,?,?) ON CONFLICT(visitor_id) DO UPDATE SET last_seen_at=excluded.last_seen_at").bind(visitorId,now,now).run();
     const rawSeconds = Number(heartbeat.seconds);
     const activeSeconds = Number.isFinite(rawSeconds) ? Math.max(0, Math.min(30, Math.round(rawSeconds))) : 0;
     await env.DB.prepare("INSERT INTO site_usage_sessions(session_id,visitor_id,active_seconds,first_seen_at,last_seen_at) VALUES(?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET active_seconds=site_usage_sessions.active_seconds+excluded.active_seconds,last_seen_at=excluded.last_seen_at").bind(sessionId,visitorId,activeSeconds,now,now).run();
