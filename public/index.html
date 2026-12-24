@@ -9586,7 +9586,17 @@ window.fetchDiscoverMore=function(){
     st.paging=false;
     if(!res.ok){
       st.pendingMore=true;
-      window._discSetFeedLoading(true);
+      st.moreRetryCount=(st.moreRetryCount||0)+1;
+      window._discSetFeedLoading(false);
+      // Retry a failed page request a limited number of times. Never leave
+      // the permanent loading indicator visible after a failed response.
+      if(st.moreRetryCount<=2){
+        setTimeout(function(){
+          if(st.pendingMore&&window.fetchDiscoverMore)window.fetchDiscoverMore();
+        },st.moreRetryCount===1?1500:4000);
+      }else{
+        st.moreRetryCount=0;
+      }
       return;
     }
     var d=res.d;
@@ -9594,6 +9604,7 @@ window.fetchDiscoverMore=function(){
     if(catSt)catSt.hasMore=moreLeft;
     else{st.mainHasMore=moreLeft;st.hasMore=moreLeft;}
     st.pendingMore=false;
+    st.moreRetryCount=0;
     window._discSetFeedLoading(false);
     st.lastStats=d.stats||st.lastStats;
     var clean=d.items.map(window._discNormalizeRealItem).filter(Boolean);
@@ -9644,7 +9655,16 @@ window.fetchDiscoverMore=function(){
     if(requestVersion===(st.requestVersion||0)){
       st.paging=false;
       st.pendingMore=true;
-      window._discSetFeedLoading(true);
+      st.moreRetryCount=(st.moreRetryCount||0)+1;
+      window._discSetFeedLoading(false);
+      // A timeout/network error must release the feed UI and retry safely.
+      if(st.moreRetryCount<=2){
+        setTimeout(function(){
+          if(st.pendingMore&&window.fetchDiscoverMore)window.fetchDiscoverMore();
+        },st.moreRetryCount===1?1500:4000);
+      }else{
+        st.moreRetryCount=0;
+      }
     }
   });
 };
