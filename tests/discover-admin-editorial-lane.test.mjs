@@ -75,3 +75,19 @@ test("admin photos and videos obey the same kind distribution and repeat-gap rul
   });
   assert.ok(second.items.every((item) => !first.items.some((prior) => prior.id === item.id)));
 });
+
+test("rank also weights the choice between admin posts of the same business and type", () => {
+  let highRankWins = 0;
+  for (let seed = 1; seed <= 3000; seed++) {
+    const result = rankDiscoverFeed({
+      seed,
+      limit: 1,
+      groups: [{ key: "biz:admin", category: "Restaurants", tier: 0, items: [
+        { id: "admin-low", kind: "photo", source: "admin_upload", adminRank: 1 },
+        { id: "admin-high", kind: "photo", source: "admin_upload", adminRank: 10 },
+      ] }],
+    });
+    if (result.items[0]?.id === "admin-high") highRankWins++;
+  }
+  assert.ok(highRankWins > 2500, `High-rank admin post only won ${highRankWins}/3000 draws`);
+});
