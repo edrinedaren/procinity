@@ -1,4 +1,5 @@
 // Verified real-business provider for Discover feed background refresh
+// Deployment trigger check: no runtime behavior changed.
 import {
   VERIFIED_OFFICIAL_RESTAURANTS,
   VERIFIED_UGANDA_HOTELS,
