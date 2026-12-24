@@ -144,7 +144,12 @@ export function rankDiscoverFeed({
 
   const sourceOf = (it) => {
     const src = String(it.source || "").toLowerCase();
-    return ["tiktok", "instagram", "youtube", "pinterest", "wikimedia"].includes(src) ? src : "procinity";
+    // Keep editorial admin uploads in their own candidate lane. Folding
+    // them into "procinity" can let an ordinary video from the same business
+    // occupy the source/kind slot and hide the ranked admin video.
+    return src === "admin_upload" || ["tiktok", "instagram", "youtube", "pinterest", "wikimedia"].includes(src)
+      ? src
+      : "procinity";
   };
   const itemKindById = new Map();
   for (const g of byKey.values()) for (const it of g.items) itemKindById.set(it.id, kindOf(it));
