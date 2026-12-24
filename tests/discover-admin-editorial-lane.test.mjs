@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildAdminEditorialLane } from "../src/discoverFeed.js";
+import { buildAdminEditorialLane, interleaveAdminEditorialLane } from "../src/discoverFeed.js";
 
 test("admin photos and videos enter the editorial lane ahead of ordinary posts by rank", () => {
   const groups = [
@@ -40,4 +40,21 @@ test("ordinary posts never enter the admin editorial lane", () => {
     { id: "social-photo", kind: "photo", source: "youtube" },
   ] }]);
   assert.deepEqual(lane, []);
+});
+
+test("admin posts are interleaved instead of pinned to the first positions", () => {
+  const admins = [
+    { id: "admin-a", adminRank: 10 },
+    { id: "admin-b", adminRank: 8 },
+    { id: "admin-c", adminRank: 5 },
+  ];
+  const regular = Array.from({ length: 30 }, (_, i) => ({ id: "regular-" + i }));
+  const first = interleaveAdminEditorialLane(admins, regular, 123);
+  const second = interleaveAdminEditorialLane(admins, regular, 456);
+  const firstAdminPositions = first.map((item, i) => item.id.startsWith("admin-") ? i : -1).filter((i) => i >= 0);
+  const secondAdminPositions = second.map((item, i) => item.id.startsWith("admin-") ? i : -1).filter((i) => i >= 0);
+  assert.equal(first.length, 33);
+  assert.ok(firstAdminPositions.some((position) => position >= 3));
+  assert.notDeepEqual(firstAdminPositions, secondAdminPositions);
+  assert.deepEqual(first.filter((item) => item.id.startsWith("regular-")).map((item) => item.id), regular.map((item) => item.id));
 });
