@@ -9351,16 +9351,21 @@ window._discSetFeedLoading=function(show){
 window._discRequestFeed=function(payload){
   var ctrl=typeof AbortController==="function"?new AbortController():null;
   var abortTimer=ctrl?setTimeout(function(){ctrl.abort()},15000):null;
-  return fetch("/api/discover/feed",{
+  // Give every feed request a unique URL and explicitly bypass browser/CDN
+  // caches. A new seed in the POST body alone is not a cache-busting key.
+  var requestKey=String(payload&&payload.seed||Date.now())+"-"+String(Date.now())+"-"+String(Math.random()).slice(2);
+  return fetch("/api/discover/feed?request="+encodeURIComponent(requestKey),{
     method:"POST",
     credentials:"same-origin",
-    headers:{"content-type":"application/json"},
+    cache:"no-store",
+    headers:{"content-type":"application/json","cache-control":"no-cache, no-store, max-age=0","pragma":"no-cache"},
     body:JSON.stringify(payload),
     signal:ctrl?ctrl.signal:undefined
   }).then(function(r){
     return r.json().catch(function(){return {}}).then(function(d){
       if(abortTimer)clearTimeout(abortTimer);
-      return {ok:r.ok&&!!d&&d.ok===true&&Array.isArray(d.items),d:d||{}};
+      var matchingSeed=!!d&&Number(d.seed)===Number(payload&&payload.seed);
+      return {ok:r.ok&&!!d&&d.ok===true&&Array.isArray(d.items)&&matchingSeed,d:d||{}};
     });
   },function(err){
     if(abortTimer)clearTimeout(abortTimer);
