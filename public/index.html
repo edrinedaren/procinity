@@ -9457,6 +9457,13 @@ window.fetchDiscoverReal=function(opts){
     }
     var d=res.d;
     var clean=d.items.map(window._discNormalizeRealItem).filter(Boolean);
+    // The server selects the eligible batch and enforces business/content rules.
+    // Re-distribute that batch with this refresh request's seed so a fresh
+    // session gets a new presentation order even when the server's candidate
+    // order is unchanged because the underlying data pool is warm.
+    if(clean.length>1&&window._discDistributeItems){
+      clean=window._discDistributeItems(clean,newSeed);
+    }
     if(!clean.length){
       st.pendingRefresh=true;
       if(opts.force&&!opts.retryOnce){
