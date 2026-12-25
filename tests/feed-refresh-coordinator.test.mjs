@@ -6,8 +6,8 @@ import vm from "node:vm";
 const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 
 test("all inline frontend scripts remain syntactically valid", () => {
-  const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
-  const inline = scripts.filter((m) => !/\\bsrc\\s*=/.test(m[1]) && m[2].trim());
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  const inline = scripts.filter((m) => !/\bsrc\s*=/.test(m[1]) && m[2].trim());
   assert.ok(inline.length >= 5, "expected the page's inline JavaScript bundles");
   inline.forEach((m, i) => {
     assert.doesNotThrow(() => new vm.Script(m[2], { filename: `public/index.html:inline-${i + 1}` }));
@@ -56,10 +56,10 @@ test("Discover refresh cancels stale first-page and pagination requests", () => 
   const end = html.indexOf("// Next page of the current session.", start);
   assert.ok(start >= 0 && end > start);
   const refresh = html.slice(start, end);
-  assert.match(refresh, /st\\.requestController\\.abort/);
-  assert.match(refresh, /st\\.pagingController\\.abort/);
-  assert.match(refresh, /st\\.loading=false/);
-  assert.match(refresh, /st\\.paging=false/);
-  assert.match(html, /window\\._socRefreshNow=function\\(\\)/);
-  assert.match(html, /window\\._socRefreshNow\\(\\)/);
+  assert.match(refresh, /st\.requestController\.abort/);
+  assert.match(refresh, /st\.pagingController\.abort/);
+  assert.match(refresh, /st\.loading=false/);
+  assert.match(refresh, /st\.paging=false/);
+  assert.match(html, /window\._socRefreshNow=function\(\)/);
+  assert.match(html, /window\._socRefreshNow\(\)/);
 });
