@@ -9736,11 +9736,11 @@ if(!window._discConnListenersBound){
       window._discEvaluateAwayAndRefresh(false);
     }
   });
-  // Pull down from the top of Discover to request a genuinely new feed seed.
+  // Pull down from the top of Discover or Social to request a new feed.
   var _discPullStart=null,_discPullTriggered=false;
   document.addEventListener("touchstart",function(e){
     _discPullStart=null;_discPullTriggered=false;
-    if(!window.S||S.tab!=="discover"||(window.scrollY||window.pageYOffset||0)>2||!e.touches||e.touches.length!==1)return;
+    var onDisc=window.S&&S.tab==="discover";var onSoc=window.S&&S.tab==="me"&&!S.mt;if(!onDisc&&!onSoc||(window.scrollY||window.pageYOffset||0)>2||!e.touches||e.touches.length!==1)return;
     var target=e.target;
     if(target&&target.closest&&target.closest("button,a,input,textarea,select,video,[contenteditable='true']"))return;
     _discPullStart=e.touches[0].clientY;
@@ -9751,7 +9751,8 @@ if(!window._discConnListenersBound){
     if(dy>=96&&(window.scrollY||window.pageYOffset||0)<=2){
       _discPullTriggered=true;
       if(e.cancelable)e.preventDefault();
-      if(window._discRefreshNow)window._discRefreshNow();
+      if(window.S&&S.tab==="me"&&!S.mt){if(window._socRefreshNow)window._socRefreshNow();}
+      else if(window._discRefreshNow)window._discRefreshNow();
     }
   },{passive:false});
   document.addEventListener("touchend",function(){_discPullStart=null;_discPullTriggered=false;},{passive:true});
@@ -16096,6 +16097,37 @@ function postShare(url,title){
   toast("Link copied");
 }
 function newPersSeed(){return Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,7)}
+// One refresh entry point for the Social icon, pull-to-refresh and app reload.
+// Mirrors Discover's _discRefreshNow: a refresh always starts a new feed
+// session; paging keeps its current data. An in-flight load is never
+// double-fired - the refresh retries shortly after the request settles.
+window._socRefreshNow=function(){
+  if(!window._soc||!window.S)return false;
+  if(S.tab!=="me"||S.mt)return false;
+  if(_soc.loading||_soc.folLoading||_soc.persLoading||_soc.commLoading){
+    clearTimeout(window._socRefreshT);
+    window._socRefreshT=setTimeout(function(){window._socRefreshNow()},400);
+    return true;
+  }
+  if(S.ft===0){
+    _soc.folNextOffset=0;
+    loadSocialFollowing({force:true});
+  }else if(S.ft===2){
+    _soc.commOffset=0;
+    loadSocialCommunities({force:true});
+  }else if(S.ft===3){
+    loadSocialPersonnel({force:true,rotate:true});
+  }else{
+    _soc.nextOffset=0;
+    loadSocialFeed({force:true});
+  }
+  return true;
+};
+// Like Discover's cold start: a full site reload that lands on Social must
+// fetch a fresh feed, not wait for a manual refresh.
+if(window.S&&S.tab==="me"&&!S.mt){
+  setTimeout(function(){window._socRefreshNow()},0);
+}
 function postTab(n){
   S.ft=n;S.cjs=null;
   if(window._soc&&_soc.mode!=="placeholder"){
@@ -22808,7 +22840,7 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
 var RAT=[4.7,4.9,4.5,4.6,4.4,4.8];
 var IC={discover:'<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></svg>',market:'<svg viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg>',people:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14c2.5 0 4.5 2 4.5 4.5"/></svg>',me:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>',meFill:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg>'};
 $("nav").innerHTML=[["discover","🏠","Discover"],["market","🏷️","Shopping"],["me","👤","Social"],["profile","🙂","Me"]].map(function(t){return '<button data-t="'+t[0]+'"><b>'+IC[{people:"me",me:"people",profile:"meFill"}[t[0]]||t[0]]+'</b>'+t[2]+'</button>'}).join("");
-Array.prototype.forEach.call($("nav").children,function(b){b.onclick=function(){var destination=b.dataset.t;if(window._discPauseAllVideos)window._discPauseAllVideos();if(window._socVideoPlayback)window._socVideoPlayback.pauseAll();if(destination==="discover"&&S.tab==="discover"&&window._discRefreshNow)window._discRefreshNow();if(S.tab!==destination){S.q="";$("q").value=""}if(destination==="me"){S.mt="";S.from="";S.fromSocial=0;S.bko=0;S.learnCourseId="";S.learnStudyId="";S.learnViewMode="";window._adminPostsOpen=false;window._adminAlgorithmOpen=false;window._adminAccountsOpen=false;window._adminVideosOpen=false;window._adminUploadOpen=false;}else if(destination==="profile"){S.from="";S.mt="";}else if(S.from){S.from="";}S.tab=destination;window.scrollTo(0,0);render()}});
+Array.prototype.forEach.call($("nav").children,function(b){b.onclick=function(){var destination=b.dataset.t;if(window._discPauseAllVideos)window._discPauseAllVideos();if(window._socVideoPlayback)window._socVideoPlayback.pauseAll();if(destination==="discover"&&S.tab==="discover"&&window._discRefreshNow)window._discRefreshNow();if(destination==="me"&&S.tab==="me"&&!S.mt&&window._socRefreshNow)window._socRefreshNow();if(S.tab!==destination){S.q="";$("q").value=""}if(destination==="me"){S.mt="";S.from="";S.fromSocial=0;S.bko=0;S.learnCourseId="";S.learnStudyId="";S.learnViewMode="";window._adminPostsOpen=false;window._adminAlgorithmOpen=false;window._adminAccountsOpen=false;window._adminVideosOpen=false;window._adminUploadOpen=false;}else if(destination==="profile"){S.from="";S.mt="";}else if(S.from){S.from="";}S.tab=destination;window.scrollTo(0,0);render()}});
 window.hasValidCoords=function(b){if(!b)return false;var lat=b.latitude,lng=b.longitude;if(lat==null||lat===""||lng==null||lng==="")return false;lat=Number(lat);lng=Number(lng);return isFinite(lat)&&isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180};
 window.buildGoogleMapsDirectionsUrl=function(b){
   if(!b)return "";
