@@ -16558,19 +16558,18 @@ window._socBeginFeedRequest=function(key){
   var previous=map[key];
   if(previous&&previous.controller){try{previous.controller.abort()}catch(e){}}
   var controller=typeof AbortController==="function"?new AbortController():null;
-  var record={id:previous?(previous.id||0)+1:1,controller:controller,timer:null};
+  var record={id:previous?(previous.id||0)+1:1,controller:controller};
   map[key]=record;
-  return {
-    controller:controller,
-    signal:controller?controller.signal:undefined,
-    timer:null,
+  var request={controller:controller,signal:controller?controller.signal:undefined,timer:null,
     isCurrent:function(){return map[key]===record},
     finish:function(){
       if(map[key]!==record)return;
-      if(record.timer){clearTimeout(record.timer);record.timer=null}
+      if(request.timer){clearTimeout(request.timer);request.timer=null}
       record.controller=null;
+      request.controller=null;
     }
   };
+  return request;
 };
 window._socFetchFeed=function(key,url,opts,request){
   opts=opts||{};
@@ -16584,14 +16583,16 @@ window.loadSocialFeed=function(opts){
   opts=opts||{};
   var append=!!opts.append;
   var q=String(opts.q!=null?opts.q:(S.q||"")).trim();
-  var request=_socBeginFeedRequest("explore");
+
   if(append){
-    if(_soc.loadingMore||!_soc.hasMore)return;
+    if(_soc.loadingMore||_soc.loading||!_soc.hasMore)return;
     _soc.loadingMore=true;
   }else{
     if(_soc.loading&&!opts.force)return;
     _soc.loading=true;_soc.err="";
   }
+  var request=_socBeginFeedRequest("explore");
+  if(!request)return;
   var offset=append?Number(_soc.nextOffset||_soc.items.length):0;
   var exclV=append?(_soc.videos||[]).map(function(v){return v&&v.id}).filter(Boolean).slice(-40).join(","):"";
   var recV=(_soc.seenVideoIds||[]).slice(-40).join(",");
@@ -16647,14 +16648,16 @@ window.loadSocialFollowing=function(opts){
   opts=opts||{};
   var append=!!opts.append;
   var q=String(opts.q!=null?opts.q:(S.q||"")).trim();
-  var request=_socBeginFeedRequest("following");
+
   if(append){
-    if(_soc.folLoadingMore||!_soc.folHasMore)return;
+    if(_soc.folLoadingMore||_soc.folLoading||!_soc.folHasMore)return;
     _soc.folLoadingMore=true;
   }else{
     if(_soc.folLoading&&!opts.force)return;
     _soc.folLoading=true;_soc.folErr="";
   }
+  var request=_socBeginFeedRequest("following");
+  if(!request)return;
   var offset=append?Number(_soc.folNextOffset||_soc.folItems.length):0;
   var url="/api/social/feed?section=following&limit=20&offset="+encodeURIComponent(offset)
     +(q?"&q="+encodeURIComponent(q):"")
@@ -16703,11 +16706,11 @@ window.loadSocialPersonnel=function(opts){
   opts=opts||{};
   var append=!!opts.append;
   var q=String(opts.q!=null?opts.q:(S.q||"")).trim();
-  var request=_socBeginFeedRequest("personnel");
+
   var profession=String(S.field||"").trim();
   if(profession==="Main")profession="";
   if(append){
-    if(_soc.persLoadingMore||!_soc.persHasMore)return;
+    if(_soc.persLoadingMore||_soc.persLoading||!_soc.persHasMore)return;
     _soc.persLoadingMore=true;
     if(S.tab==="me"&&!S.mt&&S.ft===3)render();
   }else{
@@ -16716,6 +16719,8 @@ window.loadSocialPersonnel=function(opts){
     if(opts.rotate||!_soc.persSeed)_soc.persSeed=newPersSeed();
     _soc.persOffset=0;_soc.persNextOffset=0;
   }
+  var request=_socBeginFeedRequest("personnel");
+  if(!request)return;
   var offset=append?Number(_soc.persNextOffset||_soc.persProfiles.length):0;
   var url="/api/social/feed?section=personnel&limit=15&offset="+encodeURIComponent(offset)
     +(_soc.persSeed?"&seed="+encodeURIComponent(_soc.persSeed):"")
@@ -16769,14 +16774,16 @@ window.loadSocialCommunities=function(opts){
   opts=opts||{};
   var append=!!opts.append;
   var q=String(opts.q!=null?opts.q:(S.cq||S.q||"")).trim();
-  var request=_socBeginFeedRequest("community");
+
   if(append){
-    if(_soc.commLoadingMore||!_soc.commHasMore)return;
+    if(_soc.commLoadingMore||_soc.commLoading||!_soc.commHasMore)return;
     _soc.commLoadingMore=true;
   }else{
     if(_soc.commLoading&&!opts.force)return;
     _soc.commLoading=true;_soc.commErr="";
   }
+  var request=_socBeginFeedRequest("community");
+  if(!request)return;
   var offset=append?Number(_soc.commOffset||_soc.commItems.length):0;
   var url="/api/social/feed?section=community&limit=20&offset="+encodeURIComponent(offset)+(q?"&q="+encodeURIComponent(q):"");
   _socFetchFeed("community",url,opts,request).then(function(r){
