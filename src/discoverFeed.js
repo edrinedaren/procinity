@@ -244,7 +244,10 @@ export function rankDiscoverFeed({
   // enough to compete with tier ordering while repeat/category/content rules
   // still apply as separate constraints.
   const SHUFFLE_WEIGHT = 120;
-  const RECENT_PENALTY_MAX = 160;
+  // Earlier-session history should gently discourage immediate repeats, not
+  // preserve the previous feed order. Keep its maximum influence far below
+  // the seeded shuffle range so refreshes visibly reshuffle eligible posts.
+  const RECENT_PENALTY_MAX = 18;
   function baseScore(g) {
     let s = tierWeight[Math.min(2, Math.max(0, g.tier | 0))] + jitter(seed, g.key) * SHUFFLE_WEIGHT;
     if (recentRank.has(g.key)) s += RECENT_PENALTY_MAX * ((recentRank.get(g.key) + 1) / recentLen);
@@ -323,7 +326,7 @@ export function rankDiscoverFeed({
         const kind = kindOf(item);
         if (kind === "listing" && deferListings) continue;
         const sc = bizScore + j * 2 + (frequency.get(src) || 0) * 12 + imagePenalty +
-          (src === lastSource ? 20 : 0) + (recentItemSet.has(item.id) ? 25 : 0) +
+          (src === lastSource ? 20 : 0) + (recentItemSet.has(item.id) ? 8 : 0) +
           Math.max(0, bestKindNeed - (kindNeedByType[kind] === undefined ? 0 : kindNeedByType[kind])) * 10 +
           weightedShufflePenalty(item);
         if (sc < bestScore) {
