@@ -9535,7 +9535,9 @@ window._discRefreshNow=function(){
   st.pagingController=null;
   st.loading=false;
   st.paging=false;
+  st.pendingMore=false;
   st.forceRefreshPending=false;
+  window._discSetFeedLoading(false);
   st.requestVersion=(st.requestVersion||0)+1;
   if(window.S){
     window.S.seed=Math.floor(Date.now()+Math.random()*1000000);
@@ -16567,6 +16569,7 @@ window._socFeedRequests=window._socFeedRequests||{};
 window._socBeginFeedRequest=function(key){
   var map=window._socFeedRequests;
   var previous=map[key];
+  if(previous&&previous.request&&previous.request.timer){clearTimeout(previous.request.timer);previous.request.timer=null}
   if(previous&&previous.controller){try{previous.controller.abort()}catch(e){}}
   var controller=typeof AbortController==="function"?new AbortController():null;
   var record={id:previous?(previous.id||0)+1:1,controller:controller};
@@ -16580,6 +16583,7 @@ window._socBeginFeedRequest=function(key){
       request.controller=null;
     }
   };
+  record.request=request;
   return request;
 };
 window._socFetchFeed=function(key,url,opts,request){
