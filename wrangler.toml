@@ -1,6 +1,5 @@
 # Procinity - Cloudflare Worker with Static Assets and a D1 database.
-# Deploy with: npx wrangler deploy. GitHub Actions now runs this on every push to main.
-# Deployment trigger check: harmless configuration-file update to verify the main-branch Cloudflare build connection.
+# Deploy with:  npx wrangler deploy      (Cloudflare "Workers Builds" runs this for you from GitHub)
 
 # IMPORTANT: this name must be EXACTLY the name of the Worker in your Cloudflare dashboard.
 name = "procinity-ai-studio-transfer"
