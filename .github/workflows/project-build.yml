@@ -20,3 +20,5 @@ jobs:
         run: npm install --ignore-scripts
       - name: Run project syntax checks
         run: npm run build
+      - name: Run feed refresh regression tests
+        run: node --test tests/feed-refresh-coordinator.test.mjs
