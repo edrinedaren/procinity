@@ -9348,8 +9348,8 @@ window._discSetFeedLoading=function(show){
   v.appendChild(el);
   st.feedLoadingIndicator=el;
 };
-window._discRequestFeed=function(payload){
-  var ctrl=typeof AbortController==="function"?new AbortController():null;
+window._discRequestFeed=function(payload,externalController){
+  var ctrl=externalController||(typeof AbortController==="function"?new AbortController():null);
   var abortTimer=ctrl?setTimeout(function(){ctrl.abort()},15000):null;
   return fetch("/api/discover/feed",{
     method:"POST",
@@ -9408,6 +9408,8 @@ window.fetchDiscoverReal=function(opts){
   }
   st.loading=true;
   var requestVersion=st.requestVersion=(st.requestVersion||0)+1;
+  var requestController=typeof AbortController==="function"?new AbortController():null;
+  st.requestController=requestController;
   if(opts.force)window._discSetRefreshIndicator(true);
   st.lastAttemptAt=now;
   var newSeed=Math.floor(Date.now()+Math.random()*1000000);
@@ -9421,9 +9423,10 @@ window.fetchDiscoverReal=function(opts){
     seenItems:[],
     recent:history.biz.slice(),
     recentItems:history.items.slice()
-  }).then(function(res){
+  },requestController).then(function(res){
     if(requestVersion!==st.requestVersion)return;
     st.loading=false;
+    if(st.requestController===requestController)st.requestController=null;
     if(st.forceRefreshPending){
       st.forceRefreshPending=false;
       setTimeout(function(){window.fetchDiscoverReal({force:true});},0);
@@ -9502,6 +9505,7 @@ window.fetchDiscoverReal=function(opts){
   }).catch(function(){
     if(requestVersion!==st.requestVersion)return;
     st.loading=false;
+    if(st.requestController===requestController)st.requestController=null;
     if(st.forceRefreshPending){
       st.forceRefreshPending=false;
       setTimeout(function(){window.fetchDiscoverReal({force:true});},0);
@@ -9523,13 +9527,16 @@ window.fetchDiscoverReal=function(opts){
 window._discRefreshNow=function(){
   var st=window._discLive;
   if(!st)return false;
-  if(st.loading){
-    st.forceRefreshPending=true;
-    window._discSetRefreshIndicator(true);
-    return true;
-  }
-  st.requestVersion=(st.requestVersion||0)+1;
+  // Cancel both the active first-page request and any pagination request.
+  // A refresh owns the feed immediately instead of waiting behind stale work.
+  if(st.requestController){try{st.requestController.abort()}catch(e){}}
+  if(st.pagingController){try{st.pagingController.abort()}catch(e){}}
+  st.requestController=null;
+  st.pagingController=null;
+  st.loading=false;
   st.paging=false;
+  st.forceRefreshPending=false;
+  st.requestVersion=(st.requestVersion||0)+1;
   if(window.S){
     window.S.seed=Math.floor(Date.now()+Math.random()*1000000);
     st.renderSeed=window.S.seed;
@@ -9572,6 +9579,8 @@ window.fetchDiscoverMore=function(){
   st.paging=true;
   window._discSetFeedLoading(true);
   var requestVersion=st.requestVersion||0;
+  var pagingController=typeof AbortController==="function"?new AbortController():null;
+  st.pagingController=pagingController;
   var payload={
     seed:st.seed,
     limit:DISC_PAGE_SIZE,
@@ -9581,9 +9590,10 @@ window.fetchDiscoverMore=function(){
     recentItems:st.recentItems
   };
   if(activeCat)payload.category=activeCat;
-  window._discRequestFeed(payload).then(function(res){
+  window._discRequestFeed(payload,pagingController).then(function(res){
     if(requestVersion!==(st.requestVersion||0))return;
     st.paging=false;
+    if(st.pagingController===pagingController)st.pagingController=null;
     if(!res.ok){
       st.pendingMore=true;
       window._discSetFeedLoading(true);
@@ -9643,6 +9653,7 @@ window.fetchDiscoverMore=function(){
   }).catch(function(){
     if(requestVersion===(st.requestVersion||0)){
       st.paging=false;
+      if(st.pagingController===pagingController)st.pagingController=null;
       st.pendingMore=true;
       window._discSetFeedLoading(true);
     }
