@@ -17010,6 +17010,13 @@ window._pxSocRetryRefresh=function(){
 window._pxRegisterRefresh("discover",function(source){return window._discRefreshNow?window._discRefreshNow(source):false});
 window._pxRegisterRefresh("me",function(source){return window._socRefreshNow?window._socRefreshNow(source):false});
 window._refreshActiveFeed=function(source){return window._pxRefresh(source)};
+// Typical-site refresh behavior: a full page reload (F5 / fresh navigation)
+// always lands with fresh content on whichever tab the app boots on.
+// Discover already has its own cold start (ensureDiscoverFresh); this covers
+// Social, Market and Profile.
+if(window.S&&((S.tab==="me"&&!S.mt)||S.tab==="market"||S.tab==="profile")){
+  setTimeout(function(){if(window._pxRefresh)window._pxRefresh("boot")},0);
+}
 window._pxHiddenAt=0;
 document.addEventListener("visibilitychange",function(){
   if(document.visibilityState==="hidden"){window._pxHiddenAt=Date.now()}
