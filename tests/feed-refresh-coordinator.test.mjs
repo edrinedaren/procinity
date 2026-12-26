@@ -50,11 +50,11 @@ test("coordinator timeout aborts a stalled request and remains safely finishable
   assert.equal(request.finish(), true);
 });
 
-test("manual Social refresh uses POST/no-store and falls back to a normal read when throttled", async () => {
+test("manual Social refresh makes one uncached refresh request without a throttled GET downgrade", async () => {
   const calls = [];
   const sandbox = coordinatorSandbox(async (url, options) => {
     calls.push({ url, options });
-    return calls.length === 1 ? { status: 429, ok: false } : { status: 200, ok: true };
+    return { status: 429, ok: false };
   });
   vm.runInNewContext(html.slice(socialStart, socialEnd), sandbox);
   const request = sandbox.window._socBeginFeedRequest("community", { refresh: true });
@@ -65,14 +65,64 @@ test("manual Social refresh uses POST/no-store and falls back to a normal read w
     request
   );
   request.finish();
-  assert.equal(response.status, 200);
-  assert.equal(calls.length, 2);
+  assert.equal(response.status, 429);
+  assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "/api/social/refresh?section=community&limit=20");
   assert.equal(calls[0].options.method, "POST");
   assert.equal(calls[0].options.cache, "no-store");
-  assert.equal(calls[1].url, "/api/social/feed?section=community&limit=20");
-  assert.equal(calls[1].options.method, "GET");
-  assert.equal(calls[1].options.cache, "no-store");
+  assert.doesNotMatch(backend, /limit\(env,\s*"social_refresh:/, "manual Social refresh must not be blocked by a per-IP cooldown");
+});
+
+test("Discover manual refresh has no failure cooldown or delayed retry timer", () => {
+  assert.doesNotMatch(html, /_discScheduleRecoveryCheck/);
+  assert.doesNotMatch(html, /lastFailureAt<30000|lastSlowAt<30000|lastAttemptAt\)<15000/);
+  const start = html.indexOf("window._discNoteFailure=function(opts){");
+  const end = html.indexOf("// Starts a NEW feed session", start);
+  assert.ok(start >= 0 && end > start);
+  assert.doesNotMatch(html.slice(start, end), /setTimeout|ScheduleRecovery/);
+});
+
+test("pull gesture blocks visible modals and scrolled inner panels but not an inner panel at its top", () => {
+  const start = html.indexOf("window._pxPullGestureBlocked=function(target){");
+  const end = html.indexOf("  document.addEventListener(\"touchstart\"", start);
+  assert.ok(start >= 0 && end > start, "pull gesture guard must be available");
+  const guard = html.slice(start, end);
+  const sandbox = {
+    window: { getComputedStyle(el) { return el.style || { overflowY: "visible", display: "block", visibility: "visible" }; } },
+    document: { body: {}, querySelector() { return null; } }
+  };
+  vm.runInNewContext(guard, sandbox);
+  const panel = { parentElement: sandbox.document.body, scrollHeight: 500, clientHeight: 200, scrollTop: 0, style: { overflowY: "auto" } };
+  assert.equal(sandbox.window._pxPullGestureBlocked(panel), false, "an inner panel at its top may start a downward refresh");
+  panel.scrollTop = 40;
+  assert.equal(sandbox.window._pxPullGestureBlocked(panel), true, "a scrolled inner panel keeps its own scroll gesture");
+  panel.scrollTop = 0;
+  sandbox.document.querySelector = () => ({ hidden: false, getAttribute: () => null, style: { display: "block", visibility: "visible" } });
+  assert.equal(sandbox.window._pxPullGestureBlocked(panel), true, "an open modal blocks page refresh");
+});
+
+test("app resume refreshes immediately after returning from the background", () => {
+  assert.match(html, /else if\(window\._pxHiddenAt\)\{/);
+  assert.match(html, /if\(ev&&ev\.persisted&&window\._pxHiddenAt\)\{/);
+  assert.doesNotMatch(html, /_pxHiddenAt&&Date\.now\(\)-window\._pxHiddenAt>=30000/);
+});
+
+test("Reload app saves the active screen and performs a standard reload without changing the URL", () => {
+  const start = html.indexOf("window.hardReloadApp = function () {");
+  const end = html.indexOf("\n};", start);
+  assert.ok(start >= 0 && end > start);
+  const body = html.slice(start, end + 3);
+  let saved = 0, reloaded = 0;
+  const sandbox = { window: { _pxSaveActiveView() { saved++; } }, location: { reload() { reloaded++; } } };
+  vm.runInNewContext(body, sandbox);
+  sandbox.window.hardReloadApp();
+  assert.equal(saved, 1);
+  assert.equal(reloaded, 1);
+  assert.doesNotMatch(body, /searchParams|location\.replace|location\.href/);
+  const swStart = html.indexOf("if (isDevPreview || isFramed)");
+  const swEnd = html.indexOf('window.addEventListener("load"', swStart);
+  assert.ok(swStart >= 0 && swEnd > swStart);
+  assert.doesNotMatch(html.slice(swStart, swEnd), /searchParams\.set\("_r"/);
 });
 
 test("Discover first-page and pagination requests share coordinator ownership", () => {
