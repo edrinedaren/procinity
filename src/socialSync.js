@@ -1317,8 +1317,11 @@ async function fetchSourcePosts(source, { retries = 1, timeoutMs = 6500, budget 
     }
     if (budget) budget.used++;
 
+    const attemptTimeoutMs = attempt === 1
+      ? timeoutMs
+      : Math.max(timeoutMs + 4000, Math.round(timeoutMs * 1.5));
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    const timer = setTimeout(() => ctrl.abort(), attemptTimeoutMs);
     let canRetry = false;
     try {
       const res = await fetch(source.feedUrl, {
@@ -1342,12 +1345,15 @@ async function fetchSourcePosts(source, { retries = 1, timeoutMs = 6500, budget 
         return { source, ok: true, status: res.status, posts, detail: `Parsed ${posts.length} articles` };
       }
     } catch (err) {
+      const isTimeout = err && (err.name === "AbortError" || err.name === "TimeoutError");
       lastOutcome = {
         source,
         ok: false,
         status: 0,
         posts: [],
-        detail: String((err && err.message) || "Fetch failed").slice(0, 140),
+        detail: isTimeout
+          ? `Timed out after ${attemptTimeoutMs}ms`
+          : String((err && err.message) || "Fetch failed").slice(0, 140),
       };
       canRetry = true;
     } finally {
@@ -1356,7 +1362,8 @@ async function fetchSourcePosts(source, { retries = 1, timeoutMs = 6500, budget 
 
     if (!canRetry || attempt >= maxAttempts) break;
     if (budget && budget.used >= budget.limit) break;
-    await new Promise((r) => setTimeout(r, 150 * attempt));
+    const jitterMs = Math.floor(Math.random() * 200);
+    await new Promise((r) => setTimeout(r, 350 * attempt + jitterMs));
   }
 
   console.warn(`[Social Sync] Failed feed ${source.id} (${source.name}): ${lastOutcome.detail}`);
@@ -1370,7 +1377,7 @@ export async function syncSocialFeed(env, {
   includeProfiles = false,
   includeCommunities = false,
   maxSubrequests = 18,
-  retries = 1,
+  retries = 2,
 } = {}) {
   if (!env || !env.DB) return { skipped: true, reason: "no_db" };
   await ensureSocialTables(env);
@@ -1426,12 +1433,12 @@ export async function syncSocialFeed(env, {
     }
 
     const budget = fullSync ? null : { used: 0, limit: Math.max(1, Number(maxSubrequests) || 18) };
-    const chunkSize = fullSync ? 7 : 6;
+    const chunkSize = fullSync ? 4 : 3;
     const results = [];
     for (let s = 0; s < selectedSources.length; s += chunkSize) {
       const slice = selectedSources.slice(s, s + chunkSize);
       const chunkRes = await Promise.allSettled(
-        slice.map((src) => fetchSourcePosts(src, { retries, timeoutMs: fullSync ? 8500 : 6500, budget }))
+        slice.map((src) => fetchSourcePosts(src, { retries, timeoutMs: fullSync ? 10000 : 8500, budget }))
       );
       results.push(...chunkRes);
     }

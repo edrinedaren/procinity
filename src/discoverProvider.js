@@ -8,7 +8,7 @@ import {
   VERIFIED_UGANDA_TRIPS,
   VERIFIED_UGANDA_VEHICLE_RENTALS,
 } from "./bookingsProvider.js";
-import { loadDiscoverCatalogue } from "./discoverCatalogue.js";
+import { clearDiscoverCatalogueCache, loadDiscoverCatalogue } from "./discoverCatalogue.js";
 import { DISCOVER_BUSINESS_IMAGE_POSTS } from "./discoverBusinessImagePosts.js";
 import {
   DISCOVER_FEED_RULES,
@@ -1830,6 +1830,31 @@ async function fetchDbDiscoverBusinessVideos(env, origin) {
   }
 }
 
+// Active non-registered Discover videos (creator_personal, peertube,
+// wikimedia_commons, etc.) so the backend feed engine is the single
+// authoritative source for video distribution and Admin Algorithm overrides.
+// Checks table existence first so minimal/isolated test DBs are not mutated.
+async function fetchDbDiscoverFeedVideos(env, origin) {
+  if (!env || !env.DB) return [];
+  try {
+    const check = await env.DB.prepare(
+      "SELECT 1 AS ok FROM discover_videos WHERE status='active' LIMIT 1"
+    ).all();
+    if (!check || !Array.isArray(check.results) || !check.results.length) return [];
+    const pool = await getActiveDiscoverVideoPool(env, { origin: origin || "" });
+    return (pool || []).filter(
+      (v) =>
+        v &&
+        v.id &&
+        v.videoUrl &&
+        !v.procinityBusinessId &&
+        String(v.sourceProvider || "").toLowerCase() !== "admin_upload"
+    );
+  } catch {
+    return [];
+  }
+}
+
 function isBannedDiscoverName(name, id) {
   const nk = normKey(name);
   const ik = normKey(id);
@@ -1901,12 +1926,10 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
       report.droppedDuplicates++;
       return false;
     }
-    const isAdminUpload = String(item.source || "").toLowerCase() === "admin_upload";
     const imgKey = imageIdentity(item.kind === "video" ? (item.video && item.video.videoUrl) : item.img);
-    // Admin editorial uploads are individually managed in Algorithm. Never
-    // discard one because another feed source happens to reference the same
-    // media URL; that deduplication silently removed valid admin videos.
-    if (imgKey && !isAdminUpload) {
+    // Apply uniform media-identity deduplication to every source, including
+    // admin uploads, so no source bypasses normal image/media variety rules.
+    if (imgKey) {
       if (usedImages.has(imgKey)) {
         report.droppedDuplicates++;
         return false;
@@ -1960,9 +1983,60 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
     }
   }
 
-  // Admin-uploaded Discover photos and videos are first-class feed posts.
-  // They must be included here as well as in the separate Admin Posts library,
-  // including uploads that are not linked to a registered Procinity business.
+  // 2b. Active Discover videos not linked to a registered business so the
+  // backend manages the full 25–30% video share and Admin Algorithm overrides.
+  for (const v of await fetchDbDiscoverFeedVideos(env, origin)) {
+    const businessName = String(v.businessName || v.author || "Discover").trim();
+    if (isBannedDiscoverName(businessName, v.id)) continue;
+    const nk = discoverNameKey(businessName);
+    let key = (nk && aliasByName.get(nk)) || "";
+    if (!key) {
+      key = discoverBusinessKey({ name: businessName });
+      if (!key) continue;
+      if (nk) aliasByName.set(nk, key);
+      groups.set(key, {
+        key,
+        name: businessName,
+        category: mapCategory(v.category || "Others"),
+        subType: "",
+        tier: 2,
+        registeredId: "",
+        logo: "",
+        items: [],
+      });
+    }
+    const g = groups.get(key);
+    if (!g) continue;
+    const src = String(v.sourceProvider || "procinity").toLowerCase();
+    const added = addContent(g, {
+      id: `disc_vid_${v.id}`,
+      videoId: String(v.id),
+      kind: "video",
+      source: src,
+      sourceUrl: String(v.sourceUrl || ""),
+      video: v,
+      registeredId: g.registeredId || "",
+      registered: Boolean(g.registeredId),
+      n: g.name,
+      c: g.category,
+      e: "🎬",
+      loc: String(v.location || "").trim(),
+      hours: "",
+      t: String(v.caption || "").trim(),
+      logo: g.logo || "",
+      cardImg: g.logo || "",
+      img: String(v.thumbnailUrl || "").trim(),
+      imgs: v.thumbnailUrl ? [String(v.thumbnailUrl).trim()] : [],
+      noCard: true,
+      real: true,
+      createdAt: parseTimestamp(v.createdAt || v.created_at) || 0,
+      contact: v.sourceUrl ? { website: v.sourceUrl } : {},
+    });
+    if (added) report.videoPosts++;
+  }
+
+  // Admin-uploaded Discover photos and videos participate in the exact same
+  // distribution and ranking pipeline as ordinary posts (no tier priority).
   try {
     const adminPhotos = await env.DB.prepare(
       "SELECT id,caption,image_url,creator_name,creator_url,original_url,business_name,category,location,created_at " +
@@ -1976,7 +2050,7 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
       if (!key) {
         key = discoverBusinessKey({ name: businessName });
         if (nk) aliasByName.set(nk, key);
-        groups.set(key, { key, name: businessName, category: mapCategory(p.category || "Others"), subType: "", tier: 0, registeredId: "", logo: "", items: [] });
+        groups.set(key, { key, name: businessName, category: mapCategory(p.category || "Others"), subType: "", tier: 2, registeredId: "", logo: "", items: [] });
       }
       const g = groups.get(key);
       if (!g) continue;
@@ -2003,7 +2077,7 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
         createdAt: Number(p.created_at) || 0,
         contact: p.original_url ? { website: p.original_url } : {},
       });
-      if (added) { report.photoPosts++; g.tier = 0; }
+      if (added) report.photoPosts++;
     }
   } catch (err) {
     console.error("[Discover admin photos]", err && err.message ? err.message : err);
@@ -2022,7 +2096,7 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
       if (!key) {
         key = discoverBusinessKey({ name: businessName });
         if (nk) aliasByName.set(nk, key);
-        groups.set(key, { key, name: businessName, category: mapCategory(v.category || "Others"), subType: "", tier: 0, registeredId: "", logo: "", items: [] });
+        groups.set(key, { key, name: businessName, category: mapCategory(v.category || "Others"), subType: "", tier: 2, registeredId: "", logo: "", items: [] });
       }
       const g = groups.get(key);
       if (!g) continue;
@@ -2062,7 +2136,7 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
         createdAt: Number(v.created_at) || 0,
         contact: v.source_url ? { website: v.source_url } : {},
       });
-      if (added) { report.videoPosts++; g.tier = 0; }
+      if (added) report.videoPosts++;
     }
   } catch (err) {
     console.error("[Discover admin videos]", err && err.message ? err.message : err);
@@ -2283,6 +2357,13 @@ let discoverGroupsCache = null;
 let discoverGroupsCachePromise = null;
 let discoverGroupsCachePromiseOrigin = "";
 
+export function invalidateDiscoverGroupsCache() {
+  discoverGroupsCache = null;
+  discoverGroupsCachePromise = null;
+  discoverGroupsCachePromiseOrigin = "";
+  clearDiscoverCatalogueCache();
+}
+
 export async function buildDiscoverBusinessGroups(env, { origin = "" } = {}) {
   const cacheOrigin = String(origin || "");
   const now = Date.now();
@@ -2414,10 +2495,12 @@ export async function getDiscoverFeed(env, params = {}) {
   const { groups: builtGroups, report } = await buildDiscoverBusinessGroups(env, { origin: params.origin || "" });
   const overrides = await loadDiscoverAdminOverrides(env);
   const groups = applyDiscoverAdminOverrides(builtGroups, overrides);
-  const eligibleGroups = groups.map((group) => ({ ...group, items: group.items.filter((item) => !item.adminFrozen) })).filter((group) => group.items.length);
-  const frozenGroups = groups.map((group) => ({ ...group, items: group.items.filter((item) => item.adminFrozen) })).filter((group) => group.items.length);
+  // Frozen items (business cards and posts) must NEVER appear in Discover,
+  // regardless of ranking, source, pagination, or eligible pool size.
+  const eligibleGroups = groups
+    .map((group) => ({ ...group, items: group.items.filter((item) => !item.adminFrozen) }))
+    .filter((group) => group.items.length);
   const pool = singleCategory ? eligibleGroups.filter((g) => categoryMatches(g.category, category)) : eligibleGroups;
-  const frozenPool = singleCategory ? frozenGroups.filter((g) => categoryMatches(g.category, category)) : frozenGroups;
 
   const ranked = rankDiscoverFeed({
     groups: pool,
@@ -2430,30 +2513,11 @@ export async function getDiscoverFeed(env, params = {}) {
     singleCategory,
   });
 
-  // Admin uploads compete inside the normal Discover ranking. Rank changes
-  // their weighted selection odds only; it does not grant feed priority.
-  let finalItems = ranked.items.slice();
-  let hasMore = ranked.hasMore;
-  if (!ranked.hasMore && finalItems.length < limit && frozenPool.length) {
-    const frozenRanked = rankDiscoverFeed({
-      groups: frozenPool,
-      seed,
-      seen: toList(params.seen),
-      seenItems: toList(params.seenItems),
-      recent: toList(params.recent),
-      recentItems: toList(params.recentItems),
-      limit: limit - finalItems.length,
-      singleCategory,
-    });
-    finalItems = finalItems.concat(frozenRanked.items.map((item) => ({ ...item, frozen: true })));
-    hasMore = frozenRanked.hasMore;
-  }
-
   return {
     ok: true,
     provider: "Procinity Discover",
-    items: finalItems,
-    hasMore,
+    items: ranked.items,
+    hasMore: ranked.hasMore,
     seed,
     limit,
     stats: ranked.stats,
@@ -2482,7 +2546,11 @@ export async function getLiveDiscoverReal(env, params = {}) {
   const excludeIds = new Set(toList(params.exclude).map(normKey));
   const excludeNames = new Set(toList(params.excludeBusinesses).map((x) => discoverNameKey(x)));
 
-  const { groups } = await buildDiscoverBusinessGroups(env, { origin: params.origin || "" });
+  const { groups: builtGroups } = await buildDiscoverBusinessGroups(env, { origin: params.origin || "" });
+  const overrides = await loadDiscoverAdminOverrides(env);
+  const groups = applyDiscoverAdminOverrides(builtGroups, overrides)
+    .map((group) => ({ ...group, items: group.items.filter((item) => !item.adminFrozen) }))
+    .filter((group) => group.items.length);
   const pool = groups.filter((g) => {
     if (singleCategory && !categoryMatches(g.category, category)) return false;
     if (excludeNames.has(discoverNameKey(g.name))) return false;

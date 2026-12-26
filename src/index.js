@@ -42,7 +42,7 @@ import {
   findVerifiedRestaurant,
   warmBookingsDirectory,
 } from "./bookingsProvider.js";
-import { getDiscoverFeed, getLiveDiscoverReal, getAdminDiscoverItems, VERIFIED_DISCOVER_BIZ } from "./discoverProvider.js";
+import { getDiscoverFeed, getLiveDiscoverReal, getAdminDiscoverItems, invalidateDiscoverGroupsCache, VERIFIED_DISCOVER_BIZ } from "./discoverProvider.js";
 import { syncDiscoverSocialSources } from "./discoverSocialSources.js";
 import { getDiscoverOEmbedEmbed, ensureDiscoverOEmbedSeeded, oEmbedPosterSvg, reportDiscoverOEmbedUnavailable, syncDiscoverOEmbedSources } from "./discoverOEmbed.js";
 import { syncWikimediaSources } from "./discoverWikimediaSources.js";
@@ -4683,18 +4683,28 @@ async function handle(request, env, url, ctx = null) {
     const b = await body();
     const action = String(b.action || "rank");
     if (action === "delete") {
-      await env.DB.prepare("INSERT INTO discover_admin_overrides(item_id,rank,frozen,deleted,updated_at) VALUES(?,5,0,1,?) ON CONFLICT(item_id) DO UPDATE SET deleted=1,updated_at=excluded.updated_at").bind(id,Date.now()).run();
+      await env.DB.prepare("INSERT INTO discover_admin_overrides(item_id,rank,frozen,deleted,updated_at) VALUES(?,5,0,1,?) ON CONFLICT(item_id) DO UPDATE SET deleted=1,frozen=0,updated_at=excluded.updated_at").bind(id,Date.now()).run();
+      try {
+        await env.DB.prepare("UPDATE discover_catalogue SET active=0 WHERE id=?").bind(id).run();
+      } catch {}
+      invalidateDiscoverGroupsCache();
       return json({ ok:true, deleted:true });
+    }
+    const existingOverride = await env.DB.prepare("SELECT deleted FROM discover_admin_overrides WHERE item_id=?").bind(id).first();
+    if (existingOverride && Number(existingOverride.deleted) === 1) {
+      throw bad("This item has been permanently deleted.", 404);
     }
     if (action === "freeze") {
       const frozen = b.frozen === false ? 0 : 1;
       await env.DB.prepare("INSERT INTO discover_admin_overrides(item_id,rank,frozen,deleted,updated_at) VALUES(?,5,?,0,?) ON CONFLICT(item_id) DO UPDATE SET frozen=excluded.frozen,updated_at=excluded.updated_at").bind(id,frozen,Date.now()).run();
+      invalidateDiscoverGroupsCache();
       return json({ ok:true, frozen:!!frozen });
     }
     if (action === "rank") {
       const rank = Number(b.rank);
       if (!Number.isInteger(rank) || rank < 1 || rank > 10) throw bad("Rank must be a number from 1 to 10.", 400);
       await env.DB.prepare("INSERT INTO discover_admin_overrides(item_id,rank,frozen,deleted,updated_at) VALUES(?,?,0,0,?) ON CONFLICT(item_id) DO UPDATE SET rank=excluded.rank,updated_at=excluded.updated_at").bind(id,rank,Date.now()).run();
+      invalidateDiscoverGroupsCache();
       return json({ ok:true, rank });
     }
     throw bad("Unknown algorithm action.", 400);
@@ -4719,6 +4729,7 @@ async function handle(request, env, url, ctx = null) {
     await env.DB.prepare("DELETE FROM admin_discover_posts WHERE id=?").bind(id).run();
     const key = extractB2Key(row.image_url);
     if (key) await b2DeleteObject(env,key);
+    invalidateDiscoverGroupsCache();
     return json({ok:true,deleted:true});
   }
 
@@ -4739,6 +4750,7 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     const creatorUrl = parseOptionalUrl(b.creator_url,"creator channel URL");
     const sourceUrl = parseOptionalUrl(b.source_url,"original post URL");
     await env.DB.prepare("UPDATE admin_discover_posts SET caption=?,creator_name=?,creator_url=?,original_url=?,business_name=? WHERE id=?").bind(caption,creator,creatorUrl,sourceUrl,businessName,id).run();
+    invalidateDiscoverGroupsCache();
     return json({ok:true,updated:true});
   }
 
@@ -4779,6 +4791,7 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     await env.DB.prepare("UPDATE discover_videos SET caption=?,source_title=?,source_url=?,author=?,creator_url=?,business_name=?,procinity_business_id=?,business_category=?,category=?,location=?,updated_at=? WHERE id=? AND source_provider='admin_upload'")
       .bind(caption,businessName,sourceUrl,author,creatorUrl,businessName,businessId,biz ? (biz.category || "") : "",biz ? (biz.category || "Discover") : "Discover",biz ? (biz.location || "") : "",Date.now(),id).run();
     const updated = await env.DB.prepare("SELECT id,caption,video_url,thumbnail_url,mime_type,duration_sec,author,source_url,creator_url,business_name,procinity_business_id,product_id,category,location,status,created_at FROM discover_videos WHERE id=?").bind(id).first();
+    invalidateDiscoverGroupsCache();
     return json({ok:true,video:updated});
   }
 
@@ -4792,6 +4805,7 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     await env.DB.prepare("DELETE FROM discover_videos WHERE id=? AND source_provider='admin_upload'").bind(id).run();
     const keys = [extractVideoKey(row.video_url),extractVideoKey(row.video_url_low),extractB2Key(row.thumbnail_url)].filter(Boolean);
     for (const key of new Set(keys)) await b2DeleteObject(env,key);
+    invalidateDiscoverGroupsCache();
     return json({ok:true,deleted:true});
   }
 
