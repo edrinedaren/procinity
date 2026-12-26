@@ -88,6 +88,19 @@ test("Discover first-page and pagination requests share coordinator ownership", 
   assert.match(refresh, /_feedRequestCoordinator\.cancel\("discover:page"\)/);
 });
 
+test("pull-to-refresh is enabled on every tab and admin subviews refresh without routing to Social", () => {
+  const start = html.indexOf("// One pull-to-refresh gesture, explicitly routed to the active feed.");
+  const end = html.indexOf("var _discScrollTimer", start);
+  assert.ok(start >= 0 && end > start, "global pull-to-refresh handlers must exist");
+  const pull = html.slice(start, end);
+  assert.match(pull, /if\(!window\.S\|\|/);
+  assert.doesNotMatch(pull, /onDiscover|onSocial/);
+  const dispatcherStart = html.indexOf("window._pxRefresh=function(source){");
+  const dispatcherEnd = html.indexOf("window._pxSocRetryRefresh=function", dispatcherStart);
+  const dispatcher = html.slice(dispatcherStart, dispatcherEnd);
+  assert.match(dispatcher, /if\(tab==="me"&&S\.mt\)\{\s*if\(typeof render==="function"\)\{render\(\);return true\}/);
+});
+
 test("Social GET fallback returns the same video fields as manual refresh", () => {
   const start = backend.indexOf('if (path === "social/feed" && method === "GET")');
   const end = backend.indexOf('if (path === "social/status" && method === "GET")', start);
