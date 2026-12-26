@@ -243,16 +243,16 @@ export function rankDiscoverFeed({
   // perturb a nearly fixed order. This seeded range is intentionally large
   // enough to compete with tier ordering while repeat/category/content rules
   // still apply as separate constraints.
-  const SHUFFLE_WEIGHT = 120;
-  const RECENT_PENALTY_MAX = 160;
+  // The seed must be the dominant ordering signal on a manual refresh.
+  // History is only a gentle tie-breaker: a large history penalty makes the
+  // same oldest few businesses win repeatedly, even when the seed changes.
+  const SHUFFLE_WEIGHT = 220;
+  const RECENT_PENALTY_MAX = 45;
   function baseScore(g) {
     let s = tierWeight[Math.min(2, Math.max(0, g.tier | 0))] + jitter(seed, g.key) * SHUFFLE_WEIGHT;
     if (recentRank.has(g.key)) {
       const age = (recentRank.get(g.key) + 1) / recentLen;
-      // Preserve the average recency penalty, but vary its strength per
-      // refresh seed so history cannot lock the feed into the same order.
-      const refreshFactor = 0.75 + jitter(seed, "discover-history:" + g.key) * 0.5;
-      s += RECENT_PENALTY_MAX * age * refreshFactor;
+      s += RECENT_PENALTY_MAX * age;
     }
     return s;
   }
