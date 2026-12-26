@@ -161,13 +161,14 @@ test("navigation, pull-to-refresh and resume use one active-feed entry point", (
   assert.match(html, /_refreshActiveFeed\("navigation"\)/);
   assert.match(html, /_refreshActiveFeed\("pull"\)/);
   assert.match(html, /_refreshActiveFeed\("resume"\)/);
-  assert.match(html, /activeRequest\.manualRefresh&&activeRequest\.controller/);
+  assert.match(html, /requestHandle\.manualRefresh=!!opts\.manualRefresh/);
+  assert.match(html, /requestHandle\.controller/);
 });
 
 
 test("site refresh dispatches to real screen data loaders instead of redrawing stale UI", () => {
   const start = html.indexOf("window._pxRefresh=function(source){");
-  const end = html.indexOf("window._pxSocRetryRefresh=function(){", start);
+  const end = html.indexOf("window._pxRegisterRefresh("discover"", start);
   assert.ok(start >= 0 && end > start, "central refresh dispatcher must exist");
   const dispatcher = html.slice(start, end);
   assert.doesNotMatch(dispatcher, /render\(\)\s*;\s*return true/, "render-only fallback must never report a successful refresh");
@@ -195,7 +196,7 @@ test("site refresh dispatches to real screen data loaders instead of redrawing s
 
 test("manual refresh dispatches to the active screen loader without reloading the document", () => {
   const start = html.indexOf("window._pxRefresh=function(source){");
-  const end = html.indexOf("window._pxSocRetryRefresh=function(){", start);
+  const end = html.indexOf("window._pxRegisterRefresh("discover"", start);
   const dispatcher = html.slice(start, end);
   assert.equal(dispatcher.includes("location.reload("), false, "manual refresh must not bypass screen data loaders");
   for (const tab of ["discover", "me"]) {
@@ -219,7 +220,7 @@ test("manual refresh dispatches to the active screen loader without reloading th
 
 test("manual Market refresh forces a fresh product request", () => {
   const start = html.indexOf("window._pxRefresh=function(source){");
-  const end = html.indexOf("window._pxSocRetryRefresh=function(){", start);
+  const end = html.indexOf("window._pxRegisterRefresh("discover"", start);
   const dispatcher = html.slice(start, end);
   let calls = 0;
   const sandbox = {
@@ -247,7 +248,7 @@ test("Market manual refresh bypasses the normal freshness window", () => {
 
 test("open panels count as refreshed only when their callback starts a real data reload", () => {
   const start = html.indexOf("window._pxRefresh=function(source){");
-  const end = html.indexOf("window._pxSocRetryRefresh=function(){", start);
+  const end = html.indexOf("window._pxRegisterRefresh("discover"", start);
   const dispatcher = html.slice(start, end);
   assert.match(dispatcher, /return el\._pxRefresh\(\)===true/, "redraw-only panel callbacks must not count as a refresh");
   const productStart = html.indexOf('o._pxRefresh=function(){', html.indexOf('function openItem('));
