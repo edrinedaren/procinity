@@ -9406,12 +9406,14 @@ window._discRequestFeed=function(payload,externalController){
     });
   });
 };
-window._discNoteFailure=function(){
+window._discNoteFailure=function(opts){
   var st=window._discLive;
   window._discConnState.lastFailureAt=Date.now();
   window._discConnState.consecutiveFailures=(window._discConnState.consecutiveFailures||0)+1;
   st.pendingRefresh=true;
-  window._discScheduleRecoveryCheck();
+  // A failed manual refresh must finish cleanly. It must never leave a delayed
+  // retry timer behind or make the next user refresh wait for a cooldown.
+  if(!(opts&&opts.manualRefresh))window._discScheduleRecoveryCheck();
 };
 // Starts a NEW feed session (cold start, return after a long absence, or the
 // user tapping Discover again). Businesses shown in earlier sessions are sent
@@ -9478,11 +9480,7 @@ window.fetchDiscoverReal=function(opts){
     }
     st.coldStartPending=false;
     if(!res.ok){
-      window._discNoteFailure();
-      if(opts.force&&!opts.retryOnce){
-        setTimeout(function(){window.fetchDiscoverReal({force:true,retryOnce:true});},1200);
-        return;
-      }
+      window._discNoteFailure(opts);
       window._discSetRefreshIndicator(false);
       if(window._discViewState)window._discViewState.dirty=true;
       if(window.S&&S.tab==="discover"&&typeof render==="function")render();
@@ -9501,10 +9499,6 @@ window.fetchDiscoverReal=function(opts){
     var clean=d.items.map(window._discNormalizeRealItem).filter(Boolean);
     if(!clean.length){
       st.pendingRefresh=true;
-      if(opts.force&&!opts.retryOnce){
-        setTimeout(function(){window.fetchDiscoverReal({force:true,retryOnce:true});},1200);
-        return;
-      }
       window._discSetRefreshIndicator(false);
       st.sessionRefreshed=false;
       if(window._discViewState)window._discViewState.dirty=true;
@@ -9543,7 +9537,7 @@ window.fetchDiscoverReal=function(opts){
     window._discResetSeen();
     if(window.S&&S.tab==="discover"&&typeof render==="function"){
       render();
-      if(opts.force)window.scrollTo(0,0);
+      if(opts.force&&!opts.preserveScroll)window.scrollTo(0,0);
       if(S.cat&&window.fetchDiscoverMore)setTimeout(function(){window.fetchDiscoverMore()},0);
     }
   }).catch(function(){
@@ -9558,11 +9552,7 @@ window.fetchDiscoverReal=function(opts){
       return;
     }
     st.coldStartPending=false;
-    window._discNoteFailure();
-    if(opts.force&&!opts.retryOnce){
-      setTimeout(function(){window.fetchDiscoverReal({force:true,retryOnce:true});},1200);
-      return;
-    }
+    window._discNoteFailure(opts);
     window._discSetRefreshIndicator(false);
     if(window._discViewState)window._discViewState.dirty=true;
     if(window.S&&S.tab==="discover"&&typeof render==="function")render();
@@ -9570,12 +9560,13 @@ window.fetchDiscoverReal=function(opts){
 };
 // One refresh entry point for the Discover icon, pull-to-refresh and app resume.
 // It always starts a new seeded feed session; paging keeps its current seed.
-window._discRefreshNow=function(){
+window._discRefreshNow=function(source){
   var st=window._discLive;
   if(!st)return false;
-  if(st.requestHandle&&st.requestHandle.manualRefresh&&st.requestHandle.controller)return true;
-  // Cancel both request lanes through the shared coordinator. Superseded
-  // callbacks lose ownership and cannot write into the new feed session.
+  // A manual refresh owns the feed immediately: abort any stale first-page or
+  // pagination request, clear recovery timers, and start a fresh first page.
+  if(window._discConnTimer){clearTimeout(window._discConnTimer);window._discConnTimer=null;}
+  if(window._discConnState)window._discConnState.autoRetryCount=0;
   window._feedRequestCoordinator.cancel("discover:first");
   window._feedRequestCoordinator.cancel("discover:page");
   st.requestHandle=null;st.requestController=null;
@@ -9585,6 +9576,7 @@ window._discRefreshNow=function(){
   st.pendingMore=false;
   st.forceRefreshPending=false;
   window._discSetFeedLoading(false);
+  window._discSetRefreshIndicator(true);
   st.requestVersion=(st.requestVersion||0)+1;
   if(window.S){
     window.S.seed=Math.floor(Date.now()+Math.random()*1000000);
@@ -9596,7 +9588,7 @@ window._discRefreshNow=function(){
     window._discViewState.preservedFrag=null;
   }
   window._discResetSeen();
-  window.fetchDiscoverReal({force:true,manualRefresh:true});
+  window.fetchDiscoverReal({force:true,manualRefresh:true,preserveScroll:source==="resume"});
   return true;
 };
 // Next page of the current session. The request carries every business and
@@ -9787,48 +9779,53 @@ if(!window._discConnListenersBound){
       if(window._discLive&&window._discLive.pendingMore&&window.fetchDiscoverMore)window.fetchDiscoverMore();
     });
   }
+  // Resume refresh is coordinated once, below, for every active screen.
+  // This listener only records the Discover background timestamp and pauses media.
   document.addEventListener("visibilitychange",function(){
     if(document.visibilityState==="hidden"){
       if(!(window._discGetBgAt&&window._discGetBgAt()>0)){
         window._discSetBgAt(Date.now());
       }
       if(window._discPauseAllVideos)window._discPauseAllVideos();
-    }else if(document.visibilityState==="visible"){
-      window._discEvaluateAwayAndRefresh(false);
-      if(window.S&&S.tab==="me"&&!S.mt){
-        var _socResumeNow=Date.now();
-        if(!window._socLastResumeRefreshAt||_socResumeNow-window._socLastResumeRefreshAt>=300000){
-          window._socLastResumeRefreshAt=_socResumeNow;
-          if(window._refreshActiveFeed)window._refreshActiveFeed("resume");
-        }
-      }
     }
   });
-  window.addEventListener("pageshow",function(ev){
-    if(ev&&ev.persisted){
-      window._discEvaluateAwayAndRefresh(false);
+  // One pull-to-refresh gesture for the page. Nested scroll areas, horizontal
+  // carousels and modal sheets keep their own gestures and never refresh the page.
+  var _feedPullStart=null,_feedPullStartX=null,_feedPullTriggered=false;
+  function _pxPullGestureBlocked(target){
+    var modal=document.getElementById("modal");
+    if(modal&&String(modal.className||"").split(/\\s+/).indexOf("show")!==-1)return true;
+    if(target&&target.closest&&target.closest("#modal.show,button,a,input,textarea,select,video,[contenteditable='true'],[data-no-pull-refresh]"))return true;
+    for(var el=target;el&&el!==document.body;el=el.parentElement){
+      var style=window.getComputedStyle?window.getComputedStyle(el):null;
+      if(!style)continue;
+      var ox=String(style.overflowX||""),oy=String(style.overflowY||"");
+      var scrollX=el.scrollWidth>el.clientWidth+2&&/(auto|scroll|overlay)/.test(ox);
+      var scrollY=el.scrollHeight>el.clientHeight+2&&/(auto|scroll|overlay)/.test(oy);
+      if(scrollX||scrollY||/pan-x/.test(String(style.touchAction||"")))return true;
     }
-  });
-  // One pull-to-refresh gesture, explicitly routed to the active feed.
-  var _feedPullStart=null,_feedPullTriggered=false;
+    return false;
+  }
   document.addEventListener("touchstart",function(e){
-    _feedPullStart=null;_feedPullTriggered=false;
+    _feedPullStart=null;_feedPullStartX=null;_feedPullTriggered=false;
     if(!window.S||(window.scrollY||window.pageYOffset||0)>2||!e.touches||e.touches.length!==1)return;
-    var target=e.target;
-    if(target&&target.closest&&target.closest("button,a,input,textarea,select,video,[contenteditable='true']"))return;
+    if(_pxPullGestureBlocked(e.target))return;
     _feedPullStart=e.touches[0].clientY;
+    _feedPullStartX=e.touches[0].clientX;
   },{passive:true});
   document.addEventListener("touchmove",function(e){
     if(_feedPullStart===null||_feedPullTriggered||!e.touches||e.touches.length!==1)return;
     var dy=e.touches[0].clientY-_feedPullStart;
-    if(dy>=96&&(window.scrollY||window.pageYOffset||0)<=2){
+    var dx=Math.abs(e.touches[0].clientX-_feedPullStartX);
+    if(dx>Math.max(12,dy*1.15)){_feedPullStart=null;return;}
+    if(dy>=96&&dy>dx*1.25&&(window.scrollY||window.pageYOffset||0)<=2){
       _feedPullTriggered=true;
       if(e.cancelable)e.preventDefault();
       if(window._refreshActiveFeed)window._refreshActiveFeed("pull");
     }
   },{passive:false});
-  document.addEventListener("touchend",function(){_feedPullStart=null;_feedPullTriggered=false;},{passive:true});
-  document.addEventListener("touchcancel",function(){_feedPullStart=null;_feedPullTriggered=false;},{passive:true});
+  document.addEventListener("touchend",function(){_feedPullStart=null;_feedPullStartX=null;_feedPullTriggered=false;},{passive:true});
+  document.addEventListener("touchcancel",function(){_feedPullStart=null;_feedPullStartX=null;_feedPullTriggered=false;},{passive:true});
   var _discScrollTimer=null;
   window.addEventListener("scroll",function(){
     if(window._discUpdateSeen)window._discUpdateSeen();
@@ -17032,10 +17029,6 @@ window._pxRefresh=function(source){
   }
   return panelRefreshed;
 };
-window._pxSocRetryRefresh=function(){
-  clearTimeout(window._socRefreshRetryT);
-  window._socRefreshRetryT=setTimeout(function(){if(window._socRefreshNow)window._socRefreshNow()},400);
-};
 window._pxRegisterRefresh("discover",function(source){return window._discRefreshNow?window._discRefreshNow(source):false});
 window._pxRegisterRefresh("me",function(source){return window._socRefreshNow?window._socRefreshNow(source):false});
 window._refreshActiveFeed=function(source){return window._pxRefresh(source)};
@@ -17067,24 +17060,29 @@ if(window.S){
   },0);
 }
 window._pxHiddenAt=0;
+window._pxResumeRefresh=function(){
+  if(!window.S||!window._refreshActiveFeed)return false;
+  if(window._discSetBgAt)window._discSetBgAt(0);
+  return window._refreshActiveFeed("resume");
+};
 document.addEventListener("visibilitychange",function(){
-  if(document.visibilityState==="hidden"){window._pxHiddenAt=Date.now()}
-  else if(window._pxHiddenAt&&Date.now()-window._pxHiddenAt>30000){
+  if(document.visibilityState==="hidden"){
+    window._pxHiddenAt=Date.now();
+  }else if(window._pxHiddenAt&&Date.now()-window._pxHiddenAt>=30000){
     window._pxHiddenAt=0;
-    if(window.S&&(S.tab==="market"||S.tab==="profile"))window._pxRefresh("resume");
+    window._pxResumeRefresh();
   }
 });
 window.addEventListener("pageshow",function(ev){
-  if(ev&&ev.persisted&&window.S&&(S.tab==="market"||S.tab==="profile"))window._pxRefresh("resume");
+  if(ev&&ev.persisted&&window._pxHiddenAt&&Date.now()-window._pxHiddenAt>=30000){
+    window._pxHiddenAt=0;
+    window._pxResumeRefresh();
+  }
 });
 window._socRefreshNow=function(){
   if(!window.S||S.tab!=="me"||S.mt)return false;
-  var now=Date.now();
-  if(_soc._lastManualRefreshAt&&now-_soc._lastManualRefreshAt<1100){window._pxSocRetryRefresh();return true}
-  var activeKey=S.ft===0?"following":(S.ft===2?"community":(S.ft===3?"personnel":"explore"));
-  var activeRequest=window._socFeedRequests&&window._socFeedRequests[activeKey];
-  if(activeRequest&&activeRequest.manualRefresh&&activeRequest.controller){window._pxSocRetryRefresh();return true}
-  _soc._lastManualRefreshAt=now;
+  // Force the active Social loader immediately. The shared request coordinator
+  // aborts any superseded request; no cooldown, retry loop or stale lock applies.
   if(S.ft===0){
     if(!(window.PX&&PX.u))return false;
     loadSocialFollowing({force:true,refresh:true,q:S.q||""});
@@ -17095,7 +17093,6 @@ window._socRefreshNow=function(){
   }else{
     loadSocialFeed({force:true,refresh:true,q:S.q||""});
   }
-  try{window.scrollTo(0,0)}catch(e){}
   return true;
 };
 (function(){
@@ -32467,12 +32464,10 @@ function learningView() {
 }
 
 window.hardReloadApp = function () {
-  try { toast("Refreshing app..."); } catch (e) {}
-  // Navigate immediately with a unique URL. Cache/service-worker cleanup must
-  // never be allowed to block the refresh.
-  var u = new URL(location.href);
-  u.searchParams.set("_r", Date.now().toString(36));
-  location.replace(u.toString());
+  // This is the only full-document reload action. Save the active screen first
+  // and let the browser perform its normal reload without mutating the URL.
+  if(window._pxSaveActiveView)window._pxSaveActiveView();
+  location.reload();
 };
 
 render();
