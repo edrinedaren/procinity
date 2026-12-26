@@ -2884,7 +2884,6 @@ async function handle(request, env, url, ctx = null) {
   }
 
   if (path === "social/refresh" && method === "POST") {
-    await limit(env, "social_refresh:" + ip, 10, 600);
     const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
     const source = String(url.searchParams.get("source") || "all").trim().toLowerCase();
     const section = String(url.searchParams.get("section") || "all").trim().toLowerCase();
