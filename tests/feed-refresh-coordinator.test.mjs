@@ -98,7 +98,15 @@ test("Social GET fallback returns the same video fields as manual refresh", () =
   assert.match(route, /videoHasMore: !!data\.videoHasMore/);
 });
 
-test("re-tapping the active Discover or Social nav starts refresh without immediately re-rendering away its indicator", () => {\n  const navStart = html.indexOf('$("nav").innerHTML=');\n  const navEnd = html.indexOf("window.hasValidCoords=function", navStart);\n  assert.ok(navStart >= 0 && navEnd > navStart, "navigation handler must be present");\n  const handler = html.slice(navStart, navEnd);\n  assert.match(handler, /destination===S\\.tab&&window\\._refreshActiveFeed&&window\\._refreshActiveFeed\\("navigation"\\)\\)\\{window\\.scrollTo\\(0,0\\);return\\}/);\n});\n\ntest("navigation, pull-to-refresh and resume use one active-feed entry point", () => {
+test("re-tapping the active Discover or Social nav starts refresh without immediately re-rendering away its indicator", () => {
+  const navStart = html.indexOf('$("nav").innerHTML=');
+  const navEnd = html.indexOf("window.hasValidCoords=function", navStart);
+  assert.ok(navStart >= 0 && navEnd > navStart, "navigation handler must be present");
+  const handler = html.slice(navStart, navEnd);
+  assert.match(handler, /destination===S\\.tab&&window\\._refreshActiveFeed&&window\\._refreshActiveFeed\\("navigation"\\)\\)\\{window\\.scrollTo\\(0,0\\);return\\}/);
+});
+
+test("navigation, pull-to-refresh and resume use one active-feed entry point", () => {
   assert.match(html, /window\._refreshActiveFeed=function\(source\)/);
   assert.match(html, /_refreshActiveFeed\("navigation"\)/);
   assert.match(html, /_refreshActiveFeed\("pull"\)/);
