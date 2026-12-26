@@ -1,5 +1,6 @@
 # Procinity - Cloudflare Worker with Static Assets and a D1 database.
 # Deploy with:  npx wrangler deploy      (Cloudflare "Workers Builds" runs this for you from GitHub)
+# Production build trigger: keep this config change-only comment to request a fresh deployment.
 
 # IMPORTANT: this name must be EXACTLY the name of the Worker in your Cloudflare dashboard.
 name = "procinity-ai-studio-transfer"
