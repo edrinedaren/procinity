@@ -9109,13 +9109,6 @@ window._discHasGoodConnection=function(opts){
       if(typeof conn.downlink==="number"&&conn.downlink>0&&conn.downlink<0.7)return false;
     }
   }
-  if(!opts.ignoreFailures){
-    var st=window._discConnState;
-    var now=Date.now();
-    if(st.consecutiveFailures>=1&&(now-st.lastFailureAt<30000))return false;
-    if(st.slowCount>=2&&(now-st.lastSlowAt<30000))return false;
-    if(opts.isBackgroundRefresh&&st.slowCount>=1&&(now-st.lastSlowAt<30000))return false;
-  }
   return true;
 };
 window._feedRequestCoordinator=(function(){
@@ -9312,25 +9305,6 @@ window._discResetSeen=function(){
 window.discFlushDeferred=function(){
   window._discResetSeen();
 };
-window._discScheduleRecoveryCheck=function(){
-  if(window._discConnTimer)return;
-  var st=window._discConnState||{};
-  if((st.autoRetryCount||0)>=1)return;
-  if(typeof navigator!=="undefined"){
-    if(navigator.onLine===false)return;
-    var conn=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
-    if(conn&&(conn.saveData===true||conn.effectiveType==="2g"||conn.effectiveType==="slow-2g"))return;
-  }
-  var now=Date.now(),waitMs=0;
-  if(st.consecutiveFailures>=1)waitMs=Math.max(waitMs,30500-(now-(st.lastFailureAt||0)));
-  if(st.slowCount>=2)waitMs=Math.max(waitMs,30500-(now-(st.lastSlowAt||0)));
-  if(waitMs<=0)return;
-  window._discConnTimer=setTimeout(function(){
-    window._discConnTimer=null;
-    if(window._discConnState)window._discConnState.autoRetryCount=(window._discConnState.autoRetryCount||0)+1;
-    if(window._discTriggerPendingRefresh)window._discTriggerPendingRefresh();
-  },Math.min(waitMs,35000));
-};
 window._discTriggerPendingRefresh=function(){
   if(window._discConnTimer){clearTimeout(window._discConnTimer);window._discConnTimer=null}
   var st=window._discLive;
@@ -9411,9 +9385,8 @@ window._discNoteFailure=function(opts){
   window._discConnState.lastFailureAt=Date.now();
   window._discConnState.consecutiveFailures=(window._discConnState.consecutiveFailures||0)+1;
   st.pendingRefresh=true;
-  // A failed manual refresh must finish cleanly. It must never leave a delayed
-  // retry timer behind or make the next user refresh wait for a cooldown.
-  if(!(opts&&opts.manualRefresh))window._discScheduleRecoveryCheck();
+  // Failures are reported immediately; the next user refresh is never held
+  // behind an automatic retry timer or cooldown.
 };
 // Starts a NEW feed session (cold start, return after a long absence, or the
 // user tapping Discover again). Businesses shown in earlier sessions are sent
@@ -9430,7 +9403,6 @@ window.fetchDiscoverReal=function(opts){
     return;
   }
   var now=Date.now();
-  if(!opts.force&&!opts.autoResume&&st.sessionRefreshed&&!st.pendingRefresh&&(now-st.lastAttemptAt)<15000)return;
   var viewing=!!(window.S&&S.tab==="discover");
   var scrollY=window.scrollY||window.pageYOffset||0;
   if(!opts.force&&st.live&&viewing&&scrollY>600){
@@ -9565,7 +9537,6 @@ window._discRefreshNow=function(source){
   if(!st)return false;
   // A manual refresh owns the feed immediately: abort any stale first-page or
   // pagination request, clear recovery timers, and start a fresh first page.
-  if(window._discConnTimer){clearTimeout(window._discConnTimer);window._discConnTimer=null;}
   if(window._discConnState)window._discConnState.autoRetryCount=0;
   window._feedRequestCoordinator.cancel("discover:first");
   window._feedRequestCoordinator.cancel("discover:page");
@@ -9792,24 +9763,26 @@ if(!window._discConnListenersBound){
   // One pull-to-refresh gesture for the page. Nested scroll areas, horizontal
   // carousels and modal sheets keep their own gestures and never refresh the page.
   var _feedPullStart=null,_feedPullStartX=null,_feedPullTriggered=false;
-  function _pxPullGestureBlocked(target){
-    var modal=document.getElementById("modal");
-    if(modal&&String(modal.className||"").split(/\\s+/).indexOf("show")!==-1)return true;
-    if(target&&target.closest&&target.closest("#modal.show,button,a,input,textarea,select,video,[contenteditable='true'],[data-no-pull-refresh]"))return true;
+  window._pxPullGestureBlocked=function(target){
+    var modal=document.querySelector?document.querySelector('[aria-modal="true"],#modal.show,.modal.show'):null;
+    if(modal&&!modal.hidden&&(!modal.getAttribute||modal.getAttribute("aria-hidden")!=="true")){
+      var modalStyle=window.getComputedStyle?window.getComputedStyle(modal):null;
+      if(!modalStyle||(modalStyle.display!=="none"&&modalStyle.visibility!=="hidden"))return true;
+    }
+    if(target&&target.closest&&target.closest("button,a,input,textarea,select,video,[contenteditable='true'],[data-no-pull-refresh],[role='dialog']"))return true;
     for(var el=target;el&&el!==document.body;el=el.parentElement){
       var style=window.getComputedStyle?window.getComputedStyle(el):null;
       if(!style)continue;
-      var ox=String(style.overflowX||""),oy=String(style.overflowY||"");
-      var scrollX=el.scrollWidth>el.clientWidth+2&&/(auto|scroll|overlay)/.test(ox);
+      var oy=String(style.overflowY||"");
       var scrollY=el.scrollHeight>el.clientHeight+2&&/(auto|scroll|overlay)/.test(oy);
-      if(scrollX||scrollY||/pan-x/.test(String(style.touchAction||"")))return true;
+      if(scrollY&&Number(el.scrollTop||0)>2)return true;
     }
     return false;
-  }
+  };
   document.addEventListener("touchstart",function(e){
     _feedPullStart=null;_feedPullStartX=null;_feedPullTriggered=false;
     if(!window.S||(window.scrollY||window.pageYOffset||0)>2||!e.touches||e.touches.length!==1)return;
-    if(_pxPullGestureBlocked(e.target))return;
+    if(window._pxPullGestureBlocked&&window._pxPullGestureBlocked(e.target))return;
     _feedPullStart=e.touches[0].clientY;
     _feedPullStartX=e.touches[0].clientX;
   },{passive:true});
@@ -16680,14 +16653,7 @@ window._socFetchFeed=function(key,url,opts,request){
   opts=opts||{};
   var target=opts.refresh?url.replace("/api/social/feed?","/api/social/refresh?"):url;
   var method=opts.refresh?"POST":"GET";
-  return fetch(target,{method:method,credentials:"same-origin",cache:"no-store",signal:request?request.signal:undefined}).then(function(r){
-    // Preserve the stored feed if a manual sync is rate-limited. The GET route
-    // still returns available items and can schedule background synchronization.
-    if(opts.refresh&&r.status===429){
-      return fetch(url,{method:"GET",credentials:"same-origin",cache:"no-store",signal:request?request.signal:undefined});
-    }
-    return r;
-  });
+  return fetch(target,{method:method,credentials:"same-origin",cache:"no-store",signal:request?request.signal:undefined});
 };
 window.loadSocialFeed=function(opts){
   if(typeof fetch!=="function")return;
@@ -17068,13 +17034,13 @@ window._pxResumeRefresh=function(){
 document.addEventListener("visibilitychange",function(){
   if(document.visibilityState==="hidden"){
     window._pxHiddenAt=Date.now();
-  }else if(window._pxHiddenAt&&Date.now()-window._pxHiddenAt>=30000){
+  }else if(window._pxHiddenAt){
     window._pxHiddenAt=0;
     window._pxResumeRefresh();
   }
 });
 window.addEventListener("pageshow",function(ev){
-  if(ev&&ev.persisted&&window._pxHiddenAt&&Date.now()-window._pxHiddenAt>=30000){
+  if(ev&&ev.persisted&&window._pxHiddenAt){
     window._pxHiddenAt=0;
     window._pxResumeRefresh();
   }
@@ -32491,9 +32457,7 @@ render();
       }).then(function() {
         if (hadController && navigator.serviceWorker.controller && !sessionStorage.getItem("_pxSwCleared")) {
           sessionStorage.setItem("_pxSwCleared", "1");
-          var u = new URL(location.href);
-          u.searchParams.set("_r", Date.now().toString(36));
-          location.replace(u.toString());
+          location.reload();
         }
       });
     }).catch(function(){});
