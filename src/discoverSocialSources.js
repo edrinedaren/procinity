@@ -669,6 +669,16 @@ export async function getDiscoverSocialPosts(env) {
   const curated = String(env.DISCOVER_CURATED_POSTS || "").toLowerCase() === "off" ? [] : getCuratedDiscoverSocialPosts();
   for (const post of [...approved, ...cached, ...curated]) if (!posts.has(post.id)) posts.set(post.id, post);
   return [...posts.values()].filter((post) => {
+    const platform = String(post && post.platform || "").trim().toLowerCase();
+    const postId = String(post && post.id || "").trim().toLowerCase();
+    const postLink = String(post && post.link || "").trim().toLowerCase();
+    if (
+      platform.startsWith("youtube") ||
+      postId.startsWith("youtube_") ||
+      /(?:^|\/\/|\.)(?:youtube(?:-nocookie)?\.com|youtu\.be)(?:\/|$)/i.test(postLink)
+    ) {
+      return false;
+    }
     const businessName = String(post && post.name || "").trim().toLowerCase();
     if (businessName === "kampala fair") return false;
     const qualityText = String(post && post.caption || "");

@@ -2289,6 +2289,14 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
   // the business is introduced through its posts.
   const socialPerBiz = new Map();
   for (const sp of await getDiscoverSocialPosts(env)) {
+    const spPlatform = String(sp && sp.platform || "").trim().toLowerCase();
+    const spId = String(sp && sp.id || "").trim().toLowerCase();
+    const spLink = String(sp && sp.link || "").trim().toLowerCase();
+    if (
+      spPlatform.startsWith("youtube") ||
+      spId.startsWith("youtube_") ||
+      /(?:^|\/\/|\.)(?:youtube(?:-nocookie)?\.com|youtu\.be)(?:\/|$)/i.test(spLink)
+    ) continue;
     if (isBannedDiscoverName(sp.name, sp.id) || !isDiscoverSocialImageUrl(sp.image)) continue;
     const nk = discoverNameKey(sp.name);
     if (!nk) continue;
