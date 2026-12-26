@@ -16953,10 +16953,54 @@ window._pxRefreshRegistry=window._pxRefreshRegistry||{};
 window._pxRegisterRefresh=function(tab,fn){if(tab&&typeof fn==="function")window._pxRefreshRegistry[tab]=fn};
 window._pxRefresh=function(source){
   source=source||"manual";
-  var tab=(window.S&&S.tab)||"discover";
-  var fn=window._pxRefreshRegistry[tab];
-  if(fn)return !!fn(source);
-  if(typeof render==="function"){render();return true}
+  var state=window.S||{},tab=state.tab||"discover",mt=state.mt||"";
+  var run=function(fn){if(typeof fn!=="function")return false;try{var result=fn();return result!==false}catch(err){if(window.console&&console.error)console.error("Procinity refresh failed:",err);return false}};
+  var registered=window._pxRefreshRegistry[tab];
+  if(registered)return !!registered(source);
+  // Refresh the active screen's data source. A render-only fallback is
+  // deliberately forbidden: redrawing stale state is not a refresh.
+  if(tab==="market"&&window.refreshPublicProductsIfStale)return run(function(){window.refreshPublicProductsIfStale(true);});
+  if(tab==="profile"&&window.loadPremInfo)return run(function(){window.loadPremInfo({fromRender:true});});
+  if(tab==="people"&&window.loadSocialPersonnel)return run(function(){window.loadSocialPersonnel({force:true,refresh:true,rotate:true,q:state.q||""});});
+  if(tab==="me"){
+    if(mt==="Bookings"){
+      var bucket=window.bkBucketForCatIndex?window.bkBucketForCatIndex(state.bkc===undefined?0:state.bkc):"";
+      return bucket&&window.fetchBkCategory?run(function(){window.fetchBkCategory(bucket,{manual:true});}):false;
+    }
+    if(mt==="Work"){
+      return state.wt===1&&window.loadWorkFreelance
+        ?run(function(){window.loadWorkFreelance(true);})
+        :window.loadWorkJobs?run(function(){window.loadWorkJobs(true);}):false;
+    }
+    if(mt==="Learning"){
+      if(state.learnSection==="studies"&&window.loadStudies)return run(function(){window.loadStudies(true);});
+      if(state.learnSection==="courses"&&window.loadLearnCourses)return run(function(){window.loadLearnCourses(true);});
+      if(state.learnSection==="lessons"&&window.loadCourseLessons&&state.learnCourseId)return run(function(){window.loadCourseLessons(state.learnCourseId,true);});
+      return false;
+    }
+    if(mt==="Admin"){
+      if(window._adminPostsOpen){
+        var did=false;
+        if(window.loadAdminPosts)did=run(window.loadAdminPosts)||did;
+        if(window._adminVideosOpen&&window.loadAdminVideos)did=run(window.loadAdminVideos)||did;
+        if(window.loadAdminAlgorithm)did=run(window.loadAdminAlgorithm)||did;
+        return did;
+      }
+      if(window._adminBusinessCardsOpen||window._adminAlgorithmOpen)return window.loadAdminAlgorithm?run(window.loadAdminAlgorithm):false;
+      if(window._adminAccountsOpen)return window.loadAdminAccounts?run(function(){window.loadAdminAccounts(window._adminAccountsPage||1,window._adminAccountsQuery||"");}):false;
+      if(window._adminUploadOpen)return false;
+      if(window.loadAdminDashboard)return run(window.loadAdminDashboard);
+      return false;
+    }
+    if(mt==="Premium")return window.loadPremInfo?run(function(){window.loadPremInfo({fromRender:true});}):false;
+    if(mt==="BizProfile"||mt==="Businesses"){
+      var root=document.getElementById("view"),refreshables=root&&root.querySelectorAll?root.querySelectorAll("[data-px-refresh]"):[];
+      var refreshed=false;
+      Array.prototype.forEach.call(refreshables,function(node){if(typeof node._pxRefresh==="function")refreshed=run(function(){return node._pxRefresh();})||refreshed;});
+      return refreshed;
+    }
+    return false;
+  }
   return false;
 };
 window._pxSocRetryRefresh=function(){
@@ -29093,15 +29137,15 @@ $("cartBtn").onclick=function(){
       });
   }
 
-  window.refreshPublicProductsIfStale = function () {
+  window.refreshPublicProductsIfStale = function (force) {
     var now = Date.now();
     if (_prod.pubLoading) return;
-    if (_prod.pubRetryAfter && now < _prod.pubRetryAfter) return;
+    if (_prod.pubRetryAfter && now < _prod.pubRetryAfter && !force) return;
     if (_prod.pub === null) {
-      loadPublicProducts(false);
+      loadPublicProducts(!!force);
       return;
     }
-    if ((now - (_prod.pubFetchedAt || 0)) >= 60000 && (!window._discHasGoodConnection || window._discHasGoodConnection({ isBackgroundRefresh: true }))) {
+    if (force || ((now - (_prod.pubFetchedAt || 0)) >= 60000 && (!window._discHasGoodConnection || window._discHasGoodConnection({ isBackgroundRefresh: true })))) {
       loadPublicProducts(true);
     }
   };
