@@ -4,6 +4,18 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+const coordinatorStart = html.indexOf("window._feedRequestCoordinator=(function(){");
+const coordinatorEnd = html.indexOf("// ---- Discover feed session", coordinatorStart);
+const socialStart = html.indexOf("window._socFeedRequests=window._socFeedRequests||{};");
+const socialEnd = html.indexOf("window.loadSocialFeed=function(opts){", socialStart);
+assert.ok(coordinatorStart >= 0 && coordinatorEnd > coordinatorStart, "shared feed coordinator must exist");
+assert.ok(socialStart >= 0 && socialEnd > socialStart, "Social must use the shared coordinator");
+
+function coordinatorSandbox(fetchImpl = async () => ({ ok: true })) {
+  const sandbox = { window: {}, AbortController, setTimeout, clearTimeout, fetch: fetchImpl };
+  vm.runInNewContext(html.slice(coordinatorStart, coordinatorEnd), sandbox);
+  return sandbox;
+}
 
 test("all inline frontend scripts remain syntactically valid", () => {
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
@@ -14,52 +26,71 @@ test("all inline frontend scripts remain syntactically valid", () => {
   });
 });
 
-test("Social refresh requests cancel superseded work and reject stale owners", () => {
-  const start = html.indexOf("window._socFeedRequests=window._socFeedRequests||{};");
-  const end = html.indexOf("window.loadSocialFeed=function(opts){", start);
-  assert.ok(start >= 0 && end > start, "shared Social request coordinator must exist");
-  const sandbox = { window: {}, AbortController, setTimeout, clearTimeout, fetch: async () => ({ ok: true }) };
-  vm.runInNewContext(html.slice(start, end), sandbox);
-  const first = sandbox.window._socBeginFeedRequest("explore");
-  const firstController = first.controller;
-  const second = sandbox.window._socBeginFeedRequest("explore");
-  assert.equal(firstController.signal.aborted, true, "new refresh must abort the older request");
-  assert.equal(first.isCurrent(), false, "older response must no longer own the feed");
+test("shared coordinator aborts superseded work and rejects stale owners", () => {
+  const sandbox = coordinatorSandbox();
+  const coordinator = sandbox.window._feedRequestCoordinator;
+  const first = coordinator.begin("social:explore", 1000);
+  const second = coordinator.begin("social:explore", 1000);
+  assert.equal(first.signal.aborted, true, "new request must abort the older request");
+  assert.equal(first.isCurrent(), false, "older response must lose ownership");
   assert.equal(second.isCurrent(), true, "newest request must own the feed");
-  second.finish();
-  assert.equal(second.isCurrent(), true, "finishing does not invalidate the current result");
+  assert.equal(first.finish(), false, "stale request must not finish the current request");
+  assert.equal(second.finish(), true);
+  assert.equal(second.controller, null, "finishing clears the active controller");
+  assert.equal(second.isCurrent(), true, "finishing keeps the completed result current");
 });
 
-test("manual Social refresh uses the dedicated server refresh endpoint with no-store", async () => {
-  const start = html.indexOf("window._socFeedRequests=window._socFeedRequests||{};");
-  const end = html.indexOf("window.loadSocialFeed=function(opts){", start);
+test("coordinator timeout aborts a stalled request and remains safely finishable", async () => {
+  const sandbox = coordinatorSandbox();
+  const request = sandbox.window._feedRequestCoordinator.begin("discover:first", 10);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(request.signal.aborted, true, "timeout must abort the stalled request");
+  assert.equal(request.isCurrent(), true, "timeout must not allow an old response to take ownership");
+  assert.equal(request.finish(), true);
+});
+
+test("manual Social refresh uses POST/no-store and falls back to a normal read when throttled", async () => {
   const calls = [];
-  const sandbox = {
-    window: {},
-    AbortController,
-    setTimeout,
-    clearTimeout,
-    fetch: async (url, options) => { calls.push({ url, options }); return { ok: true }; }
-  };
-  vm.runInNewContext(html.slice(start, end), sandbox);
-  const request = sandbox.window._socBeginFeedRequest("community");
-  await sandbox.window._socFetchFeed("community", "/api/social/feed?section=community&limit=20", { refresh: true }, request);
+  const sandbox = coordinatorSandbox(async (url, options) => {
+    calls.push({ url, options });
+    return calls.length === 1 ? { status: 429, ok: false } : { status: 200, ok: true };
+  });
+  vm.runInNewContext(html.slice(socialStart, socialEnd), sandbox);
+  const request = sandbox.window._socBeginFeedRequest("community", { refresh: true });
+  const response = await sandbox.window._socFetchFeed(
+    "community",
+    "/api/social/feed?section=community&limit=20",
+    { refresh: true },
+    request
+  );
   request.finish();
-  assert.equal(calls.length, 1);
+  assert.equal(response.status, 200);
+  assert.equal(calls.length, 2);
   assert.equal(calls[0].url, "/api/social/refresh?section=community&limit=20");
   assert.equal(calls[0].options.method, "POST");
   assert.equal(calls[0].options.cache, "no-store");
+  assert.equal(calls[1].url, "/api/social/feed?section=community&limit=20");
+  assert.equal(calls[1].options.method, "GET");
+  assert.equal(calls[1].options.cache, "no-store");
 });
 
-test("Discover refresh cancels stale first-page and pagination requests", () => {
+test("Discover first-page and pagination requests share coordinator ownership", () => {
+  assert.match(html, /begin\("discover:first",30000\)/);
+  assert.match(html, /begin\("discover:page",30000\)/);
+  assert.match(html, /requestHandle\.isCurrent\(\)/);
+  assert.match(html, /pagingHandle\.isCurrent\(\)/);
+  assert.match(html, /cache:"no-store"/);
   const start = html.indexOf("window._discRefreshNow=function(){");
   const end = html.indexOf("// Next page of the current session.", start);
-  assert.ok(start >= 0 && end > start);
   const refresh = html.slice(start, end);
-  assert.match(refresh, /st\.requestController\.abort/);
-  assert.match(refresh, /st\.pagingController\.abort/);
-  assert.match(refresh, /st\.loading=false/);
-  assert.match(refresh, /st\.paging=false/);
-  assert.match(html, /window\._socRefreshNow=function\(\)/);
-  assert.match(html, /window\._socRefreshNow\(\)/);
+  assert.match(refresh, /_feedRequestCoordinator\.cancel\("discover:first"\)/);
+  assert.match(refresh, /_feedRequestCoordinator\.cancel\("discover:page"\)/);
+});
+
+test("navigation, pull-to-refresh and resume use one active-feed entry point", () => {
+  assert.match(html, /window\._refreshActiveFeed=function\(source\)/);
+  assert.match(html, /_refreshActiveFeed\("navigation"\)/);
+  assert.match(html, /_refreshActiveFeed\("pull"\)/);
+  assert.match(html, /_refreshActiveFeed\("resume"\)/);
+  assert.match(html, /activeRequest\.manualRefresh&&activeRequest\.controller/);
 });
