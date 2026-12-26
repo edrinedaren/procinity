@@ -9813,7 +9813,9 @@ if(!window._discConnListenersBound){
   var _feedPullStart=null,_feedPullTriggered=false;
   document.addEventListener("touchstart",function(e){
     _feedPullStart=null;_feedPullTriggered=false;
-    if(!window.S||(window.scrollY||window.pageYOffset||0)>2||!e.touches||e.touches.length!==1)return;
+    var onDiscover=!!(window.S&&S.tab==="discover");
+    var onSocial=!!(window.S&&S.tab==="me"&&!S.mt);
+    if((!onDiscover&&!onSocial)||(window.scrollY||window.pageYOffset||0)>2||!e.touches||e.touches.length!==1)return;
     var target=e.target;
     if(target&&target.closest&&target.closest("button,a,input,textarea,select,video,[contenteditable='true']"))return;
     _feedPullStart=e.touches[0].clientY;
@@ -16954,6 +16956,8 @@ window._pxRegisterRefresh=function(tab,fn){if(tab&&typeof fn==="function")window
 window._pxRefresh=function(source){
   source=source||"manual";
   var tab=(window.S&&S.tab)||"discover";
+  // Admin/profile subviews under "me" are not the Social feed.
+  if(tab==="me"&&S.mt)return false;
   var fn=window._pxRefreshRegistry[tab];
   if(fn)return !!fn(source);
   if(typeof render==="function"){render();return true}
