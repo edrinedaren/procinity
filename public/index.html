@@ -16982,7 +16982,7 @@ window._pxRefresh=function(source){
       if(window._adminPostsOpen){
         var did=false;
         if(window.loadAdminPosts)did=run(window.loadAdminPosts)||did;
-        if(window._adminVideosOpen&&window.loadAdminVideos)did=run(window.loadAdminVideos)||did;
+        if(window.loadAdminVideos)did=run(window.loadAdminVideos)||did;
         if(window.loadAdminAlgorithm)did=run(window.loadAdminAlgorithm)||did;
         return did;
       }
@@ -16994,7 +16994,7 @@ window._pxRefresh=function(source){
     }
     if(mt==="Premium")return window.loadPremInfo?run(function(){window.loadPremInfo({fromRender:true});}):false;
     if(mt==="BizProfile"||mt==="Businesses"){
-      var root=document.getElementById("view"),refreshables=root&&root.querySelectorAll?root.querySelectorAll("[data-px-refresh]"):[];
+      var refreshables=document.body&&document.body.querySelectorAll?document.body.querySelectorAll("*"):[];
       var refreshed=false;
       Array.prototype.forEach.call(refreshables,function(node){if(typeof node._pxRefresh==="function")refreshed=run(function(){return node._pxRefresh();})||refreshed;});
       return refreshed;
