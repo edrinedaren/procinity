@@ -193,4 +193,186 @@ export const DISCOVER_BUSINESS_IMAGE_POSTS = [
       { id: "serena-dining", img: "https://image-tc.galaxy.tf/wijpeg-6syxt8js88tomqqxmko2bd1k8/dining-at-lakes-kshu.jpg?width=2560", caption: "Guests dining at The Lakes restaurant at Kampala Serena Hotel." },
     ],
   },
+  // Verified Ugandan business TikTok photo advertisements (saved locally so images never expire).
+  {
+    id: "tiktok-samsung-shop-ug",
+    n: "Samsung Shop UG",
+    c: "Technology",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@samsungusedug/photo/7683566284650401044/",
+    posts: [
+      { id: "tt-samsungusedug-s21", img: "/assets/discover-tiktok/7683566284650401044.jpg", caption: "Samsung Galaxy S21 5G (256GB, Phantom Violet) in stock at Samsung Shop UG — tested, original screen and network ready." },
+    ],
+  },
+  {
+    id: "tiktok-samsung-universe-ug",
+    n: "Samsung Universe UG",
+    c: "Technology",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@samsunguniverseug/photo/7660457106994203924/",
+    posts: [
+      { id: "tt-samsunguniverseug-s23p", img: "/assets/discover-tiktok/7660457106994203924.jpg", caption: "Samsung Galaxy S23+ 5G (6.6\" AMOLED 120Hz, Snapdragon 8 Gen 2) available at UGX 1,350,000 from Samsung Universe UG." },
+    ],
+  },
+  {
+    id: "tiktok-techcentral-rk",
+    n: "TechCentral RK",
+    c: "Technology",
+    loc: "Kooki Tower, Level 5, Shop 526, Kampala, Uganda",
+    website: "https://www.tiktok.com/@techcentral_rk/photo/7627782252675697938/",
+    posts: [
+      { id: "tt-techcentral-iphone16", img: "/assets/discover-tiktok/7627782252675697938.jpg", caption: "iPhone 16 available in multiple colours and storage options (used and brand new) at Kooki Tower, Shop 526. Call +256 788 467 477." },
+      { id: "tt-techcentral-m1", img: "/assets/discover-tiktok/7629332222834773269.jpg", caption: "MacBook Air M1 (8GB RAM, 256GB storage) back in stock at TechCentral RK, Kooki Tower, Shop 526, Kampala." },
+    ],
+  },
+  {
+    id: "tiktok-techdeal-ug",
+    n: "Tech Deal UG",
+    c: "Technology",
+    loc: "The Mall, Shop 36 Level 2, Wilson Street, Kampala, Uganda",
+    website: "https://www.tiktok.com/@techdeal.ug/photo/7567773554024942860/",
+    posts: [
+      { id: "tt-techdeal-iphones", img: "/assets/discover-tiktok/7567773554024942860.jpg", caption: "Original tested iPhones with warranty in Kampala — iPhone 12 Pro to iPhone 15 available at Wilson Street, Shop 36. Call/WhatsApp 0790 143 753." },
+    ],
+  },
+  {
+    id: "tiktok-gadgetzone-ug",
+    n: "Gadget Zone UG",
+    c: "Technology",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@gadgetzoneuganda/photo/7547774047933730070/",
+    posts: [
+      { id: "tt-gadgetzone-iem", img: "/assets/discover-tiktok/7547774047933730070.jpg", caption: "Wireless IEM in-ear monitoring system (8-hour battery) for musicians, singers and livestreamers. Available for order at Gadget Zone UG." },
+    ],
+  },
+  {
+    id: "tiktok-andrella-gadgets",
+    n: "Andrella Gadgets",
+    c: "Technology",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@andrella.gadgets/photo/7676099657482685704/",
+    posts: [
+      { id: "tt-andrella-raeno", img: "/assets/discover-tiktok/7676099657482685704.jpg", caption: "Raeno button phones available with 24-month warranty at Andrella Gadgets. WhatsApp/Call 0768 236 291 to order." },
+    ],
+  },
+  {
+    id: "tiktok-klik-and-frames",
+    n: "Klik & Frame",
+    c: "Shops",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@klikandframes/photo/7675336621646007573/",
+    posts: [
+      { id: "tt-klik-wallart", img: "/assets/discover-tiktok/7675336621646007573.jpg", caption: "Custom textured canvas art pieces and framed wall hangings made to order in Kampala. Call/WhatsApp +256 700 466 248." },
+    ],
+  },
+  {
+    id: "tiktok-ameerah-bakery",
+    n: "Ameerah Home Bakery",
+    c: "Bakeries",
+    loc: "Namugoona, Luyinja, Kampala, Uganda",
+    website: "https://www.tiktok.com/@ameerahbakery/photo/7674253638247845127/",
+    posts: [
+      { id: "tt-ameerah-bento", img: "/assets/discover-tiktok/7674253638247845127.jpg", caption: "Bento cake and cupcake package (UGX 35,000) custom made for birthdays and surprises at Ameerah Home Bakery, Namugoona. Call/WhatsApp 0703 502 570." },
+    ],
+  },
+  {
+    id: "tiktok-bouquets-by-testimony",
+    n: "Bouquets By Testimony",
+    c: "Shops",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@bouquets.by.testi/photo/7525333928589249798/",
+    posts: [
+      { id: "tt-testimony-bouquet", img: "/assets/discover-tiktok/7525333928589249798.jpg", caption: "Luxury birthday rose and balloon bouquet gift packages delivered across Kampala by Bouquets By Testimony." },
+    ],
+  },
+  {
+    id: "tiktok-slin-collection",
+    n: "SLIN Collection",
+    c: "Shops",
+    loc: "Kabalagala, opposite Kingsgate 2, Kampala, Uganda",
+    website: "https://www.tiktok.com/@slincollection/photo/7691927595256007958/",
+    posts: [
+      { id: "tt-slin-earrings", img: "/assets/discover-tiktok/7691927595256007958.jpg", caption: "Statement pearl and gold earrings at UGX 15,000 per pair at SLIN Collection, Kabalagala. WhatsApp 0785 677 373." },
+    ],
+  },
+  {
+    id: "tiktok-chic-classic-store",
+    n: "Chic Classic Store",
+    c: "Shops",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@chic_classic_store/photo/7686795203671444744/",
+    posts: [
+      { id: "tt-chic-floral-earrings", img: "/assets/discover-tiktok/7686795203671444744.jpg", caption: "Floral earrings in blue, white, yellow and black at UGX 5,000 per pair. Same-day countrywide delivery — WhatsApp 0705 679 367." },
+    ],
+  },
+  {
+    id: "tiktok-timeless-treasures",
+    n: "Timeless Treasures",
+    c: "Shops",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@timeless.treasure87/photo/7462699310812089605/",
+    posts: [
+      { id: "tt-timeless-watch", img: "/assets/discover-tiktok/7462699310812089605.jpg", caption: "Engraved wooden watch gift boxes for men available in Kampala from Timeless Treasures." },
+    ],
+  },
+  {
+    id: "tiktok-the-wholesaler-ug",
+    n: "The Wholesaler Uganda",
+    c: "Boutiques",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@the.wholesaler.uganda/photo/7349863637101595910/",
+    posts: [
+      { id: "tt-wholesaler-sneakers", img: "/assets/discover-tiktok/7349863637101595910.jpg", caption: "Women's chunky sneakers at UGX 25,000 with payment on delivery. WhatsApp 0771 923 748 to order." },
+    ],
+  },
+  {
+    id: "tiktok-suits-by-kitha",
+    n: "Suits By Kitha",
+    c: "Boutiques",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@suitbykitha/photo/7472707032026451255/",
+    posts: [
+      { id: "tt-kitha-suit", img: "/assets/discover-tiktok/7472707032026451255.jpg", caption: "Tailored 3-piece men's suits crafted in Kampala by Suits By Kitha. Call/WhatsApp +256 700 189 134 to order." },
+    ],
+  },
+  {
+    id: "tiktok-totally-thrifted-ug",
+    n: "Totally Thrifted UG",
+    c: "Boutiques",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@totally_thriftedug/photo/7680200457897168148/",
+    posts: [
+      { id: "tt-totally-thrifted-dress", img: "/assets/discover-tiktok/7680200457897168148.jpg", caption: "Blue floral dress (UK sizes 16–18) at UGX 45,000. Call/WhatsApp +256 791 897 078 to order from Totally Thrifted UG." },
+    ],
+  },
+  {
+    id: "tiktok-tna-wardrobe",
+    n: "Tna Wardrobe",
+    c: "Boutiques",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@tnawardrobe.ug/photo/7497924264285261061/",
+    posts: [
+      { id: "tt-tna-dress-10k", img: "/assets/discover-tiktok/7497924264285261061.jpg", caption: "Floral dresses at UGX 10,000 with countrywide delivery available. Call/WhatsApp 0744 999 066." },
+    ],
+  },
+  {
+    id: "tiktok-finds-ug",
+    n: "Finds.ug Thrifts",
+    c: "Boutiques",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@finds.ug/photo/7614825058145406215/",
+    posts: [
+      { id: "tt-finds-jacket", img: "/assets/discover-tiktok/7614825058145406215.jpg", caption: "Thrifted windbreaker jacket (size XL) available in Kampala from Finds.ug. DM or WhatsApp 0786 086 881 to order." },
+    ],
+  },
+  {
+    id: "tiktok-amanah-bags",
+    n: "Amanah Bags",
+    c: "Shops",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@amanahthriftedbags/photo/7683180842201533704/",
+    posts: [
+      { id: "tt-amanah-crossbody", img: "/assets/discover-tiktok/7683180842201533704.jpg", caption: "Tan everyday crossbody bag with gold hardware — single piece available at Amanah Bags, Kampala." },
+    ],
+  },
 ];
