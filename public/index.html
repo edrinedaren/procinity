@@ -9813,8 +9813,6 @@ if(!window._discConnListenersBound){
   var _feedPullStart=null,_feedPullTriggered=false;
   document.addEventListener("touchstart",function(e){
     _feedPullStart=null;_feedPullTriggered=false;
-    // Pull-to-refresh is a site-wide gesture, not limited to the two feeds.
-    // The active screen decides how its data is refreshed.
     if(!window.S||(window.scrollY||window.pageYOffset||0)>2||!e.touches||e.touches.length!==1)return;
     var target=e.target;
     if(target&&target.closest&&target.closest("button,a,input,textarea,select,video,[contenteditable='true']"))return;
@@ -16956,15 +16954,9 @@ window._pxRegisterRefresh=function(tab,fn){if(tab&&typeof fn==="function")window
 window._pxRefresh=function(source){
   source=source||"manual";
   var tab=(window.S&&S.tab)||"discover";
-  // Feed tabs have dedicated in-place data loaders. Every other screen
-  // reloads the app so its normal startup requests fetch fresh server data.
-  if(tab==="me"&&S.mt){
-    if(typeof window.hardReloadApp==="function"){window.hardReloadApp();return true}
-    return false;
-  }
   var fn=window._pxRefreshRegistry[tab];
   if(fn)return !!fn(source);
-  if(typeof window.hardReloadApp==="function"){window.hardReloadApp();return true}
+  if(typeof render==="function"){render();return true}
   return false;
 };
 window._pxSocRetryRefresh=function(){
@@ -32373,40 +32365,13 @@ function learningView() {
 }
 
 window.hardReloadApp = function () {
-  try {
-    // Preserve the active destination across the reload; do not serialize
-    // feed caches, request handles, or other transient application state.
-    if (window.S && window.sessionStorage) {
-      window.sessionStorage.setItem("px:refresh-destination", JSON.stringify({
-        tab: S.tab || "discover",
-        mt: S.mt || "",
-        ft: S.ft == null ? null : S.ft,
-        from: S.from || ""
-      }));
-    }
-  } catch (e) {}
   try { toast("Refreshing app..."); } catch (e) {}
-  // A unique URL bypasses stale document caches and reruns startup data loads.
+  // Navigate immediately with a unique URL. Cache/service-worker cleanup must
+  // never be allowed to block the refresh.
   var u = new URL(location.href);
   u.searchParams.set("_r", Date.now().toString(36));
   location.replace(u.toString());
 };
-
-// Restore only the active screen before the first render. Startup loaders
-// then run for that screen against freshly loaded application data.
-try {
-  var _pxRefreshDestination = window.sessionStorage && window.sessionStorage.getItem("px:refresh-destination");
-  if (_pxRefreshDestination) {
-    window.sessionStorage.removeItem("px:refresh-destination");
-    _pxRefreshDestination = JSON.parse(_pxRefreshDestination);
-    if (_pxRefreshDestination && window.S) {
-      S.tab = _pxRefreshDestination.tab || "discover";
-      S.mt = _pxRefreshDestination.mt || "";
-      if (_pxRefreshDestination.ft != null) S.ft = _pxRefreshDestination.ft;
-      S.from = _pxRefreshDestination.from || "";
-    }
-  }
-} catch (e) {}
 
 render();
 </script>
