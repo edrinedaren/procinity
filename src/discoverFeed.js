@@ -247,7 +247,13 @@ export function rankDiscoverFeed({
   const RECENT_PENALTY_MAX = 160;
   function baseScore(g) {
     let s = tierWeight[Math.min(2, Math.max(0, g.tier | 0))] + jitter(seed, g.key) * SHUFFLE_WEIGHT;
-    if (recentRank.has(g.key)) {\n      const age = (recentRank.get(g.key) + 1) / recentLen;\n      // Preserve the average recency penalty, but vary its strength per\n      // refresh seed so history cannot lock the feed into the same order.\n      const refreshFactor = 0.75 + jitter(seed, "discover-history:" + g.key) * 0.5;\n      s += RECENT_PENALTY_MAX * age * refreshFactor;\n    }
+    if (recentRank.has(g.key)) {
+      const age = (recentRank.get(g.key) + 1) / recentLen;
+      // Preserve the average recency penalty, but vary its strength per
+      // refresh seed so history cannot lock the feed into the same order.
+      const refreshFactor = 0.75 + jitter(seed, "discover-history:" + g.key) * 0.5;
+      s += RECENT_PENALTY_MAX * age * refreshFactor;
+    }
     return s;
   }
   const base = new Map();
