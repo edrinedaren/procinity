@@ -9813,9 +9813,7 @@ if(!window._discConnListenersBound){
   var _feedPullStart=null,_feedPullTriggered=false;
   document.addEventListener("touchstart",function(e){
     _feedPullStart=null;_feedPullTriggered=false;
-    var onDiscover=!!(window.S&&S.tab==="discover");
-    var onSocial=!!(window.S&&S.tab==="me"&&!S.mt);
-    if((!onDiscover&&!onSocial)||(window.scrollY||window.pageYOffset||0)>2||!e.touches||e.touches.length!==1)return;
+    if(!window.S||(window.scrollY||window.pageYOffset||0)>2||!e.touches||e.touches.length!==1)return;
     var target=e.target;
     if(target&&target.closest&&target.closest("button,a,input,textarea,select,video,[contenteditable='true']"))return;
     _feedPullStart=e.touches[0].clientY;
@@ -16948,19 +16946,44 @@ window.loadSocialCommunities=function(opts){
     if(S.tab==="me"&&!S.mt&&S.ft===2)render();
   });
 };
-window._refreshActiveFeed=function(source){
-  if(!window.S)return false;
-  if(S.tab==="discover"&&window._discRefreshNow)return window._discRefreshNow(source);
-  if(S.tab==="me"&&!S.mt&&window._socRefreshNow)return window._socRefreshNow(source);
+// ---- Unified site-wide refresh engine ----
+// One entry point drives pull-to-refresh, active-tab re-taps and app resume.
+// Tabs with a data loader register it; other tabs safely re-render.
+window._pxRefreshRegistry=window._pxRefreshRegistry||{};
+window._pxRegisterRefresh=function(tab,fn){if(tab&&typeof fn==="function")window._pxRefreshRegistry[tab]=fn};
+window._pxRefresh=function(source){
+  source=source||"manual";
+  var tab=(window.S&&S.tab)||"discover";
+  var fn=window._pxRefreshRegistry[tab];
+  if(fn)return !!fn(source);
+  if(typeof render==="function"){render();return true}
   return false;
 };
+window._pxSocRetryRefresh=function(){
+  clearTimeout(window._socRefreshRetryT);
+  window._socRefreshRetryT=setTimeout(function(){if(window._socRefreshNow)window._socRefreshNow()},400);
+};
+window._pxRegisterRefresh("discover",function(source){return window._discRefreshNow?window._discRefreshNow(source):false});
+window._pxRegisterRefresh("me",function(source){return window._socRefreshNow?window._socRefreshNow(source):false});
+window._refreshActiveFeed=function(source){return window._pxRefresh(source)};
+window._pxHiddenAt=0;
+document.addEventListener("visibilitychange",function(){
+  if(document.visibilityState==="hidden"){window._pxHiddenAt=Date.now()}
+  else if(window._pxHiddenAt&&Date.now()-window._pxHiddenAt>30000){
+    window._pxHiddenAt=0;
+    if(window.S&&(S.tab==="market"||S.tab==="profile"))window._pxRefresh("resume");
+  }
+});
+window.addEventListener("pageshow",function(ev){
+  if(ev&&ev.persisted&&window.S&&(S.tab==="market"||S.tab==="profile"))window._pxRefresh("resume");
+});
 window._socRefreshNow=function(){
   if(!window.S||S.tab!=="me"||S.mt)return false;
   var now=Date.now();
-  if(_soc._lastManualRefreshAt&&now-_soc._lastManualRefreshAt<1100)return true;
+  if(_soc._lastManualRefreshAt&&now-_soc._lastManualRefreshAt<1100){window._pxSocRetryRefresh();return true}
   var activeKey=S.ft===0?"following":(S.ft===2?"community":(S.ft===3?"personnel":"explore"));
   var activeRequest=window._socFeedRequests&&window._socFeedRequests[activeKey];
-  if(activeRequest&&activeRequest.manualRefresh&&activeRequest.controller)return true;
+  if(activeRequest&&activeRequest.manualRefresh&&activeRequest.controller){window._pxSocRetryRefresh();return true}
   _soc._lastManualRefreshAt=now;
   if(S.ft===0){
     if(!(window.PX&&PX.u))return false;
