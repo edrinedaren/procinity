@@ -130,6 +130,17 @@ test("site refresh dispatches to real screen data loaders instead of redrawing s
   assert.match(dispatcher, /loadLearnCourses\(true\)/, "Learning courses refresh must force new data");
   assert.match(dispatcher, /loadAdminDashboard/, "Admin overview must reload analytics");
   assert.match(dispatcher, /loadAdminAlgorithm/, "Admin algorithm and Cards must reload their source data");
+  assert.match(dispatcher, /loadTableBookings\(true\)/, "Bookings must reload the user's current bookings");
+  assert.match(dispatcher, /_adminVideosOpen/, "Admin Videos must have its own refresh route");
+  assert.match(dispatcher, /loadAdminVideos\(\)/, "Admin Videos must reload its source data");
+  assert.match(dispatcher, /loadExchangeRates\(true\)/, "Shopping currency must reload exchange rates");
+  assert.match(dispatcher, /_prodRetryMy\(\)/, "Listings must reload owned products and businesses");
+  assert.match(dispatcher, /_bizRetryMy\(\)/, "Business management must reload owned businesses");
+  assert.match(dispatcher, /loadCourseLessonContent\(state\.learnCourseId,state\.learnLessonId,true\)/, "Learning classroom must reload the active lesson content");
+  assert.match(dispatcher, /refreshOpenPanels/, "Open detail panels must refresh their own data");
+  assert.match(dispatcher, /if\(state\.learnCourseId\)/, "Learning course detail must be distinguished from the catalogue");
+  assert.match(dispatcher, /if\(state\.learnSection==="studies"\)/, "Learning studies must use the studies section value used by the UI");
+
 });
 
 test("Market manual refresh bypasses the normal freshness window", () => {
