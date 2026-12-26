@@ -9118,6 +9118,53 @@ window._discHasGoodConnection=function(opts){
   }
   return true;
 };
+window._feedRequestCoordinator=(function(){
+  var active=Object.create(null),sequence=0;
+  function begin(key,timeoutMs){
+    key=String(key||"feed");
+    var previous=active[key];
+    if(previous){
+      if(previous.timer){clearTimeout(previous.timer);previous.timer=null}
+      if(previous.controller){try{previous.controller.abort()}catch(e){}}
+    }
+    var controller=typeof AbortController==="function"?new AbortController():null;
+    var entry={id:++sequence,controller:controller,timer:null,timedOut:false};
+    active[key]=entry;
+    var handle={
+      id:entry.id,controller:controller,signal:controller?controller.signal:undefined,manualRefresh:false,
+      isCurrent:function(){return active[key]===entry},
+      finish:function(){
+        if(active[key]!==entry)return false;
+        if(entry.timer){clearTimeout(entry.timer);entry.timer=null}
+        entry.controller=null;handle.controller=null;return true;
+      },
+      cancel:function(){
+        if(active[key]!==entry)return false;
+        if(entry.timer){clearTimeout(entry.timer);entry.timer=null}
+        if(entry.controller){try{entry.controller.abort()}catch(e){}}
+        entry.controller=null;handle.controller=null;delete active[key];return true;
+      }
+    };
+    if(controller&&Number(timeoutMs)>0){
+      entry.timer=setTimeout(function(){
+        if(active[key]===entry&&entry.controller){
+          entry.timedOut=true;
+          try{entry.controller.abort()}catch(e){}
+        }
+      },Number(timeoutMs));
+    }
+    return handle;
+  }
+  function cancel(key){
+    var entry=active[String(key||"feed")];
+    if(!entry)return false;
+    if(entry.timer){clearTimeout(entry.timer);entry.timer=null}
+    if(entry.controller){try{entry.controller.abort()}catch(e){}}
+    entry.controller=null;delete active[String(key||"feed")];return true;
+  }
+  function get(key){return active[String(key||"feed")]||null}
+  return {begin:begin,cancel:cancel,get:get};
+})();
 // ---- Discover feed session -------------------------------------------------
 // The feed is driven by a session that records every BUSINESS already shown
 // (cards, photo posts and videos alike). Each page request sends that record,
@@ -9349,22 +9396,14 @@ window._discSetFeedLoading=function(show){
   st.feedLoadingIndicator=el;
 };
 window._discRequestFeed=function(payload,externalController){
-  var ctrl=externalController||(typeof AbortController==="function"?new AbortController():null);
-  var abortTimer=ctrl?setTimeout(function(){ctrl.abort()},15000):null;
   return fetch("/api/discover/feed",{
-    method:"POST",
-    credentials:"same-origin",
-    headers:{"content-type":"application/json"},
-    body:JSON.stringify(payload),
-    signal:ctrl?ctrl.signal:undefined
+    method:"POST",credentials:"same-origin",cache:"no-store",
+    headers:{"content-type":"application/json"},body:JSON.stringify(payload),
+    signal:externalController?externalController.signal:undefined
   }).then(function(r){
     return r.json().catch(function(){return {}}).then(function(d){
-      if(abortTimer)clearTimeout(abortTimer);
       return {ok:r.ok&&!!d&&d.ok===true&&Array.isArray(d.items),d:d||{}};
     });
-  },function(err){
-    if(abortTimer)clearTimeout(abortTimer);
-    throw err;
   });
 };
 window._discNoteFailure=function(){
@@ -9408,7 +9447,10 @@ window.fetchDiscoverReal=function(opts){
   }
   st.loading=true;
   var requestVersion=st.requestVersion=(st.requestVersion||0)+1;
-  var requestController=typeof AbortController==="function"?new AbortController():null;
+  var requestHandle=window._feedRequestCoordinator.begin("discover:first",30000);
+  requestHandle.manualRefresh=!!opts.manualRefresh;
+  var requestController=requestHandle.controller;
+  st.requestHandle=requestHandle;
   st.requestController=requestController;
   if(opts.force)window._discSetRefreshIndicator(true);
   st.lastAttemptAt=now;
@@ -9424,8 +9466,10 @@ window.fetchDiscoverReal=function(opts){
     recent:history.biz.slice(),
     recentItems:history.items.slice()
   },requestController).then(function(res){
-    if(requestVersion!==st.requestVersion)return;
+    if(requestVersion!==st.requestVersion||!requestHandle.isCurrent())return;
     st.loading=false;
+    requestHandle.finish();
+    if(st.requestHandle===requestHandle)st.requestHandle=null;
     if(st.requestController===requestController)st.requestController=null;
     if(st.forceRefreshPending){
       st.forceRefreshPending=false;
@@ -9503,8 +9547,10 @@ window.fetchDiscoverReal=function(opts){
       if(S.cat&&window.fetchDiscoverMore)setTimeout(function(){window.fetchDiscoverMore()},0);
     }
   }).catch(function(){
-    if(requestVersion!==st.requestVersion)return;
+    if(requestVersion!==st.requestVersion||!requestHandle.isCurrent())return;
     st.loading=false;
+    requestHandle.finish();
+    if(st.requestHandle===requestHandle)st.requestHandle=null;
     if(st.requestController===requestController)st.requestController=null;
     if(st.forceRefreshPending){
       st.forceRefreshPending=false;
@@ -9527,12 +9573,12 @@ window.fetchDiscoverReal=function(opts){
 window._discRefreshNow=function(){
   var st=window._discLive;
   if(!st)return false;
-  // Cancel both the active first-page request and any pagination request.
-  // A refresh owns the feed immediately instead of waiting behind stale work.
-  if(st.requestController){try{st.requestController.abort()}catch(e){}}
-  if(st.pagingController){try{st.pagingController.abort()}catch(e){}}
-  st.requestController=null;
-  st.pagingController=null;
+  // Cancel both request lanes through the shared coordinator. Superseded
+  // callbacks lose ownership and cannot write into the new feed session.
+  window._feedRequestCoordinator.cancel("discover:first");
+  window._feedRequestCoordinator.cancel("discover:page");
+  st.requestHandle=null;st.requestController=null;
+  st.pagingHandle=null;st.pagingController=null;
   st.loading=false;
   st.paging=false;
   st.pendingMore=false;
@@ -9549,7 +9595,7 @@ window._discRefreshNow=function(){
     window._discViewState.preservedFrag=null;
   }
   window._discResetSeen();
-  window.fetchDiscoverReal({force:true});
+  window.fetchDiscoverReal({force:true,manualRefresh:true});
   return true;
 };
 // Next page of the current session. The request carries every business and
@@ -9581,7 +9627,9 @@ window.fetchDiscoverMore=function(){
   st.paging=true;
   window._discSetFeedLoading(true);
   var requestVersion=st.requestVersion||0;
-  var pagingController=typeof AbortController==="function"?new AbortController():null;
+  var pagingHandle=window._feedRequestCoordinator.begin("discover:page",30000);
+  var pagingController=pagingHandle.controller;
+  st.pagingHandle=pagingHandle;
   st.pagingController=pagingController;
   var payload={
     seed:st.seed,
@@ -9593,8 +9641,10 @@ window.fetchDiscoverMore=function(){
   };
   if(activeCat)payload.category=activeCat;
   window._discRequestFeed(payload,pagingController).then(function(res){
-    if(requestVersion!==(st.requestVersion||0))return;
+    if(requestVersion!==(st.requestVersion||0)||!pagingHandle.isCurrent())return;
     st.paging=false;
+    pagingHandle.finish();
+    if(st.pagingHandle===pagingHandle)st.pagingHandle=null;
     if(st.pagingController===pagingController)st.pagingController=null;
     if(!res.ok){
       st.pendingMore=true;
@@ -9653,8 +9703,10 @@ window.fetchDiscoverMore=function(){
       }
     }
   }).catch(function(){
-    if(requestVersion===(st.requestVersion||0)){
+    if(requestVersion===(st.requestVersion||0)&&pagingHandle.isCurrent()){
       st.paging=false;
+      pagingHandle.finish();
+      if(st.pagingHandle===pagingHandle)st.pagingHandle=null;
       if(st.pagingController===pagingController)st.pagingController=null;
       st.pendingMore=true;
       window._discSetFeedLoading(true);
@@ -9742,6 +9794,13 @@ if(!window._discConnListenersBound){
       if(window._discPauseAllVideos)window._discPauseAllVideos();
     }else if(document.visibilityState==="visible"){
       window._discEvaluateAwayAndRefresh(false);
+      if(window.S&&S.tab==="me"&&!S.mt){
+        var _socResumeNow=Date.now();
+        if(!window._socLastResumeRefreshAt||_socResumeNow-window._socLastResumeRefreshAt>=300000){
+          window._socLastResumeRefreshAt=_socResumeNow;
+          if(window._refreshActiveFeed)window._refreshActiveFeed("resume");
+        }
+      }
     }
   });
   window.addEventListener("pageshow",function(ev){
@@ -9766,8 +9825,7 @@ if(!window._discConnListenersBound){
     if(dy>=96&&(window.scrollY||window.pageYOffset||0)<=2){
       _feedPullTriggered=true;
       if(e.cancelable)e.preventDefault();
-      if(window.S&&S.tab==="discover"&&window._discRefreshNow)window._discRefreshNow();
-      else if(window.S&&S.tab==="me"&&!S.mt&&window._socRefreshNow)window._socRefreshNow();
+      if(window._refreshActiveFeed)window._refreshActiveFeed("pull");
     }
   },{passive:false});
   document.addEventListener("touchend",function(){_feedPullStart=null;_feedPullTriggered=false;},{passive:true});
@@ -16115,7 +16173,7 @@ function newPersSeed(){return Date.now().toString(36)+"_"+Math.random().toString
 function postTab(n){
   var same=S.ft===n;
   S.ft=n;S.cjs=null;
-  if(same&&window._socRefreshNow){window._socRefreshNow();return}
+  if(same&&window._refreshActiveFeed){window._refreshActiveFeed("section-tab");return}
   if(window._soc&&_soc.mode!=="placeholder"){
     if(n===3){
       _soc.persSeed=newPersSeed();
@@ -16579,32 +16637,26 @@ window._socSetRefreshIndicator=function(show){
   view.insertBefore(el,view.firstChild);
 };
 window._socFeedRequests=window._socFeedRequests||{};
-window._socBeginFeedRequest=function(key){
-  var map=window._socFeedRequests;
-  var previous=map[key];
-  if(previous&&previous.request&&previous.request.timer){clearTimeout(previous.request.timer);previous.request.timer=null}
-  if(previous&&previous.controller){try{previous.controller.abort()}catch(e){}}
-  var controller=typeof AbortController==="function"?new AbortController():null;
-  var record={id:previous?(previous.id||0)+1:1,controller:controller};
-  map[key]=record;
-  var request={controller:controller,signal:controller?controller.signal:undefined,timer:null,
-    isCurrent:function(){return map[key]===record},
-    finish:function(){
-      if(map[key]!==record)return;
-      if(request.timer){clearTimeout(request.timer);request.timer=null}
-      record.controller=null;
-      request.controller=null;
-    }
-  };
-  record.request=request;
+window._socBeginFeedRequest=function(key,opts){
+  var request=window._feedRequestCoordinator.begin("social:"+key,45000);
+  request.manualRefresh=!!(opts&&opts.refresh);
+  window._socFeedRequests[key]=request;
+  var owns=request.isCurrent;
+  request.isCurrent=function(){return window._socFeedRequests[key]===request&&owns()};
   return request;
 };
 window._socFetchFeed=function(key,url,opts,request){
   opts=opts||{};
   var target=opts.refresh?url.replace("/api/social/feed?","/api/social/refresh?"):url;
   var method=opts.refresh?"POST":"GET";
-  if(request&&request.controller)request.timer=setTimeout(function(){if(request.isCurrent()&&request.controller)request.controller.abort()},30000);
-  return fetch(target,{method:method,credentials:"same-origin",cache:"no-store",signal:request?request.signal:undefined});
+  return fetch(target,{method:method,credentials:"same-origin",cache:"no-store",signal:request?request.signal:undefined}).then(function(r){
+    // Preserve the stored feed if a manual sync is rate-limited. The GET route
+    // still returns available items and can schedule background synchronization.
+    if(opts.refresh&&r.status===429){
+      return fetch(url,{method:"GET",credentials:"same-origin",cache:"no-store",signal:request?request.signal:undefined});
+    }
+    return r;
+  });
 };
 window.loadSocialFeed=function(opts){
   if(typeof fetch!=="function")return;
@@ -16619,7 +16671,7 @@ window.loadSocialFeed=function(opts){
     if(_soc.loading&&!opts.force)return;
     _soc.loading=true;_soc.err="";
   }
-  var request=_socBeginFeedRequest("explore");
+  var request=_socBeginFeedRequest("explore",opts);
   if(!request)return;
   if(opts.refresh)window._socSetRefreshIndicator(true);
   var offset=append?Number(_soc.nextOffset||_soc.items.length):0;
@@ -16687,7 +16739,7 @@ window.loadSocialFollowing=function(opts){
     if(_soc.folLoading&&!opts.force)return;
     _soc.folLoading=true;_soc.folErr="";
   }
-  var request=_socBeginFeedRequest("following");
+  var request=_socBeginFeedRequest("following",opts);
   if(!request)return;
   if(opts.refresh)window._socSetRefreshIndicator(true);
   var offset=append?Number(_soc.folNextOffset||_soc.folItems.length):0;
@@ -16753,7 +16805,7 @@ window.loadSocialPersonnel=function(opts){
     if(opts.rotate||!_soc.persSeed)_soc.persSeed=newPersSeed();
     _soc.persOffset=0;_soc.persNextOffset=0;
   }
-  var request=_socBeginFeedRequest("personnel");
+  var request=_socBeginFeedRequest("personnel",opts);
   if(!request)return;
   if(opts.refresh)window._socSetRefreshIndicator(true);
   var offset=append?Number(_soc.persNextOffset||_soc.persProfiles.length):0;
@@ -16819,7 +16871,7 @@ window.loadSocialCommunities=function(opts){
     if(_soc.commLoading&&!opts.force)return;
     _soc.commLoading=true;_soc.commErr="";
   }
-  var request=_socBeginFeedRequest("community");
+  var request=_socBeginFeedRequest("community",opts);
   if(!request)return;
   if(opts.refresh)window._socSetRefreshIndicator(true);
   var offset=append?Number(_soc.commOffset||_soc.commItems.length):0;
@@ -16860,10 +16912,19 @@ window.loadSocialCommunities=function(opts){
     if(S.tab==="me"&&!S.mt&&S.ft===2)render();
   });
 };
+window._refreshActiveFeed=function(source){
+  if(!window.S)return false;
+  if(S.tab==="discover"&&window._discRefreshNow)return window._discRefreshNow(source);
+  if(S.tab==="me"&&!S.mt&&window._socRefreshNow)return window._socRefreshNow(source);
+  return false;
+};
 window._socRefreshNow=function(){
   if(!window.S||S.tab!=="me"||S.mt)return false;
   var now=Date.now();
   if(_soc._lastManualRefreshAt&&now-_soc._lastManualRefreshAt<1100)return true;
+  var activeKey=S.ft===0?"following":(S.ft===2?"community":(S.ft===3?"personnel":"explore"));
+  var activeRequest=window._socFeedRequests&&window._socFeedRequests[activeKey];
+  if(activeRequest&&activeRequest.manualRefresh&&activeRequest.controller)return true;
   _soc._lastManualRefreshAt=now;
   if(S.ft===0){
     if(!(window.PX&&PX.u))return false;
@@ -22924,7 +22985,7 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
 var RAT=[4.7,4.9,4.5,4.6,4.4,4.8];
 var IC={discover:'<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></svg>',market:'<svg viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg>',people:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14c2.5 0 4.5 2 4.5 4.5"/></svg>',me:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>',meFill:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg>'};
 $("nav").innerHTML=[["discover","🏠","Discover"],["market","🏷️","Shopping"],["me","👤","Social"],["profile","🙂","Me"]].map(function(t){return '<button data-t="'+t[0]+'"><b>'+IC[{people:"me",me:"people",profile:"meFill"}[t[0]]||t[0]]+'</b>'+t[2]+'</button>'}).join("");
-Array.prototype.forEach.call($("nav").children,function(b){b.onclick=function(){var destination=b.dataset.t;if(window._discPauseAllVideos)window._discPauseAllVideos();if(window._socVideoPlayback)window._socVideoPlayback.pauseAll();if(destination==="discover"&&S.tab==="discover"&&window._discRefreshNow)window._discRefreshNow();if(destination==="me"&&S.tab==="me"&&!S.mt&&window._socRefreshNow)window._socRefreshNow();if(S.tab!==destination){S.q="";$("q").value=""}if(destination==="me"){S.mt="";S.from="";S.fromSocial=0;S.bko=0;S.learnCourseId="";S.learnStudyId="";S.learnViewMode="";window._adminPostsOpen=false;window._adminAlgorithmOpen=false;window._adminAccountsOpen=false;window._adminVideosOpen=false;window._adminUploadOpen=false;}else if(destination==="profile"){S.from="";S.mt="";}else if(S.from){S.from="";}S.tab=destination;window.scrollTo(0,0);render()}});
+Array.prototype.forEach.call($("nav").children,function(b){b.onclick=function(){var destination=b.dataset.t;if(window._discPauseAllVideos)window._discPauseAllVideos();if(window._socVideoPlayback)window._socVideoPlayback.pauseAll();if(destination===S.tab&&window._refreshActiveFeed)window._refreshActiveFeed("navigation");if(S.tab!==destination){S.q="";$("q").value=""}if(destination==="me"){S.mt="";S.from="";S.fromSocial=0;S.bko=0;S.learnCourseId="";S.learnStudyId="";S.learnViewMode="";window._adminPostsOpen=false;window._adminAlgorithmOpen=false;window._adminAccountsOpen=false;window._adminVideosOpen=false;window._adminUploadOpen=false;}else if(destination==="profile"){S.from="";S.mt="";}else if(S.from){S.from="";}S.tab=destination;window.scrollTo(0,0);render()}});
 window.hasValidCoords=function(b){if(!b)return false;var lat=b.latitude,lng=b.longitude;if(lat==null||lat===""||lng==null||lng==="")return false;lat=Number(lat);lng=Number(lng);return isFinite(lat)&&isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180};
 window.buildGoogleMapsDirectionsUrl=function(b){
   if(!b)return "";
