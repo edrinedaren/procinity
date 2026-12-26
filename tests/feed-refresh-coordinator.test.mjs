@@ -147,7 +147,7 @@ test("manual refresh dispatches to the active screen loader without reloading th
   const start = html.indexOf("window._pxRefresh=function(source){");
   const end = html.indexOf("window._pxSocRetryRefresh=function(){", start);
   const dispatcher = html.slice(start, end);
-  assert.doesNotMatch(dispatcher, /location\\.reload\\(/, "manual refresh must not bypass screen data loaders");
+  assert.equal(dispatcher.includes("location.reload("), false, "manual refresh must not bypass screen data loaders");
   for (const tab of ["discover", "me"]) {
     let calls = 0;
     let reloads = 0;
