@@ -103,7 +103,7 @@ test("re-tapping the active Discover or Social nav starts refresh without immedi
   const navEnd = html.indexOf("window.hasValidCoords=function", navStart);
   assert.ok(navStart >= 0 && navEnd > navStart, "navigation handler must be present");
   const handler = html.slice(navStart, navEnd);
-  assert.match(handler, /destination===S\\.tab&&window\\._refreshActiveFeed&&window\\._refreshActiveFeed\\("navigation"\\)\\)\\{window\\.scrollTo\\(0,0\\);return\\}/);
+  assert.ok(handler.includes('destination===S.tab&&window._refreshActiveFeed&&window._refreshActiveFeed("navigation")){window.scrollTo(0,0);return}'), "same-tab refresh must not immediately call render()");
 });
 
 test("navigation, pull-to-refresh and resume use one active-feed entry point", () => {
