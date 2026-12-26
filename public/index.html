@@ -16956,7 +16956,9 @@ window._pxRefresh=function(source){
   var state=window.S||{},tab=state.tab||"discover",mt=state.mt||"";
   var run=function(fn){if(typeof fn!=="function")return false;try{var result=fn();return result!==false}catch(err){if(window.console&&console.error)console.error("Procinity refresh failed:",err);return false}};
   var registered=window._pxRefreshRegistry[tab];
-  if(registered)return !!registered(source);
+  // The Me registration is only the Social home feed. Subpages must reach
+  // their own loaders below instead of being swallowed by that handler.
+  if(registered&&(tab!=="me"||!mt))return !!registered(source);
   // Refresh the active screen's data source. A render-only fallback is
   // deliberately forbidden: redrawing stale state is not a refresh.
   if(tab==="market"&&window.refreshPublicProductsIfStale)return run(function(){window.refreshPublicProductsIfStale(true);});
@@ -17010,12 +17012,35 @@ window._pxSocRetryRefresh=function(){
 window._pxRegisterRefresh("discover",function(source){return window._discRefreshNow?window._discRefreshNow(source):false});
 window._pxRegisterRefresh("me",function(source){return window._socRefreshNow?window._socRefreshNow(source):false});
 window._refreshActiveFeed=function(source){return window._pxRefresh(source)};
-// Typical-site refresh behavior: a full page reload (F5 / fresh navigation)
-// always lands with fresh content on whichever tab the app boots on.
-// Discover already has its own cold start (ensureDiscoverFresh); this covers
-// Social, Market and Profile.
-if(window.S&&((S.tab==="me"&&!S.mt)||S.tab==="market"||S.tab==="profile")){
-  setTimeout(function(){if(window._pxRefresh)window._pxRefresh("boot")},0);
+// Preserve only navigation state across a full reload, then refresh the
+// restored screen after the page scripts and their data loaders have initialized.
+(function(){
+  var key="_px_active_view_v1";
+  var allowed={discover:1,market:1,profile:1,people:1,me:1};
+  try{
+    var saved=JSON.parse(sessionStorage.getItem(key)||"null");
+    if(saved&&allowed[saved.tab]&&window.S){
+      S.tab=saved.tab;
+      S.mt=typeof saved.mt==="string"?saved.mt:"";
+      ["ft","cat","wt","learnSection","learnCourseId","bkc","bko","lt"].forEach(function(k){
+        if(Object.prototype.hasOwnProperty.call(saved,k))S[k]=saved[k];
+      });
+    }
+  }catch(e){}
+  window._pxSaveActiveView=function(){
+    if(!window.S)return;
+    var v={tab:S.tab||"discover",mt:S.mt||""};
+    ["ft","cat","wt","learnSection","learnCourseId","bkc","bko","lt"].forEach(function(k){
+      if(S[k]!==undefined&&S[k]!==null)v[k]=S[k];
+    });
+    try{sessionStorage.setItem(key,JSON.stringify(v))}catch(e){}
+  };
+  if(window.S)window._pxSaveActiveView();
+})();
+if(window.S){
+  setTimeout(function(){
+    if(window._pxRefresh&&S.tab!=="discover")window._pxRefresh("boot");
+  },0);
 }
 window._pxHiddenAt=0;
 document.addEventListener("visibilitychange",function(){
@@ -19443,6 +19468,7 @@ function chips(list,cur,fn){
 function match(t){return !S.q||t.toLowerCase().indexOf(S.q.toLowerCase())>-1}
 
 function render(){
+  if(window._pxSaveActiveView)window._pxSaveActiveView();
   if(window._nav&&_nav.onRender)_nav.onRender();
   document.body.setAttribute("data-tab",S.tab);
   document.body.setAttribute("data-mt",S.tab==="me"?(S.mt||""):"");
