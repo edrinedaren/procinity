@@ -151,3 +151,19 @@ test("Market manual refresh bypasses the normal freshness window", () => {
   assert.match(handler, /if \(force \|\|/);
   assert.match(handler, /loadPublicProducts\(true\)/);
 });
+
+test("open panels count as refreshed only when their callback starts a real data reload", () => {
+  const start = html.indexOf("window._pxRefresh=function(source){");
+  const end = html.indexOf("window._pxSocRetryRefresh=function(){", start);
+  const dispatcher = html.slice(start, end);
+  assert.match(dispatcher, /return el\._pxRefresh\(\)===true/, "redraw-only panel callbacks must not count as a refresh");
+  const productStart = html.indexOf('o._pxRefresh=function(){', html.indexOf('function openItem('));
+  const productEnd = html.indexOf('};', productStart);
+  assert.ok(productStart >= 0 && productEnd > productStart);
+  assert.doesNotMatch(html.slice(productStart, productEnd), /fetch\(/, "product detail's local price/heart redraw is not a data refresh");
+  const businessStart = html.indexOf('o._pxRefresh = function () {', html.indexOf('function openRegisteredBusiness'));
+  const businessEnd = html.indexOf('};', businessStart);
+  assert.ok(businessStart >= 0 && businessEnd > businessStart);
+  assert.match(html.slice(businessStart, businessEnd), /cache: "no-store"/, "public business detail must bypass cached reads");
+  assert.match(html.slice(businessStart, businessEnd), /return true;/, "network-backed business detail refresh must report that it started");
+});
