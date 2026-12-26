@@ -143,6 +143,35 @@ test("site refresh dispatches to real screen data loaders instead of redrawing s
 
 });
 
+test("manual refresh reloads the full app once and preserves the active view", () => {
+  const start = html.indexOf("window._pxRefresh=function(source){");
+  const end = html.indexOf("window._pxSocRetryRefresh=function(){", start);
+  const dispatcher = html.slice(start, end);
+  assert.match(dispatcher, /if\(source!=="boot"\)/, "automatic boot dispatch must not reload the page");
+  assert.match(dispatcher, /_pxSaveActiveView\(\)/, "the current tab and subtab must be saved before reload");
+  let reloads = 0;
+  let saves = 0;
+  const sandbox = {
+    window: {
+      S: { tab: "market", mt: "" },
+      location: { reload() { reloads++; } },
+      _pxSaveActiveView() { saves++; },
+      _pxRefreshRegistry: {}
+    },
+    document: { getElementById() { return null; } },
+    console
+  };
+  vm.runInNewContext(dispatcher, sandbox);
+  assert.equal(sandbox.window._pxRefresh("pull"), true);
+  assert.equal(reloads, 1, "manual pull refresh must perform a full page reload");
+  assert.equal(saves, 1, "active navigation state must be saved before reloading");
+  assert.equal(sandbox.window._pxRefresh("navigation"), true);
+  assert.equal(reloads, 1, "duplicate refresh triggers must not start duplicate reloads");
+  sandbox.window._pxReloading = false;
+  assert.equal(sandbox.window._pxRefresh("boot"), false, "boot dispatch must use data loaders without reloading");
+  assert.equal(reloads, 1);
+});
+
 test("Market manual refresh bypasses the normal freshness window", () => {
   const start = html.indexOf("window.refreshPublicProductsIfStale = function (force)");
   const end = html.indexOf("window._mktImgLoad", start);
