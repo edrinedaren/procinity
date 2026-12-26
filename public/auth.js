@@ -2,7 +2,7 @@
    Talks to /api/* (see _worker.js). Loaded before the main app script. */
 (function () {
   "use strict";
-  var PX = (window.PX = { u: null, pk: [], cfg: {}, offline: false, synced: false, guest: false });
+  var PX = (window.PX = { u: null, pk: [], cfg: {}, offline: false, synced: false, guest: false, authSettled: false });
   PX.isGuest = function () { return !PX.u; };
   var KEYS = ["likes", "follow", "liked", "cart", "cur", "priv", "applied", "cj", "pl", "ship", "pay", "wish", "orders", "rev", "notif", "offered", "dloc", "dres", "blocked", "blockedKeys", "saved", "savedKeys", "hidden", "learnSaved", "learnProgress"];
   var $ = function (id) { return document.getElementById(id); };
@@ -26,10 +26,12 @@
     return '<img src="' + PX.e(src) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block">';
   };
 
-  function api(method, path, body) {
+  function api(method, path, body, reqOpts) {
     return fetch("/api/" + path, {
       method: method,
       credentials: "include",
+      cache: "no-store",
+      signal: reqOpts && reqOpts.signal ? reqOpts.signal : undefined,
       headers: body ? { "content-type": "application/json" } : {},
       body: body ? JSON.stringify(body) : undefined
     }).then(function (r) {
@@ -40,8 +42,9 @@
         }
         return { ok: r.ok, status: r.status, d: d };
       });
-    }, function () {
-      return { ok: false, status: 0, d: { error: "No connection. Check your internet and try again." } };
+    }, function (err) {
+      var aborted = !!(err && err.name === "AbortError");
+      return { ok: false, status: 0, aborted: aborted, d: { error: aborted ? "Request cancelled." : "No connection. Check your internet and try again." } };
     });
   }
   PX.api = api;
@@ -602,7 +605,7 @@
     pendingFn = null;
     pendingMsg = "";
     ls.del("px_guest"); PX.guest = false;
-    PX.u = d.user; PX.pk = d.passkeys || []; PX.offline = false;
+    PX.u = d.user; PX.pk = d.passkeys || []; PX.offline = false; PX.authSettled = true;
     ls.set("px_user", { id: d.user.id, name: d.user.name, email: d.user.email, handle: d.user.handle });
     remember(d.user);
     applyState(d.state);
@@ -1063,8 +1066,10 @@
     if (savedUser && savedUser.email) {
       PX.u = savedUser;
       PX.synced = true;
+      PX.authSettled = true;
       hideGate();
       if (window.render) { try { render(); } catch (e) {} }
+      if (typeof PX.onAuthRefresh === "function") { try { PX.onAuthRefresh(); } catch (e) {} }
       scheduleFbPreload();
       return;
     }
@@ -1073,18 +1078,24 @@
       if (c) {
         PX.u = { id: c.id, name: c.name, email: c.email, handle: c.handle, headline: "", bio: "", phone: "", location: "", avatar: "" };
         PX.offline = true;
+        PX.authSettled = true;
         hideGate();
+        if (typeof PX.onAuthRefresh === "function") { try { PX.onAuthRefresh(); } catch (e) {} }
         if (window.toast) toast("You're offline. Changes won't be saved.");
         return;
       }
     }
     PX.guest = true;
+    PX.authSettled = true;
     hideGate();
     if (window.render) { try { render(); } catch (e) { console.error(e); } }
+    if (typeof PX.onAuthRefresh === "function") { try { PX.onAuthRefresh(); } catch (e) {} }
     scheduleFbPreload();
   }).catch(function () {
     PX.guest = true;
+    PX.authSettled = true;
     hideGate();
     if (window.render) { try { render(); } catch (e) { console.error(e); } }
+    if (typeof PX.onAuthRefresh === "function") { try { PX.onAuthRefresh(); } catch (e) {} }
   });
 })();

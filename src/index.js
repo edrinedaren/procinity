@@ -2892,17 +2892,36 @@ async function handle(request, env, url, ctx = null) {
     const seed = String(url.searchParams.get("seed") || "").trim().slice(0, 64);
     const defaultLimit = section === "personnel" ? 15 : 20;
     const limitParam = Number(url.searchParams.get("limit") || defaultLimit);
+    const excludeVideos = String(url.searchParams.get("excludeVideos") || "").trim().slice(0, 1200);
+    const recentVideos = String(url.searchParams.get("recentVideos") || "").trim().slice(0, 1200);
     let syncRes = null;
     try {
-      if (section === "personnel") {
-        syncRes = { profiles: (await syncSocialProfiles(env)).length };
-      } else if (section === "community") {
-        const comms = await syncSocialCommunities(env);
-        const feedRes = await syncSocialFeed(env, { force: true, maxSources: 10, maxSubrequests: 14 });
-        syncRes = { communities: comms.length, ...feedRes };
-      } else if (section !== "following") {
-        syncRes = await syncSocialFeed(env, { force: true, maxSources: 12, maxSubrequests: 18 });
+      const runSync = async () => {
+        if (section === "personnel") {
+          return { profiles: (await syncSocialProfiles(env)).length };
+        }
+        if (section === "community") {
+          const comms = await syncSocialCommunities(env);
+          const feedRes = await syncSocialFeed(env, { force: true, maxSources: 10, maxSubrequests: 14 });
+          return { communities: comms.length, ...feedRes };
+        }
+        if (section !== "following") {
+          return await syncSocialFeed(env, { force: true, maxSources: 12, maxSubrequests: 18 });
+        }
+        return { skipped: true };
+      };
+      const syncPromise = runSync().catch((err) => ({
+        ok: false,
+        error: err && err.message ? err.message : "Refresh failed",
+      }));
+      if (ctx && typeof ctx.waitUntil === "function") {
+        ctx.waitUntil(syncPromise.catch(() => {}));
       }
+      const timeoutToken = { ok: true, pending: true };
+      syncRes = await Promise.race([
+        syncPromise,
+        new Promise((resolve) => setTimeout(() => resolve(timeoutToken), 2800)),
+      ]);
     } catch (err) {
       syncRes = { ok: false, error: err && err.message ? err.message : "Refresh failed" };
     }
@@ -2910,7 +2929,7 @@ async function handle(request, env, url, ctx = null) {
     const viewerId = viewer ? viewer.id : "";
     const rawClientKey = String(url.searchParams.get("viewerKey") || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
     const viewerKey = viewer ? "u_" + viewer.id : (rawClientKey ? (rawClientKey.startsWith("g_") ? rawClientKey : "g_" + rawClientKey) : "");
-    const data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: 0, viewerId, viewerKey, seed });
+    const data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: 0, viewerId, viewerKey, seed, excludeVideos, recentVideos });
     const cookieMode = cookies(request)["pc_social_mode"] || "";
     const mode = await getSocialFeedMode(env, viewer, cookieMode);
     const fallbackPlaceholder = mode === "placeholder";

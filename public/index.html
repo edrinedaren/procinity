@@ -27,8 +27,8 @@ html{background:#000}
 #logo,#logo.brand{color:#2effb9;letter-spacing:.8px;font-weight:650;text-shadow:none}
 #app .card .chip.on{background:#000;border-color:var(--ac);color:var(--ac);font-weight:600}
 input[type=date]{min-width:0;-webkit-appearance:none;appearance:none;position:relative;height:43px;padding-right:40px}input[type=date]::-webkit-calendar-picker-indicator{opacity:0;position:absolute;top:0;left:0;width:100%;height:100%;margin:0;padding:0}
-*{box-sizing:border-box;scrollbar-width:none;-ms-overflow-style:none}html{scroll-padding-top:env(safe-area-inset-top,0px);scrollbar-width:none;-ms-overflow-style:none}html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:none;width:0;height:0}
-body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Segoe UI,sans-serif}
+*{box-sizing:border-box;scrollbar-width:none;-ms-overflow-style:none}html{scroll-padding-top:env(safe-area-inset-top,0px);scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior-y:contain}html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:none;width:0;height:0}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;overscroll-behavior-y:contain}
 #app{max-width:520px;margin:0 auto;min-height:100vh;padding-bottom:64px;overflow-x:clip}
 header{position:static;background:var(--bg);z-index:5;padding:12px 14px 2px;border-bottom:0}.adminTopNav{position:static!important;inset:auto!important;bottom:auto!important;left:auto!important;right:auto!important;z-index:auto!important;background:transparent!important;border:0!important;padding:0 0 5px!important;display:flex;align-items:center;justify-content:flex-start;gap:12px;flex:1 1 0;width:0;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x;margin:3px 6px 0 0}.adminTopNav::-webkit-scrollbar{display:none;width:0;height:0}.adminTopNav button{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:38px;height:38px;padding:0 15px;border:1px solid #55585d;border-radius:10px;background:transparent;color:#fff;font:600 12px/1 system-ui,-apple-system,Segoe UI,sans-serif;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}.adminTopNav button[aria-current=page]{border-color:var(--act);color:var(--act);background:rgba(46,255,185,.09)}
 h1{margin:0 0 8px;font-size:20px;display:flex;justify-content:space-between;align-items:center}
@@ -3261,15 +3261,18 @@ window.hasGoodConnection = function(opts) {
     var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     if (conn) {
       if (conn.saveData === true) return false;
-      if (conn.effectiveType === "2g" || conn.effectiveType === "slow-2g") return false;
-      if (typeof conn.rtt === "number" && conn.rtt >= 900) return false;
-      if (typeof conn.downlink === "number" && conn.downlink > 0 && conn.downlink < 0.7) return false;
+      if (conn.effectiveType === "slow-2g") return false;
+      if (opts.isBackgroundRefresh) {
+        if (conn.effectiveType === "2g") return false;
+        if (typeof conn.rtt === "number" && conn.rtt >= 900) return false;
+        if (typeof conn.downlink === "number" && conn.downlink > 0 && conn.downlink < 0.7) return false;
+      }
     }
   }
   if (!opts.ignoreFailures) {
     var st = window._bkConnState;
     var now = Date.now();
-    if (st.consecutiveFailures >= 1 && (now - st.lastFailureAt < 30000)) {
+    if (st.consecutiveFailures >= (opts.isBackgroundRefresh ? 1 : 2) && (now - st.lastFailureAt < 15000)) {
       return false;
     }
     if (st.slowCount >= 2 && (now - st.lastSlowAt < 30000)) {
@@ -3593,7 +3596,11 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
     if (lastDefKey && window._bkValidCache[lastDefKey]) cachedForKey = window._bkValidCache[lastDefKey];
   }
 
-  if (cur && (cur.loading || cur.pagingServer) && cur.key === key) return;
+  if (isManual && window._bkConnState) {
+    window._bkConnState.consecutiveFailures = 0;
+  }
+  if (!isManual && !nextPage && cur && (cur.loading || cur.pagingServer) && cur.key === key) return;
+  if (nextPage && cur && cur.pagingServer && cur.key === key) return;
 
   // Enforce per-category 20-minute freshness rule before firing network requests
   if (!isManual && !isAutoResume && !nextPage) {
@@ -3805,16 +3812,24 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
   }
 
   var startedAt = Date.now();
-  var ctrl = typeof AbortController === "function" ? new AbortController() : null;
   var reqTimeoutMs = hasFallback ? 15000 : 12000;
-  var abortTimer = ctrl ? setTimeout(function() { ctrl.abort(); }, reqTimeoutMs) : null;
+  var bkCoordKey = "bk:" + bucket + (nextPage > 1 ? ":page" : "");
+  var bkReq = (window._feedRequestCoordinator && window._feedRequestCoordinator.begin)
+    ? window._feedRequestCoordinator.begin(bkCoordKey, reqTimeoutMs)
+    : null;
+  var ctrl = bkReq ? bkReq.controller : (typeof AbortController === "function" ? new AbortController() : null);
+  var abortTimer = (!bkReq && ctrl) ? setTimeout(function() { ctrl.abort(); }, reqTimeoutMs) : null;
+  if (isManual && window._pxSetStatusIndicator) window._pxSetStatusIndicator(true, "Refreshing Bookings");
 
-  fetch(url, { credentials: "same-origin", signal: ctrl ? ctrl.signal : undefined })
+  fetch(url, { credentials: "same-origin", cache: "no-store", signal: bkReq ? bkReq.signal : (ctrl ? ctrl.signal : undefined) })
     .then(function(r) {
       return r.json().catch(function(){ return {}; }).then(function(d){ return { ok: r.ok, status: r.status, d: d }; });
     })
     .then(function(res) {
       if (abortTimer) clearTimeout(abortTimer);
+      if (bkReq && !bkReq.isCurrent()) return;
+      if (bkReq) bkReq.finish();
+      if (isManual && window._pxSetStatusIndicator) window._pxSetStatusIndicator(false);
       var elapsed = Date.now() - startedAt;
       var latest = window._bkLive[bucket];
       if (!latest || latest.key !== key) return;
@@ -3828,6 +3843,9 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
         latest.pendingRefresh = true;
         latest.allSourcesSucceeded = false;
         window._bkScheduleRecoveryCheck();
+        if (isManual && window._bkHasValidContent(latest, bucket)) {
+          try { if (typeof toast === "function") toast("Could not refresh " + bucket + ". Showing saved listings."); } catch (e) {}
+        }
         if (!window._bkHasValidContent(latest, bucket)) {
           latest.waitingConnection = false;
           latest.error = d.error || ("Could not load live " + bucket + " (HTTP " + res.status + ").");
@@ -3888,6 +3906,9 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
     })
     .catch(function() {
       if (abortTimer) clearTimeout(abortTimer);
+      if (bkReq && !bkReq.isCurrent()) return;
+      if (bkReq) bkReq.finish();
+      if (isManual && window._pxSetStatusIndicator) window._pxSetStatusIndicator(false);
       var latest = window._bkLive[bucket];
       if (!latest || latest.key !== key) return;
       latest.loading = false;
@@ -3898,6 +3919,9 @@ window.fetchBkCategory = function(bucket, modeOrForce) {
       latest.pendingRefresh = true;
       latest.allSourcesSucceeded = false;
       window._bkScheduleRecoveryCheck();
+      if (isManual && window._bkHasValidContent(latest, bucket)) {
+        try { if (typeof toast === "function") toast("Could not refresh " + bucket + ". Check your connection."); } catch (e) {}
+      }
       if (!window._bkHasValidContent(latest, bucket)) {
         latest.waitingConnection = false;
         latest.error = "Unable to connect right now. Check your connection and try again.";
@@ -6813,13 +6837,18 @@ window._tableViewerKey = function() {
 
 window._tableBookingsLoaded = false;
 window.loadTableBookings = function(force) {
-  if (window._tableBookingsLoading) return;
+  if (window._tableBookingsLoading && !force) return;
   if (window._tableBookingsLoaded && !force) return;
   window._tableBookingsLoading = true;
+  var req = (window._feedRequestCoordinator && window._feedRequestCoordinator.begin)
+    ? window._feedRequestCoordinator.begin("bookings:tables", 15000)
+    : null;
   var vk = window._tableViewerKey();
-  fetch('/api/bookings/tables?viewerKey=' + encodeURIComponent(vk), { credentials: 'include' })
+  fetch('/api/bookings/tables?viewerKey=' + encodeURIComponent(vk), { credentials: 'include', cache: 'no-store', signal: req ? req.signal : undefined })
     .then(function(res) { return res.json().catch(function() { return {}; }).then(function(d) { return { ok: res.ok, d: d }; }); })
     .then(function(out) {
+      if (req && !req.isCurrent()) return;
+      if (req) req.finish();
       window._tableBookingsLoading = false;
       window._tableBookingsLoaded = true;
       if (!out.ok || !out.d || !Array.isArray(out.d.bookings)) return;
@@ -6845,6 +6874,8 @@ window.loadTableBookings = function(force) {
       }
     })
     .catch(function() {
+      if (req && !req.isCurrent()) return;
+      if (req) req.finish();
       window._tableBookingsLoading = false;
     });
 };
@@ -9104,15 +9135,18 @@ window._discHasGoodConnection=function(opts){
     var conn=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
     if(conn){
       if(conn.saveData===true)return false;
-      if(conn.effectiveType==="2g"||conn.effectiveType==="slow-2g")return false;
-      if(typeof conn.rtt==="number"&&conn.rtt>=900)return false;
-      if(typeof conn.downlink==="number"&&conn.downlink>0&&conn.downlink<0.7)return false;
+      if(conn.effectiveType==="slow-2g")return false;
+      if(opts.isBackgroundRefresh){
+        if(conn.effectiveType==="2g")return false;
+        if(typeof conn.rtt==="number"&&conn.rtt>=900)return false;
+        if(typeof conn.downlink==="number"&&conn.downlink>0&&conn.downlink<0.7)return false;
+      }
     }
   }
   if(!opts.ignoreFailures){
     var st=window._discConnState;
     var now=Date.now();
-    if(st.consecutiveFailures>=1&&(now-st.lastFailureAt<30000))return false;
+    if(st.consecutiveFailures>=(opts.isBackgroundRefresh?1:2)&&(now-st.lastFailureAt<15000))return false;
     if(st.slowCount>=2&&(now-st.lastSlowAt<30000))return false;
     if(opts.isBackgroundRefresh&&st.slowCount>=1&&(now-st.lastSlowAt<30000))return false;
   }
@@ -9165,6 +9199,31 @@ window._feedRequestCoordinator=(function(){
   function get(key){return active[String(key||"feed")]||null}
   return {begin:begin,cancel:cancel,get:get};
 })();
+window._pxSetStatusIndicator=function(show,label){
+  if(typeof document==="undefined")return;
+  var old=document.getElementById("pxRefreshStatus");
+  if(window._pxStatusTimer){clearTimeout(window._pxStatusTimer);window._pxStatusTimer=null;}
+  if(!show){
+    if(old&&old.parentNode)old.parentNode.removeChild(old);
+    return;
+  }
+  var v=document.getElementById("view");
+  if(!v)return;
+  var txt=String(label||"Refreshing");
+  if(!old){
+    old=document.createElement("div");
+    old.id="pxRefreshStatus";
+    old.setAttribute("role","status");
+    old.setAttribute("aria-live","polite");
+    old.style.cssText="display:flex;align-items:center;justify-content:center;gap:9px;padding:10px 14px;margin:0 0 12px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:rgba(255,255,255,.055);color:var(--mu,#aaa);font-size:13px;font-weight:600";
+    v.insertBefore(old,v.firstChild);
+  }
+  old.innerHTML='<span aria-hidden="true" style="display:inline-block;width:13px;height:13px;border:2px solid rgba(160,160,160,.28);border-top-color:var(--act,#aaa);border-radius:50%;animation:discFeedSpin .8s linear infinite"></span><span>'+txt+'</span>';
+  window._pxStatusTimer=setTimeout(function(){
+    var el=document.getElementById("pxRefreshStatus");
+    if(el&&el.parentNode)el.parentNode.removeChild(el);
+  },15000);
+};
 // ---- Discover feed session -------------------------------------------------
 // The feed is driven by a session that records every BUSINESS already shown
 // (cards, photo posts and videos alike). Each page request sends that record,
@@ -9422,10 +9481,13 @@ window.fetchDiscoverReal=function(opts){
   if(!st)return;
   if(st.loading){
     if(opts.force){
-      st.forceRefreshPending=true;
-      window._discSetRefreshIndicator(true);
+      clearTimeout(st.retryTimer);st.retryTimer=null;
+      window._feedRequestCoordinator.cancel("discover:first");
+      st.loading=false;
+      st.forceRefreshPending=false;
+    }else{
+      return;
     }
-    return;
   }
   var now=Date.now();
   if(!opts.force&&!opts.autoResume&&st.sessionRefreshed&&!st.pendingRefresh&&(now-st.lastAttemptAt)<15000)return;
@@ -9481,12 +9543,15 @@ window.fetchDiscoverReal=function(opts){
       window._discNoteFailure();
       if(opts.force&&!opts.retryOnce){
         clearTimeout(st.retryTimer);
-        st.retryTimer=setTimeout(function(){st.retryTimer=null;window.fetchDiscoverReal({force:true,retryOnce:true});},1200);
+        st.retryTimer=setTimeout(function(){st.retryTimer=null;window.fetchDiscoverReal({force:true,manualRefresh:!!opts.manualRefresh,retryOnce:true});},1200);
         return;
       }
       window._discSetRefreshIndicator(false);
-      if(window._discViewState)window._discViewState.dirty=true;
-      if(window.S&&S.tab==="discover"&&typeof render==="function")render();
+      if(opts.manualRefresh||opts.force){try{if(typeof toast==="function")toast("Could not refresh feed. Showing current posts.");}catch(e){}}
+      if(!(st.items&&st.items.length)){
+        if(window._discViewState)window._discViewState.dirty=true;
+        if(window.S&&S.tab==="discover"&&typeof render==="function")render();
+      }
       return;
     }
     var elapsed=Date.now()-startedAt;
@@ -9504,13 +9569,16 @@ window.fetchDiscoverReal=function(opts){
       st.pendingRefresh=true;
       if(opts.force&&!opts.retryOnce){
         clearTimeout(st.retryTimer);
-        st.retryTimer=setTimeout(function(){st.retryTimer=null;window.fetchDiscoverReal({force:true,retryOnce:true});},1200);
+        st.retryTimer=setTimeout(function(){st.retryTimer=null;window.fetchDiscoverReal({force:true,manualRefresh:!!opts.manualRefresh,retryOnce:true});},1200);
         return;
       }
       window._discSetRefreshIndicator(false);
       st.sessionRefreshed=false;
-      if(window._discViewState)window._discViewState.dirty=true;
-      if(window.S&&S.tab==="discover"&&typeof render==="function")render();
+      if(opts.manualRefresh||opts.force){try{if(typeof toast==="function")toast("No newer posts right now.");}catch(e){}}
+      if(!(st.items&&st.items.length)){
+        if(window._discViewState)window._discViewState.dirty=true;
+        if(window.S&&S.tab==="discover"&&typeof render==="function")render();
+      }
       return;
     }
     st.sessionRefreshed=true;
@@ -9563,12 +9631,15 @@ window.fetchDiscoverReal=function(opts){
     window._discNoteFailure();
     if(opts.force&&!opts.retryOnce){
       clearTimeout(st.retryTimer);
-      st.retryTimer=setTimeout(function(){st.retryTimer=null;window.fetchDiscoverReal({force:true,retryOnce:true});},1200);
+      st.retryTimer=setTimeout(function(){st.retryTimer=null;window.fetchDiscoverReal({force:true,manualRefresh:!!opts.manualRefresh,retryOnce:true});},1200);
       return;
     }
     window._discSetRefreshIndicator(false);
-    if(window._discViewState)window._discViewState.dirty=true;
-    if(window.S&&S.tab==="discover"&&typeof render==="function")render();
+    if(opts.manualRefresh||opts.force){try{if(typeof toast==="function")toast("Could not refresh feed. Check your connection.");}catch(e){}}
+    if(!(st.items&&st.items.length)){
+      if(window._discViewState)window._discViewState.dirty=true;
+      if(window.S&&S.tab==="discover"&&typeof render==="function")render();
+    }
   });
 };
 // One refresh entry point for the Discover icon, pull-to-refresh and app resume.
@@ -9586,18 +9657,12 @@ window._discRefreshNow=function(){
   st.paging=false;
   st.pendingMore=false;
   st.forceRefreshPending=false;
+  if(window._discConnState){
+    window._discConnState.consecutiveFailures=0;
+    window._discConnState.autoRetryCount=0;
+  }
   window._discSetFeedLoading(false);
   st.requestVersion=(st.requestVersion||0)+1;
-  if(window.S){
-    window.S.seed=Math.floor(Date.now()+Math.random()*1000000);
-    st.renderSeed=window.S.seed;
-  }
-  if(window._discVideoMgr&&window._discVideoMgr.resetRotation)window._discVideoMgr.resetRotation();
-  if(window._discViewState){
-    window._discViewState.dirty=true;
-    window._discViewState.preservedFrag=null;
-  }
-  window._discResetSeen();
   window.fetchDiscoverReal({force:true,manualRefresh:true});
   try{window.scrollTo(0,0)}catch(e){}
   return true;
@@ -9622,9 +9687,9 @@ window.fetchDiscoverMore=function(){
   }else if(st.mainHasMore===false){
     return;
   }
-  if(!window._discHasGoodConnection({isBackgroundRefresh:true})){
+  if(!window._discHasGoodConnection({isBackgroundRefresh:false})){
     st.pendingMore=true;
-    window._discSetFeedLoading(true);
+    window._discSetFeedLoading(false);
     return;
   }
   st.pendingMore=false;
@@ -9652,7 +9717,12 @@ window.fetchDiscoverMore=function(){
     if(st.pagingController===pagingController)st.pagingController=null;
     if(!res.ok){
       st.pendingMore=true;
-      window._discSetFeedLoading(true);
+      window._discSetFeedLoading(false);
+      if(window._discConnState){
+        window._discConnState.lastFailureAt=Date.now();
+        window._discConnState.consecutiveFailures=(window._discConnState.consecutiveFailures||0)+1;
+      }
+      window._discScheduleRecoveryCheck();
       return;
     }
     var d=res.d;
@@ -9713,7 +9783,12 @@ window.fetchDiscoverMore=function(){
       if(st.pagingHandle===pagingHandle)st.pagingHandle=null;
       if(st.pagingController===pagingController)st.pagingController=null;
       st.pendingMore=true;
-      window._discSetFeedLoading(true);
+      window._discSetFeedLoading(false);
+      if(window._discConnState){
+        window._discConnState.lastFailureAt=Date.now();
+        window._discConnState.consecutiveFailures=(window._discConnState.consecutiveFailures||0)+1;
+      }
+      window._discScheduleRecoveryCheck();
     }
   });
 };
@@ -9828,16 +9903,37 @@ if(!window._discConnListenersBound){
     }
   });
   // Simple pull-to-refresh at the top of the page. Ignores horizontal swipes,
-  // form controls, scrolled nested containers, and open modals/pages.
-  var _pullOverlayIds=["discPostModal","itemPage","shopPage","bizPublicPage","bizPage","menuPage","notificationsPage","privacyPage","profileSettingsPage","flightPage","pickPage","msgPage"];
+  // form controls, scrolled nested containers, and all open modals/pages.
+  var _pullOverlayIds=[
+    "discPostModal","itemPage","shopPage","bizPublicPage","bizPage","menuPage",
+    "notificationsPage","privacyPage","profileSettingsPage","flightPage","pickPage",
+    "msgPage","nearMap","searchPage","checkoutPage","cartPage","shopMenu",
+    "restaurantPage","tableConfirmPage","vehiclePage","stayPage","ticketPage",
+    "tripPage","servicePage","profilePage","accountPage","pxGate","pxSheet",
+    "disc-embed-viewer","adminDiscoverPreview","prodFormPage","bizFormPage"
+  ];
   function _pullHasOpenOverlay(){
     var modal=document.getElementById("modal");
     if(modal&&modal.classList&&modal.classList.contains("show"))return true;
     for(var i=0;i<_pullOverlayIds.length;i++){
       if(document.getElementById(_pullOverlayIds[i]))return true;
     }
+    if(document.querySelector&&document.querySelector('[role="dialog"],[aria-modal="true"]'))return true;
+    if(document.body&&document.body.children){
+      var ch=document.body.children;
+      for(var j=0;j<ch.length;j++){
+        var n=ch[j];
+        if(!n||n.id==="app"||n.id==="nav"||n.id==="toast"||n.id==="modal")continue;
+        if(n.tagName==="SCRIPT"||n.tagName==="STYLE"||n.tagName==="LINK")continue;
+        if(typeof getComputedStyle==="function"){
+          var cs=getComputedStyle(n);
+          if(cs&&cs.display!=="none"&&cs.visibility!=="hidden"&&cs.position==="fixed"&&parseFloat(cs.zIndex||"0")>=20)return true;
+        }
+      }
+    }
     return false;
   }
+  window._pullHasOpenOverlay=_pullHasOpenOverlay;
   function _pullInScrolledChild(el){
     var node=el;
     while(node&&node!==document.body&&node!==document.documentElement){
@@ -9866,7 +9962,7 @@ if(!window._discConnListenersBound){
       _feedPullStartY=null;_feedPullStartX=null;
       return;
     }
-    if(dy>=80&&(window.scrollY||window.pageYOffset||0)<=2){
+    if(dy>=64&&(window.scrollY||window.pageYOffset||0)<=2){
       _feedPullTriggered=true;
       if(e.cancelable)e.preventDefault();
       if(window._refreshActiveFeed)window._refreshActiveFeed("pull");
@@ -14335,14 +14431,19 @@ function refreshPriceViews(){
   });
 }
 function loadExchangeRates(force){
-  if(_fx.loading)return;
+  if(_fx.loading&&!force)return;
   if(!force&&_fx.rates&&Date.now()-_fx.updatedAt<3600000)return;
   _fx.loading=true;_fx.err="";
+  var req=(window._feedRequestCoordinator&&window._feedRequestCoordinator.begin)?window._feedRequestCoordinator.begin("fx:rates",15000):null;
   if(force&&S&&S.tab==="me"&&S.mt==="ShopCur"){var st=$("curFxStatus");if(st)st.textContent="Updating exchange rates\u2026"}
-  fetch("/api/exchange-rates",{credentials:"same-origin"})
+  if(force&&window._pxSetStatusIndicator)window._pxSetStatusIndicator(true,"Refreshing exchange rates");
+  fetch("/api/exchange-rates",{credentials:"same-origin",cache:"no-store",signal:req?req.signal:undefined})
     .then(function(r){return r.json().catch(function(){return{}}).then(function(d){return{ok:r.ok,d:d}})})
     .then(function(res){
+      if(req&&!req.isCurrent())return;
+      if(req)req.finish();
       _fx.loading=false;
+      if(force&&window._pxSetStatusIndicator)window._pxSetStatusIndicator(false);
       if(!res.ok||!res.d||!res.d.rates||typeof res.d.rates!=="object"){
         _fx.err=(res.d&&res.d.error)||"Live exchange rates are currently unavailable.";
         refreshPriceViews();
@@ -14365,7 +14466,10 @@ function loadExchangeRates(force){
       try{localStorage.setItem("px_fx_rates",JSON.stringify({rates:clean,updatedAt:_fx.updatedAt}))}catch(e){}
       refreshPriceViews();
     },function(){
+      if(req&&!req.isCurrent())return;
+      if(req)req.finish();
       _fx.loading=false;
+      if(force&&window._pxSetStatusIndicator)window._pxSetStatusIndicator(false);
       _fx.err="Live exchange rates are currently unavailable.";
       refreshPriceViews();
     });
@@ -14707,10 +14811,12 @@ function frErrorPrompt(err){
   +'</div>';
 }
 window.loadWorkFreelance=function(force){
-  if(_fr.loading)return;
+  if(_fr.loading&&!force)return;
   if(_fr.loaded&&!force)return;
   _fr.loading=true;_fr.refreshing=!!force;_fr.err="";_fr.slow=false;
   if(_fr.timer){clearTimeout(_fr.timer);_fr.timer=null}
+  var req=(window._feedRequestCoordinator&&window._feedRequestCoordinator.begin)?window._feedRequestCoordinator.begin("work:freelance",25000):null;
+  if(force&&window._pxSetStatusIndicator)window._pxSetStatusIndicator(true,"Refreshing Freelance");
   if(S.tab==="me"&&S.mt==="Work"&&S.wt===1){var box=$("frCards");if(box)box.innerHTML=frCardsHTML()}
   _fr.timer=setTimeout(function(){
     if(_fr.loading){
@@ -14719,9 +14825,25 @@ window.loadWorkFreelance=function(force){
     }
   },2500);
   var endpoint=force?"/api/jobs/refresh?type=freelance":"/api/jobs?type=freelance";
-  fetch(endpoint,{method:force?"POST":"GET",credentials:"include"}).then(function(r){
+  var fetchList=function(){
+    return fetch(endpoint,{method:force?"POST":"GET",credentials:"include",cache:"no-store",signal:req?req.signal:undefined}).then(function(r){
+      if(force&&!r.ok&&!(req&&req.signal&&req.signal.aborted)){
+        return fetch("/api/jobs?type=freelance",{method:"GET",credentials:"include",cache:"no-store",signal:req?req.signal:undefined});
+      }
+      return r;
+    },function(err){
+      if(force&&!(req&&req.signal&&req.signal.aborted)){
+        return fetch("/api/jobs?type=freelance",{method:"GET",credentials:"include",cache:"no-store",signal:req?req.signal:undefined});
+      }
+      throw err;
+    });
+  };
+  fetchList().then(function(r){
     return r.json().catch(function(){return {}}).then(function(d){
+      if(req&&!req.isCurrent())return;
+      if(req)req.finish();
       if(_fr.timer){clearTimeout(_fr.timer);_fr.timer=null}
+      if(force&&window._pxSetStatusIndicator)window._pxSetStatusIndicator(false);
       if(!r.ok)throw new Error(d&&d.error||"Could not load freelance listings.");
       _fr.jobs=Array.isArray(d.jobs)?d.jobs:[];
       _fr.sources=Array.isArray(d.sources)?d.sources:[];
@@ -14730,8 +14852,15 @@ window.loadWorkFreelance=function(force){
       if(S.tab==="me"&&S.mt==="Work"&&S.wt===1){var box=$("frCards");if(box)box.innerHTML=frCardsHTML();else render()}
     });
   }).catch(function(err){
+    if(req&&!req.isCurrent())return;
+    if(req)req.finish();
     if(_fr.timer){clearTimeout(_fr.timer);_fr.timer=null}
+    if(force&&window._pxSetStatusIndicator)window._pxSetStatusIndicator(false);
     _fr.loading=false;_fr.refreshing=false;_fr.slow=false;
+    if(force&&Array.isArray(_fr.jobs)&&_fr.jobs.length){
+      try{if(typeof toast==="function")toast("Could not refresh freelance listings.");}catch(e){}
+      return;
+    }
     _fr.err=(err&&err.message)||"Could not load freelance listings right now.";
     if(S.tab==="me"&&S.mt==="Work"&&S.wt===1){var box=$("frCards");if(box)box.innerHTML=frCardsHTML();else render()}
   });
@@ -15048,13 +15177,15 @@ window._adminPayErr = window._adminPayErr || "";
 window._premSubmitting = false;
 window._adminVerifyingId = "";
 
-function _premRequest(method, path, body){
+function _premRequest(method, path, body, reqOpts){
   if(window.PX && typeof PX.api === "function"){
-    return PX.api(method, path, body);
+    return PX.api(method, path, body, reqOpts);
   }
   return fetch("/api/" + path, {
     method: method,
     credentials: "include",
+    cache: "no-store",
+    signal: reqOpts && reqOpts.signal ? reqOpts.signal : undefined,
     headers: body ? { "content-type": "application/json" } : {},
     body: body ? JSON.stringify(body) : undefined
   }).then(function(res){
@@ -15067,15 +15198,20 @@ function _premRequest(method, path, body){
 }
 
 window.loadPremInfo = function(opts){
-  if(window._premLoading) return;
+  var isForce = !!(opts && opts.force) || !!window._pxRefreshing;
+  if(window._premLoading && !isForce) return;
   window._premLoading = true;
   window._premErr = "";
+  var req = (window._feedRequestCoordinator && window._feedRequestCoordinator.begin) ? window._feedRequestCoordinator.begin("prem:info", 15000) : null;
   var uid = (window.PX && PX.u && PX.u.id) ? String(PX.u.id) : "";
   window._premUid = uid;
   if(!(opts && opts.fromRender)) render();
-  return _premRequest("GET", "premium/info")
+  return _premRequest("GET", "premium/info", null, req ? { signal: req.signal } : undefined)
     .then(function(res){
+      if(req && !req.isCurrent()) return;
+      if(req) req.finish();
       window._premLoading = false;
+      if(window._pxSetStatusIndicator) window._pxSetStatusIndicator(false);
       if(res && res.ok && res.d){
         window._premInfo = res.d;
         window._premErr = "";
@@ -15088,7 +15224,7 @@ window.loadPremInfo = function(opts){
           }
         }
         if(res.d.is_admin){
-          return loadAdminPayments();
+          return loadAdminPayments(isForce);
         }
       } else {
         window._premErr = (res && res.d && res.d.error) || "Could not load payment status.";
@@ -15096,18 +15232,25 @@ window.loadPremInfo = function(opts){
       render();
     })
     .catch(function(){
+      if(req && !req.isCurrent()) return;
+      if(req) req.finish();
       window._premLoading = false;
+      if(window._pxSetStatusIndicator) window._pxSetStatusIndicator(false);
       window._premErr = "Network error loading payment status.";
       render();
     });
 };
 
-window.loadAdminPayments = function(){
-  if(window._adminPayLoading) return;
+window.loadAdminPayments = function(force){
+  var isForce = force === true || !!window._pxRefreshing;
+  if(window._adminPayLoading && !isForce) return;
   window._adminPayLoading = true;
   window._adminPayErr = "";
-  return _premRequest("GET", "admin/payments")
+  var req = (window._feedRequestCoordinator && window._feedRequestCoordinator.begin) ? window._feedRequestCoordinator.begin("admin:payments", 15000) : null;
+  return _premRequest("GET", "admin/payments", null, req ? { signal: req.signal } : undefined)
     .then(function(res){
+      if(req && !req.isCurrent()) return;
+      if(req) req.finish();
       window._adminPayLoading = false;
       if(res && res.ok && res.d && Array.isArray(res.d.payments)){
         window._adminPayments = res.d.payments;
@@ -15118,6 +15261,8 @@ window.loadAdminPayments = function(){
       render();
     })
     .catch(function(){
+      if(req && !req.isCurrent()) return;
+      if(req) req.finish();
       window._adminPayLoading = false;
       window._adminPayErr = "Network error loading payment submissions.";
       render();
@@ -15232,15 +15377,26 @@ window.openAdminAlgorithm = function(){window._adminAlgorithmOpen=true;window._a
 window.closeAdminAlgorithm = function(){window._adminAlgorithmOpen=false;render();};
 window.openAdminBusinessCards = function(){window._adminBusinessCardsOpen=true;window._adminAlgorithmOpen=false;window._adminPostsOpen=false;window._adminAlgorithmErr="";render();if(!Array.isArray(window._adminAlgorithmItems))window.loadAdminAlgorithm();};
 window.closeAdminBusinessCards = function(){window._adminBusinessCardsOpen=false;render();};
-window.loadAdminAlgorithm = function(){
-  if(window._adminAlgorithmLoading)return;
+window.loadAdminAlgorithm = function(force){
+  var isForce=force===true||!!window._pxRefreshing;
+  if(window._adminAlgorithmLoading&&!isForce)return;
   window._adminAlgorithmLoading=true;window._adminAlgorithmErr="";
-  _premRequest("GET","admin/algorithm").then(function(r){
+  var req=(window._feedRequestCoordinator&&window._feedRequestCoordinator.begin)?window._feedRequestCoordinator.begin("admin:algorithm",20000):null;
+  _premRequest("GET","admin/algorithm",null,req?{signal:req.signal}:undefined).then(function(r){
+    if(req&&!req.isCurrent())return;
+    if(req)req.finish();
     window._adminAlgorithmLoading=false;
+    if(window._pxSetStatusIndicator)window._pxSetStatusIndicator(false);
     if(r&&r.ok&&r.d&&r.d.ok)window._adminAlgorithmItems=Array.isArray(r.d.items)?r.d.items:[];
     else window._adminAlgorithmErr=(r&&r.d&&r.d.error)||"Could not load Discover posts.";
     render();
-  }).catch(function(){window._adminAlgorithmLoading=false;window._adminAlgorithmErr="Network error loading Discover posts.";render();});
+  }).catch(function(){
+    if(req&&!req.isCurrent())return;
+    if(req)req.finish();
+    window._adminAlgorithmLoading=false;
+    if(window._pxSetStatusIndicator)window._pxSetStatusIndicator(false);
+    window._adminAlgorithmErr="Network error loading Discover posts.";render();
+  });
 };
 window.adminAlgorithmAction = function(id,action,data){
   var payload=Object.assign({action:action},data||{});
@@ -15249,7 +15405,7 @@ window.adminAlgorithmAction = function(id,action,data){
     if(action==="delete")toast("Post permanently removed from Procinity.");
     else if(action==="freeze")toast(payload.frozen===false?"Post unfrozen.":"Post frozen.");
     else if(action==="rank")toast("Post rank updated.");
-    window.loadAdminAlgorithm();
+    window.loadAdminAlgorithm(true);
   }).catch(function(){toast("Network error updating post.");});
 };
 window.adminPreviewDiscoverPost = function(id){
@@ -15269,64 +15425,86 @@ window.adminTogglePostFreeze = function(id,frozen){window.adminAlgorithmAction(i
 window.adminDeleteDiscoverPost = function(id){if(!confirm("Permanently delete this post from Procinity?"))return;window.adminAlgorithmAction(id,"delete",{});};
 window.adminDeleteBusinessCard = function(id){if(!confirm("Permanently delete this business card from Procinity?"))return;window.adminAlgorithmAction(id,"delete",{});};
 
-window.loadAdminPosts = function(){
-  if(window._adminPostsLoading)return;
+window.loadAdminPosts = function(force){
+  var isForce=force===true||!!window._pxRefreshing;
+  if(window._adminPostsLoading&&!isForce)return;
   window._adminPostsLoading=true;window._adminPostsErr="";
-  _premRequest("GET","admin/posts").then(function(r){
+  var req=(window._feedRequestCoordinator&&window._feedRequestCoordinator.begin)?window._feedRequestCoordinator.begin("admin:posts",20000):null;
+  _premRequest("GET","admin/posts",null,req?{signal:req.signal}:undefined).then(function(r){
+    if(req&&!req.isCurrent())return;
+    if(req)req.finish();
     window._adminPostsLoading=false;
+    if(window._pxSetStatusIndicator)window._pxSetStatusIndicator(false);
     if(r&&r.ok&&r.d&&r.d.ok)window._adminPosts=r.d;
     else window._adminPostsErr=(r&&r.d&&r.d.error)||"Could not load admin posts.";
     render();
-  }).catch(function(){window._adminPostsLoading=false;window._adminPostsErr="Network error loading admin posts.";render();});
+  }).catch(function(){
+    if(req&&!req.isCurrent())return;
+    if(req)req.finish();
+    window._adminPostsLoading=false;
+    if(window._pxSetStatusIndicator)window._pxSetStatusIndicator(false);
+    window._adminPostsErr="Network error loading admin posts.";render();
+  });
 };
 window.deleteAdminPostVideo = function(id){
   if(!confirm("Delete this uploaded video permanently?"))return;
   _premRequest("POST","admin/videos/"+encodeURIComponent(id)+"/delete",{}).then(function(r){
     if(!r||!r.ok){toast((r&&r.d&&r.d.error)||"Could not delete video.");return;}
-    toast("Video deleted.");window.loadAdminPosts();
+    toast("Video deleted.");window.loadAdminPosts(true);
   }).catch(function(){toast("Network error deleting video.");});
 };
 window.deleteAdminPhoto = function(id){
   if(!confirm("Delete this uploaded photo permanently?"))return;
   _premRequest("POST","admin/posts/photos/"+encodeURIComponent(id)+"/delete",{}).then(function(r){
     if(!r||!r.ok){toast((r&&r.d&&r.d.error)||"Could not delete photo.");return;}
-    toast("Photo deleted.");window.loadAdminPosts();
+    toast("Photo deleted.");window.loadAdminPosts(true);
   }).catch(function(){toast("Network error deleting photo.");});
 };
 window._adminPostEditId = "";
 window.openAdminPhotoEdit = function(id){window._adminPostEditId=String(id||"");render();};
-window.saveAdminPhotoPost = function(id){var val=function(k){var el=document.getElementById("adminPhotoEdit_"+k);return el?el.value:"";};_premRequest("POST","admin/posts/photos/"+encodeURIComponent(id)+"/update",{caption:val("caption"),creator_name:val("creator_name"),creator_url:val("creator_url"),source_url:val("source_url"),business_name:val("business_name")}).then(function(r){if(!r||!r.ok){toast((r&&r.d&&r.d.error)||"Could not save photo details.");return;}window._adminPostEditId="";toast("Photo details updated.");window.loadAdminPosts();}).catch(function(){toast("Network error saving photo details.");});};
-window.adminPostEditorialAction = function(id,action,data){var payload=Object.assign({action:action},data||{});_premRequest("POST","admin/algorithm/"+encodeURIComponent(id)+"/update",payload).then(function(r){if(!r||!r.ok){toast((r&&r.d&&r.d.error)||"Could not update post.");return;}if(action==="rank")toast("Post rank updated.");else toast(payload.frozen===false?"Post unfrozen.":"Post frozen.");window.loadAdminAlgorithm();window.loadAdminPosts();}).catch(function(){toast("Network error updating post.");});};
+window.saveAdminPhotoPost = function(id){var val=function(k){var el=document.getElementById("adminPhotoEdit_"+k);return el?el.value:"";};_premRequest("POST","admin/posts/photos/"+encodeURIComponent(id)+"/update",{caption:val("caption"),creator_name:val("creator_name"),creator_url:val("creator_url"),source_url:val("source_url"),business_name:val("business_name")}).then(function(r){if(!r||!r.ok){toast((r&&r.d&&r.d.error)||"Could not save photo details.");return;}window._adminPostEditId="";toast("Photo details updated.");window.loadAdminPosts(true);}).catch(function(){toast("Network error saving photo details.");});};
+window.adminPostEditorialAction = function(id,action,data){var payload=Object.assign({action:action},data||{});_premRequest("POST","admin/algorithm/"+encodeURIComponent(id)+"/update",payload).then(function(r){if(!r||!r.ok){toast((r&&r.d&&r.d.error)||"Could not update post.");return;}if(action==="rank")toast("Post rank updated.");else toast(payload.frozen===false?"Post unfrozen.":"Post frozen.");window.loadAdminAlgorithm(true);window.loadAdminPosts(true);}).catch(function(){toast("Network error updating post.");});};
 
 window._adminVideos = null;
 window._adminVideosLoading = false;
 window._adminVideosErr = "";
 window._adminVideoEditId = "";
-window.openAdminVideos = function(){window._adminVideosOpen=true;window._adminVideos=null;window._adminVideoEditId="";window.loadAdminVideos();};
+window.openAdminVideos = function(){window._adminVideosOpen=true;window._adminVideos=null;window._adminVideoEditId="";window.loadAdminVideos(true);};
 window.closeAdminVideos = function(){window._adminVideosOpen=false;window._adminVideoEditId="";render();};
-window.loadAdminVideos = function(){
-  if(window._adminVideosLoading)return;
+window.loadAdminVideos = function(force){
+  var isForce=force===true||!!window._pxRefreshing;
+  if(window._adminVideosLoading&&!isForce)return;
   window._adminVideosLoading=true;window._adminVideosErr="";
-  _premRequest("GET","admin/videos").then(function(r){
+  var req=(window._feedRequestCoordinator&&window._feedRequestCoordinator.begin)?window._feedRequestCoordinator.begin("admin:videos",20000):null;
+  _premRequest("GET","admin/videos",null,req?{signal:req.signal}:undefined).then(function(r){
+    if(req&&!req.isCurrent())return;
+    if(req)req.finish();
     window._adminVideosLoading=false;
+    if(window._pxSetStatusIndicator)window._pxSetStatusIndicator(false);
     if(r&&r.ok&&r.d&&r.d.ok){window._adminVideos=r.d.videos||[];window._adminVideosReady=r.d.ai_configured!==false;}
     else window._adminVideosErr=(r&&r.d&&r.d.error)||"Could not load admin videos.";
     render();
-  }).catch(function(){window._adminVideosLoading=false;window._adminVideosErr="Network error loading admin videos.";render();});
+  }).catch(function(){
+    if(req&&!req.isCurrent())return;
+    if(req)req.finish();
+    window._adminVideosLoading=false;
+    if(window._pxSetStatusIndicator)window._pxSetStatusIndicator(false);
+    window._adminVideosErr="Network error loading admin videos.";render();
+  });
 };
 window.editAdminVideo = function(id){window._adminVideoEditId=String(id||"");render();};
 window.saveAdminVideo = function(id){
   var val=function(k){var el=document.getElementById("adminVideoEdit_"+k);return el?el.value:"";};
   _premRequest("POST","admin/videos/"+encodeURIComponent(id)+"/update",{caption:val("caption"),author:val("author"),creator_url:val("creator_url"),source_url:val("source_url"),business_name:val("business_name"),business_id:val("business_id")}).then(function(r){
     if(!r||!r.ok){toast((r&&r.d&&r.d.error)||"Could not save video details.");return;}
-    window._adminVideoEditId="";toast("Video details updated.");window.loadAdminVideos();window.loadAdminPosts();
+    window._adminVideoEditId="";toast("Video details updated.");window.loadAdminVideos(true);window.loadAdminPosts(true);
   }).catch(function(){toast("Network error saving video details.");});
 };
 window.deleteAdminVideo = function(id){
   if(!confirm("Delete this uploaded video permanently?"))return;
   _premRequest("POST","admin/videos/"+encodeURIComponent(id)+"/delete",{}).then(function(r){
     if(!r||!r.ok){toast((r&&r.d&&r.d.error)||"Could not delete video.");return;}
-    toast("Video deleted.");window.loadAdminVideos();
+    toast("Video deleted.");window.loadAdminVideos(true);
   }).catch(function(){toast("Network error deleting video.");});
 };
 
@@ -15338,28 +15516,50 @@ window._adminAccountsLoading = false;
 window._adminAccountsPage = 1;
 window._adminAccountsQuery = "";
 window._adminAccountsErr = "";
-window.loadAdminDashboard = function(){
-  if(window._adminDashLoading) return;
+window.loadAdminDashboard = function(force){
+  var isForce = force === true || !!window._pxRefreshing;
+  if(window._adminDashLoading && !isForce) return;
   window._adminDashLoading = true; window._adminDashErr = "";
-  _premRequest("GET","admin/analytics?usage_days="+encodeURIComponent(window._adminUsageDays)+"&registration_days="+encodeURIComponent(window._adminRegistrationDays)+"&visitor_days="+encodeURIComponent(window._adminVisitorsDays)).then(function(r){
+  var req = (window._feedRequestCoordinator && window._feedRequestCoordinator.begin) ? window._feedRequestCoordinator.begin("admin:dash", 20000) : null;
+  _premRequest("GET","admin/analytics?usage_days="+encodeURIComponent(window._adminUsageDays)+"&registration_days="+encodeURIComponent(window._adminRegistrationDays)+"&visitor_days="+encodeURIComponent(window._adminVisitorsDays),null,req?{signal:req.signal}:undefined).then(function(r){
+    if(req && !req.isCurrent()) return;
+    if(req) req.finish();
     window._adminDashLoading = false;
+    if(window._pxSetStatusIndicator) window._pxSetStatusIndicator(false);
     if(r && r.ok && r.d && r.d.ok){ window._adminDash = r.d; window._adminDashErr = ""; }
     else window._adminDashErr = (r && r.d && r.d.error) || "Could not load admin analytics.";
     render();
-  }).catch(function(){ window._adminDashLoading=false; window._adminDashErr="Network error loading admin analytics."; render(); });
+  }).catch(function(){
+    if(req && !req.isCurrent()) return;
+    if(req) req.finish();
+    window._adminDashLoading=false;
+    if(window._pxSetStatusIndicator) window._pxSetStatusIndicator(false);
+    window._adminDashErr="Network error loading admin analytics."; render();
+  });
 };
-window.loadAdminAccounts = function(page, query){
-  if(window._adminAccountsLoading) return;
+window.loadAdminAccounts = function(page, query, force){
+  var isForce = force === true || !!window._pxRefreshing;
+  if(window._adminAccountsLoading && !isForce) return;
   if(typeof query==="string") window._adminAccountsQuery=query;
   window._adminAccountsPage=Math.max(1,Number(page)||1);
   window._adminAccountsLoading=true; window._adminAccountsErr="";
+  var req = (window._feedRequestCoordinator && window._feedRequestCoordinator.begin) ? window._feedRequestCoordinator.begin("admin:accounts", 20000) : null;
   var qs="page="+window._adminAccountsPage+"&q="+encodeURIComponent(window._adminAccountsQuery);
-  _premRequest("GET","admin/accounts?"+qs).then(function(r){
+  _premRequest("GET","admin/accounts?"+qs,null,req?{signal:req.signal}:undefined).then(function(r){
+    if(req && !req.isCurrent()) return;
+    if(req) req.finish();
     window._adminAccountsLoading=false;
+    if(window._pxSetStatusIndicator) window._pxSetStatusIndicator(false);
     if(r&&r.ok&&r.d&&r.d.ok)window._adminAccounts=r.d;
     else window._adminAccountsErr=(r&&r.d&&r.d.error)||"Could not load accounts.";
     render();
-  }).catch(function(){window._adminAccountsLoading=false;window._adminAccountsErr="Network error loading accounts.";render();});
+  }).catch(function(){
+    if(req && !req.isCurrent()) return;
+    if(req) req.finish();
+    window._adminAccountsLoading=false;
+    if(window._pxSetStatusIndicator) window._pxSetStatusIndicator(false);
+    window._adminAccountsErr="Network error loading accounts.";render();
+  });
 };
 window.openAdminAccounts = function(){
   window._adminAccountsOpen=true;window._adminAccounts=null;window._adminAccountsPage=1;window._adminAccountsQuery="";
@@ -15893,10 +16093,12 @@ function wkErrorPrompt(err){
   +'</div>';
 }
 window.loadWorkJobs=function(force){
-  if(_wk.loading)return;
+  if(_wk.loading&&!force)return;
   if(_wk.loaded&&!force)return;
   _wk.loading=true;_wk.refreshing=!!force;_wk.err="";_wk.slow=false;
   if(_wk.timer){clearTimeout(_wk.timer);_wk.timer=null}
+  var req=(window._feedRequestCoordinator&&window._feedRequestCoordinator.begin)?window._feedRequestCoordinator.begin("work:jobs",25000):null;
+  if(force&&window._pxSetStatusIndicator)window._pxSetStatusIndicator(true,"Refreshing Jobs");
   if(S.tab==="me"&&S.mt==="Work"&&!S.wt){var box=$("wkCards");if(box)box.innerHTML=wkCardsHTML()}
   _wk.timer=setTimeout(function(){
     if(_wk.loading){
@@ -15905,9 +16107,25 @@ window.loadWorkJobs=function(force){
     }
   },2500);
   var endpoint=force?"/api/jobs/refresh":"/api/jobs";
-  fetch(endpoint,{method:force?"POST":"GET",credentials:"include"}).then(function(r){
+  var fetchList=function(){
+    return fetch(endpoint,{method:force?"POST":"GET",credentials:"include",cache:"no-store",signal:req?req.signal:undefined}).then(function(r){
+      if(force&&!r.ok&&!(req&&req.signal&&req.signal.aborted)){
+        return fetch("/api/jobs",{method:"GET",credentials:"include",cache:"no-store",signal:req?req.signal:undefined});
+      }
+      return r;
+    },function(err){
+      if(force&&!(req&&req.signal&&req.signal.aborted)){
+        return fetch("/api/jobs",{method:"GET",credentials:"include",cache:"no-store",signal:req?req.signal:undefined});
+      }
+      throw err;
+    });
+  };
+  fetchList().then(function(r){
     return r.json().catch(function(){return {}}).then(function(d){
+      if(req&&!req.isCurrent())return;
+      if(req)req.finish();
       if(_wk.timer){clearTimeout(_wk.timer);_wk.timer=null}
+      if(force&&window._pxSetStatusIndicator)window._pxSetStatusIndicator(false);
       if(!r.ok)throw new Error(d&&d.error||"Could not load job listings.");
       _wk.jobs=Array.isArray(d.jobs)?d.jobs:[];
       _wk.sources=Array.isArray(d.sources)?d.sources:[];
@@ -15916,8 +16134,15 @@ window.loadWorkJobs=function(force){
       if(S.tab==="me"&&S.mt==="Work"&&!S.wt){var box=$("wkCards");if(box)box.innerHTML=wkCardsHTML();else render()}
     });
   }).catch(function(err){
+    if(req&&!req.isCurrent())return;
+    if(req)req.finish();
     if(_wk.timer){clearTimeout(_wk.timer);_wk.timer=null}
+    if(force&&window._pxSetStatusIndicator)window._pxSetStatusIndicator(false);
     _wk.loading=false;_wk.refreshing=false;_wk.slow=false;
+    if(force&&Array.isArray(_wk.jobs)&&_wk.jobs.length){
+      try{if(typeof toast==="function")toast("Could not refresh job listings.");}catch(e){}
+      return;
+    }
     _wk.err=(err&&err.message)||"Could not load job listings right now.";
     if(S.tab==="me"&&S.mt==="Work"&&!S.wt){var box=$("wkCards");if(box)box.innerHTML=wkCardsHTML();else render()}
   });
@@ -16737,7 +16962,9 @@ window._socSetRefreshIndicator=function(show){
 };
 window._socFeedRequests=window._socFeedRequests||{};
 window._socBeginFeedRequest=function(key,opts){
-  var request=window._feedRequestCoordinator.begin("social:"+key,45000);
+  var request=window._feedRequestCoordinator&&typeof window._feedRequestCoordinator.begin==="function"
+    ? window._feedRequestCoordinator.begin("social:"+key,45000)
+    : {signal:undefined,controller:null,isCurrent:function(){return true},finish:function(){return true}};
   request.manualRefresh=!!(opts&&opts.refresh);
   window._socFeedRequests[key]=request;
   var owns=request.isCurrent;
@@ -16746,15 +16973,23 @@ window._socBeginFeedRequest=function(key,opts){
 };
 window._socFetchFeed=function(key,url,opts,request){
   opts=opts||{};
+  if(opts.refresh&&key==="following"){
+    return fetch(url,{method:"GET",credentials:"same-origin",cache:"no-store",signal:request?request.signal:undefined});
+  }
   var target=opts.refresh?url.replace("/api/social/feed?","/api/social/refresh?"):url;
   var method=opts.refresh?"POST":"GET";
   return fetch(target,{method:method,credentials:"same-origin",cache:"no-store",signal:request?request.signal:undefined}).then(function(r){
-    // Preserve the stored feed if a manual sync is rate-limited. The GET route
-    // still returns available items and can schedule background synchronization.
-    if(opts.refresh&&r.status===429){
+    // Preserve the stored feed if manual sync is rate-limited or an upstream sync host errors.
+    // The GET route still returns stored items cleanly.
+    if(opts.refresh&&(r.status===429||!r.ok)&&!(request&&request.signal&&request.signal.aborted)){
       return fetch(url,{method:"GET",credentials:"same-origin",cache:"no-store",signal:request?request.signal:undefined});
     }
     return r;
+  },function(err){
+    if(opts.refresh&&!(request&&request.signal&&request.signal.aborted)){
+      return fetch(url,{method:"GET",credentials:"same-origin",cache:"no-store",signal:request?request.signal:undefined});
+    }
+    throw err;
   });
 };
 window.loadSocialFeed=function(opts){
@@ -16821,6 +17056,10 @@ window.loadSocialFeed=function(opts){
     request.finish();
     if(opts.refresh)window._socSetRefreshIndicator(false);
     _soc.loading=false;_soc.loadingMore=false;_soc.loaded=true;
+    if(!append&&(opts.refresh||opts.force)&&Array.isArray(_soc.items)&&_soc.items.length){
+      try{if(typeof toast==="function")toast("Could not refresh Social feed.");}catch(e){}
+      return;
+    }
     _soc.err=(err&&err.message)||"Could not reach external Social feeds.";
     if(S.tab==="me"&&!S.mt&&(S.ft==null||S.ft===1))render();
   });
@@ -16882,6 +17121,10 @@ window.loadSocialFollowing=function(opts){
     request.finish();
     if(opts.refresh)window._socSetRefreshIndicator(false);
     _soc.folLoading=false;_soc.folLoadingMore=false;_soc.folLoaded=true;
+    if(!append&&(opts.refresh||opts.force)&&Array.isArray(_soc.folItems)&&_soc.folItems.length){
+      try{if(typeof toast==="function")toast("Could not refresh Following.");}catch(e){}
+      return;
+    }
     _soc.folErr=(err&&err.message)||"Could not load Following feed.";
     if(S.tab==="me"&&!S.mt&&S.ft===0)render();
   });
@@ -16953,6 +17196,10 @@ window.loadSocialPersonnel=function(opts){
     request.finish();
     if(opts.refresh)window._socSetRefreshIndicator(false);
     _soc.persLoading=false;_soc.persLoadingMore=false;_soc.persLoaded=true;
+    if(!append&&(opts.refresh||opts.force)&&Array.isArray(_soc.persProfiles)&&_soc.persProfiles.length){
+      try{if(typeof toast==="function")toast("Could not refresh Personnel.");}catch(e){}
+      return;
+    }
     _soc.persErr=(err&&err.message)||"Could not reach Personnel profiles.";
     if(S.tab==="me"&&!S.mt&&S.ft===3)render();
   });
@@ -17007,6 +17254,10 @@ window.loadSocialCommunities=function(opts){
     request.finish();
     if(opts.refresh)window._socSetRefreshIndicator(false);
     _soc.commLoading=false;_soc.commLoadingMore=false;_soc.commLoaded=true;
+    if(!append&&(opts.refresh||opts.force)&&Array.isArray(_soc.commItems)&&_soc.commItems.length){
+      try{if(typeof toast==="function")toast("Could not refresh Communities.");}catch(e){}
+      return;
+    }
     _soc.commErr=(err&&err.message)||"Could not reach Communities.";
     if(S.tab==="me"&&!S.mt&&S.ft===2)render();
   });
@@ -17021,6 +17272,8 @@ window._pxRefresh=function(source){
   source=source||"manual";
   var state=window.S||{},tab=state.tab||"discover",mt=state.mt||"";
   var run=function(fn){if(typeof fn!=="function")return false;try{var result=fn();return result!==false}catch(err){if(window.console&&console.error)console.error("Procinity refresh failed:",err);return false}};
+  window._pxRefreshing=true;
+  try{
   var refreshOpenPanels=function(){
     var ids=["itemPage","bizPublicPage","bizPage","menuPage","notificationsPage","privacyPage","profileSettingsPage","shopPage","flightPage","pickPage"];
     var refreshed=false;
@@ -17034,7 +17287,7 @@ window._pxRefresh=function(source){
   var registered=window._pxRefreshRegistry[tab];
   if(registered&&(tab!=="me"||!mt))return !!registered(source)||panelRefreshed;
   if(tab==="market")return run(function(){if(!window.refreshPublicProductsIfStale)return false;window.refreshPublicProductsIfStale(true);return true;})||panelRefreshed;
-  if(tab==="profile")return run(function(){if(!window.loadPremInfo)return false;window.loadPremInfo({fromRender:true});return true;})||panelRefreshed;
+  if(tab==="profile")return run(function(){if(!window.loadPremInfo)return false;if(window._pxSetStatusIndicator&&source!=="boot"&&source!=="auth")window._pxSetStatusIndicator(true,"Refreshing account");window.loadPremInfo({fromRender:true});return true;})||panelRefreshed;
   if(tab==="people")return run(function(){if(!window.loadSocialPersonnel)return false;window.loadSocialPersonnel({force:true,refresh:true,rotate:true,q:state.q||""});return true;})||panelRefreshed;
   if(tab==="videos")return panelRefreshed;
   if(tab==="me"){
@@ -17066,31 +17319,35 @@ window._pxRefresh=function(source){
       }
       return run(function(){if(!window.loadLearnCourses)return false;window.loadLearnCourses(true);return true;})||panelRefreshed;
     }
-    if(mt==="Listings")return run(function(){if(!window._prodRetryMy)return false;window._prodRetryMy();return true;})||panelRefreshed;
+    if(mt==="Listings")return run(function(){if(!window._prodRetryMy)return false;if(window._pxSetStatusIndicator&&source!=="boot"&&source!=="auth")window._pxSetStatusIndicator(true,"Refreshing listings");window._prodRetryMy();return true;})||panelRefreshed;
     if(mt==="Businesses"||mt==="BizProfile"){
-      var didBiz=run(function(){if(!window._bizRetryMy)return false;window._bizRetryMy();return true;});
+      var didBiz=run(function(){if(!window._bizRetryMy)return false;if(window._pxSetStatusIndicator&&source!=="boot"&&source!=="auth")window._pxSetStatusIndicator(true,"Refreshing businesses");window._bizRetryMy();return true;});
       return didBiz||panelRefreshed;
     }
     if(mt==="ShopCur")return run(function(){if(!window.loadExchangeRates)return false;window.loadExchangeRates(true);return true;})||panelRefreshed;
     if(mt==="Admin"){
+      if(window._pxSetStatusIndicator&&source!=="boot"&&source!=="auth")window._pxSetStatusIndicator(true,"Refreshing Admin");
       if(window._adminPostsOpen){
         var did=false;
-        if(window.loadAdminPosts)did=run(function(){window.loadAdminPosts();return true;})||did;
+        if(window.loadAdminPosts)did=run(function(){window.loadAdminPosts(true);return true;})||did;
         if(window.loadAdminVideos)did=run(function(){window.loadAdminVideos();return true;})||did;
-        if(window.loadAdminAlgorithm)did=run(function(){window.loadAdminAlgorithm();return true;})||did;
+        if(window.loadAdminAlgorithm)did=run(function(){window.loadAdminAlgorithm(true);return true;})||did;
         return did||panelRefreshed;
       }
       if(window._adminVideosOpen)return run(function(){if(!window.loadAdminVideos)return false;window.loadAdminVideos();return true;})||panelRefreshed;
-      if(window._adminBusinessCardsOpen||window._adminAlgorithmOpen)return run(function(){if(!window.loadAdminAlgorithm)return false;window.loadAdminAlgorithm();return true;})||panelRefreshed;
-      if(window._adminAccountsOpen)return run(function(){if(!window.loadAdminAccounts)return false;window.loadAdminAccounts(window._adminAccountsPage||1,window._adminAccountsQuery||"");return true;})||panelRefreshed;
-      if(window._adminUploadOpen)return panelRefreshed;
-      return run(function(){if(!window.loadAdminDashboard)return false;window.loadAdminDashboard();return true;})||panelRefreshed;
+      if(window._adminBusinessCardsOpen||window._adminAlgorithmOpen)return run(function(){if(!window.loadAdminAlgorithm)return false;window.loadAdminAlgorithm(true);return true;})||panelRefreshed;
+      if(window._adminAccountsOpen)return run(function(){if(!window.loadAdminAccounts)return false;window.loadAdminAccounts(window._adminAccountsPage||1,window._adminAccountsQuery||"",true);return true;})||panelRefreshed;
+      if(window._adminUploadOpen){if(window._pxSetStatusIndicator)window._pxSetStatusIndicator(false);return panelRefreshed;}
+      return run(function(){if(!window.loadAdminDashboard)return false;window.loadAdminDashboard(true);return true;})||panelRefreshed;
     }
-    if(mt==="Premium"||mt==="PayM")return run(function(){if(!window.loadPremInfo)return false;window.loadPremInfo({fromRender:true});return true;})||panelRefreshed;
+    if(mt==="Premium"||mt==="PayM")return run(function(){if(!window.loadPremInfo)return false;if(window._pxSetStatusIndicator&&source!=="boot"&&source!=="auth")window._pxSetStatusIndicator(true,"Refreshing payments");window.loadPremInfo({fromRender:true});return true;})||panelRefreshed;
     if(mt==="Notifications"||mt==="Settings"||mt==="Cart"||mt==="DelLoc"||mt==="ShipAddr")return panelRefreshed;
     return panelRefreshed;
   }
   return panelRefreshed;
+  }finally{
+    window._pxRefreshing=false;
+  }
 };
 window._pxRegisterRefresh("discover",function(source){return window._discRefreshNow?window._discRefreshNow(source):false});
 window._pxRegisterRefresh("me",function(source){return window._socRefreshNow?window._socRefreshNow(source):false});
@@ -17100,12 +17357,14 @@ window._refreshActiveFeed=function(source){return window._pxRefresh(source)};
   var key="_px_active_view_v1";
   var allowed={discover:1,market:1,profile:1,people:1,me:1,videos:1};
   var viewKeys=["ft","cat","wt","learnSection","learnCourseId","learnLessonId","learnStudyId","learnViewMode","bkc","bko","bkp","lt","rentalTab","from","fromSocial","fromDel"];
+  var restoredSavedView=false;
   try{
     var saved=JSON.parse(sessionStorage.getItem(key)||"null");
     if(saved&&allowed[saved.tab]&&window.S){
       S.tab=saved.tab;
       viewKeys.forEach(function(k){if(Object.prototype.hasOwnProperty.call(saved,k))S[k]=saved[k];});
       S.mt=typeof saved.mt==="string"?saved.mt:"";
+      restoredSavedView=true;
     }
   }catch(e){}
   window._pxSaveActiveView=function(){
@@ -17115,16 +17374,30 @@ window._refreshActiveFeed=function(source){return window._pxRefresh(source)};
     try{sessionStorage.setItem(key,JSON.stringify(v))}catch(e){}
   };
   if(window.S)window._pxSaveActiveView();
+  if(restoredSavedView&&window.S&&S.tab!=="discover"){
+    setTimeout(function(){
+      if(!window._pxRefresh||S.tab==="discover")return;
+      var needsAuth=(S.tab==="profile")||(S.tab==="me"&&(S.mt==="Admin"||S.mt==="Listings"||S.mt==="BizProfile"||S.mt==="Businesses"||S.mt==="Premium"||S.mt==="PayM"||(!S.mt&&S.ft===0)));
+      if(needsAuth&&!(window.PX&&(PX.u||PX.authSettled))){
+        window._pxPendingBootRefresh=true;
+        return;
+      }
+      window._pxRefresh("boot");
+    },0);
+  }
 })();
-if(window.S){
-  setTimeout(function(){
-    if(window._pxRefresh&&S.tab!=="discover")window._pxRefresh("boot");
-  },0);
-}
 window._socRefreshNow=function(){
   if(!window.S||S.tab!=="me"||S.mt)return false;
   if(S.ft===0){
-    if(!(window.PX&&PX.u))return false;
+    if(!(window.PX&&PX.u)){
+      if(!(window.PX&&PX.authSettled)){
+        window._pxPendingBootRefresh=true;
+        return true;
+      }
+      if(typeof render==="function")render();
+      try{if(typeof toast==="function")toast("Sign in to see posts from accounts you follow.");}catch(e){}
+      return false;
+    }
     loadSocialFollowing({force:true,refresh:true,q:S.q||""});
   }else if(S.ft===2){
     loadSocialCommunities({force:true,refresh:true,q:S.cq||S.q||""});
@@ -26834,6 +27107,7 @@ $("cartBtn").onclick=function(){
       _biz.selId = null;
       _biz.isPremium = false;
       _biz.limit = 1;
+      if (window._pxSetStatusIndicator) window._pxSetStatusIndicator(false);
       return;
     }
     if (_biz.myUid !== uid) {
@@ -26844,12 +27118,16 @@ $("cartBtn").onclick=function(){
       _biz.limit = (PX.u && PX.u.business_limit) || (_biz.isPremium ? 10 : 1);
     }
     if (!force && _biz.my !== null && _biz.myUid === uid) return;
-    if (_biz.myLoading && _biz.myUid === uid) return;
+    if (!force && _biz.myLoading && _biz.myUid === uid) return;
     _biz.myLoading = true;
     _biz.myErr = "";
     _biz.myUid = uid;
-    PX.api("GET", "businesses/my").then(function (res) {
+    var req = (window._feedRequestCoordinator && window._feedRequestCoordinator.begin) ? window._feedRequestCoordinator.begin("biz:my", 15000) : null;
+    PX.api("GET", "businesses/my", null, req ? { signal: req.signal } : undefined).then(function (res) {
+      if (req && !req.isCurrent()) return;
+      if (req) req.finish();
       _biz.myLoading = false;
+      if (window._pxSetStatusIndicator) window._pxSetStatusIndicator(false);
       if (!res.ok) { _biz.myErr = (res.d && res.d.error) || "Could not load your business."; }
       else {
         _biz.my = (res.d && res.d.businesses) || [];
@@ -29205,19 +29483,27 @@ $("cartBtn").onclick=function(){
 
   function loadPublicProducts(force) {
     if (!force && _prod.pub !== null) return;
-    if (_prod.pubLoading) return;
+    if (!force && _prod.pubLoading) return;
     if (!force && _prod.pubRetryAfter && Date.now() < _prod.pubRetryAfter) return;
     _prod.pubLoading = true;
     _prod.pubErr = "";
-    fetch("/api/products", { credentials: "same-origin" })
+    var req = (window._feedRequestCoordinator && window._feedRequestCoordinator.begin) ? window._feedRequestCoordinator.begin("market:public", 20000) : null;
+    if (force && window._pxSetStatusIndicator) window._pxSetStatusIndicator(true, "Refreshing Shopping");
+    fetch("/api/products", { credentials: "same-origin", cache: "no-store", signal: req ? req.signal : undefined })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
       .then(function (res) {
+        if (req && !req.isCurrent()) return;
+        if (req) req.finish();
         _prod.pubLoading = false;
+        if (force && window._pxSetStatusIndicator) window._pxSetStatusIndicator(false);
         if (!res.ok) {
           _prod.pubFailCount = (_prod.pubFailCount || 0) + 1;
           var waitMs = Math.min(60000, 10000 * Math.pow(2, Math.min(3, _prod.pubFailCount - 1)));
           _prod.pubRetryAfter = Date.now() + waitMs;
           _prod.pubErr = (res.d && res.d.error) || "Could not load products.";
+          if (force && _prod.pub && _prod.pub.length) {
+            try { if (typeof toast === "function") toast("Could not refresh Shopping. Showing current items."); } catch (e) {}
+          }
           return;
         }
         _prod.pubFailCount = 0;
@@ -29225,24 +29511,37 @@ $("cartBtn").onclick=function(){
         _prod.pubFetchedAt = Date.now();
         var nextList = dedupeProducts((res.d && res.d.products) || []);
         var nextSig = computeProductsSig(nextList);
-        if (_prod.pub !== null && nextSig === _prod.pubSig) {
-          return;
-        }
+        var unchanged = (_prod.pub !== null && nextSig === _prod.pubSig);
         _prod.pub = nextList;
         _prod.pubSig = nextSig;
-        if (S.tab === "market") render();
+        if (force) {
+          S.marketSeed = Math.floor(Math.random() * 1000000) + 1;
+          S._marketTabActive = S.tab;
+        } else if (unchanged) {
+          return;
+        }
+        if (S.tab === "market") {
+          render();
+          if (force) { try { window.scrollTo(0, 0); } catch (e) {} }
+        }
       }, function () {
+        if (req && !req.isCurrent()) return;
+        if (req) req.finish();
         _prod.pubLoading = false;
+        if (force && window._pxSetStatusIndicator) window._pxSetStatusIndicator(false);
         _prod.pubFailCount = (_prod.pubFailCount || 0) + 1;
         var waitMs2 = Math.min(60000, 10000 * Math.pow(2, Math.min(3, _prod.pubFailCount - 1)));
         _prod.pubRetryAfter = Date.now() + waitMs2;
         _prod.pubErr = "Could not load products.";
+        if (force && _prod.pub && _prod.pub.length) {
+          try { if (typeof toast === "function") toast("Could not refresh Shopping. Check your connection."); } catch (e) {}
+        }
       });
   }
 
   window.refreshPublicProductsIfStale = function (force) {
     var now = Date.now();
-    if (_prod.pubLoading) return;
+    if (!force && _prod.pubLoading) return;
     if (_prod.pubRetryAfter && now < _prod.pubRetryAfter && !force) return;
     if (_prod.pub === null) {
       loadPublicProducts(!!force);
@@ -29335,6 +29634,7 @@ $("cartBtn").onclick=function(){
     if (!uid) {
       _prod.my = null;
       _prod.myUid = null;
+      if (window._pxSetStatusIndicator) window._pxSetStatusIndicator(false);
       return;
     }
     if (_prod.myUid !== uid) {
@@ -29345,8 +29645,12 @@ $("cartBtn").onclick=function(){
     if (_prod.myLoading && !force) return;
     _prod.myLoading = true;
     _prod.myErr = "";
-    PX.api("GET", "products/my").then(function (res) {
+    var req = (window._feedRequestCoordinator && window._feedRequestCoordinator.begin) ? window._feedRequestCoordinator.begin("prod:my", 15000) : null;
+    PX.api("GET", "products/my", null, req ? { signal: req.signal } : undefined).then(function (res) {
+      if (req && !req.isCurrent()) return;
+      if (req) req.finish();
       _prod.myLoading = false;
+      if (window._pxSetStatusIndicator) window._pxSetStatusIndicator(false);
       if (!res.ok) {
         _prod.myErr = (res.d && res.d.error) || "Could not load your listings.";
       } else {
@@ -29380,7 +29684,10 @@ $("cartBtn").onclick=function(){
     if (_prod.bizLoading && !force) return;
     _prod.bizLoading = true;
     _prod.bizErr = "";
-    PX.api("GET", "businesses/my").then(function (res) {
+    var req = (window._feedRequestCoordinator && window._feedRequestCoordinator.begin) ? window._feedRequestCoordinator.begin("prod:biz", 15000) : null;
+    PX.api("GET", "businesses/my", null, req ? { signal: req.signal } : undefined).then(function (res) {
+      if (req && !req.isCurrent()) return;
+      if (req) req.finish();
       _prod.bizLoading = false;
       if (!res.ok) {
         _prod.bizErr = (res.d && res.d.error) || "Could not load your businesses.";
@@ -30402,16 +30709,23 @@ $("cartBtn").onclick=function(){
 
 window.PX = window.PX || {};
 PX.onAuthRefresh = function () {
+  var pendingBoot = !!window._pxPendingBootRefresh;
+  window._pxPendingBootRefresh = false;
   if (window._soc && window.loadSocialFeed) {
     window._soc.loaded = false;
     window._soc.folLoaded = false;
     window._soc.persLoaded = false;
-    if (window.S && S.tab === "me" && !S.mt && S.ft === 0 && window.loadSocialFollowing) {
+    if (window.S && S.tab === "me" && !S.mt && S.ft === 0 && window.loadSocialFollowing && window.PX && PX.u) {
       window.loadSocialFollowing({ force: true });
     } else if (window.S && S.tab === "me" && !S.mt && (S.ft == null || S.ft === 1)) {
       window.loadSocialFeed({ force: true });
     } else if (window.S && S.tab === "me" && !S.mt && S.ft === 3 && window.loadSocialPersonnel) {
       window.loadSocialPersonnel({ force: true });
+    }
+  }
+  if (window.S && (pendingBoot || (window.PX && PX.u))) {
+    if (S.tab === "profile" || (S.tab === "me" && (S.mt === "Listings" || S.mt === "BizProfile" || S.mt === "Businesses" || S.mt === "Admin" || S.mt === "Bookings" || S.mt === "Premium" || S.mt === "PayM"))) {
+      if (window._pxRefresh) window._pxRefresh("auth");
     }
   }
   ["itemPage", "bizPublicPage", "bizPage", "menuPage", "notificationsPage", "privacyPage", "profileSettingsPage", "shopPage"].forEach(function (id) {
@@ -31093,15 +31407,33 @@ window._std = window._std || {
 };
 
 window.loadStudies = function(force) {
-  if (_std.loading) return;
+  if (_std.loading && !force) return;
   if (_std.loaded && !force) return;
   _std.loading = true;
   _std.err = "";
+  var req = (window._feedRequestCoordinator && window._feedRequestCoordinator.begin) ? window._feedRequestCoordinator.begin("learn:studies", 25000) : null;
+  if (force && window._pxSetStatusIndicator) window._pxSetStatusIndicator(true, "Refreshing Research Studies");
   if (document.getElementById("learnBody") && S.learnSection === "studies") updateLearnView();
   var endpoint = force ? "/api/studies/refresh" : "/api/studies";
-  fetch(endpoint, { method: force ? "POST" : "GET", credentials: "include" })
+  var fetchStudies = function() {
+    return fetch(endpoint, { method: force ? "POST" : "GET", credentials: "include", cache: "no-store", signal: req ? req.signal : undefined }).then(function(r) {
+      if (force && !r.ok && !(req && req.signal && req.signal.aborted)) {
+        return fetch("/api/studies", { method: "GET", credentials: "include", cache: "no-store", signal: req ? req.signal : undefined });
+      }
+      return r;
+    }, function(err) {
+      if (force && !(req && req.signal && req.signal.aborted)) {
+        return fetch("/api/studies", { method: "GET", credentials: "include", cache: "no-store", signal: req ? req.signal : undefined });
+      }
+      throw err;
+    });
+  };
+  fetchStudies()
     .then(function(r) {
       return r.json().catch(function(){ return {}; }).then(function(d) {
+        if (req && !req.isCurrent()) return;
+        if (req) req.finish();
+        if (force && window._pxSetStatusIndicator) window._pxSetStatusIndicator(false);
         if (!r.ok) throw new Error((d && d.error) || "Could not load research studies right now.");
         _std.studies = Array.isArray(d.studies) ? d.studies : [];
         _std.topics = Array.isArray(d.topics) ? d.topics : ["All"];
@@ -31113,7 +31445,14 @@ window.loadStudies = function(force) {
       });
     })
     .catch(function(err) {
+      if (req && !req.isCurrent()) return;
+      if (req) req.finish();
+      if (force && window._pxSetStatusIndicator) window._pxSetStatusIndicator(false);
       _std.loading = false;
+      if (force && Array.isArray(_std.studies) && _std.studies.length) {
+        try { if (typeof toast === "function") toast("Could not refresh research studies."); } catch (e) {}
+        return;
+      }
       _std.err = (err && err.message) || "Could not load research studies right now.";
       refreshLearningUI();
     });
@@ -31271,15 +31610,33 @@ function studiesBodyHTML() {
 }
 
 window.loadLearnCourses = function(force) {
-  if (_lrn.loading) return;
+  if (_lrn.loading && !force) return;
   if (_lrn.loaded && !force) return;
   _lrn.loading = true;
   _lrn.err = "";
+  var req = (window._feedRequestCoordinator && window._feedRequestCoordinator.begin) ? window._feedRequestCoordinator.begin("learn:courses", 25000) : null;
+  if (force && window._pxSetStatusIndicator) window._pxSetStatusIndicator(true, "Refreshing Courses");
   if (document.getElementById("learnBody")) updateLearnView();
   var endpoint = force ? "/api/courses/refresh" : "/api/courses";
-  fetch(endpoint, { method: force ? "POST" : "GET", credentials: "include" })
+  var fetchCourses = function() {
+    return fetch(endpoint, { method: force ? "POST" : "GET", credentials: "include", cache: "no-store", signal: req ? req.signal : undefined }).then(function(r) {
+      if (force && !r.ok && !(req && req.signal && req.signal.aborted)) {
+        return fetch("/api/courses", { method: "GET", credentials: "include", cache: "no-store", signal: req ? req.signal : undefined });
+      }
+      return r;
+    }, function(err) {
+      if (force && !(req && req.signal && req.signal.aborted)) {
+        return fetch("/api/courses", { method: "GET", credentials: "include", cache: "no-store", signal: req ? req.signal : undefined });
+      }
+      throw err;
+    });
+  };
+  fetchCourses()
     .then(function(r) {
       return r.json().catch(function(){ return {}; }).then(function(d) {
+        if (req && !req.isCurrent()) return;
+        if (req) req.finish();
+        if (force && window._pxSetStatusIndicator) window._pxSetStatusIndicator(false);
         if (!r.ok) throw new Error((d && d.error) || "Could not load courses right now.");
         window.PRO_COURSES = Array.isArray(d.courses) ? d.courses : [];
         _lrn.sources = Array.isArray(d.sources) ? d.sources : [];
@@ -31291,7 +31648,14 @@ window.loadLearnCourses = function(force) {
       });
     })
     .catch(function(err) {
+      if (req && !req.isCurrent()) return;
+      if (req) req.finish();
+      if (force && window._pxSetStatusIndicator) window._pxSetStatusIndicator(false);
       _lrn.loading = false;
+      if (force && Array.isArray(window.PRO_COURSES) && window.PRO_COURSES.length) {
+        try { if (typeof toast === "function") toast("Could not refresh courses."); } catch (e) {}
+        return;
+      }
       _lrn.err = (err && err.message) || "Could not load courses right now.";
       refreshLearningUI();
     });
@@ -31300,15 +31664,20 @@ window.loadLearnCourses = function(force) {
 window.loadCourseLessons = function(courseId, force) {
   var id = learnSafeId(courseId);
   if (!id) return;
-  if (_lrn.lessonsLoading[id]) return;
+  if (_lrn.lessonsLoading[id] && !force) return;
   if (_lrn.lessonsByCourse[id] && !force) return;
   _lrn.lessonsLoading[id] = true;
   _lrn.lessonsErr[id] = "";
+  var req = (window._feedRequestCoordinator && window._feedRequestCoordinator.begin) ? window._feedRequestCoordinator.begin("learn:lessons:" + id, 20000) : null;
+  if (force && window._pxSetStatusIndicator) window._pxSetStatusIndicator(true, "Refreshing Lessons");
   refreshLearningUI();
 
-  fetch("/api/courses/" + encodeURIComponent(id) + "/lessons", { method: "GET", credentials: "include" })
+  fetch("/api/courses/" + encodeURIComponent(id) + "/lessons", { method: "GET", credentials: "include", cache: "no-store", signal: req ? req.signal : undefined })
     .then(function(r) {
       return r.json().catch(function(){ return {}; }).then(function(d) {
+        if (req && !req.isCurrent()) return;
+        if (req) req.finish();
+        if (force && window._pxSetStatusIndicator) window._pxSetStatusIndicator(false);
         if (!r.ok) throw new Error((d && d.error) || "Could not load course lessons.");
         _lrn.lessonsLoading[id] = false;
         _lrn.lessonsByCourse[id] = d;
@@ -31358,6 +31727,9 @@ window.loadCourseLessons = function(courseId, force) {
       });
     })
     .catch(function(err) {
+      if (req && !req.isCurrent()) return;
+      if (req) req.finish();
+      if (force && window._pxSetStatusIndicator) window._pxSetStatusIndicator(false);
       _lrn.lessonsLoading[id] = false;
       _lrn.lessonsErr[id] = (err && err.message) || "Could not load course lessons right now.";
       refreshLearningUI();
@@ -31369,18 +31741,23 @@ window.loadCourseLessonContent = function(courseId, lessonId, force) {
   var lId = learnSafeId(lessonId);
   if (!cId || !lId) return;
   var key = cId + "::" + lId;
-  if (_lrn.contentLoading[key]) return;
+  if (_lrn.contentLoading[key] && !force) return;
   if (_lrn.contentByKey[key] && !force) return;
   _lrn.contentLoading[key] = true;
   _lrn.contentErr[key] = "";
+  var req = (window._feedRequestCoordinator && window._feedRequestCoordinator.begin) ? window._feedRequestCoordinator.begin("learn:content:" + key, 20000) : null;
   refreshLearningUI();
 
   fetch("/api/courses/" + encodeURIComponent(cId) + "/lesson?lessonId=" + encodeURIComponent(lId), {
     method: "GET",
-    credentials: "include"
+    credentials: "include",
+    cache: "no-store",
+    signal: req ? req.signal : undefined
   })
     .then(function(r) {
       return r.json().catch(function(){ return {}; }).then(function(d) {
+        if (req && !req.isCurrent()) return;
+        if (req) req.finish();
         if (!r.ok || !d.lesson) throw new Error((d && d.error) || "Could not load lesson materials.");
         _lrn.contentLoading[key] = false;
         _lrn.contentByKey[key] = d.lesson;
@@ -31389,6 +31766,8 @@ window.loadCourseLessonContent = function(courseId, lessonId, force) {
       });
     })
     .catch(function(err) {
+      if (req && !req.isCurrent()) return;
+      if (req) req.finish();
       _lrn.contentLoading[key] = false;
       _lrn.contentErr[key] = (err && err.message) || "Could not load lesson materials right now.";
       refreshLearningUI();
@@ -32514,6 +32893,7 @@ function learningView() {
 window.hardReloadApp = function () {
   try { if (window._pxSaveActiveView) window._pxSaveActiveView(); } catch (e) {}
   try { toast("Refreshing app..."); } catch (e) {}
+  window._pxReloadOnControllerChange = true;
   var reloaded = false;
   function doReload() {
     if (reloaded) return;
@@ -32521,9 +32901,11 @@ window.hardReloadApp = function () {
     window.location.reload();
   }
   if ("caches" in window && caches.keys) {
-    var timer = setTimeout(doReload, 300);
+    var timer = setTimeout(doReload, 350);
     caches.keys().then(function (keys) {
-      return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+      return Promise.all(keys.filter(function (k) {
+        return k !== "procinity-thumbs-v1" && k !== "procinity-images-v1";
+      }).map(function (k) { return caches.delete(k); }));
     }).catch(function () {}).then(function () {
       clearTimeout(timer);
       doReload();
@@ -32561,10 +32943,9 @@ render();
     return;
   }
   window.addEventListener("load", function() {
-    var hadController = !!navigator.serviceWorker.controller;
     var reloaded = false;
     navigator.serviceWorker.addEventListener("controllerchange", function() {
-      if (!hadController || reloaded) return;
+      if (!window._pxReloadOnControllerChange || reloaded) return;
       reloaded = true;
       location.reload();
     });
