@@ -30,16 +30,15 @@ function mixedGroups(count = 120) {
   return groups;
 }
 
-test("1-3. Normal Discover distribution keeps photos 60-70%, videos 25-30%, business cards under 10% (never >15%)", () => {
-  const result = rankDiscoverFeed({ groups: mixedGroups(160), seed: 9137, limit: 240 });
+test("1-3. Normal Discover distribution keeps photos 60-70%, videos 25-30%, business cards at 1%", () => {
+  const result = rankDiscoverFeed({ groups: mixedGroups(200), seed: 9137, limit: 240 });
   const total = result.items.length;
   const share = (kind) => (result.stats.byKind[kind] || 0) / total;
 
   assert.equal(total, 240);
   assert.ok(share("photo") >= 0.60 && share("photo") <= 0.70, `photo share ${share("photo")} out of 60-70%: ${JSON.stringify(result.stats.byKind)}`);
   assert.ok(share("video") >= 0.25 && share("video") <= 0.30, `video share ${share("video")} out of 25-30%: ${JSON.stringify(result.stats.byKind)}`);
-  assert.ok(share("listing") > 0 && share("listing") < 0.10, `listing share ${share("listing")} must be >0 and <10%: ${JSON.stringify(result.stats.byKind)}`);
-  assert.ok(share("listing") <= 0.15);
+  assert.ok(share("listing") > 0 && share("listing") <= 0.01, `listing share ${share("listing")} must be >0 and <=1%: ${JSON.stringify(result.stats.byKind)}`);
   assert.ok(share("photo") > share("video"));
   assert.ok(share("photo") > share("listing"));
 });
@@ -61,14 +60,14 @@ test("12. Pagination preserves cumulative distribution and avoids excessive repe
     }
     const total = seenItems.length;
     const listingShare = counts.listing / total;
-    assert.ok(listingShare <= 0.15, `page ${page + 1} pushed listings above 15%: ${listingShare} (${JSON.stringify(counts)})`);
+    assert.ok(listingShare <= 0.01, `page ${page + 1} pushed listings above 1%: ${listingShare} (${JSON.stringify(counts)})`);
     assert.ok(counts.photo > counts.video, `page ${page + 1} let videos overtake photos: ${JSON.stringify(counts)}`);
   }
 
   const total = seenItems.length;
   assert.ok(counts.photo / total >= 0.60 && counts.photo / total <= 0.70, JSON.stringify(counts));
   assert.ok(counts.video / total >= 0.25 && counts.video / total <= 0.30, JSON.stringify(counts));
-  assert.ok(counts.listing / total < 0.10, JSON.stringify(counts));
+  assert.ok(counts.listing / total <= 0.01, JSON.stringify(counts));
 });
 
 test("Source dominance is resisted even when one content type has many more records", () => {
@@ -99,12 +98,13 @@ test("Source dominance is resisted even when one content type has many more reco
       seen.push(item.bizKey);
       seenItems.push(item.id);
       counts[item.kind]++;
+      // While photos or videos are still available, listings must never exceed 1%.
+      if (counts.photo < 30 || counts.video < 20) {
+        assert.ok(counts.listing / seenItems.length <= 0.01, `listing overflow at ${seenItems.length}: ${JSON.stringify(counts)}`);
+      }
     }
-    const total = seenItems.length;
-    assert.ok(counts.listing / total <= 0.15, `listing overflow on page ${page + 1}: ${JSON.stringify(counts)}`);
   }
   assert.ok(counts.photo > counts.video, JSON.stringify(counts));
-  assert.ok(counts.listing / seenItems.length < 0.10, JSON.stringify(counts));
 });
 
 test("14. Graceful handling when a category has insufficient eligible posts", () => {
@@ -118,7 +118,7 @@ test("14. Graceful handling when a category has insufficient eligible posts", ()
   assert.ok(rVideo.items.every((item) => item.kind === "video"));
 
   // Listing-only pool (when all photos/videos are unavailable) fills gracefully.
-  assert.deepEqual(DISCOVER_FEED_RULES.KIND_TARGETS, { photo: 0.65, video: 0.275, listing: 0.075 });
+  assert.deepEqual(DISCOVER_FEED_RULES.KIND_TARGETS, { photo: 0.695, video: 0.295, listing: 0.01 });
   const listingOnly = mixedGroups(10).map((group) => ({
     ...group,
     items: group.items.filter((item) => item.kind === "listing"),

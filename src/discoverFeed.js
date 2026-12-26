@@ -12,9 +12,9 @@
 //
 // Content-type targets are soft cumulative targets evaluated across the whole
 // session (seenItems + emitted items):
-//   photo:   65% (target range 60–70%)
-//   video:   27.5% (target range 25–30%)
-//   listing: 7.5% (under 10%, hard ceiling 15% while photos/videos exist)
+//   photo:   69.5% (target range 60–70%)
+//   video:   29.5% (target range 25–30%)
+//   listing: 1% (hard ceiling 1% while photos/videos exist)
 //
 // This file is pure (no I/O) so the same rules can be unit-tested directly.
 
@@ -40,9 +40,9 @@ export const DISCOVER_FEED_RULES = Object.freeze({
   REPEAT_GAP: 45,
   SOURCE_WINDOW: 8,
   // Soft cumulative content mix targets across the feed as a whole.
-  KIND_TARGETS: Object.freeze({ photo: 0.65, video: 0.275, listing: 0.075 }),
+  KIND_TARGETS: Object.freeze({ photo: 0.695, video: 0.295, listing: 0.01 }),
   // Hard ceiling for business cards while photo/video content remains eligible.
-  MAX_LISTING_SHARE: 0.15,
+  MAX_LISTING_SHARE: 0.01,
   // Category mix: look-back window and max items of one category inside it.
   CATEGORY_WINDOW: 8,
   CATEGORY_WINDOW_MAX: 2,
@@ -425,7 +425,7 @@ export function rankDiscoverFeed({
 
     const listingWithinCeiling =
       lastEmittedKind !== "listing" &&
-      kindCounts.listing + 1 <= Math.floor((totalShown + 1) * R.MAX_LISTING_SHARE);
+      kindCounts.listing + 1 <= Math.floor((totalShown + 1) * R.MAX_LISTING_SHARE + 1e-9);
 
     const eligibleKinds = [];
     if (hasPhoto) eligibleKinds.push("photo");
@@ -440,17 +440,22 @@ export function rankDiscoverFeed({
       break;
     }
 
-    // Select the most underrepresented content type relative to the cumulative
-    // session feed targets (normalized over currently eligible kinds).
-    const targetSum = eligibleKinds.reduce((sum, k) => sum + R.KIND_TARGETS[k], 0);
-    let chosenKind = eligibleKinds[0];
-    let bestNeed = -Infinity;
-    for (const k of eligibleKinds) {
-      const normalizedTarget = R.KIND_TARGETS[k] / Math.max(0.0001, targetSum);
-      const need = normalizedTarget * (totalShown + 1) - kindCounts[k];
-      if (need > bestNeed) {
-        bestNeed = need;
-        chosenKind = k;
+    // Give eligible business cards their exact 1% slot once due so a photo/video
+    // deficit never starves them to 0%, while still capping them strictly at 1%.
+    let chosenKind;
+    if (hasListing && (!nonListingAvailable || listingWithinCeiling)) {
+      chosenKind = "listing";
+    } else {
+      const targetSum = eligibleKinds.reduce((sum, k) => sum + R.KIND_TARGETS[k], 0);
+      chosenKind = eligibleKinds[0];
+      let bestNeed = -Infinity;
+      for (const k of eligibleKinds) {
+        const normalizedTarget = R.KIND_TARGETS[k] / Math.max(0.0001, targetSum);
+        const need = normalizedTarget * (totalShown + 1) - kindCounts[k];
+        if (need > bestNeed) {
+          bestNeed = need;
+          chosenKind = k;
+        }
       }
     }
 
