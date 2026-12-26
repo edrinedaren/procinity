@@ -16953,21 +16953,9 @@ window._pxRefreshRegistry=window._pxRefreshRegistry||{};
 window._pxRegisterRefresh=function(tab,fn){if(tab&&typeof fn==="function")window._pxRefreshRegistry[tab]=fn};
 window._pxRefresh=function(source){
   source=source||"manual";
-  // User-initiated refreshes use the browser navigation lifecycle so every
-  // screen reloads its own data from a clean application state. The saved
-  // view is restored during startup; boot itself must never trigger a reload.
-  if(source!=="boot"){
-    if(window._pxReloading)return true;
-    window._pxReloading=true;
-    try{
-      if(window._pxSaveActiveView)window._pxSaveActiveView();
-      window.location.reload();
-      return true;
-    }catch(reloadError){
-      window._pxReloading=false;
-      if(window.console&&console.error)console.error("Procinity page refresh failed:",reloadError);
-    }
-  }
+  // Manual refreshes must invoke the active screen's real data loader.
+  // A document reload can restore the same cached feed and bypass every
+  // screen-specific refresh handler, so all sources use the dispatcher below.
   var state=window.S||{},tab=state.tab||"discover",mt=state.mt||"";
   var run=function(fn){if(typeof fn!=="function")return false;try{var result=fn();return result!==false}catch(err){if(window.console&&console.error)console.error("Procinity refresh failed:",err);return false}};
   var refreshOpenPanels=function(){
