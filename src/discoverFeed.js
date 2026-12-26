@@ -262,6 +262,7 @@ export function rankDiscoverFeed({
 
   const IMAGE_WINDOW = 8;
   const imgOf = (it) => String(it.img || it.cardImg || it.imgUrl || (it.video && it.video.videoUrl) || "").trim().toLowerCase();
+  const recentImgs = [];
 
   // Rank 5 is the neutral baseline. Rank 6 is marginally stronger; 7 and
   // above rise progressively. Lower ranks have materially lower odds of

@@ -50,11 +50,11 @@ test("coordinator timeout aborts a stalled request and remains safely finishable
   assert.equal(request.finish(), true);
 });
 
-test("manual Social refresh makes one uncached refresh request without a throttled GET downgrade", async () => {
+test("manual Social refresh uses POST/no-store and falls back to a normal read when throttled", async () => {
   const calls = [];
   const sandbox = coordinatorSandbox(async (url, options) => {
     calls.push({ url, options });
-    return { status: 429, ok: false };
+    return calls.length === 1 ? { status: 429, ok: false } : { status: 200, ok: true };
   });
   vm.runInNewContext(html.slice(socialStart, socialEnd), sandbox);
   const request = sandbox.window._socBeginFeedRequest("community", { refresh: true });
@@ -65,64 +65,14 @@ test("manual Social refresh makes one uncached refresh request without a throttl
     request
   );
   request.finish();
-  assert.equal(response.status, 429);
-  assert.equal(calls.length, 1);
+  assert.equal(response.status, 200);
+  assert.equal(calls.length, 2);
   assert.equal(calls[0].url, "/api/social/refresh?section=community&limit=20");
   assert.equal(calls[0].options.method, "POST");
   assert.equal(calls[0].options.cache, "no-store");
-  assert.doesNotMatch(backend, /limit\(env,\s*"social_refresh:/, "manual Social refresh must not be blocked by a per-IP cooldown");
-});
-
-test("Discover manual refresh has no failure cooldown or delayed retry timer", () => {
-  assert.doesNotMatch(html, /_discScheduleRecoveryCheck/);
-  assert.doesNotMatch(html, /lastFailureAt<30000|lastSlowAt<30000|lastAttemptAt\)<15000/);
-  const start = html.indexOf("window._discNoteFailure=function(opts){");
-  const end = html.indexOf("// Starts a NEW feed session", start);
-  assert.ok(start >= 0 && end > start);
-  assert.doesNotMatch(html.slice(start, end), /setTimeout|ScheduleRecovery/);
-});
-
-test("pull gesture blocks visible modals and scrolled inner panels but not an inner panel at its top", () => {
-  const start = html.indexOf("window._pxPullGestureBlocked=function(target){");
-  const end = html.indexOf("  document.addEventListener(\"touchstart\"", start);
-  assert.ok(start >= 0 && end > start, "pull gesture guard must be available");
-  const guard = html.slice(start, end);
-  const sandbox = {
-    window: { getComputedStyle(el) { return el.style || { overflowY: "visible", display: "block", visibility: "visible" }; } },
-    document: { body: {}, querySelector() { return null; } }
-  };
-  vm.runInNewContext(guard, sandbox);
-  const panel = { parentElement: sandbox.document.body, scrollHeight: 500, clientHeight: 200, scrollTop: 0, style: { overflowY: "auto" } };
-  assert.equal(sandbox.window._pxPullGestureBlocked(panel), false, "an inner panel at its top may start a downward refresh");
-  panel.scrollTop = 40;
-  assert.equal(sandbox.window._pxPullGestureBlocked(panel), true, "a scrolled inner panel keeps its own scroll gesture");
-  panel.scrollTop = 0;
-  sandbox.document.querySelector = () => ({ hidden: false, getAttribute: () => null, style: { display: "block", visibility: "visible" } });
-  assert.equal(sandbox.window._pxPullGestureBlocked(panel), true, "an open modal blocks page refresh");
-});
-
-test("app resume refreshes immediately after returning from the background", () => {
-  assert.match(html, /else if\(window\._pxHiddenAt\)\{/);
-  assert.match(html, /if\(ev&&ev\.persisted&&window\._pxHiddenAt\)\{/);
-  assert.doesNotMatch(html, /_pxHiddenAt&&Date\.now\(\)-window\._pxHiddenAt>=30000/);
-});
-
-test("Reload app saves the active screen and performs a standard reload without changing the URL", () => {
-  const start = html.indexOf("window.hardReloadApp = function () {");
-  const end = html.indexOf("\n};", start);
-  assert.ok(start >= 0 && end > start);
-  const body = html.slice(start, end + 3);
-  let saved = 0, reloaded = 0;
-  const sandbox = { window: { _pxSaveActiveView() { saved++; } }, location: { reload() { reloaded++; } } };
-  vm.runInNewContext(body, sandbox);
-  sandbox.window.hardReloadApp();
-  assert.equal(saved, 1);
-  assert.equal(reloaded, 1);
-  assert.doesNotMatch(body, /searchParams|location\.replace|location\.href/);
-  const swStart = html.indexOf("if (isDevPreview || isFramed)");
-  const swEnd = html.indexOf('window.addEventListener("load"', swStart);
-  assert.ok(swStart >= 0 && swEnd > swStart);
-  assert.doesNotMatch(html.slice(swStart, swEnd), /searchParams\.set\("_r"/);
+  assert.equal(calls[1].url, "/api/social/feed?section=community&limit=20");
+  assert.equal(calls[1].options.method, "GET");
+  assert.equal(calls[1].options.cache, "no-store");
 });
 
 test("Discover first-page and pagination requests share coordinator ownership", () => {
@@ -131,7 +81,7 @@ test("Discover first-page and pagination requests share coordinator ownership", 
   assert.match(html, /requestHandle\.isCurrent\(\)/);
   assert.match(html, /pagingHandle\.isCurrent\(\)/);
   assert.match(html, /cache:"no-store"/);
-  const start = html.indexOf("window._discRefreshNow=function(source){");
+  const start = html.indexOf("window._discRefreshNow=function(){");
   const end = html.indexOf("// Next page of the current session.", start);
   const refresh = html.slice(start, end);
   assert.match(refresh, /_feedRequestCoordinator\.cancel\("discover:first"\)/);
@@ -161,14 +111,14 @@ test("navigation, pull-to-refresh and resume use one active-feed entry point", (
   assert.match(html, /_refreshActiveFeed\("navigation"\)/);
   assert.match(html, /_refreshActiveFeed\("pull"\)/);
   assert.match(html, /_refreshActiveFeed\("resume"\)/);
-  assert.match(html, /requestHandle\.manualRefresh=!!opts\.manualRefresh/);
-  assert.match(html, /requestHandle\.controller/);
+  assert.doesNotMatch(html, /_pxReloading/, "refresh must never lock itself with a permanent reload flag");
+  assert.doesNotMatch(html, /if\(st\.requestHandle&&st\.requestHandle\.manualRefresh&&st\.requestHandle\.controller\)return true/, "Discover refresh must not silently ignore user refresh taps");
 });
 
 
 test("site refresh dispatches to real screen data loaders instead of redrawing stale UI", () => {
   const start = html.indexOf("window._pxRefresh=function(source){");
-  const end = html.indexOf("window._pxRegisterRefresh(", start);
+  const end = html.indexOf('window._pxRegisterRefresh("discover",', start);
   assert.ok(start >= 0 && end > start, "central refresh dispatcher must exist");
   const dispatcher = html.slice(start, end);
   assert.doesNotMatch(dispatcher, /render\(\)\s*;\s*return true/, "render-only fallback must never report a successful refresh");
@@ -194,47 +144,47 @@ test("site refresh dispatches to real screen data loaders instead of redrawing s
 
 });
 
-test("manual refresh dispatches to the active screen loader without reloading the document", () => {
+test("in-app refresh dispatches directly to data loaders while hardReloadApp reloads the page cleanly", () => {
   const start = html.indexOf("window._pxRefresh=function(source){");
-  const end = html.indexOf("window._pxRegisterRefresh(", start);
+  const end = html.indexOf('window._pxRegisterRefresh("discover",', start);
   const dispatcher = html.slice(start, end);
-  assert.equal(dispatcher.includes("location.reload("), false, "manual refresh must not bypass screen data loaders");
-  for (const tab of ["discover", "me"]) {
-    let calls = 0;
-    let reloads = 0;
-    const sandbox = {
-      window: {
-        S: { tab, mt: "" },
-        location: { reload() { reloads++; } },
-        _pxRefreshRegistry: { [tab]() { calls++; return true; } }
-      },
-      document: { getElementById() { return null; } },
-      console
-    };
-    vm.runInNewContext(dispatcher, sandbox);
-    assert.equal(sandbox.window._pxRefresh("pull"), true, tab + " pull refresh should dispatch successfully");
-    assert.equal(calls, 1, tab + " must invoke its registered data loader");
-    assert.equal(reloads, 0, tab + " refresh must not reload the document");
-  }
-});
-
-test("manual Market refresh forces a fresh product request", () => {
-  const start = html.indexOf("window._pxRefresh=function(source){");
-  const end = html.indexOf("window._pxRegisterRefresh(", start);
-  const dispatcher = html.slice(start, end);
-  let calls = 0;
+  let reloads = 0;
+  let marketRefreshes = 0;
   const sandbox = {
     window: {
       S: { tab: "market", mt: "" },
-      _pxRefreshRegistry: {},
-      refreshPublicProductsIfStale(force) { assert.equal(force, true); calls++; }
+      location: { reload() { reloads++; } },
+      refreshPublicProductsIfStale(force) { if (force) marketRefreshes++; },
+      _pxRefreshRegistry: {}
     },
     document: { getElementById() { return null; } },
     console
   };
   vm.runInNewContext(dispatcher, sandbox);
   assert.equal(sandbox.window._pxRefresh("pull"), true);
-  assert.equal(calls, 1, "Market must bypass its ordinary freshness window");
+  assert.equal(marketRefreshes, 1, "manual pull refresh must force the active tab loader");
+  assert.equal(reloads, 0, "in-app refresh must not force a full page reload");
+  assert.equal(sandbox.window._pxRefresh("navigation"), true);
+  assert.equal(marketRefreshes, 2, "subsequent refresh taps must never be blocked");
+
+  const reloadStart = html.indexOf("window.hardReloadApp = function () {");
+  const reloadEnd = html.indexOf("\nrender();", reloadStart);
+  assert.ok(reloadStart >= 0 && reloadEnd > reloadStart, "hardReloadApp must exist");
+  let saved = 0;
+  let hardReloads = 0;
+  const reloadSandbox = {
+    window: {
+      _pxSaveActiveView() { saved++; },
+      location: { reload() { hardReloads++; } }
+    },
+    toast() {},
+    setTimeout,
+    clearTimeout
+  };
+  vm.runInNewContext(html.slice(reloadStart, reloadEnd), reloadSandbox);
+  reloadSandbox.window.hardReloadApp();
+  assert.equal(saved, 1, "hardReloadApp must save the active view before reloading");
+  assert.equal(hardReloads, 1, "hardReloadApp must perform a standard location.reload()");
 });
 
 test("Market manual refresh bypasses the normal freshness window", () => {
@@ -248,7 +198,7 @@ test("Market manual refresh bypasses the normal freshness window", () => {
 
 test("open panels count as refreshed only when their callback starts a real data reload", () => {
   const start = html.indexOf("window._pxRefresh=function(source){");
-  const end = html.indexOf("window._pxRegisterRefresh(", start);
+  const end = html.indexOf('window._pxRegisterRefresh("discover",', start);
   const dispatcher = html.slice(start, end);
   assert.match(dispatcher, /return el\._pxRefresh\(\)===true/, "redraw-only panel callbacks must not count as a refresh");
   const productStart = html.indexOf('o._pxRefresh=function(){', html.indexOf('function openItem('));

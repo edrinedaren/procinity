@@ -668,9 +668,7 @@ export async function getDiscoverSocialPosts(env) {
   // Set the DISCOVER_CURATED_POSTS variable to "off" to hide them all.
   const curated = String(env.DISCOVER_CURATED_POSTS || "").toLowerCase() === "off" ? [] : getCuratedDiscoverSocialPosts();
   for (const post of [...approved, ...cached, ...curated]) if (!posts.has(post.id)) posts.set(post.id, post);
-  // Hard exclusion also hides old approved, cached, and curated YouTube posts.
   return [...posts.values()].filter((post) => {
-    if (String(post && post.platform || "").toLowerCase() === "youtube") return false;
     const businessName = String(post && post.name || "").trim().toLowerCase();
     if (businessName === "kampala fair") return false;
     const qualityText = String(post && post.caption || "");

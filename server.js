@@ -12,6 +12,10 @@ import { syncCourses, COURSE_SYNC_INTERVAL_MS } from './src/coursesSync.js';
 import { syncStudies, STUDIES_SYNC_INTERVAL_MS } from './src/studiesSync.js';
 import { syncSocialFeed, SOCIAL_SYNC_INTERVAL_MS } from './src/socialSync.js';
 import { warmBookingsDirectory } from './src/bookingsProvider.js';
+import { syncDiscoverSocialSources, ensureInstantDiscoverSocial } from './src/discoverSocialSources.js';
+import { syncDiscoverOEmbedSources } from './src/discoverOEmbed.js';
+import { syncWikimediaSources } from './src/discoverWikimediaSources.js';
+import { verifyAndSyncDiscoverVideos, syncPersonalCreatorSocialVideos } from './src/discoverVideos.js';
 
 try { dns.setDefaultResultOrder('ipv4first'); } catch {}
 
@@ -421,7 +425,15 @@ app.use('/api', async (req, res, next) => {
     }
 
     const webRequest = new Request(fullUrl, init);
-    const webResponse = await worker.fetch(webRequest, env);
+    const ctx = {
+      waitUntil(promise) {
+        Promise.resolve(promise).catch((err) => {
+          console.warn('[WaitUntil Warning]', err && err.message ? err.message : err);
+        });
+      },
+      passThroughOnException() {},
+    };
+    const webResponse = await worker.fetch(webRequest, env, ctx);
 
     res.status(webResponse.status);
 
@@ -565,6 +577,36 @@ app.listen(PORT, HOST, () => {
       console.warn('[Social Sync] Scheduled refresh warning:', err?.message || err);
     });
   }, SOCIAL_SYNC_INTERVAL_MS).unref();
+
+  // Warm up and periodically run the same Discover sync jobs as Cloudflare Workers scheduled()
+  const runDiscoverSyncs = (opts = {}) => Promise.allSettled([
+    syncDiscoverSocialSources(env, { maxSources: opts.initial ? 13 : 6 }).catch((err) => {
+      console.warn('[Discover Social Sync] warning:', err?.message || err);
+    }),
+    syncDiscoverOEmbedSources(env, { maxSources: 8 }).catch((err) => {
+      console.warn('[Discover oEmbed Sync] warning:', err?.message || err);
+    }),
+    syncWikimediaSources(env, { maxSources: opts.initial ? 33 : 12 }).catch((err) => {
+      console.warn('[Discover Wikimedia Sync] warning:', err?.message || err);
+    }),
+    verifyAndSyncDiscoverVideos(env).catch((err) => {
+      console.warn('[Discover Videos Sync] warning:', err?.message || err);
+    }),
+    syncPersonalCreatorSocialVideos(env, { force: false, includeDiscovery: true, maxItems: 6 }).catch((err) => {
+      console.warn('[Discover Creator Videos Sync] warning:', err?.message || err);
+    }),
+  ]);
+  setTimeout(() => {
+    ensureInstantDiscoverSocial(env).catch(() => {});
+    runDiscoverSyncs({ initial: true }).catch((err) => {
+      console.warn('[Discover Sync] Initial warm-up warning:', err?.message || err);
+    });
+  }, 3500).unref();
+  setInterval(() => {
+    runDiscoverSyncs({ initial: false }).catch((err) => {
+      console.warn('[Discover Sync] Scheduled refresh warning:', err?.message || err);
+    });
+  }, 30 * 60 * 1000).unref();
 });
 
 process.on('unhandledRejection', (err) => {
