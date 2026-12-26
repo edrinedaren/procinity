@@ -16955,55 +16955,79 @@ window._pxRefresh=function(source){
   source=source||"manual";
   var state=window.S||{},tab=state.tab||"discover",mt=state.mt||"";
   var run=function(fn){if(typeof fn!=="function")return false;try{var result=fn();return result!==false}catch(err){if(window.console&&console.error)console.error("Procinity refresh failed:",err);return false}};
+  var refreshOpenPanels=function(){
+    var ids=["itemPage","bizPublicPage","bizPage","menuPage","notificationsPage","privacyPage","profileSettingsPage","shopPage","flightPage","pickPage"];
+    var refreshed=false;
+    ids.forEach(function(id){
+      var el=document.getElementById(id);
+      if(el&&typeof el._pxRefresh==="function")refreshed=run(function(){return el._pxRefresh();})||refreshed;
+    });
+    return refreshed;
+  };
+  // A detail sheet can sit above any tab. Refresh its own data source as well
+  // as the underlying screen instead of silently refreshing only the page below.
+  var panelRefreshed=refreshOpenPanels();
   var registered=window._pxRefreshRegistry[tab];
-  // The Me registration is only the Social home feed. Subpages must reach
-  // their own loaders below instead of being swallowed by that handler.
-  if(registered&&(tab!=="me"||!mt))return !!registered(source);
-  // Refresh the active screen's data source. A render-only fallback is
-  // deliberately forbidden: redrawing stale state is not a refresh.
-  if(tab==="market"&&window.refreshPublicProductsIfStale)return run(function(){window.refreshPublicProductsIfStale(true);});
-  if(tab==="profile"&&window.loadPremInfo)return run(function(){window.loadPremInfo({fromRender:true});});
-  if(tab==="people"&&window.loadSocialPersonnel)return run(function(){window.loadSocialPersonnel({force:true,refresh:true,rotate:true,q:state.q||""});});
+  if(registered&&(tab!=="me"||!mt))return !!registered(source)||panelRefreshed;
+  if(tab==="market")return run(function(){if(!window.refreshPublicProductsIfStale)return false;window.refreshPublicProductsIfStale(true);return true;})||panelRefreshed;
+  if(tab==="profile")return run(function(){if(!window.loadPremInfo)return false;window.loadPremInfo({fromRender:true});return true;})||panelRefreshed;
+  if(tab==="people")return run(function(){if(!window.loadSocialPersonnel)return false;window.loadSocialPersonnel({force:true,refresh:true,rotate:true,q:state.q||""});return true;})||panelRefreshed;
+  if(tab==="videos")return panelRefreshed;
   if(tab==="me"){
     if(mt==="Bookings"){
-      var bucket=window.bkBucketForCatIndex?window.bkBucketForCatIndex(state.bkc===undefined?0:state.bkc):"";
-      return bucket&&window.fetchBkCategory?run(function(){window.fetchBkCategory(bucket,{manual:true});}):false;
+      var didBookings=false;
+      if(window.loadTableBookings){window.loadTableBookings(true);didBookings=true;}
+      if(!state.bko){
+        var bucket=window.bkBucketForCatIndex?window.bkBucketForCatIndex(state.bkc===undefined?0:state.bkc):"";
+        if(bucket&&window.fetchBkCategory){window.fetchBkCategory(bucket,{manual:true});didBookings=true;}
+      }
+      return didBookings||panelRefreshed;
     }
     if(mt==="Work"){
-      return state.wt===1&&window.loadWorkFreelance
-        ?run(function(){window.loadWorkFreelance(true);})
-        :window.loadWorkJobs?run(function(){window.loadWorkJobs(true);}):false;
+      if(state.wt===1)return run(function(){if(!window.loadWorkFreelance)return false;window.loadWorkFreelance(true);return true;})||panelRefreshed;
+      if(state.wt===2)return panelRefreshed;
+      return run(function(){if(!window.loadWorkJobs)return false;window.loadWorkJobs(true);return true;})||panelRefreshed;
     }
     if(mt==="Learning"){
-      if(state.learnSection==="studies"&&window.loadStudies)return run(function(){window.loadStudies(true);});
-      if(state.learnSection==="courses"&&window.loadLearnCourses)return run(function(){window.loadLearnCourses(true);});
-      if(state.learnSection==="lessons"&&window.loadCourseLessons&&state.learnCourseId)return run(function(){window.loadCourseLessons(state.learnCourseId,true);});
-      return false;
+      if(state.learnSection==="studies"){
+        if(state.learnStudyId&&window.loadStudies)return run(function(){window.loadStudies(true);return true;})||panelRefreshed;
+        return run(function(){if(!window.loadStudies)return false;window.loadStudies(true);return true;})||panelRefreshed;
+      }
+      if(state.learnCourseId){
+        var didLessons=run(function(){if(!window.loadCourseLessons)return false;window.loadCourseLessons(state.learnCourseId,true);return true;});
+        if(state.learnLessonId&&window.loadCourseLessonContent){
+          run(function(){window.loadCourseLessonContent(state.learnCourseId,state.learnLessonId,true);return true;});
+          didLessons=true;
+        }
+        return didLessons||panelRefreshed;
+      }
+      return run(function(){if(!window.loadLearnCourses)return false;window.loadLearnCourses(true);return true;})||panelRefreshed;
     }
+    if(mt==="Listings")return run(function(){if(!window._prodRetryMy)return false;window._prodRetryMy();return true;})||panelRefreshed;
+    if(mt==="Businesses"||mt==="BizProfile"){
+      var didBiz=run(function(){if(!window._bizRetryMy)return false;window._bizRetryMy();return true;});
+      return didBiz||panelRefreshed;
+    }
+    if(mt==="ShopCur")return run(function(){if(!window.loadExchangeRates)return false;window.loadExchangeRates(true);return true;})||panelRefreshed;
     if(mt==="Admin"){
       if(window._adminPostsOpen){
         var did=false;
-        if(window.loadAdminPosts)did=run(window.loadAdminPosts)||did;
-        if(window.loadAdminVideos)did=run(window.loadAdminVideos)||did;
-        if(window.loadAdminAlgorithm)did=run(window.loadAdminAlgorithm)||did;
-        return did;
+        if(window.loadAdminPosts)did=run(function(){window.loadAdminPosts();return true;})||did;
+        if(window.loadAdminVideos)did=run(function(){window.loadAdminVideos();return true;})||did;
+        if(window.loadAdminAlgorithm)did=run(function(){window.loadAdminAlgorithm();return true;})||did;
+        return did||panelRefreshed;
       }
-      if(window._adminBusinessCardsOpen||window._adminAlgorithmOpen)return window.loadAdminAlgorithm?run(window.loadAdminAlgorithm):false;
-      if(window._adminAccountsOpen)return window.loadAdminAccounts?run(function(){window.loadAdminAccounts(window._adminAccountsPage||1,window._adminAccountsQuery||"");}):false;
-      if(window._adminUploadOpen)return false;
-      if(window.loadAdminDashboard)return run(window.loadAdminDashboard);
-      return false;
+      if(window._adminVideosOpen)return run(function(){if(!window.loadAdminVideos)return false;window.loadAdminVideos();return true;})||panelRefreshed;
+      if(window._adminBusinessCardsOpen||window._adminAlgorithmOpen)return run(function(){if(!window.loadAdminAlgorithm)return false;window.loadAdminAlgorithm();return true;})||panelRefreshed;
+      if(window._adminAccountsOpen)return run(function(){if(!window.loadAdminAccounts)return false;window.loadAdminAccounts(window._adminAccountsPage||1,window._adminAccountsQuery||"");return true;})||panelRefreshed;
+      if(window._adminUploadOpen)return panelRefreshed;
+      return run(function(){if(!window.loadAdminDashboard)return false;window.loadAdminDashboard();return true;})||panelRefreshed;
     }
-    if(mt==="Premium")return window.loadPremInfo?run(function(){window.loadPremInfo({fromRender:true});}):false;
-    if(mt==="BizProfile"||mt==="Businesses"){
-      var refreshables=document.body&&document.body.querySelectorAll?document.body.querySelectorAll("*"):[];
-      var refreshed=false;
-      Array.prototype.forEach.call(refreshables,function(node){if(typeof node._pxRefresh==="function")refreshed=run(function(){return node._pxRefresh();})||refreshed;});
-      return refreshed;
-    }
-    return false;
+    if(mt==="Premium"||mt==="PayM")return run(function(){if(!window.loadPremInfo)return false;window.loadPremInfo({fromRender:true});return true;})||panelRefreshed;
+    if(mt==="Notifications"||mt==="Settings"||mt==="Cart"||mt==="DelLoc"||mt==="ShipAddr")return panelRefreshed;
+    return panelRefreshed;
   }
-  return false;
+  return panelRefreshed;
 };
 window._pxSocRetryRefresh=function(){
   clearTimeout(window._socRefreshRetryT);
@@ -17016,23 +17040,20 @@ window._refreshActiveFeed=function(source){return window._pxRefresh(source)};
 // restored screen after the page scripts and their data loaders have initialized.
 (function(){
   var key="_px_active_view_v1";
-  var allowed={discover:1,market:1,profile:1,people:1,me:1};
+  var allowed={discover:1,market:1,profile:1,people:1,me:1,videos:1};
+  var viewKeys=["ft","cat","wt","learnSection","learnCourseId","learnLessonId","learnStudyId","learnViewMode","bkc","bko","bkp","lt","rentalTab","from","fromSocial","fromDel"];
   try{
     var saved=JSON.parse(sessionStorage.getItem(key)||"null");
     if(saved&&allowed[saved.tab]&&window.S){
       S.tab=saved.tab;
+      viewKeys.forEach(function(k){if(Object.prototype.hasOwnProperty.call(saved,k))S[k]=saved[k];});
       S.mt=typeof saved.mt==="string"?saved.mt:"";
-      ["ft","cat","wt","learnSection","learnCourseId","bkc","bko","lt"].forEach(function(k){
-        if(Object.prototype.hasOwnProperty.call(saved,k))S[k]=saved[k];
-      });
     }
   }catch(e){}
   window._pxSaveActiveView=function(){
     if(!window.S)return;
     var v={tab:S.tab||"discover",mt:S.mt||""};
-    ["ft","cat","wt","learnSection","learnCourseId","bkc","bko","lt"].forEach(function(k){
-      if(S[k]!==undefined&&S[k]!==null)v[k]=S[k];
-    });
+    viewKeys.forEach(function(k){if(S[k]!==undefined&&S[k]!==null&&["from","fromSocial","fromDel"].indexOf(k)===-1)v[k]=S[k];});
     try{sessionStorage.setItem(key,JSON.stringify(v))}catch(e){}
   };
   if(window.S)window._pxSaveActiveView();
