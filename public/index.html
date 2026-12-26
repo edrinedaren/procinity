@@ -9573,6 +9573,7 @@ window.fetchDiscoverReal=function(opts){
 window._discRefreshNow=function(){
   var st=window._discLive;
   if(!st)return false;
+  if(st.requestHandle&&st.requestHandle.manualRefresh&&st.requestHandle.controller)return true;
   // Cancel both request lanes through the shared coordinator. Superseded
   // callbacks lose ownership and cannot write into the new feed session.
   window._feedRequestCoordinator.cancel("discover:first");
