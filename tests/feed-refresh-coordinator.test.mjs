@@ -113,3 +113,30 @@ test("navigation, pull-to-refresh and resume use one active-feed entry point", (
   assert.match(html, /_refreshActiveFeed\("resume"\)/);
   assert.match(html, /activeRequest\.manualRefresh&&activeRequest\.controller/);
 });
+
+
+test("site refresh dispatches to real screen data loaders instead of redrawing stale UI", () => {
+  const start = html.indexOf("window._pxRefresh=function(source){");
+  const end = html.indexOf("window._pxSocRetryRefresh=function(){", start);
+  assert.ok(start >= 0 && end > start, "central refresh dispatcher must exist");
+  const dispatcher = html.slice(start, end);
+  assert.doesNotMatch(dispatcher, /render\(\)\s*;\s*return true/, "render-only fallback must never report a successful refresh");
+  assert.match(dispatcher, /refreshPublicProductsIfStale\(true\)/, "Market refresh must force a fresh product request");
+  assert.match(dispatcher, /loadPremInfo\(\{fromRender:true\}\)/, "Profile refresh must reload account status");
+  assert.match(dispatcher, /fetchBkCategory\(bucket,\{manual:true\}\)/, "Bookings refresh must force the active category");
+  assert.match(dispatcher, /loadWorkJobs\(true\)/, "Work refresh must force jobs");
+  assert.match(dispatcher, /loadWorkFreelance\(true\)/, "Freelance refresh must force freelance jobs");
+  assert.match(dispatcher, /loadStudies\(true\)/, "Learning studies refresh must force new data");
+  assert.match(dispatcher, /loadLearnCourses\(true\)/, "Learning courses refresh must force new data");
+  assert.match(dispatcher, /loadAdminDashboard/, "Admin overview must reload analytics");
+  assert.match(dispatcher, /loadAdminAlgorithm/, "Admin algorithm and Cards must reload their source data");
+});
+
+test("Market manual refresh bypasses the normal freshness window", () => {
+  const start = html.indexOf("window.refreshPublicProductsIfStale = function (force)");
+  const end = html.indexOf("window._mktImgLoad", start);
+  assert.ok(start >= 0 && end > start, "Market freshness handler must support forced refresh");
+  const handler = html.slice(start, end);
+  assert.match(handler, /if \(force \|\|/);
+  assert.match(handler, /loadPublicProducts\(true\)/);
+});
