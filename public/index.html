@@ -16960,7 +16960,7 @@ window._pxRefresh=function(source){
     var refreshed=false;
     ids.forEach(function(id){
       var el=document.getElementById(id);
-      if(el&&typeof el._pxRefresh==="function")refreshed=run(function(){return el._pxRefresh();})||refreshed;
+      if(el&&typeof el._pxRefresh==="function")refreshed=run(function(){return el._pxRefresh()===true;})||refreshed;
     });
     return refreshed;
   };
@@ -29043,11 +29043,12 @@ $("cartBtn").onclick=function(){
     o._pxRefresh = function () {
       var bid = currentBiz && currentBiz.id ? currentBiz.id : (typeof idOrObj === "string" || typeof idOrObj === "number" ? idOrObj : "");
       if (!bid || !document.body.contains(o)) return;
-      fetch("/api/businesses/" + encodeURIComponent(String(bid)), { credentials: "same-origin" })
+      fetch("/api/businesses/" + encodeURIComponent(String(bid)), { credentials: "same-origin", cache: "no-store" })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
         .then(function (res) {
           if (res.ok && res.d && res.d.business && document.body.contains(o)) draw(res.d.business);
         });
+      return true;
     };
 
     if (typeof idOrObj === "object" && idOrObj && idOrObj.id) {
