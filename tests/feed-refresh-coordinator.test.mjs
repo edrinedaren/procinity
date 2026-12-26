@@ -4,6 +4,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+const backend = fs.readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
 const coordinatorStart = html.indexOf("window._feedRequestCoordinator=(function(){");
 const coordinatorEnd = html.indexOf("// ---- Discover feed session", coordinatorStart);
 const socialStart = html.indexOf("window._socFeedRequests=window._socFeedRequests||{};");
@@ -85,6 +86,16 @@ test("Discover first-page and pagination requests share coordinator ownership", 
   const refresh = html.slice(start, end);
   assert.match(refresh, /_feedRequestCoordinator\.cancel\("discover:first"\)/);
   assert.match(refresh, /_feedRequestCoordinator\.cancel\("discover:page"\)/);
+});
+
+test("Social GET fallback returns the same video fields as manual refresh", () => {
+  const start = backend.indexOf('if (path === "social/feed" && method === "GET")');
+  const end = backend.indexOf('if (path === "social/status" && method === "GET")', start);
+  assert.ok(start >= 0 && end > start, "Social GET route must be present");
+  const route = backend.slice(start, end);
+  assert.match(route, /videos: data\.videos \|\| \[\]/);
+  assert.match(route, /videoRollout: data\.videoRollout \|\| null/);
+  assert.match(route, /videoHasMore: !!data\.videoHasMore/);
 });
 
 test("navigation, pull-to-refresh and resume use one active-feed entry point", () => {
