@@ -98,7 +98,11 @@ test("pull-to-refresh is enabled on every tab and admin subviews refresh without
   const dispatcherStart = html.indexOf("window._pxRefresh=function(source){");
   const dispatcherEnd = html.indexOf("window._pxSocRetryRefresh=function", dispatcherStart);
   const dispatcher = html.slice(dispatcherStart, dispatcherEnd);
-  assert.match(dispatcher, /if\(tab==="me"&&S\.mt\)\{\s*if\(typeof render==="function"\)\{render\(\);return true\}/);
+  assert.match(dispatcher, /if\(tab==="me"&&S\.mt\)\{\s*if\(typeof window\.hardReloadApp==="function"\)\{window\.hardReloadApp\(\);return true\}/);
+  assert.match(dispatcher, /if\(typeof window\.hardReloadApp==="function"\)\{window\.hardReloadApp\(\);return true\}/);
+  assert.match(html, /px:refresh-destination/);
+  assert.match(html, /S\.tab = _pxRefreshDestination\.tab/);
+  assert.match(html, /location\.replace\(u\.toString\(\)\)/);
 });
 
 test("Social GET fallback returns the same video fields as manual refresh", () => {
