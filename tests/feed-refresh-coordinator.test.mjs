@@ -143,33 +143,47 @@ test("site refresh dispatches to real screen data loaders instead of redrawing s
 
 });
 
-test("manual refresh reloads the full app once and preserves the active view", () => {
+test("manual refresh dispatches to the active screen loader without reloading the document", () => {
   const start = html.indexOf("window._pxRefresh=function(source){");
   const end = html.indexOf("window._pxSocRetryRefresh=function(){", start);
   const dispatcher = html.slice(start, end);
-  assert.match(dispatcher, /if\(source!=="boot"\)/, "automatic boot dispatch must not reload the page");
-  assert.match(dispatcher, /_pxSaveActiveView\(\)/, "the current tab and subtab must be saved before reload");
-  let reloads = 0;
-  let saves = 0;
+  assert.doesNotMatch(dispatcher, /location\\.reload\\(/, "manual refresh must not bypass screen data loaders");
+  for (const tab of ["discover", "me"]) {
+    let calls = 0;
+    let reloads = 0;
+    const sandbox = {
+      window: {
+        S: { tab, mt: "" },
+        location: { reload() { reloads++; } },
+        _pxRefreshRegistry: { [tab]() { calls++; return true; } }
+      },
+      document: { getElementById() { return null; } },
+      console
+    };
+    vm.runInNewContext(dispatcher, sandbox);
+    assert.equal(sandbox.window._pxRefresh("pull"), true, tab + " pull refresh should dispatch successfully");
+    assert.equal(calls, 1, tab + " must invoke its registered data loader");
+    assert.equal(reloads, 0, tab + " refresh must not reload the document");
+  }
+});
+
+test("manual Market refresh forces a fresh product request", () => {
+  const start = html.indexOf("window._pxRefresh=function(source){");
+  const end = html.indexOf("window._pxSocRetryRefresh=function(){", start);
+  const dispatcher = html.slice(start, end);
+  let calls = 0;
   const sandbox = {
     window: {
       S: { tab: "market", mt: "" },
-      location: { reload() { reloads++; } },
-      _pxSaveActiveView() { saves++; },
-      _pxRefreshRegistry: {}
+      _pxRefreshRegistry: {},
+      refreshPublicProductsIfStale(force) { assert.equal(force, true); calls++; }
     },
     document: { getElementById() { return null; } },
     console
   };
   vm.runInNewContext(dispatcher, sandbox);
   assert.equal(sandbox.window._pxRefresh("pull"), true);
-  assert.equal(reloads, 1, "manual pull refresh must perform a full page reload");
-  assert.equal(saves, 1, "active navigation state must be saved before reloading");
-  assert.equal(sandbox.window._pxRefresh("navigation"), true);
-  assert.equal(reloads, 1, "duplicate refresh triggers must not start duplicate reloads");
-  sandbox.window._pxReloading = false;
-  assert.equal(sandbox.window._pxRefresh("boot"), false, "boot dispatch must use data loaders without reloading");
-  assert.equal(reloads, 1);
+  assert.equal(calls, 1, "Market must bypass its ordinary freshness window");
 });
 
 test("Market manual refresh bypasses the normal freshness window", () => {
