@@ -162,7 +162,7 @@ test("open panels count as refreshed only when their callback starts a real data
   assert.ok(productStart >= 0 && productEnd > productStart);
   assert.doesNotMatch(html.slice(productStart, productEnd), /fetch\(/, "product detail's local price/heart redraw is not a data refresh");
   const businessStart = html.indexOf('o._pxRefresh = function () {', html.indexOf('window.openRegisteredBusiness = function'));
-  const businessEnd = html.indexOf('};', businessStart);
+  const businessEnd = html.indexOf("\n    };", businessStart);
   assert.ok(businessStart >= 0 && businessEnd > businessStart);
   assert.match(html.slice(businessStart, businessEnd), /cache: "no-store"/, "public business detail must bypass cached reads");
   assert.match(html.slice(businessStart, businessEnd), /return true;/, "network-backed business detail refresh must report that it started");
