@@ -131,7 +131,7 @@ test("Discover first-page and pagination requests share coordinator ownership", 
   assert.match(html, /requestHandle\.isCurrent\(\)/);
   assert.match(html, /pagingHandle\.isCurrent\(\)/);
   assert.match(html, /cache:"no-store"/);
-  const start = html.indexOf("window._discRefreshNow=function(){");
+  const start = html.indexOf("window._discRefreshNow=function(source){");
   const end = html.indexOf("// Next page of the current session.", start);
   const refresh = html.slice(start, end);
   assert.match(refresh, /_feedRequestCoordinator\.cancel\("discover:first"\)/);
