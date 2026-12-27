@@ -2168,12 +2168,23 @@ export async function syncSocialCommunities(env) {
 // Prioritizes posts with >2 likes or >2 comments (scaling smoothly for strongly engaged posts),
 // weights recent engagement (including Procinity likes), preserves diversity across author/community/topic/platform,
 // and reserves periodic discovery slots so brand-new posts still have a chance to surface.
-export function rankSocialFeedPosts(posts, { now = Date.now(), includeDiscoverySlots = true } = {}) {
+export function rankSocialFeedPosts(posts, { now = Date.now(), includeDiscoverySlots = true, seed = "", seenIds = null } = {}) {
   if (!Array.isArray(posts) || posts.length <= 1) return Array.isArray(posts) ? posts.slice() : [];
 
   const HOUR_MS = 3600_000;
   const DAY_MS = 24 * HOUR_MS;
   const NEW_POST_WINDOW_MS = 12 * HOUR_MS;
+  const cleanSeed = String(seed || "").trim().slice(0, 64);
+  const seenSet = seenIds instanceof Set
+    ? seenIds
+    : (Array.isArray(seenIds) && seenIds.length ? new Set(seenIds.map((x) => String(x || "").trim()).filter(Boolean)) : null);
+  const hasRefreshContext = !!(cleanSeed || (seenSet && seenSet.size > 0));
+  const seedUnit = (id) => {
+    if (!cleanSeed) return 0.5;
+    const h = hashString(`${cleanSeed}:${String(id || "")}`);
+    const n = parseInt(h.slice(0, 8), 16);
+    return isFinite(n) ? (n % 10000) / 10000 : 0.5;
+  };
 
   const meta = posts.map((p, idx) => {
     const origLikes = typeof p.orig_likes === "number" && isFinite(p.orig_likes) && p.orig_likes >= 0 ? p.orig_likes : 0;
@@ -2226,7 +2237,13 @@ export function rankSocialFeedPosts(posts, { now = Date.now(), includeDiscoveryS
     const freshnessBonus = ageHours < 10 ? ((10 - ageHours) / 10) * 18 : 0;
     const agePenalty = 14 * Math.log1p(ageHours / 12);
 
-    const baseScore = engScore + recentEngagementBonus + procRecencyBonus + discussionBonus + freshnessBonus - agePenalty;
+    const isSeen = !!(seenSet && p.id && seenSet.has(String(p.id)));
+    const u = seedUnit(p.id || idx);
+    const seedJitter = cleanSeed ? (u - 0.5) * (isSeen ? 24 : 44) : 0;
+    const seenPenalty = isSeen ? 260 : 0;
+    const refreshFreshBoost = hasRefreshContext && !isSeen && ageHours < 6 ? ((6 - ageHours) / 6) * 24 : 0;
+
+    const baseScore = engScore + recentEngagementBonus + procRecencyBonus + discussionBonus + freshnessBonus + refreshFreshBoost + seedJitter - agePenalty - seenPenalty;
 
     const authorKey = String(p.author_handle || p.author_name || "").trim().toLowerCase();
     const communityKey = String(p.community_id || p.source_id || p.source_name || "").trim().toLowerCase();
@@ -2238,6 +2255,8 @@ export function rankSocialFeedPosts(posts, { now = Date.now(), includeDiscoveryS
       idx,
       baseScore,
       isMeaningfullyEngaged,
+      isSeen,
+      seedUnit: u,
       safePublishedTs,
       ageHours,
       authorKey,
@@ -2303,7 +2322,7 @@ export function rankSocialFeedPosts(posts, { now = Date.now(), includeDiscoveryS
       pagePlatform = new Map();
     }
 
-    const isDiscoverySlot = includeDiscoverySlots && pos >= 5 && pos % 8 === 5;
+    const isDiscoverySlot = includeDiscoverySlots && (hasRefreshContext ? (pos >= 2 && pos % 6 === 2) : (pos >= 5 && pos % 8 === 5));
     let bestIdx = -1;
     let bestScore = -Infinity;
 
@@ -2312,7 +2331,7 @@ export function rankSocialFeedPosts(posts, { now = Date.now(), includeDiscoveryS
         if (used[i]) continue;
         const c = meta[i];
         if (!c.safePublishedTs || now - c.safePublishedTs > NEW_POST_WINDOW_MS) continue;
-        const discScore = (12 - c.ageHours) * 6 + (c.isMeaningfullyEngaged ? 8 : 0) - diversityPenalty(c);
+        const discScore = (12 - c.ageHours) * 6 + (c.isMeaningfullyEngaged ? 8 : 0) + (cleanSeed ? (c.seedUnit - 0.5) * 24 : 0) - (c.isSeen ? 180 : 0) - diversityPenalty(c);
         if (discScore > bestScore) {
           bestScore = discScore;
           bestIdx = i;
@@ -2694,6 +2713,7 @@ export async function getPublicSocialFeed(env, {
   viewerId = "",
   viewerKey = "",
   seed = "",
+  seen = "",
   excludeVideos = "",
   recentVideos = "",
 } = {}) {
@@ -2711,6 +2731,14 @@ export async function getPublicSocialFeed(env, {
   const cleanProfession = String(profession || "").trim();
   const cleanCommunity = String(community || "").trim().toLowerCase();
   const cleanQ = String(q || "").trim().toLowerCase().slice(0, 80);
+  const cleanSeed = String(seed || "").trim().slice(0, 64);
+  const seenSet = new Set(
+    String(seen || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 80)
+  );
 
   const syncRes = await env.DB.prepare(
     "SELECT source_id, source_kind, source_name, status, detail, posts_count, last_sync_at FROM social_sync_state ORDER BY source_kind ASC, source_name ASC"
@@ -3152,7 +3180,7 @@ export async function getPublicSocialFeed(env, {
     }
 
     await attachProcinityLikes(env, commPosts, cleanViewerId);
-    const rankedComm = rankSocialFeedPosts(commPosts);
+    const rankedComm = rankSocialFeedPosts(commPosts, { seed: cleanSeed, seenIds: seenSet });
     const totalCommPosts = rankedComm.length;
     const pageCommPosts = stripInternalPostFields(rankedComm.slice(cleanOffset, cleanOffset + cleanLimit));
     const hasMoreComm = cleanOffset + pageCommPosts.length < totalCommPosts;
@@ -3165,6 +3193,7 @@ export async function getPublicSocialFeed(env, {
       total: totalCommPosts,
       hasMore: hasMoreComm,
       nextOffset: hasMoreComm ? cleanOffset + pageCommPosts.length : null,
+      seed: cleanSeed,
       sources,
       last_sync_at: lastSyncAt,
       last_successful_sync_at: lastSuccessfulSyncAt,
@@ -3218,7 +3247,7 @@ export async function getPublicSocialFeed(env, {
     });
 
   await attachProcinityLikes(env, rawExternal, cleanViewerId);
-  const rankedExternal = rankSocialFeedPosts(rawExternal);
+  const rankedExternal = rankSocialFeedPosts(rawExternal, { seed: cleanSeed, seenIds: seenSet });
   const totalExternal = rankedExternal.length;
   const pageItems = stripInternalPostFields(rankedExternal.slice(cleanOffset, cleanOffset + cleanLimit));
   const hasMore = cleanOffset + pageItems.length < totalExternal;
@@ -3287,6 +3316,7 @@ export async function getPublicSocialFeed(env, {
     total: totalExternal,
     hasMore,
     nextOffset: hasMore ? cleanOffset + pageItems.length : null,
+    seed: cleanSeed,
     sources,
     last_sync_at: lastSyncAt,
     last_successful_sync_at: lastSuccessfulSyncAt,
