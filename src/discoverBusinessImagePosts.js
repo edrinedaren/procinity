@@ -477,4 +477,35 @@ export const DISCOVER_BUSINESS_IMAGE_POSTS = [
       { id: "tt-nepalaya-pizza", img: "/assets/discover-tiktok/7697115244778278165.jpg", caption: "Hot pepperoni, olive and bell pepper pizza served fresh at Nepalaya Bar & Restaurant next to Victoria Mall, Entebbe. Delivery: 0750 052 154." },
     ],
   },
+  // Verified Ugandan massage parlours and spas showing how they provide massage and wellness services.
+  {
+    id: "tiktok-his-touch-mobile-spa",
+    n: "His Touch Mobile Spa",
+    c: "Fitness",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@kampalamobilemassage/photo/7694916869358226706/",
+    posts: [
+      { id: "tt-histouch-massage", img: "/assets/discover-tiktok/7694916869358226706.jpg", caption: "Professional on-site mobile massage and luxury wellness services delivered to your home or office in Kampala. Book via WhatsApp: 0705 611 474." },
+    ],
+  },
+  {
+    id: "tiktok-costa-rica-breeze-hub",
+    n: "Costa Rica Breeze Leisure Hub",
+    c: "Fitness",
+    loc: "Makerere Kavule, Kampala, Uganda",
+    website: "https://www.tiktok.com/@costaricabreezeleisure/photo/7721787751967788289/",
+    posts: [
+      { id: "tt-costaricabreeze-menu", img: "/assets/discover-tiktok/7721787751967788289.jpg", caption: "Massage menu at Costa Rica Breeze Leisure Hub, Makerere Kavule (Next After Tosha Petrol): Steam/Wet Scrub, Swedish, Deep Tissue, Hot Towel & Calabash massage from UGX 50,000–100,000. WhatsApp: 0740 517 889." },
+    ],
+  },
+  {
+    id: "tiktok-opulent-aesthetics-spa",
+    n: "Opulent Aesthetics & Spa UG",
+    c: "Fitness",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@opulentskinug/photo/7417468619250076933/",
+    posts: [
+      { id: "tt-opulent-facial-massage", img: "/assets/discover-tiktok/7417468619250076933.jpg", caption: "Deluxe and classic facial massage services at 50% off (Cleanse, Exfoliate, Steam, Extraction, Massage, Mask, Tone, Serum) at Opulent Aesthetics & Spa UG. WhatsApp: +256 764 211 350." },
+    ],
+  },
 ];
