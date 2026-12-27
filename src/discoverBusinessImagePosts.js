@@ -375,4 +375,106 @@ export const DISCOVER_BUSINESS_IMAGE_POSTS = [
       { id: "tt-amanah-crossbody", img: "/assets/discover-tiktok/7683180842201533704.jpg", caption: "Tan everyday crossbody bag with gold hardware — single piece available at Amanah Bags, Kampala." },
     ],
   },
+  // Verified Ugandan restaurant TikTok food photo posts (saved locally so images never expire).
+  {
+    id: "tiktok-pork-basket-ug",
+    n: "Pork Basket Uganda",
+    c: "Restaurants",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@porkbasketuganda/photo/7583639376987442443/",
+    posts: [
+      { id: "tt-porkbasket-platter", img: "/assets/discover-tiktok/7583639376987442443.jpg", caption: "Pan-fried pork platter with gonja, sliced avocado and kachumbari delivered across Kampala. Call/WhatsApp 0761 414 804." },
+    ],
+  },
+  {
+    id: "tiktok-cosmo-pizza-junction",
+    n: "Cosmo Pizza Junction",
+    c: "Restaurants",
+    loc: "Kisasi Road, Bukoto, Kampala, Uganda",
+    website: "https://www.tiktok.com/@cosmopizzajunction/photo/7533896897149373702/",
+    posts: [
+      { id: "tt-cosmo-chicken-supreme", img: "/assets/discover-tiktok/7533896897149373702.jpg", caption: "Chicken Supreme Pizza deals in Bukoto: 1 large UGX 27,000, 2 large UGX 40,000, 3 large UGX 55,000. Call +256 701 179 897 or WhatsApp +256 765 351 320." },
+    ],
+  },
+  {
+    id: "tiktok-tamu-ug",
+    n: "Tamu.Ug",
+    c: "Restaurants",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@tamuwholesomefood/photo/7706155509560118548/",
+    posts: [
+      { id: "tt-tamu-menus", img: "/assets/discover-tiktok/7706155509560118548.jpg", caption: "Breakfast pancakes and roast chicken with spiced rice and plantains from Tamu.Ug's delivery menu. Preorder via WhatsApp +256 773 176 162." },
+    ],
+  },
+  {
+    id: "tiktok-glamour-bar-restaurant",
+    n: "Glamour Bar & Restaurant",
+    c: "Restaurants",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@foodbeersmeetingsparties/photo/7717322521732795700/",
+    posts: [
+      { id: "tt-glamour-office-lunch", img: "/assets/discover-tiktok/7717322521732795700.jpg", caption: "Hot office lunch deliveries across Kampala — chapati, beef stew with posho and greens, whole fried tilapia, and matooke with beans and avocado. Call +256 794 130 346." },
+    ],
+  },
+  {
+    id: "tiktok-meatnbunz-ug",
+    n: "Meat'N'Bunz UG",
+    c: "Restaurants",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@meatnbunzug/photo/7531678338050526470/",
+    posts: [
+      { id: "tt-meatnbunz-smash-burger", img: "/assets/discover-tiktok/7531678338050526470.jpg", caption: "Double smashed beef cheeseburger on a toasted brioche bun with fresh lettuce and tomato at Meat'N'Bunz UG, Kampala." },
+      { id: "tt-meatnbunz-bbq-vs-shroom", img: "/assets/discover-tiktok/7530899317305969925.jpg", caption: "Western BBQ Bacon Burger and Shroom Burger freshly grilled to order at Meat'N'Bunz UG, Kampala." },
+    ],
+  },
+  {
+    id: "tiktok-eat-me-ug",
+    n: "Eat Me UG",
+    c: "Restaurants",
+    loc: "Kampala, Uganda",
+    website: "https://www.tiktok.com/@eatmeug/photo/7634089001653259541/",
+    posts: [
+      { id: "tt-eatme-burger-combo", img: "/assets/discover-tiktok/7634089001653259541.jpg", caption: "Buy one burger, get another free — served with chips and a 330ml soda at UGX 30,000 (Wednesdays & Fridays). Orders & deliveries: 0792 914 689." },
+    ],
+  },
+  {
+    id: "tiktok-hotel-horizon-entebbe",
+    n: "Hotel Horizon Entebbe",
+    c: "Restaurants",
+    loc: "Entebbe, Uganda",
+    website: "https://www.tiktok.com/@hotelhorizonug/photo/7667155570859822344/",
+    posts: [
+      { id: "tt-horizon-grill-skewers", img: "/assets/discover-tiktok/7667155570859822344.jpg", caption: "Grilled meat skewers served with chips and fresh garnish on the terrace at The Signature Restaurant, Hotel Horizon Entebbe." },
+    ],
+  },
+  {
+    id: "tiktok-farm-feast-restaurant",
+    n: "Farm Feast Restaurant",
+    c: "Restaurants",
+    loc: "Entebbe, Uganda",
+    website: "https://www.tiktok.com/@farm.feast.restau/photo/7682704824093150484/",
+    posts: [
+      { id: "tt-farmfeast-katogo", img: "/assets/discover-tiktok/7682704824093150484.jpg", caption: "Freshly cooked Ugandan matooke katogo stew served with greens and garden eggs at Farm Feast Restaurant, Entebbe." },
+    ],
+  },
+  {
+    id: "tiktok-comfort-hotel-entebbe",
+    n: "Comfort Hotel Entebbe",
+    c: "Restaurants",
+    loc: "Entebbe, Uganda",
+    website: "https://www.tiktok.com/@comforthotelentebbe/photo/7540669046686010630/",
+    posts: [
+      { id: "tt-comfort-food-menu", img: "/assets/discover-tiktok/7540669046686010630.jpg", caption: "Food & drinks menu at Comfort Hotel Entebbe: fish & chips, grilled chicken, burgers, pizzas, curries, goat muchomo and local buffet from UGX 15,000–45,000." },
+    ],
+  },
+  {
+    id: "tiktok-nepalaya-entebbe",
+    n: "Nepalaya Bar & Restaurant",
+    c: "Restaurants",
+    loc: "Next to Victoria Mall, Entebbe, Uganda",
+    website: "https://www.tiktok.com/@nepalaya.restaurant/photo/7697115244778278165/",
+    posts: [
+      { id: "tt-nepalaya-pizza", img: "/assets/discover-tiktok/7697115244778278165.jpg", caption: "Hot pepperoni, olive and bell pepper pizza served fresh at Nepalaya Bar & Restaurant next to Victoria Mall, Entebbe. Delivery: 0750 052 154." },
+    ],
+  },
 ];
