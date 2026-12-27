@@ -105,21 +105,38 @@
   var GOOGLE_BTN_HTML = GOOGLE_SVG + "<span>Sign in with Google</span>";
 
   var cfgPromise = null, gisPromise = null;
+  function fetchWithTimeout(url, init, timeoutMs) {
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = null;
+    var opts = Object.assign({ cache: "no-store" }, init || {});
+    if (ctrl) {
+      opts.signal = ctrl.signal;
+      if (Number(timeoutMs) > 0) {
+        timer = setTimeout(function () {
+          try { ctrl.abort(); } catch (e) {}
+        }, Number(timeoutMs));
+      }
+    }
+    return fetch(url, opts).finally(function () {
+      if (timer) { clearTimeout(timer); timer = null; }
+    });
+  }
   function loadConfig(force) {
     if (!force && PX.cfg && (PX.cfg.firebaseConfig || PX.cfg.googleClientId)) {
       return Promise.resolve(PX.cfg);
     }
     if (!force && cfgPromise) return cfgPromise;
     var fetchOnce = function () {
-      return fetch("/api/config", { cache: "no-store" }).then(function (r) {
+      return fetchWithTimeout("/api/config", { cache: "no-store" }, 3500).then(function (r) {
         if (!r.ok) throw new Error("config " + r.status);
         return r.json();
       });
     };
     cfgPromise = fetchOnce().catch(function () {
-      return new Promise(function (res) { setTimeout(res, 300); }).then(fetchOnce);
+      return new Promise(function (res) { setTimeout(res, 250); }).then(fetchOnce);
     }).then(function (c) {
       PX.cfg = c || {};
+      if (!(PX.cfg.firebaseConfig || PX.cfg.googleClientId)) cfgPromise = null;
       if (PX.cfg.firebaseConfig) preloadFirebase(PX.cfg.firebaseConfig).catch(function () {});
       if (PX.cfg.googleClientId) preloadGis().catch(function () {});
       return PX.cfg;
@@ -1041,16 +1058,54 @@
   /* ---------- boot ---------- */
   if (document.body) splash(); else document.addEventListener("DOMContentLoaded", splash);
   var domReady = new Promise(function (res) { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", res); else res(); });
-  function bootTimeout(p, ms, fallback) {
-    return Promise.race([
-      p,
-      new Promise(function (res) { setTimeout(function () { res(fallback); }, ms); })
-    ]);
+  function bootFetchWithAbort(fn, ms, fallback) {
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    var settled = false;
+    return new Promise(function (resolve) {
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        if (ctrl) { try { ctrl.abort(); } catch (e) {} }
+        resolve(fallback);
+      }, ms);
+      Promise.resolve().then(function () {
+        return fn(ctrl ? { signal: ctrl.signal } : undefined);
+      }).then(function (val) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(val);
+      }, function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(fallback);
+      });
+    });
   }
+  var revalidatingSession = false;
+  PX.revalidateSession = function () {
+    if (revalidatingSession) return Promise.resolve(false);
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return Promise.resolve(false);
+    revalidatingSession = true;
+    return bootFetchWithAbort(function (opts) { return api("GET", "me", null, opts); }, 6000, { ok: false, status: 408, d: {} })
+      .then(function (r) {
+        revalidatingSession = false;
+        if (r && r.ok && r.d && r.d.user) {
+          signedIn(r.d);
+          return true;
+        }
+        return false;
+      })
+      .catch(function () {
+        revalidatingSession = false;
+        return false;
+      });
+  };
   Promise.all([
     domReady,
-    bootTimeout(loadConfig(false), 3500, {}),
-    bootTimeout(api("GET", "me"), 3500, { ok: false, status: 408, d: {} })
+    bootFetchWithAbort(function () { return loadConfig(false); }, 3500, {}),
+    bootFetchWithAbort(function (opts) { return api("GET", "me", null, opts); }, 3500, { ok: false, status: 408, d: {} })
   ]).then(function (a) {
     if (a[1] && (a[1].firebaseConfig || a[1].googleClientId)) PX.cfg = a[1];
     var scheduleFbPreload = function () {
@@ -1066,24 +1121,20 @@
     if (savedUser && savedUser.email) {
       PX.u = savedUser;
       PX.synced = true;
+      PX.offline = (r.status === 0 || r.status === 408);
       PX.authSettled = true;
       hideGate();
       if (window.render) { try { render(); } catch (e) {} }
       if (typeof PX.onAuthRefresh === "function") { try { PX.onAuthRefresh(); } catch (e) {} }
+      if (r.status === 0 && window.toast) toast("You're offline. Changes won't be saved.");
       scheduleFbPreload();
-      return;
-    }
-    if (r.status === 0) {
-      var c = ls.get("px_user");
-      if (c) {
-        PX.u = { id: c.id, name: c.name, email: c.email, handle: c.handle, headline: "", bio: "", phone: "", location: "", avatar: "" };
-        PX.offline = true;
-        PX.authSettled = true;
-        hideGate();
-        if (typeof PX.onAuthRefresh === "function") { try { PX.onAuthRefresh(); } catch (e) {} }
-        if (window.toast) toast("You're offline. Changes won't be saved.");
-        return;
+      if (PX.offline) {
+        window.addEventListener("online", function onRecover() {
+          window.removeEventListener("online", onRecover);
+          PX.revalidateSession();
+        });
       }
+      return;
     }
     PX.guest = true;
     PX.authSettled = true;
