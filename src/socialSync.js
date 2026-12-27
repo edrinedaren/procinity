@@ -23,7 +23,25 @@ import {
 } from "./socialVideos.js";
 
 export const SOCIAL_SYNC_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
-const MAX_ACTIVE_POSTS_KEPT = 320;
+const MAX_ACTIVE_POSTS_KEPT = 1500;
+const MAX_COMMUNITY_POSTS_KEPT = 800;
+const MAX_COMMUNITY_DETAIL_KEPT = 300;
+const MAX_FEED_CANDIDATE_POOL = 1500;
+const FEED_RECENCY_POOL_LIMIT = 650;
+const FEED_POPULAR_POOL_LIMIT = 450;
+const FEED_ARCHIVE_POOL_LIMIT = 400;
+const ELIGIBLE_POST_MODERATION_SQL =
+  "status='active' AND COALESCE(moderation_status,'') NOT IN ('rejected','quarantined','blocked','removed','flagged')";
+const DISALLOWED_MOD_STATUSES = new Set(["rejected", "quarantined", "blocked", "removed", "flagged"]);
+const DISALLOWED_POST_STATUSES = new Set([
+  "moderation_blocked",
+  "moderation_quarantined",
+  "blocked",
+  "removed",
+  "inactive",
+  "deleted",
+  "hidden",
+]);
 const REQUEST_HEADERS = {
   "user-agent": "ProcinitySocialSync/1.0 (+https://procinity.app)",
   "accept-language": "en-US,en;q=0.9",
@@ -228,7 +246,7 @@ export const BSKY_PUBLISHER_SOURCES = [
     name: "MIT Technology Review",
     section: "explore",
     topic: "Technology",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=technologyreview.com&filter=posts_no_replies&limit=10",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=technologyreview.com&filter=posts_no_replies&limit=20",
   },
   {
     id: "bsky_techcrunch",
@@ -238,7 +256,7 @@ export const BSKY_PUBLISHER_SOURCES = [
     name: "TechCrunch",
     section: "explore",
     topic: "Entrepreneurship & Tech",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=techcrunch.com&filter=posts_no_replies&limit=10",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=techcrunch.com&filter=posts_no_replies&limit=20",
   },
   {
     id: "bsky_fastcompany",
@@ -248,7 +266,7 @@ export const BSKY_PUBLISHER_SOURCES = [
     name: "Fast Company",
     section: "explore",
     topic: "Business & Innovation",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=fastcompany.com&filter=posts_no_replies&limit=10",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=fastcompany.com&filter=posts_no_replies&limit=20",
   },
   {
     id: "bsky_inc",
@@ -258,7 +276,7 @@ export const BSKY_PUBLISHER_SOURCES = [
     name: "Inc. Magazine",
     section: "explore",
     topic: "Entrepreneurship",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=inc.com&filter=posts_no_replies&limit=10",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=inc.com&filter=posts_no_replies&limit=20",
   },
   {
     id: "bsky_edsurge",
@@ -268,7 +286,7 @@ export const BSKY_PUBLISHER_SOURCES = [
     name: "EdSurge",
     section: "explore",
     topic: "Education",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=edsurge.com&filter=posts_no_replies&limit=10",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=edsurge.com&filter=posts_no_replies&limit=20",
   },
   {
     id: "bsky_khanacademy",
@@ -278,7 +296,7 @@ export const BSKY_PUBLISHER_SOURCES = [
     name: "Khan Academy",
     section: "explore",
     topic: "Education",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=khanacademy.org&filter=posts_no_replies&limit=10",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=khanacademy.org&filter=posts_no_replies&limit=20",
   },
   {
     id: "bsky_economist",
@@ -288,7 +306,7 @@ export const BSKY_PUBLISHER_SOURCES = [
     name: "The Economist",
     section: "explore",
     topic: "Business",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=economist.com&filter=posts_no_replies&limit=10",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=economist.com&filter=posts_no_replies&limit=20",
   },
   {
     id: "bsky_arstechnica",
@@ -298,7 +316,7 @@ export const BSKY_PUBLISHER_SOURCES = [
     name: "Ars Technica",
     section: "explore",
     topic: "Technology",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=arstechnica.com&filter=posts_no_replies&limit=10",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=arstechnica.com&filter=posts_no_replies&limit=20",
   },
 ];
 
@@ -313,7 +331,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Designers",
     role: "AI Researcher & Open Source Founder",
     topic: "Technology & Software Design",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=simonwillison.net&filter=posts_no_replies&limit=8",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=simonwillison.net&filter=posts_no_replies&limit=12",
   },
   {
     id: "bsky_prof_galloway",
@@ -325,7 +343,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Marketing",
     role: "NYU Stern Professor & Serial Entrepreneur",
     topic: "Marketing & Strategy",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=profgalloway.com&filter=posts_no_replies&limit=8",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=profgalloway.com&filter=posts_no_replies&limit=12",
   },
   {
     id: "bsky_prof_masnick",
@@ -337,7 +355,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Lawyers",
     role: "Techdirt Founder & IP / Tech Policy Lead",
     topic: "Lawyers & Tech Policy",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=masnick.com&filter=posts_no_replies&limit=8",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=masnick.com&filter=posts_no_replies&limit=12",
   },
   {
     id: "bsky_prof_jerry",
@@ -349,7 +367,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Lawyers",
     role: "Commercial Attorney & Legal Tech Evangelist",
     topic: "Lawyers & Commercial Legal",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=jerrylevine.com&filter=posts_no_replies&limit=8",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=jerrylevine.com&filter=posts_no_replies&limit=12",
   },
   {
     id: "bsky_prof_edzitron",
@@ -361,7 +379,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Brand Managers",
     role: "CEO at EZPR & Brand Strategist",
     topic: "Brand Strategy & Communications",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=edzitron.com&filter=posts_no_replies&limit=8",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=edzitron.com&filter=posts_no_replies&limit=12",
   },
   {
     id: "bsky_prof_casey",
@@ -373,7 +391,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Marketing",
     role: "Founder & Editor at Platformer",
     topic: "Digital Media & Growth",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=caseynewton.bsky.social&filter=posts_no_replies&limit=8",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=caseynewton.bsky.social&filter=posts_no_replies&limit=12",
   },
   {
     id: "bsky_prof_rand",
@@ -385,7 +403,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Marketing",
     role: "Co-founder of SparkToro & Business Author",
     topic: "Audience Research & Marketing",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=randfish.bsky.social&filter=posts_no_replies&limit=8",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=randfish.bsky.social&filter=posts_no_replies&limit=12",
   },
   {
     id: "bsky_prof_tim",
@@ -397,7 +415,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Brand Managers",
     role: "Founder & CEO at O'Reilly Media",
     topic: "Brand Leadership & Publishing",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=timoreilly.bsky.social&filter=posts_no_replies&limit=8",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=timoreilly.bsky.social&filter=posts_no_replies&limit=12",
   },
   {
     id: "bsky_prof_reid",
@@ -409,7 +427,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Main",
     role: "Co-Founder of LinkedIn & Entrepreneur",
     topic: "Entrepreneurship & Scaling",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=reidhoffman.bsky.social&filter=posts_no_replies&limit=8",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=reidhoffman.bsky.social&filter=posts_no_replies&limit=12",
   },
   {
     id: "bsky_prof_gabriella",
@@ -421,7 +439,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Photographers",
     role: "Professional Photographer & Visual Creator",
     topic: "Photographers & Visuals",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=gabriellanonino.com&filter=posts_no_replies&limit=8",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=gabriellanonino.com&filter=posts_no_replies&limit=12",
   },
   {
     id: "bsky_prof_kyle",
@@ -433,7 +451,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Photographers",
     role: "Street & Film Photographer",
     topic: "Photographers & Visuals",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=photosbykyle.bsky.social&filter=posts_no_replies&limit=8",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=photosbykyle.bsky.social&filter=posts_no_replies&limit=12",
   },
   {
     id: "bsky_prof_dominik",
@@ -445,7 +463,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Designers",
     role: "CTO & Design Systems Lead",
     topic: "Designers & UX Architecture",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=dominik-wilkowski.com&filter=posts_no_replies&limit=8",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=dominik-wilkowski.com&filter=posts_no_replies&limit=12",
   },
 ];
 
@@ -461,7 +479,7 @@ export const BSKY_COMMUNITY_SOURCES = [
     community_desc: c.desc,
     name: c.name,
     topic: c.topic,
-    feedUrl: `https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=${encodeURIComponent(c.feed_uri)}&limit=12`,
+    feedUrl: `https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=${encodeURIComponent(c.feed_uri)}&limit=25`,
   })),
   ...BSKY_ORG_COMMUNITIES.filter((c) => c.include_posts).map((c) => ({
     id: c.source_id + "_posts",
@@ -474,7 +492,7 @@ export const BSKY_COMMUNITY_SOURCES = [
     community_desc: "",
     name: c.actor,
     topic: c.topic,
-    feedUrl: `https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(c.actor)}&filter=posts_no_replies&limit=8`,
+    feedUrl: `https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(c.actor)}&filter=posts_no_replies&limit=15`,
   })),
 ];
 
@@ -950,7 +968,7 @@ export function parseRssOrAtomXml(xmlText, source) {
     : xml.match(/<item\b[\s\S]*?<\/item>/gi) || [];
 
   const posts = [];
-  for (const block of blocks.slice(0, 20)) {
+  for (const block of blocks.slice(0, 25)) {
     const rawTitle = extractTag(block, "title");
     const title = cleanPlainText(rawTitle, 240);
     if (!title) continue;
@@ -1387,7 +1405,7 @@ export async function syncSocialFeed(env, {
   const nowCheck = Date.now();
 
   if (!force && !fullSync) {
-    const countRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM external_social_posts WHERE status='active' AND feed_section<>'community_detail'").first();
+    const countRow = await env.DB.prepare(`SELECT COUNT(*) AS n FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section<>'community_detail'`).first();
     const lastFull = Number(settings.last_full_sync_at || 0) || 0;
     const lastSucc = Number(settings.last_successful_sync_at || 0) || 0;
     const row = await env.DB.prepare("SELECT MAX(last_sync_at) AS last_sync FROM social_sync_state").first();
@@ -1588,25 +1606,43 @@ export async function syncSocialFeed(env, {
       await env.DB.batch(batchStmts.slice(j, j + 40));
     }
 
-    // Keep previously retrieved genuine posts intact per section (preserving blocked tombstones)
+    // Keep recent, popular, AND older eligible archive posts per section so random discovery stays rich
     if (totalFetched > 0) {
+      const keepRecentExplore = Math.floor(MAX_ACTIVE_POSTS_KEPT * 0.50);
+      const keepPopularExplore = Math.floor(MAX_ACTIVE_POSTS_KEPT * 0.30);
+      const keepArchiveExplore = MAX_ACTIVE_POSTS_KEPT - keepRecentExplore - keepPopularExplore;
       await env.DB.prepare(
-        "DELETE FROM external_social_posts WHERE status='active' AND feed_section IN ('explore','personnel') AND id NOT IN (" +
-          "SELECT id FROM external_social_posts WHERE status='active' AND feed_section IN ('explore','personnel') ORDER BY published_ts DESC LIMIT ?" +
+        `DELETE FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section IN ('explore','personnel') AND id NOT IN (` +
+          `SELECT id FROM (SELECT id FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section IN ('explore','personnel') ORDER BY published_ts DESC LIMIT ?) ` +
+          `UNION ` +
+          `SELECT id FROM (SELECT id FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section IN ('explore','personnel') ORDER BY (COALESCE(orig_likes,0) + COALESCE(orig_comments,0)*2.8 + COALESCE(orig_reposts,0)*1.4) DESC, published_ts DESC LIMIT ?) ` +
+          `UNION ` +
+          `SELECT id FROM (SELECT id FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section IN ('explore','personnel') ORDER BY id ASC LIMIT ?)` +
         ")"
       )
-        .bind(MAX_ACTIVE_POSTS_KEPT)
+        .bind(keepRecentExplore, keepPopularExplore, keepArchiveExplore)
+        .run();
+      const keepRecentComm = Math.floor(MAX_COMMUNITY_POSTS_KEPT * 0.50);
+      const keepPopularComm = Math.floor(MAX_COMMUNITY_POSTS_KEPT * 0.30);
+      const keepArchiveComm = MAX_COMMUNITY_POSTS_KEPT - keepRecentComm - keepPopularComm;
+      await env.DB.prepare(
+        `DELETE FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section='community' AND id NOT IN (` +
+          `SELECT id FROM (SELECT id FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section='community' ORDER BY published_ts DESC LIMIT ?) ` +
+          `UNION ` +
+          `SELECT id FROM (SELECT id FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section='community' ORDER BY (COALESCE(orig_likes,0) + COALESCE(orig_comments,0)*2.8 + COALESCE(orig_reposts,0)*1.4) DESC, published_ts DESC LIMIT ?) ` +
+          `UNION ` +
+          `SELECT id FROM (SELECT id FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section='community' ORDER BY id ASC LIMIT ?)` +
+        ")"
+      )
+        .bind(keepRecentComm, keepPopularComm, keepArchiveComm)
         .run();
       await env.DB.prepare(
-        "DELETE FROM external_social_posts WHERE status='active' AND feed_section='community' AND id NOT IN (" +
-          "SELECT id FROM external_social_posts WHERE status='active' AND feed_section='community' ORDER BY published_ts DESC LIMIT 280" +
+        `DELETE FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section='community_detail' AND id NOT IN (` +
+          `SELECT id FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section='community_detail' ORDER BY updated_at DESC LIMIT ?` +
         ")"
-      ).run();
-      await env.DB.prepare(
-        "DELETE FROM external_social_posts WHERE status='active' AND feed_section='community_detail' AND id NOT IN (" +
-          "SELECT id FROM external_social_posts WHERE status='active' AND feed_section='community_detail' ORDER BY updated_at DESC LIMIT 200" +
-        ")"
-      ).run();
+      )
+        .bind(MAX_COMMUNITY_DETAIL_KEPT)
+        .run();
     }
     await recheckStaleExternalPosts(env, { limit: 20, checkImages: checkImagesOnSync }).catch(() => {});
     if (fullSync || !budget || (budget.limit - budget.used >= 12)) {
@@ -2164,57 +2200,241 @@ export async function syncSocialCommunities(env) {
   return _communitiesSyncPromise;
 }
 
-// Engagement-first, recent-activity, diversity-aware ranking for Social feed posts.
-// Prioritizes posts with >2 likes or >2 comments (scaling smoothly for strongly engaged posts),
-// weights recent engagement (including Procinity likes), preserves diversity across author/community/topic/platform,
-// and reserves periodic discovery slots so brand-new posts still have a chance to surface.
-export function rankSocialFeedPosts(posts, { now = Date.now(), includeDiscoverySlots = true, seed = "", seenIds = null } = {}) {
-  if (!Array.isArray(posts) || posts.length <= 1) return Array.isArray(posts) ? posts.slice() : [];
+// Normalize creator/publisher identity across platforms (e.g. techcrunch.com vs TechCrunch RSS).
+function normalizeCreatorIdentity(post) {
+  const rawHandle = String(post && post.author_handle || "").trim().toLowerCase().replace(/^@/, "");
+  const rawName = String(post && post.author_name || "").trim().toLowerCase();
+  const rawSource = String(post && post.source_name || "").trim().toLowerCase();
+  const primary = rawHandle || rawName || rawSource;
+  if (!primary) return "";
+  const stripped = primary
+    .replace(/^www\./, "")
+    .replace(/\.(bsky\.social|com|org|net|io|co|ai|africa|world|ml|dev)$/, "")
+    .replace(/^the\s+/, "")
+    .replace(/\s+(magazine|news|management review|review)$/, "")
+    .replace(/[^a-z0-9]+/g, "");
+  return stripped.length >= 3 ? stripped : primary;
+}
+
+function readPostViewCount(post) {
+  if (!post || typeof post !== "object") return 0;
+  const candidates = [post.orig_views, post.views_count, post.view_count, post.views, post.impressions];
+  for (const v of candidates) {
+    const n = Number(v);
+    if (isFinite(n) && n > 0) return n;
+  }
+  return 0;
+}
+
+const SIMILARITY_STOP_WORDS = new Set([
+  "the", "and", "for", "that", "this", "with", "from", "your", "have", "more", "what",
+  "when", "where", "how", "why", "into", "over", "after", "about", "been", "were", "will",
+  "they", "their", "just", "than", "then", "also", "here", "there", "could", "would", "should",
+  "https", "http", "www", "com", "org", "net", "amp", "new", "now", "out", "all", "are", "was",
+]);
+
+function normalizeUrlForSimilarity(u) {
+  const s = String(u || "").trim().toLowerCase();
+  if (!s) return "";
+  return s.replace(/^https?:\/\//, "").replace(/^www\./, "").split("#")[0].split("?")[0].replace(/\/+$/, "");
+}
+
+function computeContentFingerprint(post) {
+  const title = String((post && post.title) || "").trim();
+  const content = String((post && post.content) || "").trim();
+  const combined = `${title} ${content}`
+    .toLowerCase()
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/[^a-z0-9\s]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const prefix = combined.slice(0, 56);
+  const tokens = new Set();
+  if (combined) {
+    for (const w of combined.split(" ")) {
+      if (w.length >= 3 && !SIMILARITY_STOP_WORDS.has(w)) tokens.add(w);
+      if (tokens.size >= 24) break;
+    }
+  }
+  const linkKey = normalizeUrlForSimilarity(post && (post.external_link_url || post.original_url || ""));
+  return { prefix, tokens, linkKey };
+}
+
+function arePostsNearDuplicate(a, b) {
+  if (!a || !b) return false;
+  if (a.linkKey && b.linkKey && a.linkKey === b.linkKey) return true;
+  if (a.prefix && b.prefix && a.prefix.length >= 32 && b.prefix.length >= 32) {
+    const minLen = Math.min(a.prefix.length, b.prefix.length);
+    if (minLen >= 32 && a.prefix.slice(0, minLen) === b.prefix.slice(0, minLen)) return true;
+  }
+  if (!a.tokens || !b.tokens || a.tokens.size < 4 || b.tokens.size < 4) return false;
+  let shared = 0;
+  for (const t of a.tokens) {
+    if (b.tokens.has(t)) shared++;
+  }
+  if (shared < 4) return false;
+  const union = a.tokens.size + b.tokens.size - shared;
+  return union > 0 && shared / union >= 0.56;
+}
+
+function isPostEligibleForDistribution(post) {
+  if (!post || typeof post !== "object") return false;
+  const mod = String(post.moderation_status || "").trim().toLowerCase();
+  if (mod && DISALLOWED_MOD_STATUSES.has(mod)) return false;
+  const st = String(post.status || "").trim().toLowerCase();
+  if (st && (st !== "active" || DISALLOWED_POST_STATUSES.has(st))) return false;
+  return true;
+}
+
+function buildPageBucketPlan(pageSize, pageIdx, seedStr, hasRefreshContext) {
+  // Natural, non-rigid mixture targeting roughly ~1/3 New, ~1/3 Popular, ~1/3 Random Discovery
+  // without repeating the exact same fixed pattern every page or every refresh.
+  const baseBuckets = [];
+  const baseThird = Math.floor(pageSize / 3);
+  const rem = pageSize - baseThird * 3;
+  // Slightly vary the remainder across refreshes/pages so quotas feel organic
+  const remHash = parseInt(hashString(`${seedStr}:rem:${pageIdx}`).slice(0, 4), 16) || 0;
+  const order = ["new", "popular", "discovery"];
+  const nNew = baseThird + (rem > 0 && order[remHash % 3] === "new" ? 1 : 0) + (rem > 1 && order[(remHash + 1) % 3] === "new" ? 1 : 0);
+  const nPop = baseThird + (rem > 0 && order[remHash % 3] === "popular" ? 1 : 0) + (rem > 1 && order[(remHash + 1) % 3] === "popular" ? 1 : 0);
+  const nDisc = pageSize - nNew - nPop;
+
+  for (let i = 0; i < nNew; i++) baseBuckets.push("new");
+  for (let i = 0; i < nPop; i++) baseBuckets.push("popular");
+  for (let i = 0; i < nDisc; i++) baseBuckets.push("discovery");
+
+  // Seeded Fisher-Yates shuffle
+  const shuffled = baseBuckets.slice();
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const h = parseInt(hashString(`${seedStr}:b:${pageIdx}:${i}`).slice(0, 8), 16) || 0;
+    const j = h % (i + 1);
+    const tmp = shuffled[i];
+    shuffled[i] = shuffled[j];
+    shuffled[j] = tmp;
+  }
+
+  // Softly break runs of 3+ identical buckets in a row so the mixture feels natural
+  for (let i = 2; i < shuffled.length; i++) {
+    if (shuffled[i] === shuffled[i - 1] && shuffled[i] === shuffled[i - 2]) {
+      for (let k = i + 1; k < shuffled.length; k++) {
+        if (shuffled[k] !== shuffled[i]) {
+          const tmp = shuffled[i];
+          shuffled[i] = shuffled[k];
+          shuffled[k] = tmp;
+          break;
+        }
+      }
+    }
+  }
+
+  // Preserve unseeded page 0 opening slot as popular for deterministic initial leader
+  if (!hasRefreshContext && pageIdx === 0 && shuffled.length > 0 && shuffled[0] !== "popular") {
+    const pIdx = shuffled.indexOf("popular");
+    if (pIdx > 0) {
+      shuffled[pIdx] = shuffled[0];
+      shuffled[0] = "popular";
+    }
+  }
+
+  return shuffled;
+}
+
+// Balanced, diverse, non-popularity-dominated Social feed distribution.
+// Naturally blends three categories over eligible, moderation-approved posts only:
+//   - New: recently published posts (including low/zero-engagement posts)
+//   - Popular: meaningfully engaged posts (weighted by likes, comments, shares, velocity, views/rate, quality, follows)
+//   - Random discovery: varied eligible posts regardless of popularity or age (including older posts resurfacing)
+// Enforces cross-platform creator normalization, near-duplicate suppression, post-type & topic variety,
+// smaller-account opportunity, and soft seen-ID rotation (never permanent exclusion).
+export function rankSocialFeedPosts(posts, {
+  now = Date.now(),
+  includeDiscoverySlots = true,
+  seed = "",
+  seenIds = null,
+  followedKeys = null,
+  pageSize = 20,
+} = {}) {
+  if (!Array.isArray(posts) || posts.length === 0) return [];
+  // Strict safety gate: never distribute rejected, quarantined, blocked, removed, or flagged posts.
+  const eligiblePosts = posts.filter(isPostEligibleForDistribution);
+  if (eligiblePosts.length <= 1) return eligiblePosts.slice();
 
   const HOUR_MS = 3600_000;
   const DAY_MS = 24 * HOUR_MS;
-  const NEW_POST_WINDOW_MS = 12 * HOUR_MS;
+  const NEW_POST_WINDOW_MS = 24 * HOUR_MS;
+  const VERY_FRESH_WINDOW_MS = 12 * HOUR_MS;
+  const OLDER_ARCHIVE_WINDOW_MS = 7 * DAY_MS;
+  const EMERGING_WINDOW_MS = 30 * HOUR_MS;
+  const cleanPageSize = Math.max(10, Math.min(50, Number(pageSize) || 20));
   const cleanSeed = String(seed || "").trim().slice(0, 64);
+  const effectiveSeed = cleanSeed || "default_mix_v1";
   const seenSet = seenIds instanceof Set
     ? seenIds
     : (Array.isArray(seenIds) && seenIds.length ? new Set(seenIds.map((x) => String(x || "").trim()).filter(Boolean)) : null);
+  const followSet = followedKeys instanceof Set
+    ? followedKeys
+    : (Array.isArray(followedKeys) && followedKeys.length ? new Set(followedKeys.map((x) => String(x || "").trim().toLowerCase()).filter(Boolean)) : null);
   const hasRefreshContext = !!(cleanSeed || (seenSet && seenSet.size > 0));
-  const seedUnit = (id) => {
-    if (!cleanSeed) return 0.5;
-    const h = hashString(`${cleanSeed}:${String(id || "")}`);
+
+  const seedUnit = (salt, id) => {
+    const h = hashString(`${effectiveSeed}:${salt}:${String(id || "")}`);
     const n = parseInt(h.slice(0, 8), 16);
     return isFinite(n) ? (n % 10000) / 10000 : 0.5;
   };
 
-  const meta = posts.map((p, idx) => {
+  // Measure pool-level platform mix and author frequency (so smaller/less-frequent accounts get fairer reach)
+  const availablePlatforms = new Set();
+  const poolAuthorCount = new Map();
+  for (const p of eligiblePosts) {
+    const pk = String((p && p.source_kind) || "").trim().toLowerCase();
+    if (pk) availablePlatforms.add(pk);
+    const ak = normalizeCreatorIdentity(p);
+    if (ak) poolAuthorCount.set(ak, (poolAuthorCount.get(ak) || 0) + 1);
+  }
+  const hasMultiPlatform = availablePlatforms.size >= 2;
+
+  const meta = eligiblePosts.map((p, idx) => {
     const origLikes = typeof p.orig_likes === "number" && isFinite(p.orig_likes) && p.orig_likes >= 0 ? p.orig_likes : 0;
     const origComments = typeof p.orig_comments === "number" && isFinite(p.orig_comments) && p.orig_comments >= 0 ? p.orig_comments : 0;
     const origReposts = typeof p.orig_reposts === "number" && isFinite(p.orig_reposts) && p.orig_reposts >= 0 ? p.orig_reposts : 0;
     const procLikes = typeof p.procinity_likes === "number" && isFinite(p.procinity_likes) && p.procinity_likes >= 0 ? p.procinity_likes : 0;
     const procComments = typeof p.procinity_comments === "number" && isFinite(p.procinity_comments) && p.procinity_comments >= 0 ? p.procinity_comments : 0;
+    const views = readPostViewCount(p);
 
     const totalLikes = origLikes + procLikes;
     const totalComments = origComments + procComments;
-    const isMeaningfullyEngaged = totalLikes > 2 || totalComments > 2;
-    const hasAnyEngagement = totalLikes > 0 || totalComments > 0 || origReposts > 0;
+    const totalShares = origReposts;
+    const isMeaningfullyEngaged = totalLikes > 2 || totalComments > 2 || totalShares >= 3;
+    const hasAnyEngagement = totalLikes > 0 || totalComments > 0 || totalShares > 0;
 
+    // Weighted engagement volume combining reactions, meaningful discussions, and shares/reposts
     const weightedVolume =
       totalLikes +
-      totalComments * 2.5 +
-      Math.min(origReposts, 2000) * 1.1 +
-      procLikes * 1.5 +
-      procComments * 2.5;
+      totalComments * 2.8 +
+      Math.min(totalShares, 3000) * 1.4 +
+      procLikes * 1.6 +
+      procComments * 2.8;
 
     let engScore = 0;
     if (isMeaningfullyEngaged) {
-      engScore = 44 + 16 * Math.log1p(weightedVolume);
+      engScore = 44 + 14.5 * Math.log1p(weightedVolume);
     } else if (hasAnyEngagement) {
-      engScore = 5 * Math.log1p(weightedVolume);
+      engScore = 6 * Math.log1p(weightedVolume);
+    }
+
+    // Views and engagement-relative-to-views quality signal (applied only when view metrics exist)
+    let viewScore = 0;
+    if (views > 0) {
+      const reachBonus = Math.min(10, 2.2 * Math.log1p(views / 100));
+      const engRate = (totalLikes + totalComments * 2 + totalShares) / Math.max(views, 100);
+      const rateBonus = hasAnyEngagement ? Math.min(14, engRate * 140) : 0;
+      viewScore = reachBonus + rateBonus;
     }
 
     const parsedPub = Number(p.published_ts || 0) || (p.published_at ? Date.parse(String(p.published_at)) : 0) || 0;
     const safePublishedTs = isFinite(parsedPub) && parsedPub > 0 ? parsedPub : 0;
-    const ageHours = safePublishedTs > 0 ? Math.max(0, (now - safePublishedTs) / HOUR_MS) : 999;
+    const ageMs = safePublishedTs > 0 ? Math.max(0, now - safePublishedTs) : 999 * HOUR_MS;
+    const ageHours = ageMs / HOUR_MS;
 
     const procActivityTs = Math.max(
       Number(p._latest_proc_like_ts || 0) || 0,
@@ -2223,46 +2443,111 @@ export function rankSocialFeedPosts(posts, { now = Date.now(), includeDiscoveryS
     const activeEngTs = Math.max(isMeaningfullyEngaged && safePublishedTs > 0 ? safePublishedTs : 0, procActivityTs);
     const engAgeHours = activeEngTs > 0 ? Math.max(0, (now - activeEngTs) / HOUR_MS) : 999;
 
+    const velocity = weightedVolume / Math.pow(Math.max(0.5, ageHours) + 2, 0.82);
+    const velocityBonus = hasAnyEngagement ? Math.min(28, 7.2 * Math.log1p(velocity)) : 0;
+    const isNew = safePublishedTs > 0 && ageMs <= NEW_POST_WINDOW_MS;
+    const isVeryFresh = safePublishedTs > 0 && ageMs <= VERY_FRESH_WINDOW_MS;
+    const isOlderArchive = safePublishedTs > 0 && ageMs >= OLDER_ARCHIVE_WINDOW_MS;
+    const isEmerging = safePublishedTs > 0 && ageMs <= EMERGING_WINDOW_MS && (velocity >= 2.5 || weightedVolume >= 10);
+    const isHighPopularity = weightedVolume >= 100;
+
     const recentEngagementBonus =
       (isMeaningfullyEngaged || procActivityTs > 0) && engAgeHours < 168
-        ? 24 / (1 + engAgeHours / 14)
+        ? 22 / (1 + engAgeHours / 16)
         : 0;
     const procRecencyBonus =
       procActivityTs > 0 && now - procActivityTs < 7 * DAY_MS
-        ? 18 / (1 + Math.max(0, (now - procActivityTs) / HOUR_MS) / 10)
+        ? 20 / (1 + Math.max(0, (now - procActivityTs) / HOUR_MS) / 10)
         : 0;
-    const discussionBonus = totalComments > 2 && engAgeHours < 168 ? 10 / (1 + engAgeHours / 18) : 0;
+    const discussionBonus = totalComments > 2 && engAgeHours < 168 ? 10 / (1 + engAgeHours / 20) : 0;
 
-    // Freshness grace for newly published posts so recent posts still surface ahead of stale low-engagement posts
-    const freshnessBonus = ageHours < 10 ? ((10 - ageHours) / 10) * 18 : 0;
-    const agePenalty = 14 * Math.log1p(ageHours / 12);
+    const freshnessBonus = ageHours < 12 ? ((12 - ageHours) / 12) * 20 : 0;
+    const agePenalty = 11.5 * Math.log1p(ageHours / 14);
 
+    // Content quality / format completeness signals (independent of popularity or account size)
+    const hasImage = !!(p.image_url && String(p.image_url).trim());
+    const hasLink = !!(p.external_link_url && String(p.external_link_url).trim());
+    const contentLen = String(p.content || "").trim().length;
+    const titleLen = String(p.title || "").trim().length;
+    let qualityBonus = 0;
+    if (hasImage) qualityBonus += 6;
+    if (hasLink) qualityBonus += 3;
+    if (contentLen >= 180) qualityBonus += 5;
+    else if (contentLen >= 60) qualityBonus += 3;
+    else if (contentLen < 20 && titleLen < 12 && !hasImage && !hasLink) qualityBonus -= 6;
+
+    const authorKey = normalizeCreatorIdentity(p);
+    const rawHandle = String(p.author_handle || "").trim().toLowerCase().replace(/^@/, "");
+    const rawSourceId = String(p.source_id || "").trim().toLowerCase();
+    const isFollowed = !!(
+      followSet &&
+      ((rawHandle && followSet.has(rawHandle)) ||
+        (rawSourceId && followSet.has(rawSourceId)) ||
+        (authorKey && followSet.has(authorKey)))
+    );
+    const followBonus = isFollowed ? 26 : 0;
+
+    const authorFreq = authorKey ? (poolAuthorCount.get(authorKey) || 1) : 1;
+    const smallerAccountBoost = authorFreq <= 2 ? 12 : authorFreq <= 4 ? 6 : 0;
+
+    // Soft seen demotion: rotates unseen items forward without permanently excluding popular or eligible posts.
     const isSeen = !!(seenSet && p.id && seenSet.has(String(p.id)));
-    const u = seedUnit(p.id || idx);
-    const seedJitter = cleanSeed ? (u - 0.5) * (isSeen ? 24 : 44) : 0;
-    const seenPenalty = isSeen ? 260 : 0;
-    const refreshFreshBoost = hasRefreshContext && !isSeen && ageHours < 6 ? ((6 - ageHours) / 6) * 24 : 0;
+    const uPop = seedUnit("pop", p.id || idx);
+    const uNew = seedUnit("new", p.id || idx);
+    const uDisc = seedUnit("disc", p.id || idx);
+    const seedJitter = cleanSeed ? (uPop - 0.5) * (isSeen ? 18 : 34) : 0;
+    const seenPenalty = isSeen ? (isHighPopularity ? 155 : 165) : 0;
+    const refreshFreshBoost = hasRefreshContext && !isSeen && ageHours < 8 ? ((8 - ageHours) / 8) * 24 : 0;
 
-    const baseScore = engScore + recentEngagementBonus + procRecencyBonus + discussionBonus + freshnessBonus + refreshFreshBoost + seedJitter - agePenalty - seenPenalty;
+    const baseScore =
+      engScore +
+      viewScore +
+      velocityBonus +
+      recentEngagementBonus +
+      procRecencyBonus +
+      discussionBonus +
+      freshnessBonus +
+      qualityBonus +
+      followBonus +
+      refreshFreshBoost +
+      seedJitter -
+      agePenalty -
+      seenPenalty;
 
-    const authorKey = String(p.author_handle || p.author_name || "").trim().toLowerCase();
     const communityKey = String(p.community_id || p.source_id || p.source_name || "").trim().toLowerCase();
     const topicKey = String(p.topic || "").trim().toLowerCase();
     const platformKey = String(p.source_kind || "").trim().toLowerCase();
+    const formatKey = hasImage ? `${platformKey}:img` : (hasLink ? `${platformKey}:link` : `${platformKey}:txt`);
+    const fingerprint = computeContentFingerprint(p);
 
     return {
       post: p,
       idx,
       baseScore,
+      weightedVolume,
+      velocity,
       isMeaningfullyEngaged,
+      isNew,
+      isVeryFresh,
+      isOlderArchive,
+      isEmerging,
+      isHighPopularity,
+      isFollowed,
       isSeen,
-      seedUnit: u,
+      hasImage,
+      hasLink,
+      smallerAccountBoost,
+      uPop,
+      uNew,
+      uDisc,
       safePublishedTs,
       ageHours,
       authorKey,
       communityKey,
       topicKey,
       platformKey,
+      formatKey,
+      fingerprint,
     };
   });
 
@@ -2271,94 +2556,224 @@ export function rankSocialFeedPosts(posts, { now = Date.now(), includeDiscoveryS
   const selected = [];
   const used = new Uint8Array(meta.length);
   const authorTotal = new Map();
-  const pageSize = 20;
+  let pageAuthor = new Map();
   let pageComm = new Map();
   let pageTopic = new Map();
   let pagePlatform = new Map();
+  let pageFormat = new Map();
 
   function diversityPenalty(cand) {
     let pen = 0;
-    const winStart = Math.max(0, selected.length - 6);
+    const winStart = Math.max(0, selected.length - 10);
     for (let i = winStart; i < selected.length; i++) {
       const prev = selected[i];
       const dist = selected.length - i;
       if (cand.authorKey && prev.authorKey === cand.authorKey) {
-        pen += dist <= 2 ? 70 : dist <= 4 ? 42 : 20;
+        pen += dist === 1 ? 150 : dist <= 3 ? 95 : dist <= 6 ? 56 : 28;
       }
       if (cand.communityKey && prev.communityKey === cand.communityKey) {
-        pen += dist === 1 ? 45 : dist <= 3 ? 28 : 14;
+        pen += dist === 1 ? 56 : dist <= 3 ? 34 : 16;
       }
       if (cand.topicKey && prev.topicKey === cand.topicKey) {
-        pen += dist === 1 ? 36 : dist <= 3 ? 22 : 10;
+        pen += dist === 1 ? 42 : dist <= 3 ? 24 : 10;
+      }
+      // Avoid showing nearly identical content consecutively or close together
+      if (arePostsNearDuplicate(cand.fingerprint, prev.fingerprint)) {
+        pen += dist === 1 ? 320 : dist <= 5 ? 210 : 120;
+      }
+    }
+    // Encourage variety across post formats (e.g., bluesky:img, bluesky:txt, rss:img, rss:link)
+    if (cand.formatKey && selected.length >= 2) {
+      const f1 = selected[selected.length - 1].formatKey;
+      const f2 = selected[selected.length - 2].formatKey;
+      if (f1 === cand.formatKey && f2 === cand.formatKey) {
+        pen += 22;
       }
     }
     if (cand.platformKey && selected.length >= 2) {
       const p1 = selected[selected.length - 1].platformKey;
       const p2 = selected[selected.length - 2].platformKey;
       if (p1 === cand.platformKey && p2 === cand.platformKey) {
-        pen += selected.length >= 3 && selected[selected.length - 3].platformKey === cand.platformKey ? 34 : 18;
+        pen += selected.length >= 3 && selected[selected.length - 3].platformKey === cand.platformKey ? 46 : 26;
       }
     }
     if (cand.authorKey) {
-      pen += Math.min(4, authorTotal.get(cand.authorKey) || 0) * 16;
+      const pa = pageAuthor.get(cand.authorKey) || 0;
+      if (pa === 1) pen += 68;
+      else if (pa === 2) pen += 165;
+      else if (pa >= 3) pen += 280 * (pa - 1);
+      pen += Math.min(5, authorTotal.get(cand.authorKey) || 0) * 18;
     }
     if (cand.communityKey) {
-      pen += (pageComm.get(cand.communityKey) || 0) * 11;
+      const pc = pageComm.get(cand.communityKey) || 0;
+      pen += pc * 14 + (pc >= 3 ? (pc - 2) * 20 : 0);
     }
     if (cand.topicKey) {
-      pen += (pageTopic.get(cand.topicKey) || 0) * 8;
+      const pt = pageTopic.get(cand.topicKey) || 0;
+      pen += pt * 11 + (pt >= 3 ? (pt - 2) * 14 : 0);
     }
-    if (cand.platformKey) {
+    if (hasMultiPlatform && cand.platformKey) {
       const pCnt = pagePlatform.get(cand.platformKey) || 0;
-      if (pCnt >= 8) pen += (pCnt - 7) * 6;
+      const softCap = Math.max(5, Math.round(cleanPageSize * 0.55));
+      if (pCnt >= softCap) pen += (pCnt - softCap + 1) * 18;
     }
     return pen;
   }
 
+  function pickFrom(predicate, scoreFn) {
+    let bestIdx = -1;
+    let bestScore = -Infinity;
+    for (let i = 0; i < meta.length; i++) {
+      if (used[i]) continue;
+      const c = meta[i];
+      if (!predicate(c)) continue;
+      const sc = scoreFn(c);
+      if (sc > bestScore) {
+        bestScore = sc;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
+  }
+
+  // Deterministic mode (used by pure-ranking unit tests) keeps score ordering + diversity only
+  if (!includeDiscoverySlots) {
+    for (let pos = 0; pos < meta.length; pos++) {
+      const posInPage = pos % cleanPageSize;
+      if (pos > 0 && posInPage === 0) {
+        pageAuthor = new Map();
+        pageComm = new Map();
+        pageTopic = new Map();
+        pagePlatform = new Map();
+        pageFormat = new Map();
+      }
+      const bestIdx = pickFrom(() => true, (c) => c.baseScore - diversityPenalty(c));
+      if (bestIdx === -1) break;
+      used[bestIdx] = 1;
+      const chosen = meta[bestIdx];
+      selected.push(chosen);
+      if (chosen.authorKey) {
+        authorTotal.set(chosen.authorKey, (authorTotal.get(chosen.authorKey) || 0) + 1);
+        pageAuthor.set(chosen.authorKey, (pageAuthor.get(chosen.authorKey) || 0) + 1);
+      }
+      if (chosen.communityKey) pageComm.set(chosen.communityKey, (pageComm.get(chosen.communityKey) || 0) + 1);
+      if (chosen.topicKey) pageTopic.set(chosen.topicKey, (pageTopic.get(chosen.topicKey) || 0) + 1);
+      if (chosen.platformKey) pagePlatform.set(chosen.platformKey, (pagePlatform.get(chosen.platformKey) || 0) + 1);
+      if (chosen.formatKey) pageFormat.set(chosen.formatKey, (pageFormat.get(chosen.formatKey) || 0) + 1);
+    }
+    return selected.map((m) => m.post);
+  }
+
+  // Natural 3-bucket balanced distribution mode (New + Popular + Random Discovery)
+  let bucketPlan = buildPageBucketPlan(cleanPageSize, 0, effectiveSeed, hasRefreshContext);
+  let pageOlderCount = 0;
+  let pageNewLowEngCount = 0;
+
   for (let pos = 0; pos < meta.length; pos++) {
-    if (pos > 0 && pos % pageSize === 0) {
+    const pageIdx = Math.floor(pos / cleanPageSize);
+    const posInPage = pos % cleanPageSize;
+    if (pos > 0 && posInPage === 0) {
+      pageAuthor = new Map();
       pageComm = new Map();
       pageTopic = new Map();
       pagePlatform = new Map();
+      pageFormat = new Map();
+      pageOlderCount = 0;
+      pageNewLowEngCount = 0;
+      bucketPlan = buildPageBucketPlan(cleanPageSize, pageIdx, effectiveSeed, hasRefreshContext);
     }
 
-    const isDiscoverySlot = includeDiscoverySlots && (hasRefreshContext ? (pos >= 2 && pos % 6 === 2) : (pos >= 5 && pos % 8 === 5));
+    const bucket = bucketPlan[posInPage] || "discovery";
     let bestIdx = -1;
-    let bestScore = -Infinity;
 
-    if (isDiscoverySlot) {
-      for (let i = 0; i < meta.length; i++) {
-        if (used[i]) continue;
-        const c = meta[i];
-        if (!c.safePublishedTs || now - c.safePublishedTs > NEW_POST_WINDOW_MS) continue;
-        const discScore = (12 - c.ageHours) * 6 + (c.isMeaningfullyEngaged ? 8 : 0) + (cleanSeed ? (c.seedUnit - 0.5) * 24 : 0) - (c.isSeen ? 180 : 0) - diversityPenalty(c);
-        if (discScore > bestScore) {
-          bestScore = discScore;
-          bestIdx = i;
-        }
-      }
+    // Gentle followed-account presence inside Explore when signed in
+    const allowFollowBoostSlot = followSet && followSet.size > 0 && (posInPage === 4 || posInPage === 13);
+    if (allowFollowBoostSlot) {
+      bestIdx = pickFrom(
+        (c) => c.isFollowed && !c.isSeen,
+        (c) => c.baseScore - diversityPenalty(c)
+      );
     }
 
-    if (bestIdx === -1) {
-      for (let i = 0; i < meta.length; i++) {
-        if (used[i]) continue;
-        const c = meta[i];
-        const eff = c.baseScore - diversityPenalty(c);
-        if (eff > bestScore) {
-          bestScore = eff;
-          bestIdx = i;
+    // For unseeded page 0 slot 5, ensure brand-new posts (<=12h) always get an early opportunity
+    if (bestIdx === -1 && !hasRefreshContext && pos === 5) {
+      bestIdx = pickFrom(
+        (c) => c.isVeryFresh,
+        (c) =>
+          (12 - c.ageHours) * 4 +
+          c.smallerAccountBoost +
+          (c.uNew - 0.5) * 28 -
+          diversityPenalty(c) * 0.7
+      );
+    }
+
+    if (bestIdx === -1 && bucket === "new") {
+      // New content: recently published posts, INCLUDING low/zero-engagement posts and smaller accounts.
+      // Popularity is intentionally NOT dominant here.
+      bestIdx = pickFrom(
+        (c) => c.isNew,
+        (c) => {
+          const recency = (24 - Math.min(24, c.ageHours)) * 2.2;
+          const rand = (c.uNew - 0.5) * (cleanSeed ? 68 : 28);
+          const lowEngLift = !c.isMeaningfullyEngaged && pageNewLowEngCount < 4 ? 18 : 0;
+          const seenPen = c.isSeen ? 140 : 0;
+          const follow = c.isFollowed ? 14 : 0;
+          return recency + rand + lowEngLift + c.smallerAccountBoost + follow - seenPen - diversityPenalty(c);
         }
-      }
+      );
+    }
+
+    if (bestIdx === -1 && bucket === "popular") {
+      // Popular content: meaningfully engaged posts (likes, comments, shares, velocity, views/rate).
+      // Still rotates across refreshes via seed jitter + soft seen demotion so viral leaders don't lock page 1.
+      bestIdx = pickFrom(
+        (c) => c.isMeaningfullyEngaged,
+        (c) => {
+          const popJitter = cleanSeed ? (c.uPop - 0.5) * 56 : 0;
+          return c.baseScore + popJitter - diversityPenalty(c);
+        }
+      );
+    }
+
+    if (bestIdx === -1 && bucket === "discovery") {
+      // Random discovery: genuine seeded variety across ALL remaining eligible, approved posts,
+      // regardless of popularity or publication date — letting older posts (>7d), smaller accounts,
+      // and underrepresented platforms/formats (e.g., RSS editorial, text posts) resurface naturally.
+      bestIdx = pickFrom(
+        () => true,
+        (c) => {
+          const rand = c.uDisc * 120;
+          const olderResurface = c.isOlderArchive && pageOlderCount < 3 ? 28 : (c.isOlderArchive ? 8 : 0);
+          const underRepPlatform = hasMultiPlatform && (pagePlatform.get(c.platformKey) || 0) <= 2 ? 22 : 0;
+          const seenPen = c.isSeen ? 95 : 0;
+          const follow = c.isFollowed ? 10 : 0;
+          return rand + olderResurface + underRepPlatform + c.smallerAccountBoost + follow - seenPen - diversityPenalty(c);
+        }
+      );
+    }
+
+    // Fallback if a bucket has no remaining unused posts
+    if (bestIdx === -1) {
+      bestIdx = pickFrom(
+        () => true,
+        (c) => (c.uDisc * 50) + (c.baseScore * 0.35) - diversityPenalty(c)
+      );
     }
 
     if (bestIdx === -1) break;
     used[bestIdx] = 1;
     const chosen = meta[bestIdx];
     selected.push(chosen);
-    if (chosen.authorKey) authorTotal.set(chosen.authorKey, (authorTotal.get(chosen.authorKey) || 0) + 1);
+    if (chosen.isOlderArchive) pageOlderCount++;
+    if (chosen.isNew && !chosen.isMeaningfullyEngaged) pageNewLowEngCount++;
+    if (chosen.authorKey) {
+      authorTotal.set(chosen.authorKey, (authorTotal.get(chosen.authorKey) || 0) + 1);
+      pageAuthor.set(chosen.authorKey, (pageAuthor.get(chosen.authorKey) || 0) + 1);
+    }
     if (chosen.communityKey) pageComm.set(chosen.communityKey, (pageComm.get(chosen.communityKey) || 0) + 1);
     if (chosen.topicKey) pageTopic.set(chosen.topicKey, (pageTopic.get(chosen.topicKey) || 0) + 1);
     if (chosen.platformKey) pagePlatform.set(chosen.platformKey, (pagePlatform.get(chosen.platformKey) || 0) + 1);
+    if (chosen.formatKey) pageFormat.set(chosen.formatKey, (pageFormat.get(chosen.formatKey) || 0) + 1);
   }
 
   return selected.map((m) => m.post);
@@ -2371,6 +2786,8 @@ function stripInternalPostFields(posts) {
       if ("_latest_proc_like_ts" in p) delete p._latest_proc_like_ts;
       if ("_latest_proc_cmt_ts" in p) delete p._latest_proc_cmt_ts;
       if ("_platformLabels" in p) delete p._platformLabels;
+      if ("status" in p) delete p.status;
+      if ("moderation_status" in p) delete p.moderation_status;
     }
   }
   return posts;
@@ -2926,7 +3343,7 @@ export async function getPublicSocialFeed(env, {
             matchClauses.push(`LOWER(author_handle) IN (${handles.map(() => "?").join(",")})`);
             pBinds.push(...handles);
           }
-          const eWhere = ["status='active'", "feed_section<>'community_detail'", "(" + matchClauses.join(" OR ") + ")"];
+          const eWhere = [ELIGIBLE_POST_MODERATION_SQL, "feed_section<>'community_detail'", "(" + matchClauses.join(" OR ") + ")"];
           if (cleanQ) {
             const pat = "%" + cleanQ.replace(/[!%_]/g, "!$&") + "%";
             eWhere.push("(LOWER(title) LIKE ? ESCAPE '!' OR LOWER(content) LIKE ? ESCAPE '!' OR LOWER(author_name) LIKE ? ESCAPE '!' OR LOWER(author_handle) LIKE ? ESCAPE '!' OR LOWER(source_name) LIKE ? ESCAPE '!' OR LOWER(topic) LIKE ? ESCAPE '!')");
@@ -2937,7 +3354,7 @@ export async function getPublicSocialFeed(env, {
             "title, content, original_url, image_url, external_link_url, external_link_title, published_at, published_ts, topic, feed_section, extra_json, " +
             "orig_likes, orig_comments, orig_reposts " +
             "FROM external_social_posts WHERE " + eWhere.join(" AND ") + " ORDER BY published_ts DESC LIMIT ?";
-          const extRes = await env.DB.prepare(eSql).bind(...pBinds, MAX_ACTIVE_POSTS_KEPT).all();
+          const extRes = await env.DB.prepare(eSql).bind(...pBinds, MAX_FEED_CANDIDATE_POOL).all();
           followedExtPosts = (extRes.results || []).filter((r) => !isPostBlocked(r)).map((r) => {
             let extra = {};
             try { extra = JSON.parse(r.extra_json || "{}"); } catch {}
@@ -3135,7 +3552,7 @@ export async function getPublicSocialFeed(env, {
       return true;
     });
 
-    const cWhere = ["status='active'", "feed_section='community'"];
+    const cWhere = [ELIGIBLE_POST_MODERATION_SQL, "feed_section='community'"];
     const cBinds = [];
     if (cleanQ) {
       const pat = "%" + cleanQ.replace(/[!%_]/g, "!$&") + "%";
@@ -3145,14 +3562,20 @@ export async function getPublicSocialFeed(env, {
       cBinds.push(pat, pat, pat, pat, pat, pat, pat);
     }
 
-    const cSql =
-      "SELECT id, source_kind, source_id, source_name, author_name, author_handle, author_avatar, author_url, " +
+    const cSelectCols =
+      "id, source_kind, source_id, source_name, author_name, author_handle, author_avatar, author_url, " +
       "title, content, original_url, image_url, external_link_url, external_link_title, published_at, published_ts, topic, feed_section, extra_json, " +
-      "orig_likes, orig_comments, orig_reposts " +
-      "FROM external_social_posts WHERE " +
-      cWhere.join(" AND ") +
-      " ORDER BY published_ts DESC LIMIT ?";
-    const cRes = await env.DB.prepare(cSql).bind(...cBinds, MAX_ACTIVE_POSTS_KEPT).all();
+      "orig_likes, orig_comments, orig_reposts, status, moderation_status";
+    const cWhereSql = cWhere.join(" AND ");
+    const cSql =
+      `SELECT * FROM (SELECT ${cSelectCols} FROM external_social_posts WHERE ${cWhereSql} ORDER BY published_ts DESC LIMIT ?) ` +
+      `UNION ` +
+      `SELECT * FROM (SELECT ${cSelectCols} FROM external_social_posts WHERE ${cWhereSql} ORDER BY (COALESCE(orig_likes,0) + COALESCE(orig_comments,0)*2.8 + COALESCE(orig_reposts,0)*1.4) DESC, published_ts DESC LIMIT ?) ` +
+      `UNION ` +
+      `SELECT * FROM (SELECT ${cSelectCols} FROM external_social_posts WHERE ${cWhereSql} ORDER BY id ASC LIMIT ?)`;
+    const cRes = await env.DB.prepare(cSql)
+      .bind(...cBinds, FEED_RECENCY_POOL_LIMIT, ...cBinds, FEED_POPULAR_POOL_LIMIT, ...cBinds, FEED_ARCHIVE_POOL_LIMIT)
+      .all();
     let commPosts = (cRes.results || [])
       .filter((r) => !isPostBlocked(r))
       .map((r) => {
@@ -3180,7 +3603,7 @@ export async function getPublicSocialFeed(env, {
     }
 
     await attachProcinityLikes(env, commPosts, cleanViewerId);
-    const rankedComm = rankSocialFeedPosts(commPosts, { seed: cleanSeed, seenIds: seenSet });
+    const rankedComm = rankSocialFeedPosts(commPosts, { seed: cleanSeed, seenIds: seenSet, pageSize: cleanLimit });
     const totalCommPosts = rankedComm.length;
     const pageCommPosts = stripInternalPostFields(rankedComm.slice(cleanOffset, cleanOffset + cleanLimit));
     const hasMoreComm = cleanOffset + pageCommPosts.length < totalCommPosts;
@@ -3201,7 +3624,7 @@ export async function getPublicSocialFeed(env, {
     };
   }
 
-  const where = ["status='active'", "feed_section<>'community_detail'"];
+  const where = [ELIGIBLE_POST_MODERATION_SQL, "feed_section<>'community_detail'"];
   const binds = [];
   if (cleanSource !== "all") {
     where.push("source_kind=?");
@@ -3215,14 +3638,22 @@ export async function getPublicSocialFeed(env, {
     binds.push(pat, pat, pat, pat, pat, pat);
   }
 
-  const sql =
-    "SELECT id, source_kind, source_id, source_name, author_name, author_handle, author_avatar, author_url, " +
+  const selectCols =
+    "id, source_kind, source_id, source_name, author_name, author_handle, author_avatar, author_url, " +
     "title, content, original_url, image_url, external_link_url, external_link_title, published_at, published_ts, topic, feed_section, extra_json, " +
-    "orig_likes, orig_comments, orig_reposts " +
-    "FROM external_social_posts WHERE " +
-    where.join(" AND ") +
-    " ORDER BY published_ts DESC LIMIT ?";
-  const extRes = await env.DB.prepare(sql).bind(...binds, MAX_ACTIVE_POSTS_KEPT).all();
+    "orig_likes, orig_comments, orig_reposts, status, moderation_status";
+  const whereSql = where.join(" AND ");
+  // Pull three balanced slices — newest, highest-engagement, and archive/diverse — so New, Popular,
+  // and Random Discovery all draw from a broad pool of eligible, moderation-approved content.
+  const sql =
+    `SELECT * FROM (SELECT ${selectCols} FROM external_social_posts WHERE ${whereSql} ORDER BY published_ts DESC LIMIT ?) ` +
+    `UNION ` +
+    `SELECT * FROM (SELECT ${selectCols} FROM external_social_posts WHERE ${whereSql} ORDER BY (COALESCE(orig_likes,0) + COALESCE(orig_comments,0)*2.8 + COALESCE(orig_reposts,0)*1.4) DESC, published_ts DESC LIMIT ?) ` +
+    `UNION ` +
+    `SELECT * FROM (SELECT ${selectCols} FROM external_social_posts WHERE ${whereSql} ORDER BY id ASC LIMIT ?)`;
+  const extRes = await env.DB.prepare(sql)
+    .bind(...binds, FEED_RECENCY_POOL_LIMIT, ...binds, FEED_POPULAR_POOL_LIMIT, ...binds, FEED_ARCHIVE_POOL_LIMIT)
+    .all();
   const rawExternal = (extRes.results || [])
     .filter((r) => !isPostBlocked(r))
     .map((r) => {
@@ -3231,6 +3662,7 @@ export async function getPublicSocialFeed(env, {
       const origLikes = r.orig_likes != null ? Number(r.orig_likes) : (typeof extra.orig_likes === "number" ? extra.orig_likes : null);
       const origComments = r.orig_comments != null ? Number(r.orig_comments) : (typeof extra.orig_comments === "number" ? extra.orig_comments : null);
       const origReposts = r.orig_reposts != null ? Number(r.orig_reposts) : (typeof extra.orig_reposts === "number" ? extra.orig_reposts : null);
+      const origViews = r.orig_views != null ? Number(r.orig_views) : (typeof extra.orig_views === "number" ? extra.orig_views : null);
       return {
         ...r,
         role: extra.role || "",
@@ -3243,11 +3675,55 @@ export async function getPublicSocialFeed(env, {
         orig_likes: origLikes,
         orig_comments: origComments,
         orig_reposts: origReposts,
+        orig_views: origViews,
       };
     });
 
+  // Resolve viewer follows once so Explore can mildly personalize followed accounts and reuse for business_posts privacy
+  let viewerFollowUsers = new Set();
+  let viewerFollowBizs = new Set();
+  const followedKeys = new Set();
+  if (cleanViewerId) {
+    try {
+      const fData = await getUserFollows(env, cleanViewerId);
+      viewerFollowUsers = new Set(fData.followedUserIds);
+      viewerFollowBizs = new Set(fData.followedBusinessIds);
+      if (fData.followedProfileIds.length) {
+        for (let i = 0; i < fData.followedProfileIds.length; i += 40) {
+          const chunk = fData.followedProfileIds.slice(i, i + 40);
+          const ph = chunk.map(() => "?").join(",");
+          const pRes = await env.DB.prepare(
+            `SELECT source_id, actor, handle FROM external_social_profiles WHERE id IN (${ph})`
+          )
+            .bind(...chunk)
+            .all();
+          for (const p of pRes.results || []) {
+            if (p.source_id) followedKeys.add(String(p.source_id).trim().toLowerCase());
+            if (p.handle) {
+              const h = String(p.handle).trim().toLowerCase().replace(/^@/, "");
+              if (h) followedKeys.add(h);
+            }
+            if (p.actor) {
+              const a = String(p.actor).trim().toLowerCase().replace(/^@/, "");
+              if (a) followedKeys.add(a);
+            }
+          }
+        }
+        for (const pid of fData.followedProfileIds) {
+          if (pid.startsWith("prof_")) followedKeys.add(("bsky_prof_" + pid.slice(5)).toLowerCase());
+          else if (pid) followedKeys.add(String(pid).toLowerCase());
+        }
+      }
+    } catch {}
+  }
+
   await attachProcinityLikes(env, rawExternal, cleanViewerId);
-  const rankedExternal = rankSocialFeedPosts(rawExternal, { seed: cleanSeed, seenIds: seenSet });
+  const rankedExternal = rankSocialFeedPosts(rawExternal, {
+    seed: cleanSeed,
+    seenIds: seenSet,
+    followedKeys: followedKeys.size ? followedKeys : null,
+    pageSize: cleanLimit,
+  });
   const totalExternal = rankedExternal.length;
   const pageItems = stripInternalPostFields(rankedExternal.slice(cleanOffset, cleanOffset + cleanLimit));
   const hasMore = cleanOffset + pageItems.length < totalExternal;
@@ -3256,15 +3732,6 @@ export async function getPublicSocialFeed(env, {
   // Also include real registered Procinity business posts (respecting privacy and blocks)
   let userPosts = [];
   if (cleanOffset === 0 && (cleanSource === "all" || cleanSource === "bluesky")) {
-    let viewerFollowUsers = new Set();
-    let viewerFollowBizs = new Set();
-    if (cleanViewerId) {
-      try {
-        const fData = await getUserFollows(env, cleanViewerId);
-        viewerFollowUsers = new Set(fData.followedUserIds);
-        viewerFollowBizs = new Set(fData.followedBusinessIds);
-      } catch {}
-    }
     try {
       const bpWhere = ["COALESCE(bp.moderation_status,'active')='active'", "COALESCE(ums.is_banned,0)=0"];
       const bpBinds = [];

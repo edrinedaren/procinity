@@ -138,7 +138,7 @@
       PX.cfg = c || {};
       if (!(PX.cfg.firebaseConfig || PX.cfg.googleClientId)) cfgPromise = null;
       if (PX.cfg.firebaseConfig) preloadFirebase(PX.cfg.firebaseConfig).catch(function () {});
-      if (PX.cfg.googleClientId) preloadGis().catch(function () {});
+      else if (PX.cfg.googleClientId) preloadGis().catch(function () {});
       return PX.cfg;
     }).catch(function () {
       cfgPromise = null;
