@@ -109,9 +109,10 @@ function jitter(seed, key) {
   return hash32(String(seed) + "|" + key) / 4294967296;
 }
 
-function exponentialRaceScore(seed, item, salt = "discover-item:") {
+function exponentialRaceScore(seed, item, salt = "discover-item:", mult = 1) {
   const u = Math.max(1e-9, Math.min(1 - 1e-9, jitter(seed, salt + String(item && item.id))));
-  return -Math.log(u) / itemRankWeight(item);
+  const weight = Math.max(0.01, itemRankWeight(item) * Math.max(0.10, mult));
+  return -Math.log(u) / weight;
 }
 
 function cleanKeyList(list, max) {
@@ -280,20 +281,27 @@ export function rankDiscoverFeed({
     for (let i = Math.max(0, n - R.CATEGORY_WINDOW); i < n; i++) {
       if (timelineMix[i] === mk) count++;
     }
-    let p = count * 0.4;
-    if (n && timelineMix[n - 1] === mk) p += 12;
-    if (count >= R.CATEGORY_WINDOW_MAX) p += 4;
+    let p = count * 0.35;
+    if (n && timelineMix[n - 1] === mk) p += 6;
+    if (count >= R.CATEGORY_WINDOW_MAX) p += 2.5;
     return p;
   }
 
-  function historyPenalty(bizKey, item) {
-    let p = 0;
+  // Smooth multiplicative exposure decay for recently shown businesses and items.
+  // - Never reaches 0 (no eligible post is ever permanently excluded).
+  // - Scales proportionally with adminRank weight so high-ranked posts retain
+  //   their priority even after appearing recently, while equal-rank unseen
+  //   businesses and posts rotate smoothly ahead of recently shown ones.
+  function exposureMultiplier(bizKey, item) {
+    let mult = 1.0;
     if (recentRank.has(bizKey)) {
-      const age = (recentRank.get(bizKey) + 1) / recentLen;
-      p += 0.35 * age;
+      const recency = (recentRank.get(bizKey) + 1) / recentLen;
+      mult *= 1 - 0.68 * recency;
     }
-    if (recentItemSet.has(item.id)) p += 0.8;
-    return p;
+    if (recentItemSet.has(item.id)) {
+      mult *= 0.45;
+    }
+    return Math.max(0.10, mult);
   }
 
   const unseen = [];
@@ -325,6 +333,36 @@ export function rankDiscoverFeed({
     for (const src of sourceWindow) frequency.set(src, (frequency.get(src) || 0) + 1);
     const lastSource = sourceWindow[sourceWindow.length - 1];
 
+    // Measure eligible pool size per source for targetKind so source balancing
+    // scales proportionally to the real pool instead of letting tiny sources
+    // dominate every refresh while large-pool sources stay buried.
+    const kindSourceCounts = new Map();
+    let kindPoolTotal = 0;
+    if (preferSourceDiversity) {
+      for (let i = 0; i < pool.length; i++) {
+        const g = pool[i];
+        if (filter && !filter(g)) continue;
+        const entries = candidates.get(g.key) || [];
+        const seenSrc = new Set();
+        for (let j = 0; j < entries.length; j++) {
+          const [src, item] = entries[j];
+          if (seenItemSet.has(item.id)) continue;
+          if (targetKind && kindOf(item) !== targetKind) continue;
+          if (!seenSrc.has(src)) {
+            seenSrc.add(src);
+            kindSourceCounts.set(src, (kindSourceCounts.get(src) || 0) + 1);
+            kindPoolTotal++;
+          }
+        }
+      }
+    }
+    let kindWindowLen = 0;
+    if (preferSourceDiversity && kindSourceCounts.size > 0) {
+      for (const src of sourceWindow) {
+        if (kindSourceCounts.has(src)) kindWindowLen++;
+      }
+    }
+
     let bestIdx = -1;
     let bestItem = null;
     let bestScore = Infinity;
@@ -347,16 +385,23 @@ export function rankDiscoverFeed({
           else if (pos >= 0) imagePenalty = 2.5 + 0.5 * (recentImgs.length - pos);
         }
 
-        const sourcePenalty = preferSourceDiversity
-          ? (frequency.get(src) || 0) * 1.2 + (src === lastSource ? 8 : 0)
-          : 0;
+        let sourcePenalty = 0;
+        if (preferSourceDiversity && kindSourceCounts.size > 1) {
+          const srcPoolCount = kindSourceCounts.get(src) || 0;
+          const srcShare = kindPoolTotal > 0 ? srcPoolCount / kindPoolTotal : 1;
+          const expectedInWindow = kindWindowLen > 0 ? srcShare * kindWindowLen : 0;
+          const observed = frequency.get(src) || 0;
+          const excess = kindWindowLen > 0 ? Math.max(0, observed - expectedInWindow) : 0;
+          const projOver = kindWindowLen > 0 ? Math.max(0, observed + 1 - expectedInWindow) : 0;
+          const avoidBackToBack = src === lastSource && srcShare <= 0.45 ? 1.2 : 0;
+          sourcePenalty = excess * 2.0 + projOver * 0.3 + avoidBackToBack;
+        }
 
         const score =
-          exponentialRaceScore(seed, item) +
+          exponentialRaceScore(seed, item, "discover-item:", exposureMultiplier(g.key, item)) +
           catPen +
           sourcePenalty +
-          imagePenalty +
-          historyPenalty(g.key, item);
+          imagePenalty;
 
         if (score < bestScore) {
           bestScore = score;
