@@ -15780,40 +15780,147 @@ window._adminDashErr = "";
 window._adminUsageDays = window._adminUsageDays || 7;
 window._adminRegistrationDays = window._adminRegistrationDays || 0;
 window._adminRegistrationFilterOpen = false;
+window._adminRegPopupAccounts = null;
+window._adminRegPopupLoading = false;
+window._adminRegPopupErr = "";
+window._adminRegPopupPage = 1;
+window._adminAccountDetailId = "";
+window._adminAccountDetail = null;
+window._adminAccountDetailLoading = false;
+window._adminAccountDetailErr = "";
+window._adminVisitorsDays = window._adminVisitorsDays || 0;
+window._adminVisitorsFilterOpen = false;
 window.toggleAdminRegFilter = function(ev){
   if(ev){ev.preventDefault();ev.stopPropagation();}
-  window._adminRegistrationFilterOpen = !window._adminRegistrationFilterOpen;
+  var next = !window._adminRegistrationFilterOpen;
+  window._adminRegistrationFilterOpen = next;
+  if(next){
+    window._adminVisitorsFilterOpen = false;
+    window._adminRegPopupPage = 1;
+    if(typeof window.loadAdminRegPopupAccounts === "function") window.loadAdminRegPopupAccounts(1);
+  }
+  render();
+};
+window.toggleAdminVisitorsFilter = function(ev){
+  if(ev){ev.preventDefault();ev.stopPropagation();}
+  var next = !window._adminVisitorsFilterOpen;
+  window._adminVisitorsFilterOpen = next;
+  if(next){
+    window._adminRegistrationFilterOpen = false;
+    if(typeof window.loadAdminDashboard === "function") window.loadAdminDashboard(false);
+  }
   render();
 };
 window.selectAdminRegPeriod = function(days, ev){
   if(ev){ev.preventDefault();ev.stopPropagation();}
   window._adminRegistrationDays = Number(days) || 0;
-  window._adminRegistrationFilterOpen = false;
+  window._adminRegPopupPage = 1;
   render();
   if(typeof window.loadAdminDashboard === "function") window.loadAdminDashboard(true);
+  if(typeof window.loadAdminRegPopupAccounts === "function") window.loadAdminRegPopupAccounts(1);
+};
+window.selectAdminVisitorsPeriod = function(days, ev){
+  if(ev){ev.preventDefault();ev.stopPropagation();}
+  window._adminVisitorsDays = Number(days) || 0;
+  render();
+  if(typeof window.loadAdminDashboard === "function") window.loadAdminDashboard(true);
+};
+window.loadAdminRegPopupAccounts = function(page){
+  var pNum = Math.max(1, Number(page) || 1);
+  window._adminRegPopupPage = pNum;
+  window._adminRegPopupLoading = true;
+  window._adminRegPopupErr = "";
+  var days = Number(window._adminRegistrationDays || 0);
+  var reqId = (window._adminRegPopupReqSeq = (window._adminRegPopupReqSeq || 0) + 1);
+  _premRequest("GET", "admin/accounts?page=" + pNum + "&page_size=20&days=" + encodeURIComponent(days))
+    .then(function(r){
+      if(reqId !== window._adminRegPopupReqSeq) return;
+      window._adminRegPopupLoading = false;
+      if(r && r.ok && r.d && r.d.ok){
+        window._adminRegPopupAccounts = r.d;
+        window._adminRegPopupErr = "";
+      } else {
+        window._adminRegPopupErr = (r && r.d && r.d.error) || "Could not load registered accounts.";
+      }
+      render();
+    })
+    .catch(function(){
+      if(reqId !== window._adminRegPopupReqSeq) return;
+      window._adminRegPopupLoading = false;
+      window._adminRegPopupErr = "Network error loading accounts.";
+      render();
+    });
+};
+window.openAdminAccountDetail = function(id, ev){
+  if(ev){ev.preventDefault();ev.stopPropagation();}
+  var cleanId = String(id || "").trim();
+  if(!cleanId) return;
+  window._adminRegistrationFilterOpen = false;
+  window._adminVisitorsFilterOpen = false;
+  window._adminAccountDetailId = cleanId;
+  window._adminAccountDetail = null;
+  window._adminAccountDetailErr = "";
+  window._adminAccountDetailLoading = true;
+  render();
+  var reqId = (window._adminAccountDetailReqSeq = (window._adminAccountDetailReqSeq || 0) + 1);
+  _premRequest("GET", "admin/accounts/" + encodeURIComponent(cleanId))
+    .then(function(r){
+      if(reqId !== window._adminAccountDetailReqSeq) return;
+      window._adminAccountDetailLoading = false;
+      if(r && r.ok && r.d && r.d.ok && r.d.account){
+        window._adminAccountDetail = r.d.account;
+      } else {
+        window._adminAccountDetailErr = (r && r.d && r.d.error) || "Could not load account details.";
+      }
+      render();
+    })
+    .catch(function(){
+      if(reqId !== window._adminAccountDetailReqSeq) return;
+      window._adminAccountDetailLoading = false;
+      window._adminAccountDetailErr = "Network error loading account details.";
+      render();
+    });
+};
+window.closeAdminAccountDetail = function(){
+  window._adminAccountDetailId = "";
+  window._adminAccountDetail = null;
+  window._adminAccountDetailErr = "";
+  window._adminAccountDetailLoading = false;
+  render();
 };
 if(!window._adminRegFilterDismissBound){
   window._adminRegFilterDismissBound = true;
   if(typeof document !== "undefined" && typeof document.addEventListener === "function"){
     document.addEventListener("click", function(e){
-      if(!window._adminRegistrationFilterOpen) return;
+      var changed = false;
       var t = e.target;
-      var btn = document.getElementById("adminRegFilterBtn");
-      var pop = document.getElementById("adminRegFilterPopup");
-      if((btn && btn.contains(t)) || (pop && pop.contains(t))) return;
-      window._adminRegistrationFilterOpen = false;
-      if(typeof render === "function") render();
+      if(window._adminRegistrationFilterOpen){
+        var rBtn = document.getElementById("adminRegFilterBtn");
+        var rPop = document.getElementById("adminRegFilterPopup");
+        if(!(rBtn && rBtn.contains(t)) && !(rPop && rPop.contains(t))){
+          window._adminRegistrationFilterOpen = false;
+          changed = true;
+        }
+      }
+      if(window._adminVisitorsFilterOpen){
+        var vBtn = document.getElementById("adminVisitorsFilterBtn");
+        var vPop = document.getElementById("adminVisitorsPopup");
+        if(!(vBtn && vBtn.contains(t)) && !(vPop && vPop.contains(t))){
+          window._adminVisitorsFilterOpen = false;
+          changed = true;
+        }
+      }
+      if(changed && typeof render === "function") render();
     }, false);
     document.addEventListener("keydown", function(e){
-      if(e.key === "Escape" && window._adminRegistrationFilterOpen){
+      if(e.key === "Escape" && (window._adminRegistrationFilterOpen || window._adminVisitorsFilterOpen)){
         window._adminRegistrationFilterOpen = false;
+        window._adminVisitorsFilterOpen = false;
         if(typeof render === "function") render();
       }
     });
   }
 }
-window._adminVisitorsDays = window._adminVisitorsDays || 0;
-window._adminVisitorsFilterOpen = false;
 window._adminAccountsOpen = false;
 window._adminVideosOpen = false;
 window._adminPostsOpen = false;
@@ -16099,7 +16206,7 @@ window.loadAdminAccounts = function(page, query, force){
     manualRefresh: isForce,
     onCancel: function(){ window._adminAccountsLoading = false; }
   }) : null;
-  var qs="page="+window._adminAccountsPage+"&q="+encodeURIComponent(window._adminAccountsQuery);
+  var qs="page="+window._adminAccountsPage+"&q="+encodeURIComponent(window._adminAccountsQuery)+"&days="+encodeURIComponent(Number(window._adminRegistrationDays||0));
   var p = _premRequest("GET","admin/accounts?"+qs,null,req?{signal:req.signal}:undefined).then(function(r){
     if(req && !req.isCurrent()) return false;
     window._adminAccountsLoading=false;
@@ -16131,7 +16238,9 @@ window.loadAdminAccounts = function(page, query, force){
   return p;
 };
 window.openAdminAccounts = function(){
+  window._adminRegistrationFilterOpen=false;window._adminVisitorsFilterOpen=false;window._adminAccountDetailId="";
   window._adminAccountsOpen=true;window._adminAccounts=null;window._adminAccountsPage=1;window._adminAccountsQuery="";
+  render();
   window.loadAdminAccounts(1,"");
 };
 window.closeAdminAccounts = function(){window._adminAccountsOpen=false;render();};
@@ -16300,53 +16409,162 @@ function adminVideosView(){
   }).join("");
   return '<div style="display:grid;gap:12px">'+(window._adminVideosReady===false?'<div class="card pad" style="border-color:#8b7545"><b>Video safety verification is not configured</b><div class="mu" style="margin-top:6px">Add GEMINI_API_KEY under Cloudflare Dashboard → Workers & Pages → procinity-ai-studio-transfer → Settings → Variables and Secrets → Add secret. Then deploy the Worker again. Uploads remain blocked until the key is available.</div></div>':"")+'<div class="row"><div><div class="name" style="font-size:22px">Admin videos</div><div class="mu">'+(window._adminVideosLoading?"Loading…":rows.length+" uploaded videos")+'</div></div><div class="row" style="gap:7px"><button class="sec" onclick="loadAdminVideos()">Refresh</button><button class="sec" onclick="closeAdminVideos()">Back</button></div></div>'+(window._adminVideosErr?'<div class="card pad" style="color:#ffaaaa">'+PX.e(window._adminVideosErr)+'</div>':"")+(list||(!window._adminVideosLoading?'<div class="card pad mu">No admin-uploaded videos found.</div>':""))+'</div>';
 }
+function adminAccountDetailView(){
+  var a = window._adminAccountDetail;
+  var fmtDate = function(v){ return v ? new Date(Number(v)).toLocaleString() : "—"; };
+  var methods = (a && Array.isArray(a.auth_methods) && a.auth_methods.length) ? a.auth_methods.join(", ") : "None recorded";
+  if(window._adminAccountDetailLoading){
+    return '<div style="display:grid;gap:12px"><div class="row"><div class="name" style="font-size:22px">Account details</div><button class="sec" onclick="closeAdminAccountDetail()">Back</button></div><div class="card pad mu">Loading account details…</div></div>';
+  }
+  if(window._adminAccountDetailErr || !a){
+    return '<div style="display:grid;gap:12px"><div class="row"><div class="name" style="font-size:22px">Account details</div><button class="sec" onclick="closeAdminAccountDetail()">Back</button></div><div class="card pad" style="color:#ffaaaa">'+PX.e(window._adminAccountDetailErr || "Account not found.")+'</div></div>';
+  }
+  var title = a.name || a.handle || a.email || "Account";
+  var row = function(k, v){ return '<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #26262a"><span class="mu">'+PX.e(k)+'</span><span style="text-align:right;overflow-wrap:anywhere;font-weight:500">'+PX.e(v)+'</span></div>'; };
+  return '<div style="display:grid;gap:12px">'+
+    '<div class="row"><div><div class="name" style="font-size:22px">'+PX.e(title)+'</div><div class="mu">'+(a.handle?'@'+PX.e(a.handle):PX.e(a.email||""))+'</div></div><button class="sec" onclick="closeAdminAccountDetail()">Back</button></div>'+
+    '<div class="card pad">'+
+      row("Display name", a.name || "—")+
+      row("Username", a.handle ? "@"+a.handle : "—")+
+      row("Email", a.email || "—")+
+      row("Registered", fmtDate(a.created_at))+
+      row("Auth method", methods)+
+      row("Role", a.is_admin ? "Admin" : "Member")+
+      row("Plan", a.is_premium ? "Premium" : "Standard")+
+      row("Passkeys", String(a.passkey_count || 0))+
+      row("Businesses", String(a.businesses_count || 0))+
+      row("Verified payments", String(a.verified_payments || 0))+
+      row("Tracked visits", String(a.visits || 0))+
+      row("Page views", String(a.page_views || 0))+
+      '<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0"><span class="mu">Last seen</span><span style="text-align:right">'+PX.e(fmtDate(a.last_seen_at))+'</span></div>'+
+    '</div></div>';
+}
 function adminAccountsView(){
   var d=window._adminAccounts||{},rows=d.accounts||[],fmt=function(v){return v?new Date(Number(v)).toLocaleDateString():"—";};
   if(!window._adminAccounts&&!window._adminAccountsLoading&&!window._adminAccountsErr)setTimeout(function(){loadAdminAccounts(1,"");},0);
   var list=rows.map(function(x){
     var title=x.name||x.handle||x.email||"Account";
-    return '<div style="padding:12px 0;border-bottom:1px solid var(--bd)"><div class="row" style="gap:8px;align-items:flex-start"><b style="min-width:0;overflow-wrap:anywhere">'+PX.e(title)+'</b>'+(x.is_admin?'<span class="mu">Admin</span>':"")+'</div><div class="mu" style="margin-top:4px;overflow-wrap:anywhere">'+PX.e(x.email||"")+(x.handle?' · @'+PX.e(x.handle):"")+'</div><div class="mu" style="margin-top:3px">Registered '+fmt(x.created_at)+(x.is_premium?' · Premium':"")+'</div></div>';
+    var mText=(Array.isArray(x.auth_methods)&&x.auth_methods.length)?x.auth_methods.join(", "):"Unknown";
+    return '<button type="button" onclick="openAdminAccountDetail(\''+PX.e(x.id)+'\',event)" style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--bd);background:transparent;color:inherit;padding:12px 0;font:inherit;cursor:pointer"><div class="row" style="gap:8px;align-items:flex-start"><b style="min-width:0;overflow-wrap:anywhere">'+PX.e(title)+'</b>'+(x.is_admin?'<span class="mu" style="font-size:12px">Admin</span>':"")+'</div><div class="mu" style="margin-top:4px;overflow-wrap:anywhere">'+(x.handle?'@'+PX.e(x.handle)+' · ':"")+PX.e(x.email||"")+'</div><div class="mu" style="margin-top:3px;font-size:12px">Registered '+fmt(x.created_at)+' · '+PX.e(mText)+(x.is_premium?' · Premium':"")+'</div></button>';
   }).join("");
   var total=Number(d.total||0),pages=Math.max(1,Math.ceil(total/(Number(d.page_size)||50)));
-  return '<div style="display:grid;gap:12px"><div class="row"><div><div class="name" style="font-size:22px">Registered accounts</div><div class="mu">'+(window._adminAccountsLoading?"Loading…":total.toLocaleString()+" total accounts")+'</div></div><button class="sec" onclick="closeAdminAccounts()">Back</button></div><div class="card pad"><input id="adminAccountSearch" value="'+PX.e(window._adminAccountsQuery)+'" placeholder="Search name, email or username" style="width:100%;margin-bottom:8px"><button class="sec" style="width:100%" onclick="loadAdminAccounts(1,document.getElementById(\'adminAccountSearch\').value)">Search accounts</button>'+(window._adminAccountsErr?'<div class="mu" style="color:#ffaaaa;margin-top:10px">'+PX.e(window._adminAccountsErr)+'</div>':"")+(list||(!window._adminAccountsLoading?'<div class="mu" style="padding:14px 0">No matching accounts.</div>':""))+'<div class="row" style="margin-top:12px"><button class="sec" '+(window._adminAccountsPage<=1?'disabled':"")+' onclick="loadAdminAccounts('+Math.max(1,window._adminAccountsPage-1)+')">Previous</button><span class="mu">Page '+window._adminAccountsPage+' of '+pages+'</span><button class="sec" '+(window._adminAccountsPage>=pages?'disabled':"")+' onclick="loadAdminAccounts('+Math.min(pages,window._adminAccountsPage+1)+')">Next</button></div></div></div>';
+  var regPeriodLabel={0:"All time",1:"Last 24 hours",3:"Last 3 days",7:"Last 7 days",30:"Last 30 days"}[Number(window._adminRegistrationDays||0)]||"All time";
+  return '<div style="display:grid;gap:12px"><div class="row"><div><div class="name" style="font-size:22px">Registered accounts</div><div class="mu">'+(window._adminAccountsLoading?"Loading…":total.toLocaleString()+" matching · "+regPeriodLabel)+'</div></div><button class="sec" onclick="closeAdminAccounts()">Back</button></div><div class="card pad"><input id="adminAccountSearch" value="'+PX.e(window._adminAccountsQuery)+'" placeholder="Search name, email or username" style="width:100%;margin-bottom:8px"><button class="sec" style="width:100%" onclick="loadAdminAccounts(1,document.getElementById(\'adminAccountSearch\').value)">Search accounts</button>'+(window._adminAccountsErr?'<div class="mu" style="color:#ffaaaa;margin-top:10px">'+PX.e(window._adminAccountsErr)+'</div>':"")+(list||(!window._adminAccountsLoading?'<div class="mu" style="padding:14px 0">No matching accounts.</div>':""))+'<div class="row" style="margin-top:12px"><button class="sec" '+(window._adminAccountsPage<=1?'disabled':"")+' onclick="loadAdminAccounts('+Math.max(1,window._adminAccountsPage-1)+')">Previous</button><span class="mu">Page '+window._adminAccountsPage+' of '+pages+'</span><button class="sec" '+(window._adminAccountsPage>=pages?'disabled':"")+' onclick="loadAdminAccounts('+Math.min(pages,window._adminAccountsPage+1)+')">Next</button></div></div></div>';
 }
 function adminView(){
   if(!window.PX||!PX.u)return '<div class="card pad"><div class="name">Sign in to access Admin.</div></div>';
   if(!PX.u.is_admin)return '<div class="card pad"><div class="name">Admin access is not active for this account.</div><div class="mu" style="margin-top:6px">The Admin page is protected by server-side permissions.</div></div>';
+  if(window._adminAccountDetailId)return adminAccountDetailView();
   if(window._adminPostsOpen)return adminPostsView();
   if(window._adminBusinessCardsOpen)return adminBusinessCardsView();
   if(window._adminAlgorithmOpen)return adminAlgorithmView();
   if(window._adminAccountsOpen)return adminAccountsView();
-
   if(window._adminUploadOpen)return adminUploadView();
   if(!window._adminDash&&!window._adminDashLoading&&!window._adminDashErr)setTimeout(function(){loadAdminDashboard();},0);
-  var d=window._adminDash||{},t=d.totals||{},a=d.activity||{},du=d.daily_usage||{},fmt=function(n){return n===null||n===undefined?"Unavailable":Number(n).toLocaleString();},mins=function(sec){return sec===null||sec===undefined?"Unavailable":Math.round(Number(sec)/60)+" min";},when=function(v){return v?new Date(Number(v)).toLocaleString():"—";},countryName=function(code){try{return new Intl.DisplayNames(["en"],{type:"region"}).of(String(code||"").toUpperCase())||code;}catch(e){return code||"Unknown";}};
+  var d=window._adminDash||{},t=d.totals||{},a=d.activity||{},du=d.daily_usage||{},vs=d.visitor_stats||{},recentV=Array.isArray(d.recent_visitors)?d.recent_visitors:[];
+  var fmt=function(n){return n===null||n===undefined?"Unavailable":Number(n).toLocaleString();};
+  var mins=function(sec){return sec===null||sec===undefined?"Unavailable":Math.round(Number(sec)/60)+" min";};
+  var when=function(v){return v?new Date(Number(v)).toLocaleString([], {month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"—";};
+  var fmtShortDate=function(v){return v?new Date(Number(v)).toLocaleDateString([], {month:"short",day:"numeric",year:"numeric"}):"—";};
   var card=function(label,value,sub){return '<div class="card pad" style="min-width:0"><div class="mu">'+label+'</div><div style="font-size:25px;font-weight:700;margin-top:5px">'+value+'</div><div class="mu" style="margin-top:3px">'+(sub||"")+'</div></div>';};
-  var businesses=d.businesses||[],bizOptions=businesses.map(function(x){return '<option value="'+PX.e(x.id)+'">'+PX.e(x.name)+' · '+PX.e(x.location||x.category||"")+'</option>';}).join("");
   var methods=d.registration_methods||{};
-  var regPeriodOpts=[[0,"All time"],[1,"Last 24 hours"],[3,"Last 3 days"],[7,"Last 7 days"],[30,"Last 30 days"]];
+  var periodOpts=[[0,"All time"],[1,"Last 24 hours"],[3,"Last 3 days"],[7,"Last 7 days"],[30,"Last 30 days"]];
   var regActiveDays=Number(window._adminRegistrationDays||0);
-  var regActiveLabel=(regPeriodOpts.find(function(o){return o[0]===regActiveDays;})||regPeriodOpts[0])[1];
+  var regActiveLabel=(periodOpts.find(function(o){return o[0]===regActiveDays;})||periodOpts[0])[1];
   var regFilterOpen=!!window._adminRegistrationFilterOpen;
-  var regFilterPopup=regFilterOpen
-    ?'<div id="adminRegFilterPopup" role="listbox" aria-label="Registration time filter" style="position:absolute;top:calc(100% + 6px);right:0;z-index:60;width:190px;max-width:calc(100vw - 24px);background:var(--card,#141416);border:1px solid #35353a;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.68);padding:6px;display:grid;gap:2px">'
-      +'<div class="mu" style="font-size:11px;font-weight:600;letter-spacing:.03em;padding:5px 10px 6px;border-bottom:1px solid #26262a;margin-bottom:2px">Registration period</div>'
-      +regPeriodOpts.map(function(o){
-        var sel=regActiveDays===o[0];
-        return '<button type="button" role="option" aria-selected="'+(sel?'true':'false')+'" data-reg-days="'+o[0]+'" onclick="selectAdminRegPeriod('+o[0]+',event)" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;border-radius:8px;padding:9px 10px;font:inherit;font-size:13.5px;font-weight:'+(sel?'600':'500')+';cursor:pointer;background:'+(sel?'rgba(46,255,185,.12)':'transparent')+';color:'+(sel?'var(--act,#2effb9)':'var(--tx,#fff)')+'"><span>'+o[1]+'</span>'+(sel?'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><polyline points="20 6 9 17 4 12"/></svg>':'')+'</button>';
+  var visActiveDays=Number(window._adminVisitorsDays||0);
+  var visActiveLabel=(periodOpts.find(function(o){return o[0]===visActiveDays;})||periodOpts[0])[1];
+  var visFilterOpen=!!window._adminVisitorsFilterOpen;
+  var checkSvg='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><polyline points="20 6 9 17 4 12"/></svg>';
+
+  // Visitors anchored contextual popup (period filter + breakdown + recent visit timestamps)
+  var visStatsHtml='<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0">'+
+    '<div style="background:#1c1c20;border:1px solid #2a2a30;border-radius:8px;padding:7px 9px"><div class="mu" style="font-size:11px">Total visits</div><div style="font-size:16px;font-weight:700;margin-top:2px">'+fmt(vs.total_visits===undefined?0:vs.total_visits)+'</div></div>'+
+    '<div style="background:#1c1c20;border:1px solid #2a2a30;border-radius:8px;padding:7px 9px"><div class="mu" style="font-size:11px">Unique visitors</div><div style="font-size:16px;font-weight:700;margin-top:2px">'+fmt(vs.unique_visitors===undefined?d.visitors:vs.unique_visitors)+'</div></div>'+
+    '<div style="background:#1c1c20;border:1px solid #2a2a30;border-radius:8px;padding:7px 9px"><div class="mu" style="font-size:11px">Returning</div><div style="font-size:16px;font-weight:700;margin-top:2px">'+fmt(vs.returning_visitors===undefined?0:vs.returning_visitors)+'</div></div>'+
+    '<div style="background:#1c1c20;border:1px solid #2a2a30;border-radius:8px;padding:7px 9px"><div class="mu" style="font-size:11px">Active sessions</div><div style="font-size:16px;font-weight:700;margin-top:2px">'+fmt(vs.active_sessions===undefined?0:vs.active_sessions)+'</div></div>'+
+    '<div style="grid-column:1 / -1;background:#1c1c20;border:1px solid #2a2a30;border-radius:8px;padding:7px 9px;display:flex;justify-content:space-between;align-items:center"><span class="mu" style="font-size:11px">Page views</span><span style="font-size:15px;font-weight:700">'+fmt(vs.page_views===undefined?0:vs.page_views)+'</span></div>'+
+  '</div>';
+  var dev=vs.devices||{};
+  var devLine='<div class="mu" style="font-size:11px;margin-bottom:7px">Devices: Mobile '+fmt(dev.mobile||0)+' · Desktop '+fmt(dev.desktop||0)+(Number(dev.tablet||0)>0?' · Tablet '+fmt(dev.tablet):'')+(Number(vs.admin_excluded_visits||0)>0?' · '+fmt(vs.admin_excluded_visits)+' admin excluded':'')+'</div>';
+  var recentRowsHtml=recentV.length
+    ? recentV.slice(0,12).map(function(v){
+        var who=v.is_authenticated?(v.display_name||"Signed-in member"):("Guest "+PX.e(v.visitor_ref||""));
+        var status=(v.is_returning?"Returning":"New")+" · "+PX.e(v.device_type||"unknown")+" · "+Number(v.page_views||1)+" pv";
+        return '<div style="padding:7px 0;border-top:1px solid #26262a;display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(who)+'</div><div class="mu" style="font-size:11px">'+status+'</div></div><div class="mu" style="font-size:10.5px;white-space:nowrap;flex:none;text-align:right">'+PX.e(when(v.last_seen_at))+'</div></div>';
       }).join("")
+    : '<div class="mu" style="font-size:12px;padding:8px 0;border-top:1px solid #26262a">No visits recorded in this period yet.</div>';
+  var visitorsPopup=visFilterOpen
+    ? '<div id="adminVisitorsPopup" role="dialog" aria-label="Visitor details and time filter" style="position:absolute;top:calc(100% + 6px);left:0;z-index:70;width:min(320px,calc(100vw - 24px));max-height:min(70vh,480px);overflow-y:auto;background:var(--card,#141416);border:1px solid #35353a;border-radius:12px;box-shadow:0 14px 32px rgba(0,0,0,.74);padding:10px;display:grid;gap:6px">'
+      +'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px solid #26262a"><span style="font-size:12px;font-weight:600;color:var(--tx)">Visitor period & breakdown</span><button type="button" aria-label="Close visitors popup" onclick="window._adminVisitorsFilterOpen=false;render()" style="border:0;background:transparent;color:var(--mu);font-size:16px;line-height:1;padding:2px 4px;cursor:pointer">×</button></div>'
+      +'<div style="display:flex;flex-wrap:wrap;gap:4px">'
+        +periodOpts.map(function(o){
+          var sel=visActiveDays===o[0];
+          return '<button type="button" data-visitor-days="'+o[0]+'" aria-pressed="'+(sel?'true':'false')+'" onclick="selectAdminVisitorsPeriod('+o[0]+',event)" style="border:1px solid '+(sel?'var(--act,#2effb9)':'#2f2f35')+';background:'+(sel?'rgba(46,255,185,.14)':'#1b1b1f')+';color:'+(sel?'var(--act,#2effb9)':'var(--tx,#fff)')+';border-radius:8px;padding:5px 8px;font:inherit;font-size:11.5px;font-weight:'+(sel?'600':'500')+';cursor:pointer;display:inline-flex;align-items:center;gap:4px">'+o[1]+(sel?checkSvg:'')+'</button>';
+        }).join("")
+      +'</div>'
+      +visStatsHtml
+      +devLine
+      +'<div class="mu" style="font-size:11px;font-weight:600;letter-spacing:.03em;margin-top:2px">Recent visits & sessions</div>'
+      +'<div style="display:grid">'+recentRowsHtml+'</div>'
+    +'</div>'
+    : "";
+
+  // Registered accounts anchored contextual popup (period filter + real paginated account list)
+  var popAccData=window._adminRegPopupAccounts||null;
+  var popAccRows=(popAccData&&Array.isArray(popAccData.accounts))?popAccData.accounts:[];
+  var popAccTotal=Number((popAccData&&popAccData.total)||0);
+  var popAccPage=Number(window._adminRegPopupPage||1);
+  var popAccSize=Number((popAccData&&popAccData.page_size)||20);
+  var popAccPages=Math.max(1,Math.ceil(popAccTotal/popAccSize));
+  var popAccListHtml="";
+  if(window._adminRegPopupLoading){
+    popAccListHtml='<div class="mu" style="font-size:12px;padding:10px 0;text-align:center">Loading accounts…</div>';
+  } else if(window._adminRegPopupErr){
+    popAccListHtml='<div style="font-size:12px;color:#ffaaaa;padding:8px 0">'+PX.e(window._adminRegPopupErr)+'</div>';
+  } else if(popAccRows.length){
+    popAccListHtml=popAccRows.map(function(acc){
+      var displayName=acc.name||acc.handle||acc.email||"Account";
+      var handleTxt=acc.handle?"@"+acc.handle:"No username";
+      var methodTxt=(Array.isArray(acc.auth_methods)&&acc.auth_methods.length)?acc.auth_methods.join(" / "):"Unknown";
+      return '<button type="button" onclick="openAdminAccountDetail(\''+PX.e(acc.id)+'\',event)" style="display:block;width:100%;text-align:left;border:0;border-top:1px solid #26262a;background:transparent;color:inherit;padding:8px 4px;font:inherit;cursor:pointer">'+
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><span style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(displayName)+'</span><span class="mu" style="font-size:10.5px;white-space:nowrap;flex:none">'+PX.e(fmtShortDate(acc.created_at))+'</span></div>'+
+        '<div class="mu" style="font-size:11.5px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(handleTxt)+' · '+PX.e(methodTxt)+(acc.is_admin?' · Admin':'')+(acc.is_premium?' · Premium':'')+'</div>'+
+      '</button>';
+    }).join("");
+  } else {
+    popAccListHtml='<div class="mu" style="font-size:12px;padding:10px 0;border-top:1px solid #26262a;text-align:center">No registered accounts in this period.</div>';
+  }
+  var regFilterPopup=regFilterOpen
+    ?'<div id="adminRegFilterPopup" role="dialog" aria-label="Registered accounts filter and list" style="position:absolute;top:calc(100% + 6px);right:0;z-index:70;width:min(330px,calc(100vw - 24px));max-height:min(74vh,520px);overflow-y:auto;background:var(--card,#141416);border:1px solid #35353a;border-radius:12px;box-shadow:0 14px 32px rgba(0,0,0,.74);padding:10px;display:grid;gap:6px">'
+      +'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px solid #26262a"><span style="font-size:12px;font-weight:600;color:var(--tx)">Registered accounts · '+PX.e(regActiveLabel)+'</span><button type="button" aria-label="Close registered accounts popup" onclick="window._adminRegistrationFilterOpen=false;render()" style="border:0;background:transparent;color:var(--mu);font-size:16px;line-height:1;padding:2px 4px;cursor:pointer">×</button></div>'
+      +'<div role="listbox" aria-label="Registration time filter" style="display:flex;flex-wrap:wrap;gap:4px">'
+        +periodOpts.map(function(o){
+          var sel=regActiveDays===o[0];
+          return '<button type="button" role="option" aria-selected="'+(sel?'true':'false')+'" data-reg-days="'+o[0]+'" onclick="selectAdminRegPeriod('+o[0]+',event)" style="border:1px solid '+(sel?'var(--act,#2effb9)':'#2f2f35')+';background:'+(sel?'rgba(46,255,185,.14)':'#1b1b1f')+';color:'+(sel?'var(--act,#2effb9)':'var(--tx,#fff)')+';border-radius:8px;padding:5px 8px;font:inherit;font-size:11.5px;font-weight:'+(sel?'600':'500')+';cursor:pointer;display:inline-flex;align-items:center;gap:4px">'+o[1]+(sel?checkSvg:'')+'</button>';
+        }).join("")
+      +'</div>'
+      +'<div class="mu" style="font-size:11px;display:flex;justify-content:space-between;align-items:center;margin-top:2px"><span>Accounts ('+popAccTotal.toLocaleString()+')</span><button type="button" onclick="openAdminAccounts()" style="border:0;background:transparent;color:var(--act,#2effb9);font:inherit;font-size:11px;font-weight:600;cursor:pointer;padding:0">View all</button></div>'
+      +'<div style="display:grid;max-height:260px;overflow-y:auto">'+popAccListHtml+'</div>'
+      +(popAccPages>1?'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:6px;border-top:1px solid #26262a"><button type="button" class="sec" style="padding:4px 9px;font-size:11.5px" '+(popAccPage<=1?'disabled':'')+' onclick="loadAdminRegPopupAccounts('+Math.max(1,popAccPage-1)+')">Prev</button><span class="mu" style="font-size:11px">Page '+popAccPage+' of '+popAccPages+'</span><button type="button" class="sec" style="padding:4px 9px;font-size:11.5px" '+(popAccPage>=popAccPages?'disabled':'')+' onclick="loadAdminRegPopupAccounts('+Math.min(popAccPages,popAccPage+1)+')">Next</button></div>':'')
     +'</div>'
     :"";
+
+  var active24Sub=(Number(a.active_24h_signed_in||0)>0)
+    ? (fmt(a.active_24h_signed_in)+" signed-in · active visitors")
+    : "Active visitors · last 24h";
+  var visSub=visActiveLabel+" · "+fmt(vs.total_visits||0)+" visits";
+
   return '<div style="display:grid;gap:12px">'+
-    '<div class="row"><div><div class="name" style="font-size:22px">Admin dashboard</div><div class="mu">Procinity platform overview</div></div><div class="row" style="gap:7px"><button class="sec" onclick="loadAdminDashboard()">Refresh</button></div></div>'+
+    '<div class="row"><div><div class="name" style="font-size:22px">Admin dashboard</div><div class="mu">Procinity platform overview</div></div><div class="row" style="gap:7px"><button class="sec" onclick="loadAdminDashboard(true)">Refresh</button></div></div>'+
     (window._adminDashErr?'<div class="card pad" style="border-color:#8b4545;color:#ffaaaa">'+PX.e(window._adminDashErr)+'</div>':"")+(d.metric_errors&&Object.keys(d.metric_errors).length?'<div class="card pad" style="border-color:#8b7545"><b>Some metrics are unavailable</b><div class="mu" style="margin-top:5px">'+PX.e(Object.keys(d.metric_errors).join(", "))+' could not be loaded. Other figures below are returned from the database.</div></div>':"")+
      '<div class="grid">'+
-    '<div class="card pad" style="min-width:0"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="mu">Visitors</div><button type="button" aria-label="Filter visitors" aria-expanded="'+(window._adminVisitorsFilterOpen?'true':'false')+'" onclick="window._adminVisitorsFilterOpen=!window._adminVisitorsFilterOpen;render()" style="border:0;background:transparent;color:var(--tx);padding:2px 4px;cursor:pointer;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button></div><div style="font-size:25px;font-weight:700;margin-top:5px">'+fmt(d.visitors)+'</div></div>'+
-    '<div class="card pad" style="min-width:0;position:relative;overflow:visible;'+(regFilterOpen?'z-index:60;':'')+'"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="mu">Registered accounts</div><button type="button" id="adminRegFilterBtn" aria-label="Filter registered accounts" aria-haspopup="listbox" aria-expanded="'+(regFilterOpen?'true':'false')+'" onclick="toggleAdminRegFilter(event)" style="border:0;background:transparent;color:'+(regFilterOpen?'var(--act,#2effb9)':'var(--tx)')+';padding:2px 4px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transition:transform .16s ease;transform:'+(regFilterOpen?'rotate(180deg)':'none')+'"><path d="m6 9 6 6 6-6"/></svg></button></div><button type="button" onclick="openAdminAccounts()" style="border:0;background:transparent;color:inherit;padding:0;text-align:left;font:inherit;cursor:pointer;width:100%"><div style="font-size:25px;font-weight:700;margin-top:5px">'+fmt(t.registered_selected===undefined?t.total_users:t.registered_selected)+'</div><div class="mu" style="margin-top:3px">'+regActiveLabel+'</div></button>'+regFilterPopup+'</div>'+
-    card("Active · 24 hours",fmt(a.active_24h),"Signed-in accounts")+card("Premium subscribers",fmt(t.premium_subscribers),"Currently marked Premium")+card("Average session",mins(a.avg_session_seconds),"Foreground tracked time")+'<div class="card pad" style="min-width:0"><div class="mu">Average daily use</div><div style="font-size:25px;font-weight:700;margin-top:5px">'+mins(du.avg_daily_seconds)+'</div><div class="row" style="margin-top:5px;gap:6px"><select aria-label="Average daily use period" onchange="window._adminUsageDays=Number(this.value);loadAdminDashboard()" style="max-width:115px;padding:5px 22px 5px 7px"><option value="1" '+(window._adminUsageDays===1?'selected':"")+'>24 hours</option><option value="7" '+(window._adminUsageDays===7?'selected':"")+'>7 days</option><option value="30" '+(window._adminUsageDays===30?'selected':"")+'>30 days</option></select></div></div></div>'+
-    (window._adminVisitorsFilterOpen?'<div class="card pad"><div class="name">Visitor time filter</div><div class="row" style="flex-wrap:wrap;margin-top:9px;gap:7px">'+[[0,"All time"],[1,"Last 24 hours"],[3,"Last 3 days"],[7,"Last 7 days"],[30,"Last 30 days"]].map(function(o){return '<button class="'+(window._adminVisitorsDays===o[0]?'pri':'sec')+'" onclick="window._adminVisitorsDays='+o[0]+';window.loadAdminDashboard()">'+o[1]+'</button>';}).join("")+'</div></div>':"")+
+    '<div class="card pad" style="min-width:0;position:relative;overflow:visible;'+(visFilterOpen?'z-index:70;':'')+'"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="mu">Visitors</div><button type="button" id="adminVisitorsFilterBtn" aria-label="Filter and inspect visitors" aria-haspopup="dialog" aria-expanded="'+(visFilterOpen?'true':'false')+'" onclick="toggleAdminVisitorsFilter(event)" style="border:0;background:transparent;color:'+(visFilterOpen?'var(--act,#2effb9)':'var(--tx)')+';padding:2px 4px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transition:transform .16s ease;transform:'+(visFilterOpen?'rotate(180deg)':'none')+'"><path d="m6 9 6 6 6-6"/></svg></button></div><button type="button" onclick="toggleAdminVisitorsFilter(event)" style="border:0;background:transparent;color:inherit;padding:0;text-align:left;font:inherit;cursor:pointer;width:100%"><div style="font-size:25px;font-weight:700;margin-top:5px">'+fmt(vs.unique_visitors===undefined?d.visitors:vs.unique_visitors)+'</div><div class="mu" style="margin-top:3px">'+visSub+'</div></button>'+visitorsPopup+'</div>'+
+    '<div class="card pad" style="min-width:0;position:relative;overflow:visible;'+(regFilterOpen?'z-index:70;':'')+'"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="mu">Registered accounts</div><button type="button" id="adminRegFilterBtn" aria-label="Filter and view registered accounts" aria-haspopup="dialog" aria-expanded="'+(regFilterOpen?'true':'false')+'" onclick="toggleAdminRegFilter(event)" style="border:0;background:transparent;color:'+(regFilterOpen?'var(--act,#2effb9)':'var(--tx)')+';padding:2px 4px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transition:transform .16s ease;transform:'+(regFilterOpen?'rotate(180deg)':'none')+'"><path d="m6 9 6 6 6-6"/></svg></button></div><button type="button" onclick="toggleAdminRegFilter(event)" style="border:0;background:transparent;color:inherit;padding:0;text-align:left;font:inherit;cursor:pointer;width:100%"><div style="font-size:25px;font-weight:700;margin-top:5px">'+fmt(t.registered_selected===undefined?t.total_users:t.registered_selected)+'</div><div class="mu" style="margin-top:3px">'+regActiveLabel+'</div></button>'+regFilterPopup+'</div>'+
+    card("Active · 24 hours",fmt(a.active_24h),active24Sub)+card("Premium subscribers",fmt(t.premium_subscribers),"Currently marked Premium")+card("Average session",mins(a.avg_session_seconds),"Foreground tracked time")+'<div class="card pad" style="min-width:0"><div class="mu">Average daily use</div><div style="font-size:25px;font-weight:700;margin-top:5px">'+mins(du.avg_daily_seconds)+'</div><div class="row" style="margin-top:5px;gap:6px"><select aria-label="Average daily use period" onchange="window._adminUsageDays=Number(this.value);loadAdminDashboard(true)" style="max-width:115px;padding:5px 22px 5px 7px"><option value="1" '+(window._adminUsageDays===1?'selected':"")+'>24 hours</option><option value="7" '+(window._adminUsageDays===7?'selected':"")+'>7 days</option><option value="30" '+(window._adminUsageDays===30?'selected':"")+'>30 days</option></select></div></div></div>'+
+    '<div class="mu" style="font-size:11px;line-height:1.5">Visits: '+fmt(vs.total_visits||0)+' total · '+fmt(vs.unique_visitors===undefined?d.visitors:vs.unique_visitors)+' unique · '+fmt(vs.returning_visitors||0)+' returning · '+fmt(vs.active_sessions||0)+' active sessions · '+fmt(vs.page_views||0)+' page views</div>'+
     '<div class="mu" style="font-size:11px;line-height:1.5">Account methods (accounts may use more than one): Google '+fmt(methods.google_accounts)+' · Password '+fmt(methods.password_accounts)+' · Passkey '+fmt(methods.passkey_accounts)+'</div>'+
-    '<div class="mu" style="font-size:11px;line-height:1.5">'+PX.e(d.tracking_note||"Usage is measured for signed-in accounts only.")+'</div>'+
+    '<div class="mu" style="font-size:11px;line-height:1.5">'+PX.e(d.tracking_note||"Real visits and foreground time are measured persistently for anonymous and signed-in visitors.")+'</div>'+
   '</div>';
 }
 function adminUploadView(){
@@ -20132,36 +20350,167 @@ function feedView(){
 }
 function meView(){return (S.mt==="Learning"?learningView():S.mt==="Work"?jobsView():S.mt==="Listings"?listingsView():S.mt==="Cart"?cartView():S.mt==="Businesses"?businessesView():S.mt==="BizProfile"?bizManageView():S.mt==="Bookings"?bookingsView():S.mt==="Notifications"?notifView():S.mt==="ShopCur"?curView():S.mt==="DelLoc"?locView():S.mt==="Admin"?adminView():S.mt==="PayM"||S.mt==="Premium"?payView():S.mt==="ShipAddr"?shipView():S.mt==="Settings"?settingsView():(S.mt?"":feedView()))+(S.mt==="Work"||S.mt==="Learning"?'':'<div class="chips" style="display:none;padding:0'+(S.mt==="Work"?';display:none':'')+'">'+["Listings"].map(function(t){return '<button class="chip '+(S.mt===t?'on':'')+'" onclick="S.mt=S.mt===\''+t+'\'?\'\':\''+t+'\';render()">'+t+'</button>'}).join("")+'</div>')}
 (function(){
-  function getVisitorId(){
-    var visitorId=localStorage.getItem("_pxVisitorId");
-    if(!visitorId||!/^[A-Za-z0-9_-]{16,100}$/.test(visitorId)){
-      visitorId=window.crypto&&window.crypto.randomUUID?window.crypto.randomUUID().replace(/-/g,""):String(Date.now())+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
-      localStorage.setItem("_pxVisitorId",visitorId);
-    }
-    return visitorId;
-  }
-  try{
-    var visitorId=getVisitorId();
-    _premRequest("POST","analytics/visit",{visitor_id:visitorId}).catch(function(){});
-  }catch(e){}
-})();
-(function(){
   if(window.__pxUsageTracker)return;
   window.__pxUsageTracker=true;
-  var last=Date.now(),visitorId="";
-  try{visitorId=localStorage.getItem("_pxVisitorId")||"";}catch(e){}
-  if(!/^[A-Za-z0-9_-]{16,100}$/.test(visitorId)){
-    visitorId=window.crypto&&window.crypto.randomUUID?window.crypto.randomUUID().replace(/-/g,""):String(Date.now())+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
-    try{localStorage.setItem("_pxVisitorId",visitorId);}catch(e){}
+  var QUEUE_KEY="_pxAnalyticsQueue";
+  var VISIT_KEY="_pxVisitSession";
+  var INACTIVITY_MS=30*60*1000;
+  function makeId(){
+    try{if(window.crypto&&window.crypto.randomUUID)return window.crypto.randomUUID().replace(/-/g,"");}catch(e){}
+    return String(Date.now())+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
   }
-  var visitId=window.__pxUsageVisitId||(window.__pxUsageVisitId=(window.crypto&&window.crypto.randomUUID?window.crypto.randomUUID():String(Date.now())+"-"+Math.random().toString(36).slice(2)));
-  function heartbeat(){
-    var now=Date.now(),elapsed=Math.max(0,Math.min(30,Math.round((now-last)/1000)));last=now;
-    if(document.visibilityState!=="visible"||elapsed<10)return;
-    _premRequest("POST","analytics/heartbeat",{visitor_id:visitorId,seconds:elapsed,visit_id:visitId}).catch(function(){});
+  function getVisitorId(){
+    var v="";
+    try{v=localStorage.getItem("_pxVisitorId")||"";}catch(e){}
+    if(!/^[A-Za-z0-9_-]{16,100}$/.test(v)){
+      v=makeId();
+      try{localStorage.setItem("_pxVisitorId",v);}catch(e){}
+    }
+    return v;
   }
-  setInterval(heartbeat,15000);
-  document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")last=Date.now();else heartbeat();});
+  function getOrCreateVisitId(){
+    var now=Date.now(),rec=null;
+    try{rec=JSON.parse(sessionStorage.getItem(VISIT_KEY)||"null");}catch(e){}
+    if(!rec||!rec.id||!/^[A-Za-z0-9_-]{12,100}$/.test(rec.id)||(now-Number(rec.ts||0))>INACTIVITY_MS){
+      rec={id:"vs_"+makeId(),ts:now};
+    } else {
+      rec.ts=now;
+    }
+    try{sessionStorage.setItem(VISIT_KEY,JSON.stringify(rec));}catch(e){}
+    window.__pxUsageVisitId=rec.id;
+    return rec.id;
+  }
+  function readQueue(){
+    try{var q=JSON.parse(localStorage.getItem(QUEUE_KEY)||"[]");return Array.isArray(q)?q.slice(-25):[];}catch(e){return [];}
+  }
+  function writeQueue(q){
+    try{localStorage.setItem(QUEUE_KEY,JSON.stringify(q.slice(-25)));}catch(e){}
+  }
+  function enqueue(item){
+    var q=readQueue();
+    if(q.some(function(x){return x&&x.event_id===item.event_id;}))return;
+    q.push(item);
+    writeQueue(q);
+  }
+  function dequeue(eventId){
+    var q=readQueue().filter(function(x){return x&&x.event_id!==eventId;});
+    writeQueue(q);
+  }
+  var retryTimer=null,retryAttempt=0,flushing=false;
+  function sendEvent(endpoint,payload,useBeacon){
+    var url="/api/"+endpoint;
+    var bodyStr=JSON.stringify(payload);
+    if(useBeacon&&typeof navigator!=="undefined"&&typeof navigator.sendBeacon==="function"){
+      try{
+        var blob=new Blob([bodyStr],{type:"application/json"});
+        if(navigator.sendBeacon(url,blob))return Promise.resolve(true);
+      }catch(e){}
+    }
+    return fetch(url,{
+      method:"POST",
+      credentials:"include",
+      cache:"no-store",
+      headers:{"content-type":"application/json"},
+      body:bodyStr
+    }).then(function(res){
+      return !!(res&&res.ok);
+    }).catch(function(){
+      return false;
+    });
+  }
+  function scheduleRetry(){
+    if(retryTimer||retryAttempt>=4)return;
+    var delays=[3000,10000,30000,60000];
+    var wait=delays[Math.min(retryAttempt,delays.length-1)];
+    retryAttempt++;
+    retryTimer=setTimeout(function(){retryTimer=null;flushQueue();},wait);
+  }
+  function flushQueue(useBeacon){
+    if(flushing&&!useBeacon)return;
+    var q=readQueue();
+    if(!q.length){retryAttempt=0;return;}
+    if(useBeacon){
+      q.forEach(function(item){
+        if(item&&item.endpoint&&item.payload){
+          sendEvent(item.endpoint,item.payload,true);
+        }
+      });
+      return;
+    }
+    flushing=true;
+    var item=q[0];
+    sendEvent(item.endpoint,item.payload,false).then(function(ok){
+      flushing=false;
+      if(ok){
+        dequeue(item.event_id);
+        retryAttempt=0;
+        if(readQueue().length)setTimeout(flushQueue,150);
+      } else {
+        scheduleRetry();
+      }
+    }).catch(function(){
+      flushing=false;
+      scheduleRetry();
+    });
+  }
+  var visitorId=getVisitorId();
+  var lastTrackedTab="";
+  window.__pxTrackVisit=function(opts){
+    opts=opts||{};
+    var vid=getVisitorId();
+    var vsid=getOrCreateVisitId();
+    var tabPath=opts.path||((typeof location!=="undefined"?location.pathname:"/")+(window.S&&S.tab?"#"+S.tab:""));
+    if(opts.pageView){
+      var key=String(opts.viewKey||tabPath);
+      if(key===lastTrackedTab)return;
+      lastTrackedTab=key;
+    }
+    var evId="ev_"+makeId();
+    var payload={
+      visitor_id:vid,
+      visit_id:vsid,
+      event_id:opts.syncAuth?("sync_"+vsid):evId,
+      path:tabPath,
+      referrer:typeof document!=="undefined"?(document.referrer||""):"",
+      is_pageview:!!opts.pageView,
+      is_auth_sync:!!opts.syncAuth
+    };
+    enqueue({event_id:payload.event_id,endpoint:"analytics/visit",payload:payload});
+    flushQueue(false);
+  };
+  var last=Date.now();
+  function heartbeat(useBeacon){
+    var now=Date.now(),elapsed=Math.max(0,Math.min(30,Math.round((now-last)/1000)));
+    last=now;
+    if(!useBeacon&&document.visibilityState!=="visible")return;
+    if(elapsed<10)return;
+    var payload={visitor_id:getVisitorId(),seconds:elapsed,visit_id:getOrCreateVisitId()};
+    sendEvent("analytics/heartbeat",payload,!!useBeacon).then(function(ok){
+      if(!ok&&!useBeacon){
+        enqueue({event_id:"hb_"+makeId(),endpoint:"analytics/heartbeat",payload:payload});
+        scheduleRetry();
+      }
+    });
+  }
+  window.__pxTrackVisit({pageView:false});
+  setInterval(function(){heartbeat(false);},15000);
+  document.addEventListener("visibilitychange",function(){
+    if(document.visibilityState==="visible"){last=Date.now();flushQueue(false);}
+    else{heartbeat(true);}
+  });
+  window.addEventListener("online",function(){retryAttempt=0;flushQueue(false);});
+  window.addEventListener("pagehide",function(){heartbeat(true);flushQueue(true);});
+  window.addEventListener("hashchange",function(){
+    try{window.__pxTrackVisit({pageView:true,path:location.pathname+(location.hash||"")});}catch(e){}
+  });
+  if(typeof document!=="undefined"&&typeof document.addEventListener==="function"){
+    document.addEventListener("click",function(ev){
+      var el=ev&&ev.target&&ev.target.closest?ev.target.closest("nav [data-t]"):null;
+      if(!el)return;
+      var t=el.getAttribute("data-t");
+      if(t)setTimeout(function(){window.__pxTrackVisit({pageView:true,path:"/"+t,viewKey:"tab:"+t});},50);
+    },true);
+  }
 })();
 function profMenu(btn,o){
   var old=o.querySelector("#pgMenu");if(old){old.remove();return}
@@ -20916,7 +21265,7 @@ function render(){
   $("msgBtn").setAttribute("aria-label",inWork?"Back":"Menu");$("msgBtn").style.marginLeft=inWork?(S.mt==="Bookings"&&S.tab==="me"?"-10px":"-11px"):"0";
   (function(){var mb=$("msgBtn"),im=mb.querySelector("img"),previousDisplay=mb.style.display,adminHere=S.mt==="Admin"&&window.PX&&PX.u&&PX.u.is_admin;if(adminHere){if(im)im.style.display="none";var sv=mb.querySelector("svg");if(sv)sv.style.display="none";var tag=mb.querySelector("[data-admin-posts-label]");if(!tag){tag=document.createElement("span");tag.setAttribute("data-admin-posts-label","1");tag.textContent="Admin posts";mb.appendChild(tag)}mb.style.cssText="display:inline-flex!important;align-items:center;justify-content:center;width:auto;min-width:94px;min-height:38px;height:38px;padding:0 13px;margin:4px 0 0 0;border:1px solid #55585d;border-radius:10px;background:transparent!important;color:#fff!important;font:600 13px/1 system-ui,-apple-system,Segoe UI,sans-serif;white-space:nowrap;opacity:1;visibility:visible;box-shadow:none;cursor:pointer;";return;}var staleTag=mb.querySelector("[data-admin-posts-label]");if(staleTag)staleTag.remove();mb.style.cssText="padding:4px;margin:4px 0 0 0;border:0;background:none;color:var(--tx);line-height:0";mb.style.display=previousDisplay;var avSrc=(window.PX&&PX.u&&PX.u.avatar)?PX.u.avatar:"/assets/aistudio/icon-maskable-512_ea8ee004.png";if(!im){im=document.createElement("img");im.alt="";im.style.cssText="width:30px;height:30px;border-radius:50%;object-fit:cover;object-position:50% 22%;display:block;border:1px solid rgba(255,255,255,0.7)";mb.appendChild(im)}im.src=avSrc;var svg=mb.querySelector("svg");if(svg)svg.style.display=inWork?"block":"none";im.style.display=inWork?"none":"block"})();;
 
-  (function(){var h=document.querySelector("h1"),logo=$("logo"),msg=$("msgBtn"),right=$("menuBtn").parentNode,nav=document.getElementById("adminTopNav");if(onAdminPg){if(!nav){nav=document.createElement("nav");nav.id="adminTopNav";nav.className="adminTopNav";nav.setAttribute("aria-label","Admin navigation");nav.innerHTML="<button type=\"button\" data-admin-section=\"overview\" aria-current=\"page\">Overview</button><button type=\"button\" data-admin-section=\"posts\">Admin Posts</button><button type=\"button\" data-admin-section=\"algorithm\">Algorithm</button><button type=\"button\" data-admin-section=\"business-cards\">Cards</button>";h.insertBefore(nav,right);}logo.style.display="none";logo.style.position="";logo.style.left="";logo.style.transform="";msg.style.setProperty("display","none","important");right.style.flex="0 0 auto";right.style.marginLeft="0";h.style.gap="0";var active=window._adminPostsOpen?"posts":window._adminBusinessCardsOpen?"business-cards":window._adminAlgorithmOpen?"algorithm":(window._adminAccountsOpen||window._adminVideosOpen||window._adminUploadOpen)?"":"overview";function activateAdminSection(section){if(section==="posts"){window.openAdminPosts();return;}if(section==="algorithm"){window.openAdminAlgorithm();return;}if(section==="business-cards"){window.openAdminBusinessCards();return;}if(section==="overview"){window._adminPostsOpen=false;window._adminBusinessCardsOpen=false;window._adminAlgorithmOpen=false;window._adminAccountsOpen=false;window._adminVideosOpen=false;window._adminUploadOpen=false;window._adminVideoEditId="";window.scrollTo(0,0);render();return;}}Array.prototype.forEach.call(nav.querySelectorAll("button"),function(btn){var section=btn.getAttribute("data-admin-section");btn.setAttribute("aria-current",section===active?"page":"false");btn.onclick=function(ev){ev.preventDefault();ev.stopPropagation();activateAdminSection(section);};});if(!nav._adminTapFix){nav._adminTapFix=true;var suppressClick=false;nav.addEventListener("pointerdown",function(ev){if(ev.pointerType!=="touch")return;var btn=ev.target.closest("button[data-admin-section]");if(!btn)return;suppressClick=true;activateAdminSection(btn.getAttribute("data-admin-section"));},true);nav.addEventListener("click",function(ev){if(suppressClick){suppressClick=false;ev.preventDefault();ev.stopImmediatePropagation();}},true);nav.addEventListener("pointercancel",function(){suppressClick=false;},true);}}else{if(nav)nav.remove();logo.style.display="";right.style.marginLeft="";right.style.flex="";h.style.gap="";}})();
+  (function(){var h=document.querySelector("h1"),logo=$("logo"),msg=$("msgBtn"),right=$("menuBtn").parentNode,nav=document.getElementById("adminTopNav");if(onAdminPg){if(!nav){nav=document.createElement("nav");nav.id="adminTopNav";nav.className="adminTopNav";nav.setAttribute("aria-label","Admin navigation");nav.innerHTML="<button type=\"button\" data-admin-section=\"overview\" aria-current=\"page\">Overview</button><button type=\"button\" data-admin-section=\"posts\">Admin Posts</button><button type=\"button\" data-admin-section=\"algorithm\">Algorithm</button><button type=\"button\" data-admin-section=\"business-cards\">Cards</button>";h.insertBefore(nav,right);}logo.style.display="none";logo.style.position="";logo.style.left="";logo.style.transform="";msg.style.setProperty("display","none","important");right.style.flex="0 0 auto";right.style.marginLeft="0";h.style.gap="0";var active=window._adminPostsOpen?"posts":window._adminBusinessCardsOpen?"business-cards":window._adminAlgorithmOpen?"algorithm":(window._adminAccountsOpen||window._adminAccountDetailId||window._adminVideosOpen||window._adminUploadOpen)?"":"overview";function activateAdminSection(section){window._adminRegistrationFilterOpen=false;window._adminVisitorsFilterOpen=false;window._adminAccountDetailId="";if(section==="posts"){window.openAdminPosts();return;}if(section==="algorithm"){window.openAdminAlgorithm();return;}if(section==="business-cards"){window.openAdminBusinessCards();return;}if(section==="overview"){window._adminPostsOpen=false;window._adminBusinessCardsOpen=false;window._adminAlgorithmOpen=false;window._adminAccountsOpen=false;window._adminVideosOpen=false;window._adminUploadOpen=false;window._adminVideoEditId="";window.scrollTo(0,0);render();return;}}Array.prototype.forEach.call(nav.querySelectorAll("button"),function(btn){var section=btn.getAttribute("data-admin-section");btn.setAttribute("aria-current",section===active?"page":"false");btn.onclick=function(ev){ev.preventDefault();ev.stopPropagation();activateAdminSection(section);};});if(!nav._adminTapFix){nav._adminTapFix=true;var suppressClick=false;nav.addEventListener("pointerdown",function(ev){if(ev.pointerType!=="touch")return;var btn=ev.target.closest("button[data-admin-section]");if(!btn)return;suppressClick=true;activateAdminSection(btn.getAttribute("data-admin-section"));},true);nav.addEventListener("click",function(ev){if(suppressClick){suppressClick=false;ev.preventDefault();ev.stopImmediatePropagation();}},true);nav.addEventListener("pointercancel",function(){suppressClick=false;},true);}}else{if(nav)nav.remove();logo.style.display="";right.style.marginLeft="";right.style.flex="";h.style.gap="";}})();
   $("msgBtn").onclick=onAdminPg?function(){window.openAdminPosts()}:S.tab==="people"?function(){S.q="";$("q").value="";S.tab="me";S.mt=S.fromSocial?"":"Work";S.fromSocial=0;window.scrollTo(0,0);render()}:inWork?function(){if(S.mt==="Learning"&&(S.learnCourseId||S.learnStudyId)){S.learnCourseId="";S.learnViewMode="";S.learnStudyId="";window.scrollTo(0,0);render();return}if(S.mt==="Bookings"&&S.bko){S.bko=0;window.scrollTo(0,0);render();return}if(S.mt==="BizProfile"&&S.from!=="profile"){S.mt="Work";window.scrollTo(0,0);render();return}if(S.mt==="ShipAddr"&&S.fromDel){S.fromDel=0;S.mt="DelLoc";window.scrollTo(0,0);render();return}S.mt="";window.scrollTo(0,0);if(S.from==="profile"){S.from="";S.tab="profile";render()}else{render();openMenu()}}:function(){openMenu()};
   if(onAdminPg){$("msgBtn").onclick=function(ev){if(ev){ev.preventDefault();ev.stopPropagation();}window.openAdminPosts();};$("msgBtn").setAttribute("onclick","window.openAdminPosts();");}
   $("locBtn").className="chip"+(S.near?" on":"");
@@ -24527,7 +24876,7 @@ var RAT=[4.7,4.9,4.5,4.6,4.4,4.8];
 var IC={discover:'<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></svg>',market:'<svg viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg>',people:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14c2.5 0 4.5 2 4.5 4.5"/></svg>',me:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>',meFill:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg>'};
 $("nav").innerHTML=[["discover","🏠","Discover"],["market","🏷️","Shopping"],["me","👤","Social"],["profile","🙂","Me"]].map(function(t){return '<button data-t="'+t[0]+'"><b>'+IC[{people:"me",me:"people",profile:"meFill"}[t[0]]||t[0]]+'</b>'+t[2]+'</button>'}).join("");
 function _getActiveMainTab(){return S.tab==="me"?(S.mt?"":"me"):S.tab}
-function _clearSubsectionNavState(){S.mt="";S.from="";S.fromSocial=0;S.fromDel=0;S.bko=0;S.learnCourseId="";S.learnLessonId="";S.learnStudyId="";S.learnViewMode="";window._adminPostsOpen=false;window._adminBusinessCardsOpen=false;window._adminAlgorithmOpen=false;window._adminAccountsOpen=false;window._adminVideosOpen=false;window._adminUploadOpen=false;window._adminVideoEditId="";window._adminPostEditId="";window._adminRegistrationFilterOpen=false}
+function _clearSubsectionNavState(){S.mt="";S.from="";S.fromSocial=0;S.fromDel=0;S.bko=0;S.learnCourseId="";S.learnLessonId="";S.learnStudyId="";S.learnViewMode="";window._adminPostsOpen=false;window._adminBusinessCardsOpen=false;window._adminAlgorithmOpen=false;window._adminAccountsOpen=false;window._adminAccountDetailId="";window._adminVideosOpen=false;window._adminUploadOpen=false;window._adminVideoEditId="";window._adminPostEditId="";window._adminRegistrationFilterOpen=false;window._adminVisitorsFilterOpen=false}
 Array.prototype.forEach.call($("nav").children,function(b){b.onclick=function(){var destination=b.dataset.t;if(!destination)return;if(window._discPauseAllVideos)window._discPauseAllVideos();if(window._socVideoPlayback)window._socVideoPlayback.pauseAll();var activeMainTab=_getActiveMainTab();if(destination===activeMainTab){if(window._refreshActiveFeed)window._refreshActiveFeed("navigation");window.scrollTo(0,0);return}S.q="";if($("q"))$("q").value="";_clearSubsectionNavState();S.tab=destination;window.scrollTo(0,0);render()}});
 window.hasValidCoords=function(b){if(!b)return false;var lat=b.latitude,lng=b.longitude;if(lat==null||lat===""||lng==null||lng==="")return false;lat=Number(lat);lng=Number(lng);return isFinite(lat)&&isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180};
 window.buildGoogleMapsDirectionsUrl=function(b){
@@ -32878,6 +33227,7 @@ if (window.PX && !window._pxLearnAuthHooked) {
       try { _origOnAuth(); } catch (e) {}
     }
     try { refreshLearningUI(); } catch (e) {}
+    try { if (typeof window.__pxTrackVisit === "function") window.__pxTrackVisit({ syncAuth: true }); } catch (e) {}
   };
 }
 

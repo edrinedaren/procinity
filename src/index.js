@@ -255,6 +255,33 @@ async function sha256(data) {
 const sha256hex = async (s) =>
   [...(await sha256(s))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
+const _paymentsReadyDbs = new WeakSet();
+const _adminAnalyticsReadyDbs = new WeakSet();
+
+function detectDeviceType(uaRaw) {
+  const ua = String(uaRaw || "").toLowerCase();
+  if (!ua) return "unknown";
+  if (/ipad|tablet|playbook|silk|(android(?!.*mobi))/i.test(ua)) return "tablet";
+  if (/mobi|iphone|ipod|android|blackberry|iemobile|opera mini|windows phone/i.test(ua)) return "mobile";
+  return "desktop";
+}
+function sanitizeTrackPath(raw) {
+  const s = String(raw || "/").replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  if (!s) return "/";
+  return (s.startsWith("/") ? s : "/" + s).slice(0, 200);
+}
+function sanitizeTrackReferrer(raw) {
+  const s = String(raw || "").replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  if (!s) return "";
+  try {
+    const u = new URL(s);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+    return (u.origin + u.pathname).slice(0, 240);
+  } catch {
+    return "";
+  }
+}
+
 // ---------- Backblaze B2 S3 storage ----------
 const B2_DEFAULT_BUCKET = "procinity-images-2026";
 const B2_DEFAULT_ENDPOINT = "https://s3.eu-central-003.backblazeb2.com";
@@ -4109,6 +4136,214 @@ async function handle(request, env, url, ctx = null) {
     });
   }
 
+  async function ensureAdminAnalyticsTables(env) {
+    if (!env || !env.DB || _adminAnalyticsReadyDbs.has(env.DB)) return;
+    await env.DB.batch([
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_usage_sessions (session_id TEXT PRIMARY KEY,user_id TEXT NOT NULL,country TEXT NOT NULL DEFAULT 'Unknown',active_seconds INTEGER NOT NULL DEFAULT 0,first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_admin_usage_user_last ON admin_usage_sessions(user_id,last_seen_at DESC)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_admin_usage_country_last ON admin_usage_sessions(country,last_seen_at DESC)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_usage_daily (user_id TEXT NOT NULL,day TEXT NOT NULL,active_seconds INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,day))"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS site_visitors (visitor_id TEXT PRIMARY KEY,first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL,visit_count INTEGER NOT NULL DEFAULT 1,is_admin_seen INTEGER NOT NULL DEFAULT 0,last_user_id TEXT NOT NULL DEFAULT '',last_device_type TEXT NOT NULL DEFAULT 'unknown')"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_visitors_last_seen ON site_visitors(last_seen_at DESC)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS site_visits (visit_id TEXT PRIMARY KEY,visitor_id TEXT NOT NULL,user_id TEXT NOT NULL DEFAULT '',is_authenticated INTEGER NOT NULL DEFAULT 0,is_admin INTEGER NOT NULL DEFAULT 0,is_returning INTEGER NOT NULL DEFAULT 0,device_type TEXT NOT NULL DEFAULT 'unknown',path TEXT NOT NULL DEFAULT '/',referrer TEXT NOT NULL DEFAULT '',user_agent TEXT NOT NULL DEFAULT '',page_views INTEGER NOT NULL DEFAULT 1,first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_visits_visitor ON site_visits(visitor_id,last_seen_at DESC)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_visits_last_seen ON site_visits(last_seen_at DESC)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_visits_admin_seen ON site_visits(is_admin,last_seen_at DESC)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS site_usage_sessions (session_id TEXT PRIMARY KEY,visitor_id TEXT NOT NULL,user_id TEXT NOT NULL DEFAULT '',is_admin INTEGER NOT NULL DEFAULT 0,active_seconds INTEGER NOT NULL DEFAULT 0,first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_usage_last_seen ON site_usage_sessions(last_seen_at DESC)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS site_usage_daily (visitor_id TEXT NOT NULL,day TEXT NOT NULL,active_seconds INTEGER NOT NULL DEFAULT 0,is_admin INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(visitor_id,day))"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS site_page_view_events (event_id TEXT PRIMARY KEY,visit_id TEXT NOT NULL,visitor_id TEXT NOT NULL,user_id TEXT NOT NULL DEFAULT '',is_admin INTEGER NOT NULL DEFAULT 0,path TEXT NOT NULL DEFAULT '/',created_at INTEGER NOT NULL)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_pv_visit ON site_page_view_events(visit_id,created_at DESC)"),
+    ]);
+    // Safely migrate older tables without losing existing records.
+    const migrations = [
+      ["site_visitors", "visit_count", "ALTER TABLE site_visitors ADD COLUMN visit_count INTEGER NOT NULL DEFAULT 1"],
+      ["site_visitors", "is_admin_seen", "ALTER TABLE site_visitors ADD COLUMN is_admin_seen INTEGER NOT NULL DEFAULT 0"],
+      ["site_visitors", "last_user_id", "ALTER TABLE site_visitors ADD COLUMN last_user_id TEXT NOT NULL DEFAULT ''"],
+      ["site_visitors", "last_device_type", "ALTER TABLE site_visitors ADD COLUMN last_device_type TEXT NOT NULL DEFAULT 'unknown'"],
+      ["site_usage_sessions", "user_id", "ALTER TABLE site_usage_sessions ADD COLUMN user_id TEXT NOT NULL DEFAULT ''"],
+      ["site_usage_sessions", "is_admin", "ALTER TABLE site_usage_sessions ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0"],
+      ["site_usage_daily", "is_admin", "ALTER TABLE site_usage_daily ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0"],
+    ];
+    for (const [table, col, sql] of migrations) {
+      try {
+        const info = await env.DB.prepare("PRAGMA table_info(" + table + ")").all();
+        const cols = new Set((info.results || []).map((c) => c.name));
+        if (!cols.has(col)) await env.DB.prepare(sql).run();
+      } catch (err) {
+        const msg = String((err && err.message) || "");
+        if (!msg.includes("duplicate column")) console.warn("[Analytics Migration]", table, col, msg);
+      }
+    }
+    try {
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_usage_admin_seen ON site_usage_sessions(is_admin,last_seen_at DESC)").run();
+    } catch {}
+    _adminAnalyticsReadyDbs.add(env.DB);
+  }
+
+  // Public visitor tracking endpoints (must live ABOVE requireUser so anonymous & pre-auth visitors are recorded).
+  if (path === "analytics/visit" && method === "POST") {
+    await limit(env, "avisit:" + ip, 120, 60);
+    await ensureAdminAnalyticsTables(env);
+    const payload = await body();
+    const visitorId = String(payload.visitor_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 100);
+    if (!visitorId || visitorId.length < 16) throw bad("Invalid visitor identifier.", 400);
+    const now = Date.now();
+    const dayBucket = new Date(now).toISOString().slice(0, 10);
+    const rawVisitId = String(payload.visit_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 100);
+    const visitId = rawVisitId.length >= 12 ? rawVisitId : ("v_" + (await sha256hex(visitorId + ":" + dayBucket)).slice(0, 28));
+    const rawEventId = String(payload.event_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 100);
+    const eventId = rawEventId.length >= 8 ? rawEventId : "";
+    const isPageView = payload.is_pageview === true || payload.is_pageview === 1;
+    const isAuthSync = payload.is_auth_sync === true || payload.is_auth_sync === 1;
+    const trackPath = sanitizeTrackPath(payload.path);
+    const referrer = sanitizeTrackReferrer(payload.referrer);
+    const ua = String(request.headers.get("user-agent") || "").slice(0, 240);
+    const deviceType = detectDeviceType(ua);
+
+    // Server-side identity resolution only (never trust client is_admin/user_id).
+    const authUser = await currentUser(env, request);
+    const userId = authUser ? String(authUser.id || "") : "";
+    const isAuthenticated = authUser ? 1 : 0;
+    const isAdmin = authUser && (authUser.is_admin === 1 || authUser.is_admin === true) ? 1 : 0;
+
+    const existingVisit = await env.DB.prepare(
+      "SELECT visit_id, visitor_id, is_returning, is_admin, user_id, is_authenticated, page_views FROM site_visits WHERE visit_id=?"
+    ).bind(visitId).first();
+
+    let isReturning = 0;
+    let isNewVisit = false;
+    let pageViews = 1;
+
+    if (!existingVisit) {
+      const existingVisitor = await env.DB.prepare(
+        "SELECT visitor_id, visit_count, is_admin_seen FROM site_visitors WHERE visitor_id=?"
+      ).bind(visitorId).first();
+      const priorVisit = await env.DB.prepare(
+        "SELECT 1 AS ok FROM site_visits WHERE visitor_id=? LIMIT 1"
+      ).bind(visitorId).first();
+      isReturning = (existingVisitor || priorVisit) ? 1 : 0;
+      const effectiveAdmin = isAdmin || (existingVisitor && Number(existingVisitor.is_admin_seen) === 1 ? 1 : 0);
+
+      await env.DB.prepare(
+        "INSERT INTO site_visitors(visitor_id,first_seen_at,last_seen_at,visit_count,is_admin_seen,last_user_id,last_device_type) VALUES(?,?,?,1,?,?,?) " +
+        "ON CONFLICT(visitor_id) DO UPDATE SET last_seen_at=excluded.last_seen_at,visit_count=site_visitors.visit_count+1,is_admin_seen=CASE WHEN excluded.is_admin_seen=1 THEN 1 ELSE site_visitors.is_admin_seen END,last_user_id=CASE WHEN excluded.last_user_id<>'' THEN excluded.last_user_id ELSE site_visitors.last_user_id END,last_device_type=CASE WHEN excluded.last_device_type<>'unknown' THEN excluded.last_device_type ELSE site_visitors.last_device_type END"
+      ).bind(visitorId, now, now, effectiveAdmin, userId, deviceType).run();
+
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO site_visits(visit_id,visitor_id,user_id,is_authenticated,is_admin,is_returning,device_type,path,referrer,user_agent,page_views,first_seen_at,last_seen_at) VALUES(?,?,?,?,?,?,?,?,?,?,1,?,?)"
+      ).bind(visitId, visitorId, userId, isAuthenticated, isAdmin, isReturning, deviceType, trackPath, referrer, ua, now, now).run();
+
+      if (eventId) {
+        await env.DB.prepare(
+          "INSERT OR IGNORE INTO site_page_view_events(event_id,visit_id,visitor_id,user_id,is_admin,path,created_at) VALUES(?,?,?,?,?,?,?)"
+        ).bind(eventId, visitId, visitorId, userId, isAdmin, trackPath, now).run();
+      }
+      isNewVisit = true;
+      pageViews = 1;
+    } else {
+      isReturning = Number(existingVisit.is_returning || 0);
+      const nextAdmin = isAdmin || Number(existingVisit.is_admin || 0) === 1 ? 1 : 0;
+      const nextUserId = userId || String(existingVisit.user_id || "");
+      const nextAuth = isAuthenticated || Number(existingVisit.is_authenticated || 0) === 1 ? 1 : 0;
+      pageViews = Number(existingVisit.page_views || 1);
+
+      let incPv = 0;
+      if (isPageView && !isAuthSync) {
+        if (eventId) {
+          const evRes = await env.DB.prepare(
+            "INSERT OR IGNORE INTO site_page_view_events(event_id,visit_id,visitor_id,user_id,is_admin,path,created_at) VALUES(?,?,?,?,?,?,?)"
+          ).bind(eventId, visitId, visitorId, nextUserId, nextAdmin, trackPath, now).run();
+          if (evRes && evRes.meta && Number(evRes.meta.changes) > 0) incPv = 1;
+        } else {
+          incPv = 1;
+        }
+      }
+
+      if (incPv > 0) pageViews += incPv;
+
+      await env.DB.prepare(
+        "UPDATE site_visits SET user_id=?,is_authenticated=?,is_admin=?,page_views=page_views+?,path=CASE WHEN ?<>'' THEN ? ELSE path END,last_seen_at=? WHERE visit_id=?"
+      ).bind(nextUserId, nextAuth, nextAdmin, incPv, isPageView ? trackPath : "", trackPath, now, visitId).run();
+
+      await env.DB.prepare(
+        "INSERT INTO site_visitors(visitor_id,first_seen_at,last_seen_at,visit_count,is_admin_seen,last_user_id,last_device_type) VALUES(?,?,?,1,?,?,?) " +
+        "ON CONFLICT(visitor_id) DO UPDATE SET last_seen_at=excluded.last_seen_at,is_admin_seen=CASE WHEN excluded.is_admin_seen=1 THEN 1 ELSE site_visitors.is_admin_seen END,last_user_id=CASE WHEN excluded.last_user_id<>'' THEN excluded.last_user_id ELSE site_visitors.last_user_id END"
+      ).bind(visitorId, now, now, nextAdmin, nextUserId, deviceType).run();
+
+      if (isAdmin === 1) {
+        const sessionId = await sha256hex(visitorId + ":" + visitId);
+        await env.DB.prepare("UPDATE site_usage_sessions SET is_admin=1,user_id=? WHERE session_id=? OR visitor_id=?").bind(userId, sessionId, visitorId).run();
+        await env.DB.prepare("UPDATE site_usage_daily SET is_admin=1 WHERE visitor_id=?").bind(visitorId).run();
+        await env.DB.prepare("UPDATE site_page_view_events SET is_admin=1,user_id=? WHERE visit_id=?").bind(userId, visitId).run();
+      }
+    }
+
+    return json({
+      ok: true,
+      visit_id: visitId,
+      visitor_id: visitorId,
+      is_new_visit: isNewVisit,
+      is_returning: !!isReturning,
+      page_views: pageViews,
+      is_authenticated: !!isAuthenticated,
+      excluded_admin: !!isAdmin,
+    });
+  }
+
+  if (path === "analytics/heartbeat" && method === "POST") {
+    await limit(env, "ahb:" + ip, 60, 60);
+    await ensureAdminAnalyticsTables(env);
+    const heartbeat = await body();
+    const visitorId = String(heartbeat.visitor_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 100);
+    if (!visitorId || visitorId.length < 16) throw bad("Invalid visitor identifier.", 400);
+    const now = Date.now();
+    const dayKey = new Date(now).toISOString().slice(0, 10);
+    const rawVisitId = String(heartbeat.visit_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 100);
+    const visitId = rawVisitId.length >= 12 ? rawVisitId : ("v_" + (await sha256hex(visitorId + ":" + dayKey)).slice(0, 28));
+    const sessionId = await sha256hex(visitorId + ":" + visitId);
+
+    const authUser = await currentUser(env, request);
+    const userId = authUser ? String(authUser.id || "") : "";
+    const isAuthenticated = authUser ? 1 : 0;
+    const isAdmin = authUser && (authUser.is_admin === 1 || authUser.is_admin === true) ? 1 : 0;
+
+    const existingVisit = await env.DB.prepare("SELECT is_admin, user_id FROM site_visits WHERE visit_id=?").bind(visitId).first();
+    const effectiveAdmin = isAdmin || (existingVisit && Number(existingVisit.is_admin) === 1 ? 1 : 0);
+    const effectiveUserId = userId || String((existingVisit && existingVisit.user_id) || "");
+
+    const rawSeconds = Number(heartbeat.seconds);
+    const activeSeconds = Number.isFinite(rawSeconds) ? Math.max(0, Math.min(30, Math.round(rawSeconds))) : 0;
+
+    await env.DB.prepare(
+      "INSERT INTO site_visitors(visitor_id,first_seen_at,last_seen_at,visit_count,is_admin_seen,last_user_id,last_device_type) VALUES(?,?,?,1,?,?,?) " +
+      "ON CONFLICT(visitor_id) DO UPDATE SET last_seen_at=excluded.last_seen_at,is_admin_seen=CASE WHEN excluded.is_admin_seen=1 THEN 1 ELSE site_visitors.is_admin_seen END,last_user_id=CASE WHEN excluded.last_user_id<>'' THEN excluded.last_user_id ELSE site_visitors.last_user_id END"
+    ).bind(visitorId, now, now, effectiveAdmin, effectiveUserId, detectDeviceType(request.headers.get("user-agent"))).run();
+
+    if (existingVisit) {
+      await env.DB.prepare(
+        "UPDATE site_visits SET last_seen_at=?,is_admin=?,user_id=?,is_authenticated=CASE WHEN ?=1 THEN 1 ELSE is_authenticated END WHERE visit_id=?"
+      ).bind(now, effectiveAdmin, effectiveUserId, isAuthenticated, visitId).run();
+    } else {
+      const priorVisitor = await env.DB.prepare("SELECT 1 AS ok FROM site_visits WHERE visitor_id=? LIMIT 1").bind(visitorId).first();
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO site_visits(visit_id,visitor_id,user_id,is_authenticated,is_admin,is_returning,device_type,path,referrer,user_agent,page_views,first_seen_at,last_seen_at) VALUES(?,?,?,?,?,?,?, '/', '', ?, 1, ?, ?)"
+      ).bind(visitId, visitorId, effectiveUserId, isAuthenticated, effectiveAdmin, priorVisitor ? 1 : 0, detectDeviceType(request.headers.get("user-agent")), String(request.headers.get("user-agent") || "").slice(0, 240), now, now).run();
+    }
+
+    await env.DB.prepare(
+      "INSERT INTO site_usage_sessions(session_id,visitor_id,user_id,is_admin,active_seconds,first_seen_at,last_seen_at) VALUES(?,?,?,?,?,?,?) " +
+      "ON CONFLICT(session_id) DO UPDATE SET active_seconds=site_usage_sessions.active_seconds+excluded.active_seconds,last_seen_at=excluded.last_seen_at,is_admin=CASE WHEN excluded.is_admin=1 THEN 1 ELSE site_usage_sessions.is_admin END,user_id=CASE WHEN excluded.user_id<>'' THEN excluded.user_id ELSE site_usage_sessions.user_id END"
+    ).bind(sessionId, visitorId, effectiveUserId, effectiveAdmin, activeSeconds, now, now).run();
+
+    await env.DB.prepare(
+      "INSERT INTO site_usage_daily(visitor_id,day,active_seconds,is_admin) VALUES(?,?,?,?) " +
+      "ON CONFLICT(visitor_id,day) DO UPDATE SET active_seconds=site_usage_daily.active_seconds+excluded.active_seconds,is_admin=CASE WHEN excluded.is_admin=1 THEN 1 ELSE site_usage_daily.is_admin END"
+    ).bind(visitorId, dayKey, activeSeconds, effectiveAdmin).run();
+
+    return json({ ok: true, excluded_admin: !!effectiveAdmin });
+  }
+
   // ===== everything below needs a session =====
   const user = await requireUser(env, request);
 
@@ -4525,23 +4760,6 @@ async function handle(request, env, url, ctx = null) {
   }
 
   // --- premium payments & admin verification ---
-  const _paymentsReadyDbs = new WeakSet();
-  const _adminAnalyticsReadyDbs = new WeakSet();
-  async function ensureAdminAnalyticsTables(env) {
-    if (!env || !env.DB || _adminAnalyticsReadyDbs.has(env.DB)) return;
-    await env.DB.batch([
-      env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_usage_sessions (session_id TEXT PRIMARY KEY,user_id TEXT NOT NULL,country TEXT NOT NULL DEFAULT 'Unknown',active_seconds INTEGER NOT NULL DEFAULT 0,first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL)"),
-      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_admin_usage_user_last ON admin_usage_sessions(user_id,last_seen_at DESC)"),
-      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_admin_usage_country_last ON admin_usage_sessions(country,last_seen_at DESC)"),
-      env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_usage_daily (user_id TEXT NOT NULL,day TEXT NOT NULL,active_seconds INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,day))"),
-      env.DB.prepare("CREATE TABLE IF NOT EXISTS site_visitors (visitor_id TEXT PRIMARY KEY,first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL)"),
-      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_visitors_last_seen ON site_visitors(last_seen_at DESC)"),
-      env.DB.prepare("CREATE TABLE IF NOT EXISTS site_usage_sessions (session_id TEXT PRIMARY KEY,visitor_id TEXT NOT NULL,active_seconds INTEGER NOT NULL DEFAULT 0,first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL)"),
-      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_usage_last_seen ON site_usage_sessions(last_seen_at DESC)"),
-      env.DB.prepare("CREATE TABLE IF NOT EXISTS site_usage_daily (visitor_id TEXT NOT NULL,day TEXT NOT NULL,active_seconds INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(visitor_id,day))"),
-    ]);
-    _adminAnalyticsReadyDbs.add(env.DB);
-  }
   async function ensurePaymentsTable(env) {
     if (!env || !env.DB || _paymentsReadyDbs.has(env.DB)) return;
     await env.DB.batch([
@@ -4644,32 +4862,7 @@ async function handle(request, env, url, ctx = null) {
     throw bad("Card payments are coming soon. Please use Airtel Money for now.");
   }
 
-  if (path === "analytics/visit" && method === "POST") {
-    await ensureAdminAnalyticsTables(env);
-    const payload = await body();
-    const visitorId = String(payload.visitor_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0,100);
-    if (!visitorId || visitorId.length < 16) throw bad("Invalid visitor identifier.", 400);
-    const now = Date.now();
-    await env.DB.prepare("INSERT INTO site_visitors(visitor_id,first_seen_at,last_seen_at) VALUES(?,?,?) ON CONFLICT(visitor_id) DO UPDATE SET last_seen_at=excluded.last_seen_at").bind(visitorId,now,now).run();
-    return json({ ok:true });
-  }
-
-  if (path === "analytics/heartbeat" && method === "POST") {
-    await ensureAdminAnalyticsTables(env);
-    const heartbeat = await body();
-    const visitorId = String(heartbeat.visitor_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0,100);
-    if (!visitorId || visitorId.length < 16) throw bad("Invalid visitor identifier.", 400);
-    const visitId = String(heartbeat.visit_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0,100);
-    const sessionId = await sha256hex(visitorId + ":" + (visitId || "default"));
-    const now = Date.now();
-    await env.DB.prepare("INSERT INTO site_visitors(visitor_id,first_seen_at,last_seen_at) VALUES(?,?,?) ON CONFLICT(visitor_id) DO UPDATE SET last_seen_at=excluded.last_seen_at").bind(visitorId,now,now).run();
-    const rawSeconds = Number(heartbeat.seconds);
-    const activeSeconds = Number.isFinite(rawSeconds) ? Math.max(0, Math.min(30, Math.round(rawSeconds))) : 0;
-    await env.DB.prepare("INSERT INTO site_usage_sessions(session_id,visitor_id,active_seconds,first_seen_at,last_seen_at) VALUES(?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET active_seconds=site_usage_sessions.active_seconds+excluded.active_seconds,last_seen_at=excluded.last_seen_at").bind(sessionId,visitorId,activeSeconds,now,now).run();
-    const dayKey = new Date(now).toISOString().slice(0,10);
-    await env.DB.prepare("INSERT INTO site_usage_daily(visitor_id,day,active_seconds) VALUES(?,?,?) ON CONFLICT(visitor_id,day) DO UPDATE SET active_seconds=site_usage_daily.active_seconds+excluded.active_seconds").bind(visitorId,dayKey,activeSeconds).run();
-    return json({ ok: true });
-  }
+  // Public analytics/visit and analytics/heartbeat routes are mounted above requireUser().
 
   if (path === "admin/algorithm" && method === "GET") {
     const u = await requireUser(env, request);
@@ -4818,23 +5011,109 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     const info = await env.DB.prepare("PRAGMA table_info(users)").all();
     const cols = new Set((info.results || []).map((c) => c.name));
     const page = Math.max(1, Math.min(100000, Number(url.searchParams.get("page") || 1) || 1));
-    const limitRows = 50;
+    const reqSize = Number(url.searchParams.get("page_size") || 50);
+    const limitRows = Math.max(5, Math.min(100, Number.isFinite(reqSize) && reqSize > 0 ? Math.round(reqSize) : 50));
     const search = String(url.searchParams.get("q") || "").trim().slice(0, 120);
+    const reqDays = Number(url.searchParams.get("days") || 0);
+    const days = [1, 3, 7, 30].includes(reqDays) ? reqDays : 0;
     const hasCreated = cols.has("created_at"), hasHandle = cols.has("handle"), hasName = cols.has("name"), hasEmail = cols.has("email");
+    const hasGoogle = cols.has("google_sub"), hasPw = cols.has("pw_hash");
     const whereParts = [], binds = [];
+    if (days > 0 && hasCreated) {
+      whereParts.push("created_at>=?");
+      binds.push(Date.now() - days * 86400000);
+    }
     if (search) {
       const like = "%" + search + "%";
       const terms = [];
       if (hasName) terms.push("name LIKE ?");
       if (hasEmail) terms.push("email LIKE ?");
       if (hasHandle) terms.push("handle LIKE ?");
-      if (terms.length) { whereParts.push("(" + terms.join(" OR ") + ")"); for (let i=0;i<terms.length;i++) binds.push(like); }
+      if (terms.length) {
+        whereParts.push("(" + terms.join(" OR ") + ")");
+        for (let i = 0; i < terms.length; i++) binds.push(like);
+      }
     }
     const where = whereParts.length ? " WHERE " + whereParts.join(" AND ") : "";
     const totalRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM users" + where).bind(...binds).first();
-    const fields = ["id", hasName ? "name" : "'' AS name", hasEmail ? "email" : "'' AS email", hasHandle ? "handle" : "'' AS handle", hasCreated ? "created_at" : "NULL AS created_at", cols.has("is_admin") ? "is_admin" : "0 AS is_admin", cols.has("is_premium") ? "is_premium" : "0 AS is_premium"];
-    const rows = await env.DB.prepare("SELECT " + fields.join(",") + " FROM users" + where + " ORDER BY " + (hasCreated ? "created_at DESC" : "id DESC") + " LIMIT ? OFFSET ?").bind(...binds,limitRows,(page-1)*limitRows).all();
-    return json({ ok:true, total:Number(totalRow && totalRow.n || 0), page, page_size:limitRows, accounts:rows.results || [] });
+    const fields = [
+      "id",
+      hasName ? "name" : "'' AS name",
+      hasEmail ? "email" : "'' AS email",
+      hasHandle ? "handle" : "'' AS handle",
+      hasCreated ? "created_at" : "NULL AS created_at",
+      cols.has("is_admin") ? "is_admin" : "0 AS is_admin",
+      cols.has("is_premium") ? "is_premium" : "0 AS is_premium",
+      hasGoogle ? "CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END AS has_google" : "0 AS has_google",
+      hasPw ? "CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END AS has_password" : "0 AS has_password",
+      "(SELECT COUNT(*) FROM passkeys p WHERE p.user_id=users.id) AS passkey_count",
+    ];
+    const rows = await env.DB.prepare(
+      "SELECT " + fields.join(",") + " FROM users" + where + " ORDER BY " + (hasCreated ? "created_at DESC, id DESC" : "id DESC") + " LIMIT ? OFFSET ?"
+    ).bind(...binds, limitRows, (page - 1) * limitRows).all();
+    const accounts = (rows.results || []).map((row) => {
+      const authMethods = [];
+      if (Number(row.has_google) === 1) authMethods.push("Google");
+      if (Number(row.has_password) === 1) authMethods.push("Password");
+      if (Number(row.passkey_count) > 0) authMethods.push("Passkey");
+      return {
+        id: row.id,
+        name: row.name || "",
+        email: row.email || "",
+        handle: row.handle || "",
+        created_at: row.created_at || null,
+        is_admin: Number(row.is_admin || 0) === 1,
+        is_premium: Number(row.is_premium || 0) === 1,
+        auth_methods: authMethods,
+      };
+    });
+    return json({ ok: true, total: Number((totalRow && totalRow.n) || 0), page, page_size: limitRows, days, accounts });
+  }
+
+  if (path.match(/^admin\/accounts\/[^/]+$/) && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    const id = decodeURIComponent(path.slice("admin/accounts/".length));
+    if (!id || id.length > 120) throw bad("Invalid account identifier.", 400);
+    await ensureAdminAnalyticsTables(env);
+    await ensurePaymentsTable(env);
+    const row = await env.DB.prepare(
+      "SELECT id,name,email,handle,headline,location,is_admin,is_premium,created_at,updated_at," +
+      "CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END AS has_google," +
+      "CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END AS has_password " +
+      "FROM users WHERE id=?"
+    ).bind(id).first();
+    if (!row) throw bad("Account not found.", 404);
+    const pkRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM passkeys WHERE user_id=?").bind(id).first();
+    const bizRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM businesses WHERE user_id=?").bind(id).first();
+    const payRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM payments WHERE user_id=? AND status='verified'").bind(id).first();
+    const visitRow = await env.DB.prepare("SELECT COUNT(*) AS visits, COALESCE(SUM(page_views),0) AS page_views, MAX(last_seen_at) AS last_seen_at FROM site_visits WHERE user_id=?").bind(id).first();
+    const authMethods = [];
+    if (Number(row.has_google) === 1) authMethods.push("Google");
+    if (Number(row.has_password) === 1) authMethods.push("Password");
+    if (Number((pkRow && pkRow.n) || 0) > 0) authMethods.push("Passkey");
+    return json({
+      ok: true,
+      account: {
+        id: row.id,
+        name: row.name || "",
+        email: row.email || "",
+        handle: row.handle || "",
+        headline: row.headline || "",
+        location: row.location || "",
+        is_admin: Number(row.is_admin || 0) === 1,
+        is_premium: Number(row.is_premium || 0) === 1,
+        created_at: row.created_at || null,
+        updated_at: row.updated_at || null,
+        auth_methods: authMethods,
+        passkey_count: Number((pkRow && pkRow.n) || 0),
+        businesses_count: Number((bizRow && bizRow.n) || 0),
+        verified_payments: Number((payRow && payRow.n) || 0),
+        visits: Number((visitRow && visitRow.visits) || 0),
+        page_views: Number((visitRow && visitRow.page_views) || 0),
+        last_seen_at: (visitRow && visitRow.last_seen_at) || null,
+      },
+    });
   }
 
   if (path === "admin/analytics" && method === "GET") {
@@ -4844,6 +5123,7 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     await ensurePaymentsTable(env);
     const now = Date.now();
     const day = 86400000;
+    const activeWindowMs = 30 * 60 * 1000;
     const metricErrors = {};
     const read = async (key, work, fallback) => {
       try { return await work(); }
@@ -4860,7 +5140,7 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     const totals = {
       total_users: await read("total_users", async () => {
         const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first();
-        return Number(row && row.n || 0);
+        return Number((row && row.n) || 0);
       }, 0),
       premium_subscribers: await read("premium_subscribers", async () => {
         if (userColumns && userColumns.has("is_premium")) {
@@ -4868,51 +5148,143 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
           if (row && Number(row.n) > 0) return Number(row.n);
         }
         const row = await env.DB.prepare("SELECT COUNT(DISTINCT user_id) AS n FROM payments WHERE status='verified'").first();
-        return Number(row && row.n || 0);
+        return Number((row && row.n) || 0);
       }, 0),
       registered_24h: await read("registered_24h", async () => {
         if (!userColumns || !userColumns.has("created_at")) return 0;
-        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE created_at>=?").bind(now-day).first();
-        return Number(row && row.n || 0);
-      }, 0),
-      registered_7d: await read("registered_7d", async () => {
-        if (!userColumns || !userColumns.has("created_at")) return 0;
-        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE created_at>=?").bind(now-7*day).first();
-        return Number(row && row.n || 0);
+        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE created_at>=?").bind(now - day).first();
+        return Number((row && row.n) || 0);
       }, 0),
       registered_3d: await read("registered_3d", async () => {
         if (!userColumns || !userColumns.has("created_at")) return 0;
-        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE created_at>=?").bind(now-3*day).first();
-        return Number(row && row.n || 0);
+        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE created_at>=?").bind(now - 3 * day).first();
+        return Number((row && row.n) || 0);
+      }, 0),
+      registered_7d: await read("registered_7d", async () => {
+        if (!userColumns || !userColumns.has("created_at")) return 0;
+        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE created_at>=?").bind(now - 7 * day).first();
+        return Number((row && row.n) || 0);
       }, 0),
       registered_30d: await read("registered_30d", async () => {
         if (!userColumns || !userColumns.has("created_at")) return 0;
-        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE created_at>=?").bind(now-30*day).first();
-        return Number(row && row.n || 0);
-      }, 0)
+        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE created_at>=?").bind(now - 30 * day).first();
+        return Number((row && row.n) || 0);
+      }, 0),
     };
     const requestedRegistrationDays = Number(url.searchParams.get("registration_days") || 0);
-    const registrationDays = [1,3,7,30].includes(requestedRegistrationDays) ? requestedRegistrationDays : 0;
+    const registrationDays = [1, 3, 7, 30].includes(requestedRegistrationDays) ? requestedRegistrationDays : 0;
     totals.registered_selected = registrationDays ? await read("registered_selected", async () => {
-      const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE created_at>=?").bind(now-registrationDays*day).first();
-      return Number(row && row.n || 0);
+      if (!userColumns || !userColumns.has("created_at")) return 0;
+      const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE created_at>=?").bind(now - registrationDays * day).first();
+      return Number((row && row.n) || 0);
     }, totals.total_users) : totals.total_users;
+
     const requestedVisitorDays = Number(url.searchParams.get("visitor_days") || 0);
-    const visitorDays = [1,3,7,30].includes(requestedVisitorDays) ? requestedVisitorDays : 0;
-    const visitors = await read("visitors", async () => {
-      const row = visitorDays
-        ? await env.DB.prepare("SELECT COUNT(*) AS n FROM site_visitors WHERE last_seen_at>=?").bind(now-visitorDays*day).first()
-        : await env.DB.prepare("SELECT COUNT(*) AS n FROM site_visitors").first();
-      return Number(row && row.n || 0);
-    }, 0);
+    const visitorDays = [1, 3, 7, 30].includes(requestedVisitorDays) ? requestedVisitorDays : 0;
+    const visitorCutoff = visitorDays ? (now - visitorDays * day) : 0;
+
+    const visitorStats = await read("visitors", async () => {
+      const timeClause = visitorDays ? " AND last_seen_at>=?" : "";
+      const timeBinds = visitorDays ? [visitorCutoff] : [];
+      const row = await env.DB.prepare(
+        "SELECT " +
+        "COUNT(*) AS total_visits," +
+        "COUNT(DISTINCT visitor_id) AS unique_visitors," +
+        "COUNT(DISTINCT CASE WHEN COALESCE(is_returning,0)=1 THEN visitor_id END) AS returning_visitors," +
+        "COALESCE(SUM(COALESCE(page_views,1)),0) AS page_views," +
+        "SUM(CASE WHEN device_type='mobile' THEN 1 ELSE 0 END) AS mobile_visits," +
+        "SUM(CASE WHEN device_type='desktop' THEN 1 ELSE 0 END) AS desktop_visits," +
+        "SUM(CASE WHEN device_type='tablet' THEN 1 ELSE 0 END) AS tablet_visits," +
+        "SUM(CASE WHEN COALESCE(is_authenticated,0)=1 THEN 1 ELSE 0 END) AS authenticated_visits " +
+        "FROM site_visits WHERE COALESCE(is_admin,0)=0" + timeClause
+      ).bind(...timeBinds).first();
+
+      const activeRow = await env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM site_visits WHERE COALESCE(is_admin,0)=0 AND last_seen_at>=?"
+      ).bind(now - activeWindowMs).first();
+
+      const adminExcludedRow = await env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM site_visits WHERE COALESCE(is_admin,0)=1" + timeClause
+      ).bind(...timeBinds).first();
+
+      return {
+        total_visits: Number((row && row.total_visits) || 0),
+        unique_visitors: Number((row && row.unique_visitors) || 0),
+        returning_visitors: Number((row && row.returning_visitors) || 0),
+        active_sessions: Number((activeRow && activeRow.n) || 0),
+        page_views: Number((row && row.page_views) || 0),
+        authenticated_visits: Number((row && row.authenticated_visits) || 0),
+        admin_excluded_visits: Number((adminExcludedRow && adminExcludedRow.n) || 0),
+        devices: {
+          mobile: Number((row && row.mobile_visits) || 0),
+          desktop: Number((row && row.desktop_visits) || 0),
+          tablet: Number((row && row.tablet_visits) || 0),
+        },
+      };
+    }, {
+      total_visits: 0,
+      unique_visitors: 0,
+      returning_visitors: 0,
+      active_sessions: 0,
+      page_views: 0,
+      authenticated_visits: 0,
+      admin_excluded_visits: 0,
+      devices: { mobile: 0, desktop: 0, tablet: 0 },
+    });
+
+    const recentVisitors = await read("recent_visitors", async () => {
+      const timeClause = visitorDays ? " AND v.last_seen_at>=?" : "";
+      const timeBinds = visitorDays ? [visitorCutoff] : [];
+      const r = await env.DB.prepare(
+        "SELECT v.visit_id, v.visitor_id, v.user_id, v.is_authenticated, v.is_returning, v.device_type, v.path, v.page_views, v.first_seen_at, v.last_seen_at, u.name AS user_name, u.handle AS user_handle " +
+        "FROM site_visits v LEFT JOIN users u ON u.id=v.user_id " +
+        "WHERE COALESCE(v.is_admin,0)=0" + timeClause + " ORDER BY v.last_seen_at DESC LIMIT 20"
+      ).bind(...timeBinds).all();
+      return (r.results || []).map((row) => ({
+        visit_ref: String(row.visit_id || "").slice(0, 8),
+        visitor_ref: String(row.visitor_id || "").slice(0, 8),
+        is_authenticated: Number(row.is_authenticated || 0) === 1,
+        is_returning: Number(row.is_returning || 0) === 1,
+        display_name: row.user_name || (row.user_handle ? "@" + row.user_handle : ""),
+        user_handle: row.user_handle || "",
+        device_type: row.device_type || "unknown",
+        path: row.path || "/",
+        page_views: Number(row.page_views || 1),
+        first_seen_at: row.first_seen_at || null,
+        last_seen_at: row.last_seen_at || null,
+      }));
+    }, []);
+
+    const visitors = visitorStats.unique_visitors;
+
     const registrationMethods = await read("registration_methods", () => env.DB.prepare(
-      "SELECT SUM(CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END) AS google_accounts,SUM(CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END) AS password_accounts,(SELECT COUNT(DISTINCT user_id) FROM passkeys) AS passkey_accounts FROM users"
+      "SELECT SUM(CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END) AS google_accounts," +
+      "SUM(CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END) AS password_accounts," +
+      "(SELECT COUNT(DISTINCT user_id) FROM passkeys) AS passkey_accounts FROM users"
     ).first(), { google_accounts: 0, password_accounts: 0, passkey_accounts: 0 });
+
+    // Fixed placeholder count: 4 placeholders matched with 4 bound values; excludes admin activity.
     const activity = await read("activity", () => env.DB.prepare(
-      "SELECT COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN visitor_id END) AS active_24h,COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN visitor_id END) AS active_7d,COUNT(DISTINCT visitor_id) AS tracked_users,COALESCE(AVG(CASE WHEN last_seen_at>=? THEN active_seconds END),0) AS avg_session_seconds FROM site_usage_sessions"
-    ).bind(now-day,now-7*day,now-30*day,now-day).first(), { active_24h: 0, active_7d: 0, tracked_users: 0, avg_session_seconds: 0 });
+      "SELECT " +
+      "COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN visitor_id END) AS active_24h," +
+      "COUNT(DISTINCT CASE WHEN last_seen_at>=? AND user_id<>'' THEN user_id END) AS active_24h_signed_in," +
+      "COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN visitor_id END) AS active_7d," +
+      "COUNT(DISTINCT visitor_id) AS tracked_users," +
+      "COALESCE(AVG(CASE WHEN last_seen_at>=? THEN active_seconds END),0) AS avg_session_seconds " +
+      "FROM site_usage_sessions WHERE COALESCE(is_admin,0)=0"
+    ).bind(now - day, now - day, now - 7 * day, now - 30 * day).first(), {
+      active_24h: 0,
+      active_24h_signed_in: 0,
+      active_7d: 0,
+      tracked_users: 0,
+      avg_session_seconds: 0,
+    });
+
     const registrationRows = await read("registrations", async () => {
-      const r = await env.DB.prepare("SELECT date(created_at/1000,'unixepoch') AS day,COUNT(*) AS registrations FROM users WHERE created_at>=? GROUP BY date(created_at/1000,'unixepoch') ORDER BY day DESC LIMIT 30").bind(now-30*day).all();
+      if (!userColumns || !userColumns.has("created_at")) return [];
+      const r = await env.DB.prepare(
+        "SELECT date(created_at/1000,'unixepoch') AS day,COUNT(*) AS registrations FROM users WHERE created_at>=? GROUP BY date(created_at/1000,'unixepoch') ORDER BY day DESC LIMIT 30"
+      ).bind(now - 30 * day).all();
       return r.results || [];
     }, []);
     const businesses = await read("businesses", async () => {
@@ -4924,16 +5296,35 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
       return r.results || [];
     }, []);
     const requestedUsageDays = Number(url.searchParams.get("usage_days") || 7);
-    const usageDays = [1,7,30].includes(requestedUsageDays) ? requestedUsageDays : 7;
-    const dailyCutoff = new Date(now-usageDays*day).toISOString().slice(0,10);
+    const usageDays = [1, 7, 30].includes(requestedUsageDays) ? requestedUsageDays : 7;
+    const dailyCutoff = new Date(now - usageDays * day).toISOString().slice(0, 10);
     const dailyUsage = await read("daily_usage", () => usageDays === 1
-      ? env.DB.prepare("SELECT COALESCE(AVG(x.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(x.active_seconds),0) AS total_seconds FROM (SELECT visitor_id,SUM(active_seconds) AS active_seconds FROM site_usage_sessions WHERE last_seen_at>=? GROUP BY visitor_id) x").bind(now-day).first()
-      : env.DB.prepare("SELECT COALESCE(AVG(d.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(d.active_seconds),0) AS total_seconds FROM site_usage_daily d WHERE d.day>=?").bind(dailyCutoff).first(), { avg_daily_seconds: 0, total_seconds: 0 });
+      ? env.DB.prepare(
+          "SELECT COALESCE(AVG(x.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(x.active_seconds),0) AS total_seconds,COUNT(*) AS tracked_visitors " +
+          "FROM (SELECT visitor_id,SUM(active_seconds) AS active_seconds FROM site_usage_sessions WHERE COALESCE(is_admin,0)=0 AND last_seen_at>=? GROUP BY visitor_id) x"
+        ).bind(now - day).first()
+      : env.DB.prepare(
+          "SELECT COALESCE(AVG(d.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(d.active_seconds),0) AS total_seconds,COUNT(DISTINCT d.visitor_id) AS tracked_visitors " +
+          "FROM site_usage_daily d WHERE COALESCE(d.is_admin,0)=0 AND d.day>=?"
+        ).bind(dailyCutoff).first(), { avg_daily_seconds: 0, total_seconds: 0, tracked_visitors: 0 });
     return json({
-      ok:true, generated_at:now, totals, visitors, registration_methods:registrationMethods,
-      activity, daily_usage:dailyUsage, daily_usage_days:usageDays, registration_days:registrationDays, visitor_days:visitorDays,
-      registrations:registrationRows, businesses, products, metric_errors:metricErrors,
-      tracking_note:"Visitors and foreground time are measured from browser heartbeats for signed-in and anonymous visitors. Tracking began after this feature was deployed; earlier activity cannot be reconstructed."
+      ok: true,
+      generated_at: now,
+      totals,
+      visitors,
+      visitor_stats: visitorStats,
+      recent_visitors: recentVisitors,
+      registration_methods: registrationMethods,
+      activity,
+      daily_usage: dailyUsage,
+      daily_usage_days: usageDays,
+      registration_days: registrationDays,
+      visitor_days: visitorDays,
+      registrations: registrationRows,
+      businesses,
+      products,
+      metric_errors: metricErrors,
+      tracking_note: "Real visits, page views, and foreground time are stored persistently for anonymous and signed-in visitors. Admin activity is excluded from public visitor metrics."
     });
   }
   if (path === "admin/uploads/photo" && method === "POST") {
