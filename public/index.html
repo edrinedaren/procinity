@@ -9731,6 +9731,7 @@ window.fetchDiscoverReal=function(opts){
     return false;
   }
   st.loading=true;
+  if(window.S&&S.tab==="discover"&&typeof render==="function")render();
   var requestVersion=st.requestVersion=(st.requestVersion||0)+1;
   var requestHandle=window._feedRequestCoordinator.begin("discover:first",30000);
   requestHandle.manualRefresh=!!opts.manualRefresh;
@@ -21601,8 +21602,13 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
         var _bk=S&&S.blockedKeys?Object.keys(S.blockedKeys).length:0;
         window._discVideoMgr.startRenderPass((S.cat||"")+"|"+(S.q||"")+"|"+(S.near?"1":"0")+"|"+(S.seed||0)+"|"+l.length+"|"+_hk+"|"+_bk);
       }
-      h=window._discBuildCardsForList(l).join("")||'<p class="mu">No results.</p>';
-      if(S.near)h='<div class="mu" style="color:var(--ac2);font-weight:600">📍 Showing closest to you first</div>'+h;
+      var isDiscLoading = window._discLive && window._discLive.loading && l.length === 0;
+      if (isDiscLoading) {
+        h = '<div role="status" aria-live="polite" style="display:flex;align-items:center;justify-content:center;gap:9px;min-height:96px;padding:32px 16px;margin:12px 0;color:var(--mu,#aaa);font-size:14px;font-weight:600;text-align:center"><span aria-hidden="true" style="display:inline-block;width:16px;height:16px;border:2px solid rgba(160,160,160,.28);border-top-color:var(--act,#aaa);border-radius:50%;animation:discFeedSpin .8s linear infinite"></span><span>Loading feed</span></div>';
+      } else {
+        h = window._discBuildCardsForList(l).join("") || '<p class="mu">No results.</p>';
+      }
+      if(S.near&&!isDiscLoading)h='<div class="mu" style="color:var(--ac2);font-weight:600">📍 Showing closest to you first</div>'+h;
     }
   }
   if(S.tab==="people"){
