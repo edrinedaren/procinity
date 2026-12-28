@@ -4534,12 +4534,14 @@ async function handle(request, env, url, ctx = null) {
       env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_admin_usage_user_last ON admin_usage_sessions(user_id,last_seen_at DESC)"),
       env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_admin_usage_country_last ON admin_usage_sessions(country,last_seen_at DESC)"),
       env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_usage_daily (user_id TEXT NOT NULL,day TEXT NOT NULL,active_seconds INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,day))"),
-      env.DB.prepare("CREATE TABLE IF NOT EXISTS site_visitors (visitor_id TEXT PRIMARY KEY,first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS site_visitors (visitor_id TEXT PRIMARY KEY,first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL,is_admin INTEGER NOT NULL DEFAULT 0)"),
       env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_visitors_last_seen ON site_visitors(last_seen_at DESC)"),
-      env.DB.prepare("CREATE TABLE IF NOT EXISTS site_usage_sessions (session_id TEXT PRIMARY KEY,visitor_id TEXT NOT NULL,active_seconds INTEGER NOT NULL DEFAULT 0,first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS site_usage_sessions (session_id TEXT PRIMARY KEY,visitor_id TEXT NOT NULL,active_seconds INTEGER NOT NULL DEFAULT 0,first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL,is_admin INTEGER NOT NULL DEFAULT 0)"),
       env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_usage_last_seen ON site_usage_sessions(last_seen_at DESC)"),
       env.DB.prepare("CREATE TABLE IF NOT EXISTS site_usage_daily (visitor_id TEXT NOT NULL,day TEXT NOT NULL,active_seconds INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(visitor_id,day))"),
     ]);
+    try { await env.DB.prepare("ALTER TABLE site_visitors ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0").run(); } catch(e) {}
+    try { await env.DB.prepare("ALTER TABLE site_usage_sessions ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0").run(); } catch(e) {}
     _adminAnalyticsReadyDbs.add(env.DB);
   }
   async function ensurePaymentsTable(env) {
@@ -4650,16 +4652,9 @@ async function handle(request, env, url, ctx = null) {
     const visitorId = String(payload.visitor_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0,100);
     if (!visitorId || visitorId.length < 16) throw bad("Invalid visitor identifier.", 400);
     const trackingUser = await currentUser(env, request);
-    if (trackingUser && (trackingUser.is_admin === 1 || trackingUser.is_admin === true)) {
-      await env.DB.batch([
-        env.DB.prepare("DELETE FROM site_usage_sessions WHERE visitor_id=?").bind(visitorId),
-        env.DB.prepare("DELETE FROM site_usage_daily WHERE visitor_id=?").bind(visitorId),
-        env.DB.prepare("DELETE FROM site_visitors WHERE visitor_id=?").bind(visitorId)
-      ]);
-      return json({ ok:true, ignored:true });
-    }
+    const isAdmin = trackingUser && (trackingUser.is_admin === 1 || trackingUser.is_admin === true) ? 1 : 0;
     const now = Date.now();
-    await env.DB.prepare("INSERT INTO site_visitors(visitor_id,first_seen_at,last_seen_at) VALUES(?,?,?) ON CONFLICT(visitor_id) DO UPDATE SET last_seen_at=excluded.last_seen_at").bind(visitorId,now,now).run();
+    await env.DB.prepare("INSERT INTO site_visitors(visitor_id,first_seen_at,last_seen_at,is_admin) VALUES(?,?,?,?) ON CONFLICT(visitor_id) DO UPDATE SET last_seen_at=excluded.last_seen_at, is_admin=MAX(site_visitors.is_admin,excluded.is_admin)").bind(visitorId,now,now,isAdmin).run();
     return json({ ok:true });
   }
 
@@ -4669,21 +4664,14 @@ async function handle(request, env, url, ctx = null) {
     const visitorId = String(heartbeat.visitor_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0,100);
     if (!visitorId || visitorId.length < 16) throw bad("Invalid visitor identifier.", 400);
     const trackingUser = await currentUser(env, request);
-    if (trackingUser && (trackingUser.is_admin === 1 || trackingUser.is_admin === true)) {
-      await env.DB.batch([
-        env.DB.prepare("DELETE FROM site_usage_sessions WHERE visitor_id=?").bind(visitorId),
-        env.DB.prepare("DELETE FROM site_usage_daily WHERE visitor_id=?").bind(visitorId),
-        env.DB.prepare("DELETE FROM site_visitors WHERE visitor_id=?").bind(visitorId)
-      ]);
-      return json({ ok:true, ignored:true });
-    }
+    const isAdmin = trackingUser && (trackingUser.is_admin === 1 || trackingUser.is_admin === true) ? 1 : 0;
     const visitId = String(heartbeat.visit_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0,100);
     const sessionId = await sha256hex(visitorId + ":" + (visitId || "default"));
     const now = Date.now();
-    await env.DB.prepare("INSERT INTO site_visitors(visitor_id,first_seen_at,last_seen_at) VALUES(?,?,?) ON CONFLICT(visitor_id) DO UPDATE SET last_seen_at=excluded.last_seen_at").bind(visitorId,now,now).run();
+    await env.DB.prepare("INSERT INTO site_visitors(visitor_id,first_seen_at,last_seen_at,is_admin) VALUES(?,?,?,?) ON CONFLICT(visitor_id) DO UPDATE SET last_seen_at=excluded.last_seen_at, is_admin=MAX(site_visitors.is_admin,excluded.is_admin)").bind(visitorId,now,now,isAdmin).run();
     const rawSeconds = Number(heartbeat.seconds);
     const activeSeconds = Number.isFinite(rawSeconds) ? Math.max(0, Math.min(30, Math.round(rawSeconds))) : 0;
-    await env.DB.prepare("INSERT INTO site_usage_sessions(session_id,visitor_id,active_seconds,first_seen_at,last_seen_at) VALUES(?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET active_seconds=site_usage_sessions.active_seconds+excluded.active_seconds,last_seen_at=excluded.last_seen_at").bind(sessionId,visitorId,activeSeconds,now,now).run();
+    await env.DB.prepare("INSERT INTO site_usage_sessions(session_id,visitor_id,active_seconds,first_seen_at,last_seen_at,is_admin) VALUES(?,?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET active_seconds=site_usage_sessions.active_seconds+excluded.active_seconds,last_seen_at=excluded.last_seen_at,is_admin=MAX(site_usage_sessions.is_admin,excluded.is_admin)").bind(sessionId,visitorId,activeSeconds,now,now,isAdmin).run();
     const dayKey = new Date(now).toISOString().slice(0,10);
     await env.DB.prepare("INSERT INTO site_usage_daily(visitor_id,day,active_seconds) VALUES(?,?,?) ON CONFLICT(visitor_id,day) DO UPDATE SET active_seconds=site_usage_daily.active_seconds+excluded.active_seconds").bind(visitorId,dayKey,activeSeconds).run();
     return json({ ok: true });
@@ -4920,16 +4908,16 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     const visitorDays = [1,3,7,30].includes(requestedVisitorDays) ? requestedVisitorDays : 0;
     const visitors = await read("visitors", async () => {
       const row = visitorDays
-        ? await env.DB.prepare("SELECT COUNT(*) AS n FROM site_visitors WHERE last_seen_at>=?").bind(now-visitorDays*day).first()
-        : await env.DB.prepare("SELECT COUNT(*) AS n FROM site_visitors").first();
+        ? await env.DB.prepare("SELECT COUNT(*) AS n FROM site_visitors WHERE COALESCE(is_admin,0)=0 AND last_seen_at>=?").bind(now-visitorDays*day).first()
+        : await env.DB.prepare("SELECT COUNT(*) AS n FROM site_visitors WHERE COALESCE(is_admin,0)=0").first();
       return Number(row && row.n || 0);
     }, null);
     const registrationMethods = await read("registration_methods", () => env.DB.prepare(
       "SELECT SUM(CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END) AS google_accounts,SUM(CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END) AS password_accounts,(SELECT COUNT(DISTINCT p.user_id) FROM passkeys p JOIN users pu ON pu.id=p.user_id WHERE COALESCE(pu.is_admin,0)=0) AS passkey_accounts FROM users WHERE " + nonAdminFilter
     ).first(), null);
     const activity = await read("activity", () => env.DB.prepare(
-      "SELECT COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN visitor_id END) AS active_24h,COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN visitor_id END) AS active_7d,COUNT(DISTINCT visitor_id) AS tracked_users,COALESCE(AVG(CASE WHEN last_seen_at>=? THEN active_seconds END),0) AS avg_session_seconds FROM site_usage_sessions"
-    ).bind(now-day,now-7*day,now-30*day).first(), null);
+      "SELECT COUNT(DISTINCT CASE WHEN last_seen_at>=? AND COALESCE(is_admin,0)=0 THEN visitor_id END) AS active_24h,COUNT(DISTINCT CASE WHEN last_seen_at>=? AND COALESCE(is_admin,0)=0 THEN visitor_id END) AS active_7d,COUNT(DISTINCT CASE WHEN COALESCE(is_admin,0)=0 THEN visitor_id END) AS tracked_users,COALESCE(AVG(CASE WHEN last_seen_at>=? AND COALESCE(is_admin,0)=0 THEN active_seconds END),0) AS avg_session_seconds FROM site_usage_sessions"
+    ).bind(now-day,now-7*day,now-30*day,now-day).first(), null);
     const registrationRows = await read("registrations", async () => {
       const r = await env.DB.prepare("SELECT date(created_at/1000,'unixepoch') AS day,COUNT(*) AS registrations FROM users WHERE " + nonAdminFilter + " AND created_at>=? GROUP BY date(created_at/1000,'unixepoch') ORDER BY day DESC LIMIT 30").bind(now-30*day).all();
       return r.results || [];
@@ -4946,8 +4934,8 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     const usageDays = [1,7,30].includes(requestedUsageDays) ? requestedUsageDays : 7;
     const dailyCutoff = new Date(now-usageDays*day).toISOString().slice(0,10);
     const dailyUsage = await read("daily_usage", () => usageDays === 1
-      ? env.DB.prepare("SELECT COALESCE(AVG(x.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(x.active_seconds),0) AS total_seconds FROM (SELECT visitor_id,SUM(active_seconds) AS active_seconds FROM site_usage_sessions WHERE last_seen_at>=? GROUP BY visitor_id) x").bind(now-day).first()
-      : env.DB.prepare("SELECT COALESCE(AVG(d.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(d.active_seconds),0) AS total_seconds FROM site_usage_daily d WHERE d.day>=?").bind(dailyCutoff).first(), null);
+      ? env.DB.prepare("SELECT COALESCE(AVG(x.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(x.active_seconds),0) AS total_seconds FROM (SELECT visitor_id,SUM(active_seconds) AS active_seconds FROM site_usage_sessions WHERE COALESCE(is_admin,0)=0 AND last_seen_at>=? GROUP BY visitor_id) x").bind(now-day).first()
+      : env.DB.prepare("SELECT COALESCE(AVG(d.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(d.active_seconds),0) AS total_seconds FROM site_usage_daily d JOIN site_visitors v ON v.visitor_id=d.visitor_id WHERE COALESCE(v.is_admin,0)=0 AND d.day>=?").bind(dailyCutoff).first(), null);
     return json({
       ok:true, generated_at:now, totals, visitors, registration_methods:registrationMethods,
       activity, daily_usage:dailyUsage, daily_usage_days:usageDays, registration_days:registrationDays, visitor_days:visitorDays,
