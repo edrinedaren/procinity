@@ -4178,6 +4178,16 @@ async function handle(request, env, url, ctx = null) {
     try {
       await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_usage_admin_seen ON site_usage_sessions(is_admin,last_seen_at DESC)").run();
     } catch {}
+    // Backfill any pre-migration site_visitors rows into site_visits without overwriting real visits.
+    try {
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO site_visits(visit_id,visitor_id,user_id,is_authenticated,is_admin,is_returning,device_type,path,referrer,user_agent,page_views,first_seen_at,last_seen_at) " +
+        "SELECT 'legacy_' || visitor_id, visitor_id, COALESCE(last_user_id,''), CASE WHEN COALESCE(last_user_id,'')<>'' THEN 1 ELSE 0 END, COALESCE(is_admin_seen,0), 0, COALESCE(NULLIF(last_device_type,''),'unknown'), '/', '', '', 1, COALESCE(first_seen_at,0), COALESCE(last_seen_at,COALESCE(first_seen_at,0)) " +
+        "FROM site_visitors WHERE NOT EXISTS (SELECT 1 FROM site_visits sv WHERE sv.visitor_id = site_visitors.visitor_id)"
+      ).run();
+    } catch (err) {
+      console.warn("[Analytics Backfill]", String((err && err.message) || err));
+    }
     _adminAnalyticsReadyDbs.add(env.DB);
   }
 
