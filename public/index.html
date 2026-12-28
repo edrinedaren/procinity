@@ -9622,7 +9622,7 @@ window._discTriggerPendingRefresh=function(){
     var now=Date.now();
     if(bgAt>now+60000){
       window._discSetBgAt(0);
-    }else if((now-bgAt)>=DISC_REFRESH_INTERVAL_MS){
+    }else if((now-bgAt)>=30000){
       window._discSetBgAt(0);
       st.pendingRefresh=true;
     }else{
@@ -9684,7 +9684,7 @@ window._discRequestFeed=function(payload,externalController){
     signal:externalController?externalController.signal:undefined
   }).then(function(r){
     return r.json().catch(function(){return {}}).then(function(d){
-      return {ok:r.ok&&!!d&&d.ok===true&&Array.isArray(d.items),d:d||{}};
+      return {ok:r.ok&&!!d&&d.ok===true&&Array.isArray(d.items),status:r.status,d:d||{}};
     });
   });
 };
@@ -9702,26 +9702,41 @@ window.fetchDiscoverReal=function(opts){
   opts=opts||{};
   var st=window._discLive;
   if(!st)return false;
+  var coord=window._feedRequestCoordinator;
+  var isManual=!!opts.manualRefresh;
+  var isForce=!!(opts.force||isManual);
+  var coordActive=!!(coord&&coord.isActive&&coord.isActive("discover:first"));
+  // Heal any stale loading flag if the coordinator no longer owns an active request.
+  if(st.loading&&!coordActive){
+    st.loading=false;
+    st.manualIndicator=false;
+    st.requestHandle=null;
+    st.requestController=null;
+  }
+  if(st.retryTimer){
+    clearTimeout(st.retryTimer);
+    st.retryTimer=null;
+  }
   if(st.loading){
-    if(opts.force){
-      clearTimeout(st.retryTimer);st.retryTimer=null;
-      window._feedRequestCoordinator.cancel("discover:first");
+    if(isForce){
+      if(coord&&coord.cancel)coord.cancel("discover:first","superseded");
       st.loading=false;
+      st.manualIndicator=false;
       st.forceRefreshPending=false;
     }else{
       return false;
     }
   }
   var now=Date.now();
-  if(!opts.force&&!opts.autoResume&&st.sessionRefreshed&&!st.pendingRefresh&&(now-st.lastAttemptAt)<15000)return false;
+  if(!isForce&&!opts.autoResume&&st.sessionRefreshed&&!st.pendingRefresh&&(now-st.lastAttemptAt)<15000)return false;
   var viewing=!!(window.S&&S.tab==="discover");
-  var scrollY=window.scrollY||window.pageYOffset||0;
-  if(!opts.force&&st.live&&viewing&&scrollY>600){
+  var scrollY=Math.max(window.scrollY||0,window.pageYOffset||0,(typeof document!=="undefined"&&document.documentElement&&document.documentElement.scrollTop)||0);
+  if(!isForce&&st.live&&viewing&&scrollY>600){
     // Never swap the feed under a reader who is deep in it.
     st.pendingRefresh=true;
     return false;
   }
-  if(!opts.force&&!window._discHasGoodConnection({isBackgroundRefresh:true})){
+  if(!isForce&&!window._discHasGoodConnection({isBackgroundRefresh:true})){
     st.pendingRefresh=true;
     if(st.coldStartPending){
       st.coldStartPending=false;
@@ -9730,173 +9745,239 @@ window.fetchDiscoverReal=function(opts){
     }
     return false;
   }
-  st.loading=true;
-  if(window.S&&S.tab==="discover"&&typeof render==="function")render();
   var requestVersion=st.requestVersion=(st.requestVersion||0)+1;
-  var requestHandle=window._feedRequestCoordinator.begin("discover:first",30000);
-  requestHandle.manualRefresh=!!opts.manualRefresh;
-  var requestController=requestHandle.controller;
-  requestHandle.onCancel=function(){
-    clearTimeout(st.retryTimer);st.retryTimer=null;
+  var settled=false;
+  function ownsRequest(){
+    return !settled&&requestVersion===st.requestVersion&&(!requestHandle||requestHandle.isCurrent());
+  }
+  function clearRetryTimer(){
+    if(st.retryTimer){
+      clearTimeout(st.retryTimer);
+      st.retryTimer=null;
+    }
+  }
+  function releaseRequestState(showInd){
+    clearRetryTimer();
     if(st.requestHandle===requestHandle)st.requestHandle=null;
     if(st.requestController===requestController)st.requestController=null;
-    st.loading=false;
-    window._discSetRefreshIndicator(false);
+    if(requestVersion===st.requestVersion){
+      st.loading=false;
+      st.manualIndicator=false;
+      if(!showInd&&window._discSetRefreshIndicator)window._discSetRefreshIndicator(false);
+    }
+  }
+  var requestHandle=coord&&coord.begin?coord.begin("discover:first",30000,{
+    manualRefresh:isManual,
+    onCancel:function(){
+      if(settled)return;
+      settled=true;
+      releaseRequestState(false);
+    },
+    onTimeout:function(){
+      if(!ownsRequest())return;
+      settled=true;
+      releaseRequestState(false);
+      st.coldStartPending=false;
+      if(requestHandle&&requestHandle.finish)requestHandle.finish(false,"Discover request timed out");
+      window._discNoteFailure();
+      if(isManual||isForce){
+        try{if(typeof toast==="function")toast("Feed refresh timed out. Showing current posts.");}catch(e){}
+      }
+      if(!(st.items&&st.items.length)){
+        if(window._discViewState)window._discViewState.dirty=true;
+        if(window.S&&S.tab==="discover"&&typeof render==="function")render();
+      }
+    }
+  }):{
+    controller:null,signal:undefined,manualRefresh:isManual,
+    isCurrent:function(){return requestVersion===st.requestVersion},
+    isTimedOut:function(){return false},
+    finish:function(){return true}
   };
+  var requestController=requestHandle.controller;
   st.requestHandle=requestHandle;
   st.requestController=requestController;
-  if(opts.force)window._discSetRefreshIndicator(true);
+  st.loading=true;
+  st.manualIndicator=isForce;
   st.lastAttemptAt=now;
+  if(isForce&&window._discSetRefreshIndicator)window._discSetRefreshIndicator(true);
+  // Only re-render immediately for empty-feed loading state; keep existing posts
+  // intact behind the "Refreshing Feed" indicator until fresh items arrive.
+  if(!(st.items&&st.items.length)&&window.S&&S.tab==="discover"&&typeof render==="function")render();
   var newSeed=Math.floor(Date.now()+Math.random()*1000000);
-  var history=window._discRecentStore;
+  var history=window._discRecentStore||{biz:[],items:[]};
   var startedAt=Date.now();
   if(window._discSyncRegLookup)window._discSyncRegLookup(false);
-  var p=window._discRequestFeed({
-    seed:newSeed,
-    limit:DISC_PAGE_SIZE,
-    seen:[],
-    seenItems:[],
-    recent:history.biz.slice(),
-    recentItems:history.items.slice()
-  },requestController).then(function(res){
-    if(requestVersion!==st.requestVersion||!requestHandle.isCurrent())return false;
-    st.loading=false;
-    if(st.requestHandle===requestHandle)st.requestHandle=null;
-    if(st.requestController===requestController)st.requestController=null;
-    if(st.forceRefreshPending){
-      requestHandle.finish(false,"Superseded by newer force refresh");
-      st.forceRefreshPending=false;
-      setTimeout(function(){window.fetchDiscoverReal({force:true});},0);
-      return false;
+  function isOnlineNow(){
+    return typeof navigator==="undefined"||navigator.onLine!==false;
+  }
+  function waitForRetry(delayMs){
+    return new Promise(function(resolve){
+      clearRetryTimer();
+      st.retryTimer=setTimeout(function(){
+        st.retryTimer=null;
+        resolve(ownsRequest()&&!(requestHandle&&requestHandle.isTimedOut&&requestHandle.isTimedOut()));
+      },delayMs);
+    });
+  }
+  function executeAttempt(isRetry){
+    if(!ownsRequest())return Promise.resolve(false);
+    var reqPayload={
+      seed:newSeed,
+      limit:DISC_PAGE_SIZE,
+      seen:[],
+      seenItems:[],
+      recent:Array.isArray(history.biz)?history.biz.slice():[],
+      recentItems:Array.isArray(history.items)?history.items.slice():[]
+    };
+    var reqP;
+    try{
+      reqP=window._discRequestFeed(reqPayload,requestController);
+    }catch(syncErr){
+      reqP=Promise.reject(syncErr);
     }
-    st.coldStartPending=false;
-    if(!res.ok){
-      requestHandle.finish(false,"Could not refresh feed");
+    return Promise.resolve(reqP).then(function(res){
+      if(!ownsRequest())return false;
+      if(!res.ok){
+        var isClientErr=typeof res.status==="number"&&res.status>=400&&res.status<500&&res.status!==429;
+        if(isForce&&!isRetry&&!isClientErr&&isOnlineNow()){
+          return waitForRetry(1200).then(function(canRetry){
+            return canRetry?executeAttempt(true):false;
+          });
+        }
+        settled=true;
+        releaseRequestState(false);
+        st.coldStartPending=false;
+        if(requestHandle&&requestHandle.finish)requestHandle.finish(false,"Could not refresh feed");
+        window._discNoteFailure();
+        if(isManual||isForce){
+          try{if(typeof toast==="function")toast("Could not refresh feed. Showing current posts.");}catch(e){}
+        }
+        if(!(st.items&&st.items.length)){
+          if(window._discViewState)window._discViewState.dirty=true;
+          if(window.S&&S.tab==="discover"&&typeof render==="function")render();
+        }
+        return false;
+      }
+      var elapsed=Date.now()-startedAt;
+      if(window._discConnState){
+        window._discConnState.consecutiveFailures=0;
+        window._discConnState.autoRetryCount=0;
+        if(elapsed>=6000){
+          window._discConnState.lastSlowAt=Date.now();
+          window._discConnState.slowCount=(window._discConnState.slowCount||0)+1;
+        }else{
+          window._discConnState.slowCount=0;
+        }
+      }
+      var d=res.d;
+      var clean=d.items.map(window._discNormalizeRealItem).filter(Boolean);
+      if(!clean.length){
+        if(isForce&&!isRetry&&isOnlineNow()){
+          return waitForRetry(1200).then(function(canRetry){
+            return canRetry?executeAttempt(true):false;
+          });
+        }
+        settled=true;
+        releaseRequestState(false);
+        st.coldStartPending=false;
+        if(requestHandle&&requestHandle.finish)requestHandle.finish(false,"No posts returned");
+        st.pendingRefresh=true;
+        st.sessionRefreshed=false;
+        if(isManual||isForce){
+          try{if(typeof toast==="function")toast("No newer posts right now.");}catch(e){}
+        }
+        if(!(st.items&&st.items.length)){
+          if(window._discViewState)window._discViewState.dirty=true;
+          if(window.S&&S.tab==="discover"&&typeof render==="function")render();
+        }
+        return false;
+      }
+      settled=true;
+      releaseRequestState(false);
+      st.coldStartPending=false;
+      if(requestHandle&&requestHandle.finish)requestHandle.finish(true);
+      st.sessionRefreshed=true;
+      st.pendingRefresh=false;
+      // Commit the new session only now that its first page has arrived.
+      st.seed=newSeed;
+      st.recentBiz=Array.isArray(history.biz)?history.biz.slice():[];
+      st.recentItems=Array.isArray(history.items)?history.items.slice():[];
+      st.seenBiz=[];
+      st.seenItems=[];
+      st.catState={};
+      st.emptyPages=0;
+      st.live=true;
+      st.mainHasMore=d.hasMore!==false;
+      st.hasMore=(window.S&&S.cat)?true:st.mainHasMore;
+      st.lastStats=d.stats||null;
+      st.fetchedAt=d.fetchedAt||Date.now();
+      st.hasValidCache=true;
+      window._discApplyFullBatch(clean);
+      st.items=clean.slice();
+      window._discSessionNote(d.items);
+      window._discSaveCache(st.items.slice(0,48),st.fetchedAt);
+      var nextSeed=Math.floor(Date.now()+Math.random()*1000000);
+      st.renderSeed=nextSeed;
+      if(window.S)window.S.seed=nextSeed;
+      if(window._discVideoMgr&&window._discVideoMgr.resetRotation)window._discVideoMgr.resetRotation();
+      if(window._discViewState){
+        window._discViewState.dirty=true;
+        window._discViewState.preservedFrag=null;
+      }
+      window._discResetSeen();
+      if(window.S&&S.tab==="discover"&&typeof render==="function"){
+        render();
+        if(isForce)window.scrollTo(0,0);
+        if(S.cat&&window.fetchDiscoverMore)setTimeout(function(){window.fetchDiscoverMore()},0);
+      }
+      return true;
+    }).catch(function(){
+      if(!ownsRequest())return false;
+      var timedOut=!!(requestHandle&&requestHandle.isTimedOut&&requestHandle.isTimedOut());
+      if(isForce&&!isRetry&&!timedOut&&isOnlineNow()){
+        return waitForRetry(1200).then(function(canRetry){
+          return canRetry?executeAttempt(true):false;
+        });
+      }
+      settled=true;
+      releaseRequestState(false);
+      st.coldStartPending=false;
+      if(requestHandle&&requestHandle.finish)requestHandle.finish(false,timedOut?"Discover request timed out":"Could not refresh feed");
       window._discNoteFailure();
-      var onlineOk=typeof navigator==="undefined"||navigator.onLine!==false;
-      if(opts.force&&!opts.retryOnce&&onlineOk){
-        clearTimeout(st.retryTimer);
-        st.retryTimer=setTimeout(function(){st.retryTimer=null;window.fetchDiscoverReal({force:true,manualRefresh:!!opts.manualRefresh,retryOnce:true});},1200);
-        return false;
+      if(isManual||isForce){
+        try{if(typeof toast==="function")toast(timedOut?"Feed refresh timed out. Showing current posts.":"Could not refresh feed. Check your connection.");}catch(e){}
       }
-      window._discSetRefreshIndicator(false);
-      if(opts.manualRefresh||opts.force){try{if(typeof toast==="function")toast("Could not refresh feed. Showing current posts.");}catch(e){}}
       if(!(st.items&&st.items.length)){
         if(window._discViewState)window._discViewState.dirty=true;
         if(window.S&&S.tab==="discover"&&typeof render==="function")render();
       }
       return false;
-    }
-    var elapsed=Date.now()-startedAt;
-    window._discConnState.consecutiveFailures=0;
-    window._discConnState.autoRetryCount=0;
-    if(elapsed>=6000){
-      window._discConnState.lastSlowAt=Date.now();
-      window._discConnState.slowCount=(window._discConnState.slowCount||0)+1;
-    }else{
-      window._discConnState.slowCount=0;
-    }
-    var d=res.d;
-    var clean=d.items.map(window._discNormalizeRealItem).filter(Boolean);
-    if(!clean.length){
-      requestHandle.finish(false,"No posts returned");
-      st.pendingRefresh=true;
-      var onlineOk2=typeof navigator==="undefined"||navigator.onLine!==false;
-      if(opts.force&&!opts.retryOnce&&onlineOk2){
-        clearTimeout(st.retryTimer);
-        st.retryTimer=setTimeout(function(){st.retryTimer=null;window.fetchDiscoverReal({force:true,manualRefresh:!!opts.manualRefresh,retryOnce:true});},1200);
-        return false;
-      }
-      window._discSetRefreshIndicator(false);
-      st.sessionRefreshed=false;
-      if(opts.manualRefresh||opts.force){try{if(typeof toast==="function")toast("No newer posts right now.");}catch(e){}}
-      if(!(st.items&&st.items.length)){
-        if(window._discViewState)window._discViewState.dirty=true;
-        if(window.S&&S.tab==="discover"&&typeof render==="function")render();
-      }
-      return false;
-    }
-    requestHandle.finish(true);
-    st.sessionRefreshed=true;
-    st.pendingRefresh=false;
-    window._discSetRefreshIndicator(false);
-    // Commit the new session only now that its first page has arrived.
-    st.seed=newSeed;
-    st.recentBiz=history.biz.slice();
-    st.recentItems=history.items.slice();
-    st.seenBiz=[];
-    st.seenItems=[];
-    st.catState={};
-    st.emptyPages=0;
-    st.live=true;
-    st.mainHasMore=d.hasMore!==false;
-    st.hasMore=(window.S&&S.cat)?true:st.mainHasMore;
-    st.lastStats=d.stats||null;
-    st.fetchedAt=d.fetchedAt||Date.now();
-    st.hasValidCache=true;
-    window._discApplyFullBatch(clean);
-    st.items=clean.slice();
-    window._discSessionNote(d.items);
-    window._discSaveCache(st.items.slice(0,48),st.fetchedAt);
-    var nextSeed=Math.floor(Date.now()+Math.random()*1000000);
-    st.renderSeed=nextSeed;
-    if(window.S)window.S.seed=nextSeed;
-    if(window._discVideoMgr&&window._discVideoMgr.resetRotation)window._discVideoMgr.resetRotation();
-    if(window._discViewState){
-      window._discViewState.dirty=true;
-      window._discViewState.preservedFrag=null;
-    }
-    window._discResetSeen();
-    if(window.S&&S.tab==="discover"&&typeof render==="function"){
-      render();
-      if(opts.force)window.scrollTo(0,0);
-      if(S.cat&&window.fetchDiscoverMore)setTimeout(function(){window.fetchDiscoverMore()},0);
-    }
-    return true;
-  }).catch(function(){
-    if(requestVersion!==st.requestVersion||!requestHandle.isCurrent())return false;
-    st.loading=false;
-    var timedOut=!!(requestHandle.isTimedOut&&requestHandle.isTimedOut());
-    requestHandle.finish(false,timedOut?"Discover request timed out":"Could not refresh feed");
-    if(st.requestHandle===requestHandle)st.requestHandle=null;
-    if(st.requestController===requestController)st.requestController=null;
-    if(st.forceRefreshPending){
-      st.forceRefreshPending=false;
-      setTimeout(function(){window.fetchDiscoverReal({force:true});},0);
-      return false;
-    }
-    st.coldStartPending=false;
-    window._discNoteFailure();
-    var onlineOk3=typeof navigator==="undefined"||navigator.onLine!==false;
-    if(opts.force&&!opts.retryOnce&&!timedOut&&onlineOk3){
-      clearTimeout(st.retryTimer);
-      st.retryTimer=setTimeout(function(){st.retryTimer=null;window.fetchDiscoverReal({force:true,manualRefresh:!!opts.manualRefresh,retryOnce:true});},1200);
-      return false;
-    }
-    window._discSetRefreshIndicator(false);
-    if(opts.manualRefresh||opts.force){try{if(typeof toast==="function")toast(timedOut?"Feed refresh timed out. Showing current posts.":"Could not refresh feed. Check your connection.");}catch(e){}}
-    if(!(st.items&&st.items.length)){
-      if(window._discViewState)window._discViewState.dirty=true;
-      if(window.S&&S.tab==="discover"&&typeof render==="function")render();
-    }
-    return false;
-  });
-  if(window._feedRequestCoordinator&&window._feedRequestCoordinator.track)p=window._feedRequestCoordinator.track("discover:first",p);
+    });
+  }
+  var p=executeAttempt(false);
+  if(coord&&coord.track)p=coord.track("discover:first",p);
   p._pxStarted=true;
   return p;
 };
 // One refresh entry point for the Discover icon, pull-to-refresh and app resume.
 // Always cancels any in-flight or pending retry request and starts a fresh seeded feed.
-window._discRefreshNow=function(){
+window._discRefreshNow=function(source){
   var st=window._discLive;
   if(!st)return false;
-  clearTimeout(st.retryTimer);
-  st.retryTimer=null;
-  window._feedRequestCoordinator.cancel("discover:first");
-  window._feedRequestCoordinator.cancel("discover:page");
+  var coord=window._feedRequestCoordinator;
+  if(st.retryTimer){
+    clearTimeout(st.retryTimer);
+    st.retryTimer=null;
+  }
+  if(coord&&coord.cancel){
+    coord.cancel("discover:first","superseded");
+    coord.cancel("discover:page","superseded");
+  }
   st.requestHandle=null;st.requestController=null;
   st.pagingHandle=null;st.pagingController=null;
   st.loading=false;
+  st.manualIndicator=false;
   st.paging=false;
   st.pendingMore=false;
   st.forceRefreshPending=false;
@@ -9904,11 +9985,11 @@ window._discRefreshNow=function(){
     window._discConnState.consecutiveFailures=0;
     window._discConnState.autoRetryCount=0;
   }
-  window._discSetFeedLoading(false);
+  if(window._discSetFeedLoading)window._discSetFeedLoading(false);
   st.requestVersion=(st.requestVersion||0)+1;
-  window.fetchDiscoverReal({force:true,manualRefresh:true});
-  try{window.scrollTo(0,0)}catch(e){}
-  return true;
+  var p=window.fetchDiscoverReal({force:true,manualRefresh:source!=="resume"&&source!=="boot"});
+  try{if(source!=="resume")window.scrollTo(0,0)}catch(e){}
+  return p;
 };
 // Next page of the current session. The request carries every business and
 // item already shown, so a page can never recycle them.
@@ -9943,10 +10024,12 @@ window.fetchDiscoverMore=function(){
   var pagingHandle=window._feedRequestCoordinator.begin("discover:page",30000);
   var pagingController=pagingHandle.controller;
   pagingHandle.onCancel=function(){
-    if(st.pagingHandle===pagingHandle)st.pagingHandle=null;
+    if(st.pagingHandle===pagingHandle){
+      st.pagingHandle=null;
+      st.paging=false;
+      window._discSetFeedLoading(false);
+    }
     if(st.pagingController===pagingController)st.pagingController=null;
-    st.paging=false;
-    window._discSetFeedLoading(false);
   };
   st.pagingHandle=pagingHandle;
   st.pagingController=pagingController;
@@ -10082,9 +10165,9 @@ window._discEvaluateAwayAndRefresh=function(isColdStart){
     var elapsed=now-bgAt;
     // Clear timestamp atomically so duplicate visibilitychange/pageshow events cannot double-trigger
     window._discSetBgAt(0);
-    if(elapsed>=DISC_REFRESH_INTERVAL_MS){
+    if(elapsed>=30000){
       if(st.loading)return;
-      if(!window._discHasGoodConnection({isBackgroundRefresh:true})){
+      if(typeof navigator!=="undefined"&&navigator.onLine===false){
         st.pendingRefresh=true;
         return;
       }
@@ -21737,6 +21820,10 @@ window.toggleSaveBusiness = function(biz, idx, bk, btnEl, onDone) {
         if(window._discEnforceFeedVideoCap)window._discEnforceFeedVideoCap();
       }
       else delete v.dataset.discRenderKey;
+    }
+    if(window._discSetRefreshIndicator){
+      if(window._discLive&&window._discLive.loading&&window._discLive.manualIndicator)window._discSetRefreshIndicator(true);
+      else if(!(window._discLive&&window._discLive.loading))window._discSetRefreshIndicator(false);
     }
   }else if(S.tab==="market"){
     if(_mktSkipRebuild){
