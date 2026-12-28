@@ -15697,6 +15697,38 @@ window._adminDashErr = "";
 window._adminUsageDays = window._adminUsageDays || 7;
 window._adminRegistrationDays = window._adminRegistrationDays || 0;
 window._adminRegistrationFilterOpen = false;
+window.toggleAdminRegFilter = function(ev){
+  if(ev){ev.preventDefault();ev.stopPropagation();}
+  window._adminRegistrationFilterOpen = !window._adminRegistrationFilterOpen;
+  render();
+};
+window.selectAdminRegPeriod = function(days, ev){
+  if(ev){ev.preventDefault();ev.stopPropagation();}
+  window._adminRegistrationDays = Number(days) || 0;
+  window._adminRegistrationFilterOpen = false;
+  render();
+  if(typeof window.loadAdminDashboard === "function") window.loadAdminDashboard(true);
+};
+if(!window._adminRegFilterDismissBound){
+  window._adminRegFilterDismissBound = true;
+  if(typeof document !== "undefined" && typeof document.addEventListener === "function"){
+    document.addEventListener("click", function(e){
+      if(!window._adminRegistrationFilterOpen) return;
+      var t = e.target;
+      var btn = document.getElementById("adminRegFilterBtn");
+      var pop = document.getElementById("adminRegFilterPopup");
+      if((btn && btn.contains(t)) || (pop && pop.contains(t))) return;
+      window._adminRegistrationFilterOpen = false;
+      if(typeof render === "function") render();
+    }, false);
+    document.addEventListener("keydown", function(e){
+      if(e.key === "Escape" && window._adminRegistrationFilterOpen){
+        window._adminRegistrationFilterOpen = false;
+        if(typeof render === "function") render();
+      }
+    });
+  }
+}
 window._adminVisitorsDays = window._adminVisitorsDays || 0;
 window._adminVisitorsFilterOpen = false;
 window._adminAccountsOpen = false;
@@ -16209,15 +16241,27 @@ function adminView(){
   var card=function(label,value,sub){return '<div class="card pad" style="min-width:0"><div class="mu">'+label+'</div><div style="font-size:25px;font-weight:700;margin-top:5px">'+value+'</div><div class="mu" style="margin-top:3px">'+(sub||"")+'</div></div>';};
   var businesses=d.businesses||[],bizOptions=businesses.map(function(x){return '<option value="'+PX.e(x.id)+'">'+PX.e(x.name)+' · '+PX.e(x.location||x.category||"")+'</option>';}).join("");
   var methods=d.registration_methods||{};
+  var regPeriodOpts=[[0,"All time"],[1,"Last 24 hours"],[3,"Last 3 days"],[7,"Last 7 days"],[30,"Last 30 days"]];
+  var regActiveDays=Number(window._adminRegistrationDays||0);
+  var regActiveLabel=(regPeriodOpts.find(function(o){return o[0]===regActiveDays;})||regPeriodOpts[0])[1];
+  var regFilterOpen=!!window._adminRegistrationFilterOpen;
+  var regFilterPopup=regFilterOpen
+    ?'<div id="adminRegFilterPopup" role="listbox" aria-label="Registration time filter" style="position:absolute;top:calc(100% + 6px);right:0;z-index:60;width:190px;max-width:calc(100vw - 24px);background:var(--card,#141416);border:1px solid #35353a;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.68);padding:6px;display:grid;gap:2px">'
+      +'<div class="mu" style="font-size:11px;font-weight:600;letter-spacing:.03em;padding:5px 10px 6px;border-bottom:1px solid #26262a;margin-bottom:2px">Registration period</div>'
+      +regPeriodOpts.map(function(o){
+        var sel=regActiveDays===o[0];
+        return '<button type="button" role="option" aria-selected="'+(sel?'true':'false')+'" data-reg-days="'+o[0]+'" onclick="selectAdminRegPeriod('+o[0]+',event)" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;border-radius:8px;padding:9px 10px;font:inherit;font-size:13.5px;font-weight:'+(sel?'600':'500')+';cursor:pointer;background:'+(sel?'rgba(46,255,185,.12)':'transparent')+';color:'+(sel?'var(--act,#2effb9)':'var(--tx,#fff)')+'"><span>'+o[1]+'</span>'+(sel?'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><polyline points="20 6 9 17 4 12"/></svg>':'')+'</button>';
+      }).join("")
+    +'</div>'
+    :"";
   return '<div style="display:grid;gap:12px">'+
     '<div class="row"><div><div class="name" style="font-size:22px">Admin dashboard</div><div class="mu">Procinity platform overview</div></div><div class="row" style="gap:7px"><button class="sec" onclick="loadAdminDashboard()">Refresh</button></div></div>'+
     (window._adminDashErr?'<div class="card pad" style="border-color:#8b4545;color:#ffaaaa">'+PX.e(window._adminDashErr)+'</div>':"")+(d.metric_errors&&Object.keys(d.metric_errors).length?'<div class="card pad" style="border-color:#8b7545"><b>Some metrics are unavailable</b><div class="mu" style="margin-top:5px">'+PX.e(Object.keys(d.metric_errors).join(", "))+' could not be loaded. Other figures below are returned from the database.</div></div>':"")+
      '<div class="grid">'+
     '<div class="card pad" style="min-width:0"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="mu">Visitors</div><button type="button" aria-label="Filter visitors" aria-expanded="'+(window._adminVisitorsFilterOpen?'true':'false')+'" onclick="window._adminVisitorsFilterOpen=!window._adminVisitorsFilterOpen;render()" style="border:0;background:transparent;color:var(--tx);padding:2px 4px;cursor:pointer;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button></div><div style="font-size:25px;font-weight:700;margin-top:5px">'+fmt(d.visitors)+'</div></div>'+
-    '<div class="card pad" style="min-width:0"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="mu">Registered accounts</div><button type="button" aria-label="Filter registered accounts" aria-expanded="'+(window._adminRegistrationFilterOpen?'true':'false')+'" onclick="window._adminRegistrationFilterOpen=!window._adminRegistrationFilterOpen;render()" style="border:0;background:transparent;color:var(--tx);padding:2px 4px;cursor:pointer;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button></div><button type="button" onclick="openAdminAccounts()" style="border:0;background:transparent;color:inherit;padding:0;text-align:left;font:inherit;cursor:pointer;width:100%"><div style="font-size:25px;font-weight:700;margin-top:5px">'+fmt(t.registered_selected===undefined?t.total_users:t.registered_selected)+'</div></button></div>'+
+    '<div class="card pad" style="min-width:0;position:relative;overflow:visible;'+(regFilterOpen?'z-index:60;':'')+'"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="mu">Registered accounts</div><button type="button" id="adminRegFilterBtn" aria-label="Filter registered accounts" aria-haspopup="listbox" aria-expanded="'+(regFilterOpen?'true':'false')+'" onclick="toggleAdminRegFilter(event)" style="border:0;background:transparent;color:'+(regFilterOpen?'var(--act,#2effb9)':'var(--tx)')+';padding:2px 4px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transition:transform .16s ease;transform:'+(regFilterOpen?'rotate(180deg)':'none')+'"><path d="m6 9 6 6 6-6"/></svg></button></div><button type="button" onclick="openAdminAccounts()" style="border:0;background:transparent;color:inherit;padding:0;text-align:left;font:inherit;cursor:pointer;width:100%"><div style="font-size:25px;font-weight:700;margin-top:5px">'+fmt(t.registered_selected===undefined?t.total_users:t.registered_selected)+'</div><div class="mu" style="margin-top:3px">'+regActiveLabel+'</div></button>'+regFilterPopup+'</div>'+
     card("Active · 24 hours",fmt(a.active_24h),"Signed-in accounts")+card("Premium subscribers",fmt(t.premium_subscribers),"Currently marked Premium")+card("Average session",mins(a.avg_session_seconds),"Foreground tracked time")+'<div class="card pad" style="min-width:0"><div class="mu">Average daily use</div><div style="font-size:25px;font-weight:700;margin-top:5px">'+mins(du.avg_daily_seconds)+'</div><div class="row" style="margin-top:5px;gap:6px"><select aria-label="Average daily use period" onchange="window._adminUsageDays=Number(this.value);loadAdminDashboard()" style="max-width:115px;padding:5px 22px 5px 7px"><option value="1" '+(window._adminUsageDays===1?'selected':"")+'>24 hours</option><option value="7" '+(window._adminUsageDays===7?'selected':"")+'>7 days</option><option value="30" '+(window._adminUsageDays===30?'selected':"")+'>30 days</option></select></div></div></div>'+
     (window._adminVisitorsFilterOpen?'<div class="card pad"><div class="name">Visitor time filter</div><div class="row" style="flex-wrap:wrap;margin-top:9px;gap:7px">'+[[0,"All time"],[1,"Last 24 hours"],[3,"Last 3 days"],[7,"Last 7 days"],[30,"Last 30 days"]].map(function(o){return '<button class="'+(window._adminVisitorsDays===o[0]?'pri':'sec')+'" onclick="window._adminVisitorsDays='+o[0]+';window.loadAdminDashboard()">'+o[1]+'</button>';}).join("")+'</div></div>':"")+
-    (window._adminRegistrationFilterOpen?'<div class="card pad"><div class="name">Registration time filter</div><div class="row" style="flex-wrap:wrap;margin-top:9px;gap:7px">'+[[0,"All time"],[1,"Last 24 hours"],[3,"Last 3 days"],[7,"Last 7 days"],[30,"Last 30 days"]].map(function(o){return '<button class="'+(window._adminRegistrationDays===o[0]?'pri':'sec')+'" onclick="window._adminRegistrationDays='+o[0]+';window.loadAdminDashboard()">'+o[1]+'</button>';}).join("")+'</div></div>':"")+
     '<div class="mu" style="font-size:11px;line-height:1.5">Account methods (accounts may use more than one): Google '+fmt(methods.google_accounts)+' · Password '+fmt(methods.password_accounts)+' · Passkey '+fmt(methods.passkey_accounts)+'</div>'+
     '<div class="mu" style="font-size:11px;line-height:1.5">'+PX.e(d.tracking_note||"Usage is measured for signed-in accounts only.")+'</div>'+
   '</div>';
@@ -24396,7 +24440,7 @@ var RAT=[4.7,4.9,4.5,4.6,4.4,4.8];
 var IC={discover:'<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></svg>',market:'<svg viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg>',people:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14c2.5 0 4.5 2 4.5 4.5"/></svg>',me:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>',meFill:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg>'};
 $("nav").innerHTML=[["discover","🏠","Discover"],["market","🏷️","Shopping"],["me","👤","Social"],["profile","🙂","Me"]].map(function(t){return '<button data-t="'+t[0]+'"><b>'+IC[{people:"me",me:"people",profile:"meFill"}[t[0]]||t[0]]+'</b>'+t[2]+'</button>'}).join("");
 function _getActiveMainTab(){return S.tab==="me"?(S.mt?"":"me"):S.tab}
-function _clearSubsectionNavState(){S.mt="";S.from="";S.fromSocial=0;S.fromDel=0;S.bko=0;S.learnCourseId="";S.learnLessonId="";S.learnStudyId="";S.learnViewMode="";window._adminPostsOpen=false;window._adminBusinessCardsOpen=false;window._adminAlgorithmOpen=false;window._adminAccountsOpen=false;window._adminVideosOpen=false;window._adminUploadOpen=false;window._adminVideoEditId="";window._adminPostEditId=""}
+function _clearSubsectionNavState(){S.mt="";S.from="";S.fromSocial=0;S.fromDel=0;S.bko=0;S.learnCourseId="";S.learnLessonId="";S.learnStudyId="";S.learnViewMode="";window._adminPostsOpen=false;window._adminBusinessCardsOpen=false;window._adminAlgorithmOpen=false;window._adminAccountsOpen=false;window._adminVideosOpen=false;window._adminUploadOpen=false;window._adminVideoEditId="";window._adminPostEditId="";window._adminRegistrationFilterOpen=false}
 Array.prototype.forEach.call($("nav").children,function(b){b.onclick=function(){var destination=b.dataset.t;if(!destination)return;if(window._discPauseAllVideos)window._discPauseAllVideos();if(window._socVideoPlayback)window._socVideoPlayback.pauseAll();var activeMainTab=_getActiveMainTab();if(destination===activeMainTab){if(window._refreshActiveFeed)window._refreshActiveFeed("navigation");window.scrollTo(0,0);return}S.q="";if($("q"))$("q").value="";_clearSubsectionNavState();S.tab=destination;window.scrollTo(0,0);render()}});
 window.hasValidCoords=function(b){if(!b)return false;var lat=b.latitude,lng=b.longitude;if(lat==null||lat===""||lng==null||lng==="")return false;lat=Number(lat);lng=Number(lng);return isFinite(lat)&&isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180};
 window.buildGoogleMapsDirectionsUrl=function(b){
