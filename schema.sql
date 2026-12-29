@@ -106,6 +106,23 @@ CREATE TABLE IF NOT EXISTS site_page_view_events (
 );
 CREATE INDEX IF NOT EXISTS idx_site_pv_visit ON site_page_view_events(visit_id, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS registration_events (
+  user_id TEXT PRIMARY KEY,
+  visitor_id TEXT NOT NULL DEFAULT '',
+  visit_id TEXT NOT NULL DEFAULT '',
+  auth_method TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_registration_events_created ON registration_events(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_registration_events_visitor ON registration_events(visitor_id);
+
+CREATE TABLE IF NOT EXISTS analytics_counters (
+  day TEXT NOT NULL,
+  metric TEXT NOT NULL,
+  count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(day, metric)
+);
+
 CREATE TABLE IF NOT EXISTS passkeys (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,

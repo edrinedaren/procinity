@@ -23,7 +23,8 @@ import {
 } from "./socialVideos.js";
 
 export const SOCIAL_SYNC_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
-export const MAX_POST_RETENTION_MS = 72 * 3600 * 1000; // 72 hours max retention (3 days)
+export const MAX_POST_RETENTION_MS = 72 * 3600 * 1000; // 72 hours preferred fresh window (3 days)
+export const MAX_ARCHIVE_RETENTION_MS = 14 * 24 * 3600 * 1000; // 14 days DB retention cap so low-frequency topics & sparse DBs stay populated
 const MAX_ACTIVE_POSTS_KEPT = 1500;
 const MAX_COMMUNITY_POSTS_KEPT = 800;
 const MAX_COMMUNITY_DETAIL_KEPT = 300;
@@ -1000,7 +1001,6 @@ export function parseRssOrAtomXml(xmlText, source) {
       : extractTag(block, "pubDate") || extractTag(block, "dc:date") || extractTag(block, "published");
     const parsedDate = parseTimestamp(rawDate);
     if (!parsedDate.ts) continue;
-    if (parsedDate.ts < Date.now() - MAX_POST_RETENTION_MS) continue;
 
     const rawSummary = isAtom
       ? extractTag(block, "summary") || extractTag(block, "content")
@@ -1110,7 +1110,6 @@ export function parseBlueskyFeedResponse(data, source) {
     const authorAvatar = safeHttpsUrl(author.avatar || "");
     const parsedDate = parseTimestamp(rec.createdAt || p.indexedAt || "");
     if (!parsedDate.ts) continue;
-    if (parsedDate.ts < Date.now() - MAX_POST_RETENTION_MS) continue;
 
     let imageUrl = "";
     const images = [];
@@ -1527,9 +1526,7 @@ export async function syncSocialFeed(env, {
       attemptedSources++;
 
       const uniquePosts = [];
-      const minIngestTs = now - MAX_POST_RETENTION_MS;
       for (const p of outcome.posts || []) {
-        if (p.published_ts && p.published_ts < minIngestTs) continue;
         if (seenDedupe.has(p.dedupe_key)) continue;
         seenDedupe.add(p.dedupe_key);
         uniquePosts.push(p);
@@ -1611,13 +1608,19 @@ export async function syncSocialFeed(env, {
       await env.DB.batch(batchStmts.slice(j, j + 40));
     }
 
-    // Always prune posts older than 72 hours so posts from a week ago never linger in the feed
-    const pruneCutoff = now - MAX_POST_RETENTION_MS;
-    await env.DB.prepare(
-      `DELETE FROM external_social_posts WHERE published_ts < ?`
-    ).bind(pruneCutoff).run().catch(() => {});
-
     if (totalFetched > 0) {
+      // Prune truly old posts beyond the 14-day retention cap only when we have a healthy active feed,
+      // so lower-frequency sources stay represented and failed syncs never wipe out the feed.
+      const archiveCutoff = now - MAX_ARCHIVE_RETENTION_MS;
+      const freshCountRow = await env.DB.prepare(
+        `SELECT COUNT(*) AS n FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND published_ts >= ?`
+      ).bind(archiveCutoff).first().catch(() => null);
+      if (Number(freshCountRow && freshCountRow.n) >= 60) {
+        await env.DB.prepare(
+          `DELETE FROM external_social_posts WHERE published_ts < ?`
+        ).bind(archiveCutoff).run().catch(() => {});
+      }
+
       const keepRecentExplore = Math.floor(MAX_ACTIVE_POSTS_KEPT * 0.70);
       const keepPopularExplore = MAX_ACTIVE_POSTS_KEPT - keepRecentExplore;
       await env.DB.prepare(
@@ -3559,11 +3562,6 @@ export async function getPublicSocialFeed(env, {
 
     const cWhere = [ELIGIBLE_POST_MODERATION_SQL, "feed_section='community'"];
     const cBinds = [];
-    if (!cleanQ) {
-      const minCommTs = Date.now() - MAX_POST_RETENTION_MS;
-      cWhere.push("published_ts >= ?");
-      cBinds.push(minCommTs);
-    }
     if (cleanQ) {
       const pat = "%" + cleanQ.replace(/[!%_]/g, "!$&") + "%";
       cWhere.push(
@@ -3634,11 +3632,6 @@ export async function getPublicSocialFeed(env, {
 
   const where = [ELIGIBLE_POST_MODERATION_SQL, "feed_section<>'community_detail'"];
   const binds = [];
-  if (!cleanQ) {
-    const minFeedTs = Date.now() - MAX_POST_RETENTION_MS;
-    where.push("published_ts >= ?");
-    binds.push(minFeedTs);
-  }
   if (cleanSource !== "all") {
     where.push("source_kind=?");
     binds.push(cleanSource);

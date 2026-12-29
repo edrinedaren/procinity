@@ -314,7 +314,13 @@
       if (!pw) { err.textContent = "Enter your password."; $("pxP").focus(); return; }
       if (up && pw.length < 8) { err.textContent = "Password must be at least 8 characters."; return; }
       busy(btn, true);
-      api("POST", up ? "auth/signup" : "auth/login", up ? { email: email, password: pw, name: $("pxN").value } : { email: email, password: pw }).then(function (r) {
+      var vMeta = (function () {
+        var vid = "", vsid = "";
+        try { if (typeof window.__pxGetVisitorId === "function") vid = window.__pxGetVisitorId(); else vid = localStorage.getItem("_pxVisitorId") || ""; } catch (e) {}
+        try { vsid = window.__pxUsageVisitId || ""; } catch (e) {}
+        return { visitor_id: vid || undefined, visit_id: vsid || undefined };
+      })();
+      api("POST", up ? "auth/signup" : "auth/login", up ? Object.assign({ email: email, password: pw, name: $("pxN").value }, vMeta) : { email: email, password: pw }).then(function (r) {
         if (r.ok) {
           var accounts = ls.get("px_accounts") || [];
           if (up) {
@@ -328,7 +334,7 @@
           var accounts = ls.get("px_accounts") || [];
           var found = accounts.find(function(a){ return a.email === email && a.password === pw; });
           if (found) {
-            return api("POST", "auth/signup", { email: email, password: pw, name: found.name || email.split("@")[0] }).then(function (r2) {
+            return api("POST", "auth/signup", Object.assign({ email: email, password: pw, name: found.name || email.split("@")[0] }, vMeta)).then(function (r2) {
               if (r2.ok) return signedIn(r2.d, false);
               PX.u = found.user;
               PX.synced = true;
@@ -453,7 +459,10 @@
               return reset("Could not sign in with Google (" + (eStr || "oauth_error") + "). Please try again.");
             }
             cachedGoogleAccessToken = resp.access_token;
-            api("POST", "auth/google", { accessToken: resp.access_token }).then(function (r) {
+            var gvMeta = {};
+            try { gvMeta.visitor_id = (typeof window.__pxGetVisitorId === "function" ? window.__pxGetVisitorId() : (localStorage.getItem("_pxVisitorId") || "")) || undefined; } catch (e) {}
+            try { gvMeta.visit_id = window.__pxUsageVisitId || undefined; } catch (e) {}
+            api("POST", "auth/google", Object.assign({ accessToken: resp.access_token }, gvMeta)).then(function (r) {
               if (myAttempt !== gAttempt) return;
               if (r.ok && r.d && r.d.user) signedIn(r.d);
               else {
@@ -496,7 +505,10 @@
         var cred = state.mod.GoogleAuthProvider.credentialFromResult(result);
         if (cred && cred.accessToken) cachedGoogleAccessToken = cred.accessToken;
         return result.user.getIdToken().then(function (idToken) {
-          return api("POST", "auth/google", { firebaseIdToken: idToken }).then(function (r) {
+          var fvMeta = {};
+          try { fvMeta.visitor_id = (typeof window.__pxGetVisitorId === "function" ? window.__pxGetVisitorId() : (localStorage.getItem("_pxVisitorId") || "")) || undefined; } catch (e) {}
+          try { fvMeta.visit_id = window.__pxUsageVisitId || undefined; } catch (e) {}
+          return api("POST", "auth/google", Object.assign({ firebaseIdToken: idToken }, fvMeta)).then(function (r) {
             if (myAttempt !== gAttempt) return;
             if (r.ok && r.d && r.d.user) {
               signedIn(r.d);
