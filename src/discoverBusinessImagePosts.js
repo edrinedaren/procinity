@@ -46,9 +46,16 @@ export const DISCOVER_BUSINESS_IMAGE_POSTS = [
     loc: "Top City Plaza, Shop LT 78, Kampala, Uganda",
     website: "https://thegirlyzone.com/",
     posts: [
-      { id: "girlyzone-bag", img: "https://thegirlyzone.com/assets/images/hero-section/h0.webp", caption: "Structured everyday handbag from theGirlyZone Kampala collection." },
-      { id: "girlyzone-two-piece", img: "https://thegirlyzone.com/assets/images/hero-section/h1.webp", caption: "Coordinated two-piece looks from theGirlyZone women's collection." },
-      { id: "girlyzone-dress", img: "https://thegirlyzone.com/assets/images/hero-section/h2.webp", caption: "A printed dress and shopping-bag look from theGirlyZone boutique." },
+      {
+        id: "girlyzone-collection",
+        img: "https://thegirlyzone.com/assets/images/hero-section/h0.webp",
+        imgs: [
+          "https://thegirlyzone.com/assets/images/hero-section/h0.webp",
+          "https://thegirlyzone.com/assets/images/hero-section/h1.webp",
+          "https://thegirlyzone.com/assets/images/hero-section/h2.webp",
+        ],
+        caption: "Structured handbags, coordinated two-piece sets and occasion dresses from theGirlyZone women's boutique, Top City Plaza, Kampala.",
+      },
     ],
   },
   {
@@ -96,10 +103,17 @@ export const DISCOVER_BUSINESS_IMAGE_POSTS = [
     loc: "Park Royal Mall, Buganda Road, Kampala, Uganda",
     website: "https://denriafricastores.ug/",
     posts: [
-      { id: "denri-man-bag", img: "https://denriafricastores.ug/cdn/shop/collections/man_bags_uganda.webp?v=1753129070&width=1500", caption: "Denri man-bag collection styled with a leather crossbody bag." },
-      { id: "denri-mini-zuri", img: "https://denriafricastores.ug/cdn/shop/files/MINI_ZURI_GREY_MODEL.jpg?v=1753855511&width=1500", caption: "Mini Zuri grey handbag from Denri Africa's collection." },
-      { id: "denri-handbags", img: "https://denriafricastores.ug/cdn/shop/collections/Handbags_in_Uganda.webp?v=1753856271&width=1500", caption: "Handbags from Denri Africa's Kampala collection." },
-      { id: "denri-travel-bags", img: "https://denriafricastores.ug/cdn/shop/collections/TRAVEL_BAG_BANNER.webp?v=1753123781&width=1500", caption: "Travel bags and luggage from Denri Africa." },
+      {
+        id: "denri-bag-collection",
+        img: "https://denriafricastores.ug/cdn/shop/collections/man_bags_uganda.webp?v=1753129070&width=1500",
+        imgs: [
+          "https://denriafricastores.ug/cdn/shop/collections/man_bags_uganda.webp?v=1753129070&width=1500",
+          "https://denriafricastores.ug/cdn/shop/files/MINI_ZURI_GREY_MODEL.jpg?v=1753855511&width=1500",
+          "https://denriafricastores.ug/cdn/shop/collections/Handbags_in_Uganda.webp?v=1753856271&width=1500",
+          "https://denriafricastores.ug/cdn/shop/collections/TRAVEL_BAG_BANNER.webp?v=1753123781&width=1500",
+        ],
+        caption: "Handcrafted leather crossbody bags, Mini Zuri handbags, and travel luggage from Denri Africa, Park Royal Mall, Kampala.",
+      },
     ],
   },
   {
@@ -221,8 +235,15 @@ export const DISCOVER_BUSINESS_IMAGE_POSTS = [
     loc: "Kooki Tower, Level 5, Shop 526, Kampala, Uganda",
     website: "https://www.tiktok.com/@techcentral_rk/photo/7627782252675697938/",
     posts: [
-      { id: "tt-techcentral-iphone16", img: "/assets/discover-tiktok/7627782252675697938.jpg", caption: "iPhone 16 available in multiple colours and storage options (used and brand new) at Kooki Tower, Shop 526. Call +256 788 467 477." },
-      { id: "tt-techcentral-m1", img: "/assets/discover-tiktok/7629332222834773269.jpg", caption: "MacBook Air M1 (8GB RAM, 256GB storage) back in stock at TechCentral RK, Kooki Tower, Shop 526, Kampala." },
+      {
+        id: "tt-techcentral-devices",
+        img: "/assets/discover-tiktok/7627782252675697938.jpg",
+        imgs: [
+          "/assets/discover-tiktok/7627782252675697938.jpg",
+          "/assets/discover-tiktok/7629332222834773269.jpg",
+        ],
+        caption: "iPhone 16 in multiple colours and MacBook Air M1 (8GB RAM, 256GB storage) available at TechCentral RK, Kooki Tower Level 5 Shop 526, Kampala. Call +256 788 467 477.",
+      },
     ],
   },
   {
@@ -423,8 +444,15 @@ export const DISCOVER_BUSINESS_IMAGE_POSTS = [
     loc: "Kampala, Uganda",
     website: "https://www.tiktok.com/@meatnbunzug/photo/7531678338050526470/",
     posts: [
-      { id: "tt-meatnbunz-smash-burger", img: "/assets/discover-tiktok/7531678338050526470.jpg", caption: "Double smashed beef cheeseburger on a toasted brioche bun with fresh lettuce and tomato at Meat'N'Bunz UG, Kampala." },
-      { id: "tt-meatnbunz-bbq-vs-shroom", img: "/assets/discover-tiktok/7530899317305969925.jpg", caption: "Western BBQ Bacon Burger and Shroom Burger freshly grilled to order at Meat'N'Bunz UG, Kampala." },
+      {
+        id: "tt-meatnbunz-burgers",
+        img: "/assets/discover-tiktok/7531678338050526470.jpg",
+        imgs: [
+          "/assets/discover-tiktok/7531678338050526470.jpg",
+          "/assets/discover-tiktok/7530899317305969925.jpg",
+        ],
+        caption: "Double smashed beef cheeseburgers, Western BBQ Bacon and Shroom Burgers freshly grilled to order at Meat'N'Bunz UG, Kampala.",
+      },
     ],
   },
   {
@@ -508,4 +536,5 @@ export const DISCOVER_BUSINESS_IMAGE_POSTS = [
       { id: "tt-opulent-facial-massage", img: "/assets/discover-tiktok/7417468619250076933.jpg", caption: "Deluxe and classic facial massage services at 50% off (Cleanse, Exfoliate, Steam, Extraction, Massage, Mask, Tone, Serum) at Opulent Aesthetics & Spa UG. WhatsApp: +256 764 211 350." },
     ],
   },
+
 ];

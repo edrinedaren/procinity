@@ -2250,12 +2250,17 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
     }
     let countedBusinessPhotoGroup = false;
     for (const post of Array.isArray(biz.posts) ? biz.posts : []) {
-      if (!post || !post.id || !isVerifiedOfficialCoverUrl(post.img)) continue;
+      if (!post || !post.id) continue;
+      const rawImgs = Array.isArray(post.imgs) && post.imgs.length ? post.imgs : [post.img];
+      const postImgs = rawImgs
+        .map((u) => (typeof u === "string" ? u.trim() : ""))
+        .filter(isVerifiedOfficialCoverUrl);
+      if (!postImgs.length) continue;
       const added = addContent(g, {
         id: `disc_post_official_${post.id}`,
         kind: "photo",
         source: "procinity",
-        sourceUrl: biz.website,
+        sourceUrl: biz.website || "",
         registeredId: g.registeredId || "",
         registered: Boolean(g.registeredId),
         n: g.name,
@@ -2266,8 +2271,8 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
         t: String(post.caption || "").trim(),
         logo: g.logo || "",
         cardImg: g.logo || "",
-        img: post.img.trim(),
-        imgs: [post.img.trim()],
+        img: postImgs[0],
+        imgs: postImgs,
         noCard: true,
         real: true,
         createdAt: Number(post.createdAt) || 0,
