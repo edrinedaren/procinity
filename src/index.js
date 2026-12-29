@@ -2806,7 +2806,7 @@ async function handle(request, env, url, ctx = null) {
     const profession = String(url.searchParams.get("profession") || "").trim();
     const community = String(url.searchParams.get("community") || "").trim();
     const seed = String(url.searchParams.get("seed") || "").trim().slice(0, 64);
-    const seen = String(url.searchParams.get("seen") || "").trim().slice(0, 1600);
+    const seen = String(url.searchParams.get("seen") || "").trim().slice(0, 3000);
     const defaultLimit = section === "personnel" ? 15 : 20;
     const limitParam = Number(url.searchParams.get("limit") || defaultLimit);
     const offsetParam = Number(url.searchParams.get("offset") || 0);
@@ -2918,7 +2918,7 @@ async function handle(request, env, url, ctx = null) {
     const profession = String(url.searchParams.get("profession") || "").trim();
     const community = String(url.searchParams.get("community") || "").trim();
     const seed = String(url.searchParams.get("seed") || "").trim().slice(0, 64);
-    const seen = String(url.searchParams.get("seen") || "").trim().slice(0, 1600);
+    const seen = String(url.searchParams.get("seen") || "").trim().slice(0, 3000);
     const defaultLimit = section === "personnel" ? 15 : 20;
     const limitParam = Number(url.searchParams.get("limit") || defaultLimit);
     const excludeVideos = String(url.searchParams.get("excludeVideos") || "").trim().slice(0, 1200);

@@ -23,6 +23,7 @@ import {
 } from "./socialVideos.js";
 
 export const SOCIAL_SYNC_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
+export const MAX_POST_RETENTION_MS = 72 * 3600 * 1000; // 72 hours max retention (3 days)
 const MAX_ACTIVE_POSTS_KEPT = 1500;
 const MAX_COMMUNITY_POSTS_KEPT = 800;
 const MAX_COMMUNITY_DETAIL_KEPT = 300;
@@ -999,6 +1000,7 @@ export function parseRssOrAtomXml(xmlText, source) {
       : extractTag(block, "pubDate") || extractTag(block, "dc:date") || extractTag(block, "published");
     const parsedDate = parseTimestamp(rawDate);
     if (!parsedDate.ts) continue;
+    if (parsedDate.ts < Date.now() - MAX_POST_RETENTION_MS) continue;
 
     const rawSummary = isAtom
       ? extractTag(block, "summary") || extractTag(block, "content")
@@ -1108,6 +1110,7 @@ export function parseBlueskyFeedResponse(data, source) {
     const authorAvatar = safeHttpsUrl(author.avatar || "");
     const parsedDate = parseTimestamp(rec.createdAt || p.indexedAt || "");
     if (!parsedDate.ts) continue;
+    if (parsedDate.ts < Date.now() - MAX_POST_RETENTION_MS) continue;
 
     let imageUrl = "";
     const images = [];
@@ -1524,7 +1527,9 @@ export async function syncSocialFeed(env, {
       attemptedSources++;
 
       const uniquePosts = [];
+      const minIngestTs = now - MAX_POST_RETENTION_MS;
       for (const p of outcome.posts || []) {
+        if (p.published_ts && p.published_ts < minIngestTs) continue;
         if (seenDedupe.has(p.dedupe_key)) continue;
         seenDedupe.add(p.dedupe_key);
         uniquePosts.push(p);
@@ -1606,43 +1611,42 @@ export async function syncSocialFeed(env, {
       await env.DB.batch(batchStmts.slice(j, j + 40));
     }
 
-    // Keep recent, popular, AND older eligible archive posts per section so random discovery stays rich
+    // Always prune posts older than 72 hours so posts from a week ago never linger in the feed
+    const pruneCutoff = now - MAX_POST_RETENTION_MS;
+    await env.DB.prepare(
+      `DELETE FROM external_social_posts WHERE published_ts < ?`
+    ).bind(pruneCutoff).run().catch(() => {});
+
     if (totalFetched > 0) {
-      const keepRecentExplore = Math.floor(MAX_ACTIVE_POSTS_KEPT * 0.50);
-      const keepPopularExplore = Math.floor(MAX_ACTIVE_POSTS_KEPT * 0.30);
-      const keepArchiveExplore = MAX_ACTIVE_POSTS_KEPT - keepRecentExplore - keepPopularExplore;
+      const keepRecentExplore = Math.floor(MAX_ACTIVE_POSTS_KEPT * 0.70);
+      const keepPopularExplore = MAX_ACTIVE_POSTS_KEPT - keepRecentExplore;
       await env.DB.prepare(
         `DELETE FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section IN ('explore','personnel') AND id NOT IN (` +
           `SELECT id FROM (SELECT id FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section IN ('explore','personnel') ORDER BY published_ts DESC LIMIT ?) ` +
           `UNION ` +
-          `SELECT id FROM (SELECT id FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section IN ('explore','personnel') ORDER BY (COALESCE(orig_likes,0) + COALESCE(orig_comments,0)*2.8 + COALESCE(orig_reposts,0)*1.4) DESC, published_ts DESC LIMIT ?) ` +
-          `UNION ` +
-          `SELECT id FROM (SELECT id FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section IN ('explore','personnel') ORDER BY id ASC LIMIT ?)` +
+          `SELECT id FROM (SELECT id FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section IN ('explore','personnel') ORDER BY (COALESCE(orig_likes,0) + COALESCE(orig_comments,0)*2.8 + COALESCE(orig_reposts,0)*1.4) DESC, published_ts DESC LIMIT ?)` +
         ")"
       )
-        .bind(keepRecentExplore, keepPopularExplore, keepArchiveExplore)
-        .run();
-      const keepRecentComm = Math.floor(MAX_COMMUNITY_POSTS_KEPT * 0.50);
-      const keepPopularComm = Math.floor(MAX_COMMUNITY_POSTS_KEPT * 0.30);
-      const keepArchiveComm = MAX_COMMUNITY_POSTS_KEPT - keepRecentComm - keepPopularComm;
+        .bind(keepRecentExplore, keepPopularExplore)
+        .run().catch(() => {});
+      const keepRecentComm = Math.floor(MAX_COMMUNITY_POSTS_KEPT * 0.70);
+      const keepPopularComm = MAX_COMMUNITY_POSTS_KEPT - keepRecentComm;
       await env.DB.prepare(
         `DELETE FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section='community' AND id NOT IN (` +
           `SELECT id FROM (SELECT id FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section='community' ORDER BY published_ts DESC LIMIT ?) ` +
           `UNION ` +
-          `SELECT id FROM (SELECT id FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section='community' ORDER BY (COALESCE(orig_likes,0) + COALESCE(orig_comments,0)*2.8 + COALESCE(orig_reposts,0)*1.4) DESC, published_ts DESC LIMIT ?) ` +
-          `UNION ` +
-          `SELECT id FROM (SELECT id FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section='community' ORDER BY id ASC LIMIT ?)` +
+          `SELECT id FROM (SELECT id FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section='community' ORDER BY (COALESCE(orig_likes,0) + COALESCE(orig_comments,0)*2.8 + COALESCE(orig_reposts,0)*1.4) DESC, published_ts DESC LIMIT ?)` +
         ")"
       )
-        .bind(keepRecentComm, keepPopularComm, keepArchiveComm)
-        .run();
+        .bind(keepRecentComm, keepPopularComm)
+        .run().catch(() => {});
       await env.DB.prepare(
         `DELETE FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section='community_detail' AND id NOT IN (` +
           `SELECT id FROM external_social_posts WHERE ${ELIGIBLE_POST_MODERATION_SQL} AND feed_section='community_detail' ORDER BY updated_at DESC LIMIT ?` +
         ")"
       )
         .bind(MAX_COMMUNITY_DETAIL_KEPT)
-        .run();
+        .run().catch(() => {});
     }
     await recheckStaleExternalPosts(env, { limit: 20, checkImages: checkImagesOnSync }).catch(() => {});
     if (fullSync || !budget || (budget.limit - budget.used >= 12)) {
@@ -2461,8 +2465,11 @@ export function rankSocialFeedPosts(posts, {
         : 0;
     const discussionBonus = totalComments > 2 && engAgeHours < 168 ? 10 / (1 + engAgeHours / 20) : 0;
 
-    const freshnessBonus = ageHours < 12 ? ((12 - ageHours) / 12) * 20 : 0;
-    const agePenalty = 11.5 * Math.log1p(ageHours / 14);
+    const freshnessBonus = ageHours < 3 ? 75 :
+                           ageHours < 6 ? 55 :
+                           ageHours < 12 ? 35 :
+                           ageHours < 24 ? 18 : 0;
+    const agePenalty = 14 * Math.log1p(ageHours / 10) + (ageHours > 48 ? (ageHours - 48) * 1.8 : 0);
 
     // Content quality / format completeness signals (independent of popularity or account size)
     const hasImage = !!(p.image_url && String(p.image_url).trim());
@@ -2490,14 +2497,14 @@ export function rankSocialFeedPosts(posts, {
     const authorFreq = authorKey ? (poolAuthorCount.get(authorKey) || 1) : 1;
     const smallerAccountBoost = authorFreq <= 2 ? 12 : authorFreq <= 4 ? 6 : 0;
 
-    // Soft seen demotion: rotates unseen items forward without permanently excluding popular or eligible posts.
+    // Seen demotion: rotates unseen items forward so seen items do not repeatedly linger
     const isSeen = !!(seenSet && p.id && seenSet.has(String(p.id)));
     const uPop = seedUnit("pop", p.id || idx);
     const uNew = seedUnit("new", p.id || idx);
     const uDisc = seedUnit("disc", p.id || idx);
     const seedJitter = cleanSeed ? (uPop - 0.5) * (isSeen ? 18 : 34) : 0;
-    const seenPenalty = isSeen ? (isHighPopularity ? 155 : 165) : 0;
-    const refreshFreshBoost = hasRefreshContext && !isSeen && ageHours < 8 ? ((8 - ageHours) / 8) * 24 : 0;
+    const seenPenalty = isSeen ? (isHighPopularity ? 165 : 175) : 0;
+    const refreshFreshBoost = hasRefreshContext && !isSeen && ageHours < 12 ? ((12 - ageHours) / 12) * 36 : 0;
 
     const baseScore =
       engScore +
@@ -2713,10 +2720,10 @@ export function rankSocialFeedPosts(posts, {
       bestIdx = pickFrom(
         (c) => c.isNew,
         (c) => {
-          const recency = (24 - Math.min(24, c.ageHours)) * 2.2;
+          const recency = (24 - Math.min(24, c.ageHours)) * 3.2;
           const rand = (c.uNew - 0.5) * (cleanSeed ? 68 : 28);
-          const lowEngLift = !c.isMeaningfullyEngaged && pageNewLowEngCount < 4 ? 18 : 0;
-          const seenPen = c.isSeen ? 140 : 0;
+          const lowEngLift = !c.isMeaningfullyEngaged && pageNewLowEngCount < 4 ? 22 : 0;
+          const seenPen = c.isSeen ? 160 : 0;
           const follow = c.isFollowed ? 14 : 0;
           return recency + rand + lowEngLift + c.smallerAccountBoost + follow - seenPen - diversityPenalty(c);
         }
@@ -2725,7 +2732,7 @@ export function rankSocialFeedPosts(posts, {
 
     if (bestIdx === -1 && bucket === "popular") {
       // Popular content: meaningfully engaged posts (likes, comments, shares, velocity, views/rate).
-      // Still rotates across refreshes via seed jitter + soft seen demotion so viral leaders don't lock page 1.
+      // Rotates across refreshes via seed jitter + seen demotion so viral leaders don't lock page 1.
       bestIdx = pickFrom(
         (c) => c.isMeaningfullyEngaged,
         (c) => {
@@ -2736,18 +2743,16 @@ export function rankSocialFeedPosts(posts, {
     }
 
     if (bestIdx === -1 && bucket === "discovery") {
-      // Random discovery: genuine seeded variety across ALL remaining eligible, approved posts,
-      // regardless of popularity or publication date — letting older posts (>7d), smaller accounts,
-      // and underrepresented platforms/formats (e.g., RSS editorial, text posts) resurface naturally.
+      // Discovery: genuine variety across eligible posts without artificially resurrecting stale posts from a week ago.
       bestIdx = pickFrom(
         () => true,
         (c) => {
           const rand = c.uDisc * 120;
-          const olderResurface = c.isOlderArchive && pageOlderCount < 3 ? 28 : (c.isOlderArchive ? 8 : 0);
+          const recencyBonus = c.ageHours < 24 ? (24 - c.ageHours) * 1.5 : 0;
           const underRepPlatform = hasMultiPlatform && (pagePlatform.get(c.platformKey) || 0) <= 2 ? 22 : 0;
-          const seenPen = c.isSeen ? 95 : 0;
+          const seenPen = c.isSeen ? 140 : 0;
           const follow = c.isFollowed ? 10 : 0;
-          return rand + olderResurface + underRepPlatform + c.smallerAccountBoost + follow - seenPen - diversityPenalty(c);
+          return rand + recencyBonus + underRepPlatform + c.smallerAccountBoost + follow - seenPen - diversityPenalty(c);
         }
       );
     }
@@ -3154,7 +3159,7 @@ export async function getPublicSocialFeed(env, {
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean)
-      .slice(0, 80)
+      .slice(0, 150)
   );
 
   const syncRes = await env.DB.prepare(
@@ -3554,6 +3559,11 @@ export async function getPublicSocialFeed(env, {
 
     const cWhere = [ELIGIBLE_POST_MODERATION_SQL, "feed_section='community'"];
     const cBinds = [];
+    if (!cleanQ) {
+      const minCommTs = Date.now() - MAX_POST_RETENTION_MS;
+      cWhere.push("published_ts >= ?");
+      cBinds.push(minCommTs);
+    }
     if (cleanQ) {
       const pat = "%" + cleanQ.replace(/[!%_]/g, "!$&") + "%";
       cWhere.push(
@@ -3570,11 +3580,9 @@ export async function getPublicSocialFeed(env, {
     const cSql =
       `SELECT * FROM (SELECT ${cSelectCols} FROM external_social_posts WHERE ${cWhereSql} ORDER BY published_ts DESC LIMIT ?) ` +
       `UNION ` +
-      `SELECT * FROM (SELECT ${cSelectCols} FROM external_social_posts WHERE ${cWhereSql} ORDER BY (COALESCE(orig_likes,0) + COALESCE(orig_comments,0)*2.8 + COALESCE(orig_reposts,0)*1.4) DESC, published_ts DESC LIMIT ?) ` +
-      `UNION ` +
-      `SELECT * FROM (SELECT ${cSelectCols} FROM external_social_posts WHERE ${cWhereSql} ORDER BY id ASC LIMIT ?)`;
+      `SELECT * FROM (SELECT ${cSelectCols} FROM external_social_posts WHERE ${cWhereSql} ORDER BY (COALESCE(orig_likes,0) + COALESCE(orig_comments,0)*2.8 + COALESCE(orig_reposts,0)*1.4) DESC, published_ts DESC LIMIT ?)`;
     const cRes = await env.DB.prepare(cSql)
-      .bind(...cBinds, FEED_RECENCY_POOL_LIMIT, ...cBinds, FEED_POPULAR_POOL_LIMIT, ...cBinds, FEED_ARCHIVE_POOL_LIMIT)
+      .bind(...cBinds, FEED_RECENCY_POOL_LIMIT, ...cBinds, FEED_POPULAR_POOL_LIMIT)
       .all();
     let commPosts = (cRes.results || [])
       .filter((r) => !isPostBlocked(r))
@@ -3626,6 +3634,11 @@ export async function getPublicSocialFeed(env, {
 
   const where = [ELIGIBLE_POST_MODERATION_SQL, "feed_section<>'community_detail'"];
   const binds = [];
+  if (!cleanQ) {
+    const minFeedTs = Date.now() - MAX_POST_RETENTION_MS;
+    where.push("published_ts >= ?");
+    binds.push(minFeedTs);
+  }
   if (cleanSource !== "all") {
     where.push("source_kind=?");
     binds.push(cleanSource);
@@ -3643,16 +3656,14 @@ export async function getPublicSocialFeed(env, {
     "title, content, original_url, image_url, external_link_url, external_link_title, published_at, published_ts, topic, feed_section, extra_json, " +
     "orig_likes, orig_comments, orig_reposts, status, moderation_status";
   const whereSql = where.join(" AND ");
-  // Pull three balanced slices — newest, highest-engagement, and archive/diverse — so New, Popular,
-  // and Random Discovery all draw from a broad pool of eligible, moderation-approved content.
+  // Pull fresh candidates: newest and highest-engagement within active retention window,
+  // preventing stale posts from lingering or reshuffling.
   const sql =
     `SELECT * FROM (SELECT ${selectCols} FROM external_social_posts WHERE ${whereSql} ORDER BY published_ts DESC LIMIT ?) ` +
     `UNION ` +
-    `SELECT * FROM (SELECT ${selectCols} FROM external_social_posts WHERE ${whereSql} ORDER BY (COALESCE(orig_likes,0) + COALESCE(orig_comments,0)*2.8 + COALESCE(orig_reposts,0)*1.4) DESC, published_ts DESC LIMIT ?) ` +
-    `UNION ` +
-    `SELECT * FROM (SELECT ${selectCols} FROM external_social_posts WHERE ${whereSql} ORDER BY id ASC LIMIT ?)`;
+    `SELECT * FROM (SELECT ${selectCols} FROM external_social_posts WHERE ${whereSql} ORDER BY (COALESCE(orig_likes,0) + COALESCE(orig_comments,0)*2.8 + COALESCE(orig_reposts,0)*1.4) DESC, published_ts DESC LIMIT ?)`;
   const extRes = await env.DB.prepare(sql)
-    .bind(...binds, FEED_RECENCY_POOL_LIMIT, ...binds, FEED_POPULAR_POOL_LIMIT, ...binds, FEED_ARCHIVE_POOL_LIMIT)
+    .bind(...binds, FEED_RECENCY_POOL_LIMIT, ...binds, FEED_POPULAR_POOL_LIMIT)
     .all();
   const rawExternal = (extRes.results || [])
     .filter((r) => !isPostBlocked(r))
