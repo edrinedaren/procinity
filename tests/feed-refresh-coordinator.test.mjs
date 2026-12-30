@@ -76,8 +76,8 @@ test("manual Social refresh uses POST/no-store and falls back to a normal read w
 });
 
 test("Discover first-page and pagination requests share coordinator ownership", () => {
-  assert.match(html, /begin\("discover:first",30000\)/);
-  assert.match(html, /begin\("discover:page",30000\)/);
+  assert.match(html, /begin\("discover:first",30000,/);
+  assert.match(html, /begin\("discover:page",30000,/);
   assert.match(html, /requestHandle\.isCurrent\(\)/);
   assert.match(html, /pagingHandle\.isCurrent\(\)/);
   assert.match(html, /cache:"no-store"/);
@@ -103,7 +103,7 @@ test("re-tapping the active Discover or Social nav starts refresh without immedi
   const navEnd = html.indexOf("window.hasValidCoords=function", navStart);
   assert.ok(navStart >= 0 && navEnd > navStart, "navigation handler must be present");
   const handler = html.slice(navStart, navEnd);
-  assert.ok(handler.includes('destination===S.tab&&window._refreshActiveFeed&&window._refreshActiveFeed("navigation")){window.scrollTo(0,0);return}'), "same-tab refresh must not immediately call render()");
+  assert.ok(handler.includes('var activeMainTab=_getActiveMainTab();if(destination===activeMainTab){if(window._refreshActiveFeed)window._refreshActiveFeed("navigation");window.scrollTo(0,0);return}'), "same-main-tab refresh must dispatch without immediately calling render(), including from a subsection");
 });
 
 test("navigation, pull-to-refresh and resume use one active-feed entry point", () => {
