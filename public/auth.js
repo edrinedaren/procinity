@@ -659,6 +659,9 @@
     if (typeof PX.refreshSavedAndBlocked === "function") {
       PX.refreshSavedAndBlocked();
     }
+    if (typeof window.__pxTrackVisit === "function") {
+      try { window.__pxTrackVisit({ syncAuth: true }); } catch (e) {}
+    }
     if (window.render) { try { render(); } catch (e) { console.error(e); } }
     if (typeof PX.onAuthRefresh === "function") {
       try { PX.onAuthRefresh(); } catch (e) { console.error(e); }

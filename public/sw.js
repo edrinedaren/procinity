@@ -1,4 +1,4 @@
-const V="procinity-v25";
+const V="procinity-v26";
 const THUMB_V="procinity-thumbs-v1";
 const IMG_V="procinity-images-v1";
 const IS_DEV=/^ais-(dev|pre)-/i.test(self.location.hostname)||self.location.hostname==="localhost"||self.location.hostname==="127.0.0.1";

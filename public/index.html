@@ -6161,7 +6161,210 @@ window.addEventListener("scroll", function() {
     }
   }
 }, { passive: true });
-</script><script>try{if(self!==top)document.documentElement.classList.add("framed")}catch(e){document.documentElement.classList.add("framed")}</script><script src="auth.js"></script><div id="app">
+</script><script>try{if(self!==top)document.documentElement.classList.add("framed")}catch(e){document.documentElement.classList.add("framed")}</script><script>
+(function(){
+  if(window.__pxUsageTracker)return;
+  window.__pxUsageTracker=true;
+  var QUEUE_KEY="_pxAnalyticsQueue";
+  var VISIT_KEY="_pxVisitSession";
+  var INACTIVITY_MS=30*60*1000;
+  function makeId(){
+    try{if(window.crypto&&window.crypto.randomUUID)return window.crypto.randomUUID().replace(/-/g,"");}catch(e){}
+    return String(Date.now())+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
+  }
+  var cachedVisitorId="";
+  var cachedVisitRec=null;
+  function readCookieVid(){
+    try{
+      var m=String(document.cookie||"").match(/(?:^|;\s*)pc_vid=([A-Za-z0-9_-]{16,100})/);
+      return m?m[1]:"";
+    }catch(e){return "";}
+  }
+  function writeCookieVid(v){
+    try{
+      var sec=(typeof location!=="undefined"&&location.protocol==="https:")?"; Secure":"";
+      document.cookie="pc_vid="+v+"; Path=/; SameSite=Lax"+sec+"; Max-Age=31536000";
+    }catch(e){}
+  }
+  function getVisitorId(){
+    if(/^[A-Za-z0-9_-]{16,100}$/.test(cachedVisitorId))return cachedVisitorId;
+    var v="";
+    try{v=localStorage.getItem("_pxVisitorId")||"";}catch(e){}
+    if(!/^[A-Za-z0-9_-]{16,100}$/.test(v))v=readCookieVid();
+    if(!/^[A-Za-z0-9_-]{16,100}$/.test(v))v=makeId();
+    cachedVisitorId=v;
+    try{localStorage.setItem("_pxVisitorId",v);}catch(e){}
+    writeCookieVid(v);
+    return v;
+  }
+  window.__pxGetVisitorId=getVisitorId;
+  window.__pxAnalyticsHealth={ok:null,lastStatus:0,lastError:"",lastSentAt:0,pending:0};
+  function getOrCreateVisitId(){
+    var now=Date.now(),rec=null;
+    try{rec=JSON.parse(sessionStorage.getItem(VISIT_KEY)||"null");}catch(e){}
+    if(!rec&&cachedVisitRec)rec=cachedVisitRec;
+    if(!rec||!rec.id||!/^[A-Za-z0-9_-]{12,100}$/.test(rec.id)||(now-Number(rec.ts||0))>INACTIVITY_MS){
+      rec={id:"vs_"+makeId(),ts:now};
+    } else {
+      rec.ts=now;
+    }
+    cachedVisitRec=rec;
+    try{sessionStorage.setItem(VISIT_KEY,JSON.stringify(rec));}catch(e){}
+    window.__pxUsageVisitId=rec.id;
+    return rec.id;
+  }
+  function normalizeEndpoint(ep){
+    if(ep==="analytics/visit")return "app/presence";
+    if(ep==="analytics/heartbeat")return "app/activity";
+    return ep||"app/presence";
+  }
+  function readQueue(){
+    try{var q=JSON.parse(localStorage.getItem(QUEUE_KEY)||"[]");return Array.isArray(q)?q.slice(-25):[];}catch(e){return [];}
+  }
+  function writeQueue(q){
+    try{localStorage.setItem(QUEUE_KEY,JSON.stringify(q.slice(-25)));}catch(e){}
+    try{window.__pxAnalyticsHealth.pending=Math.min(25,q.length);}catch(e){}
+  }
+  function enqueue(item){
+    var q=readQueue();
+    if(q.some(function(x){return x&&x.event_id===item.event_id;}))return;
+    q.push(item);
+    writeQueue(q);
+  }
+  function dequeue(eventId){
+    var q=readQueue().filter(function(x){return x&&x.event_id!==eventId;});
+    writeQueue(q);
+  }
+  var retryTimer=null,retryAttempt=0,flushing=false;
+  function sendEvent(endpoint,payload,useBeacon){
+    var ep=normalizeEndpoint(endpoint);
+    var url="/api/"+ep;
+    var bodyStr=JSON.stringify(payload);
+    if(useBeacon&&typeof navigator!=="undefined"&&typeof navigator.sendBeacon==="function"){
+      try{
+        var blob=new Blob([bodyStr],{type:"application/json"});
+        if(navigator.sendBeacon(url,blob))return Promise.resolve({ok:true,status:202,drop:false,beacon:true});
+      }catch(e){}
+    }
+    return fetch(url,{
+      method:"POST",
+      credentials:"include",
+      cache:"no-store",
+      keepalive:true,
+      headers:{"content-type":"application/json"},
+      body:bodyStr
+    }).then(function(res){
+      var st=res?Number(res.status||0):0;
+      var ok=!!(res&&res.ok);
+      var drop=!ok&&st>=400&&st<500&&st!==429;
+      window.__pxAnalyticsHealth={ok:ok,lastStatus:st,lastError:ok?"":("HTTP "+st),lastSentAt:Date.now(),pending:readQueue().length};
+      return {ok:ok,status:st,drop:drop};
+    }).catch(function(err){
+      window.__pxAnalyticsHealth={ok:false,lastStatus:0,lastError:String((err&&err.message)||"network"),lastSentAt:Date.now(),pending:readQueue().length};
+      return {ok:false,status:0,drop:false};
+    });
+  }
+  function scheduleRetry(){
+    if(retryTimer||retryAttempt>=5)return;
+    var delays=[2500,8000,20000,45000,90000];
+    var wait=delays[Math.min(retryAttempt,delays.length-1)];
+    retryAttempt++;
+    retryTimer=setTimeout(function(){retryTimer=null;flushQueue(false);},wait);
+  }
+  function flushQueue(useBeacon){
+    if(flushing&&!useBeacon)return;
+    var q=readQueue();
+    if(!q.length){retryAttempt=0;return;}
+    if(useBeacon){
+      q.forEach(function(item){
+        if(item&&item.endpoint&&item.payload){
+          sendEvent(item.endpoint,item.payload,true).then(function(res){
+            if(res&&(res.ok||res.drop))dequeue(item.event_id);
+          });
+        }
+      });
+      return;
+    }
+    flushing=true;
+    var item=q[0];
+    sendEvent(item.endpoint,item.payload,false).then(function(res){
+      flushing=false;
+      if(res&&(res.ok||res.drop)){
+        dequeue(item.event_id);
+        retryAttempt=0;
+        if(readQueue().length)setTimeout(function(){flushQueue(false);},120);
+      } else {
+        scheduleRetry();
+      }
+    }).catch(function(){
+      flushing=false;
+      scheduleRetry();
+    });
+  }
+  getVisitorId();
+  getOrCreateVisitId();
+  var lastTrackedTab="";
+  window.__pxTrackVisit=function(opts){
+    opts=opts||{};
+    var vid=getVisitorId();
+    var vsid=getOrCreateVisitId();
+    var tabPath=opts.path||((typeof location!=="undefined"?location.pathname:"/")+(window.S&&S.tab?"#"+S.tab:""));
+    if(opts.pageView){
+      var key=String(opts.viewKey||tabPath);
+      if(key===lastTrackedTab)return;
+      lastTrackedTab=key;
+      if(opts.seedOnly)return;
+    }
+    var evId=opts.syncAuth?("sync_"+vsid+"_"+makeId().slice(0,8)):("ev_"+makeId());
+    var payload={
+      visitor_id:vid,
+      visit_id:vsid,
+      event_id:evId,
+      path:tabPath,
+      referrer:typeof document!=="undefined"?(document.referrer||""):"",
+      is_pageview:!!opts.pageView,
+      is_auth_sync:!!opts.syncAuth
+    };
+    enqueue({event_id:payload.event_id,endpoint:"app/presence",payload:payload});
+    retryAttempt=0;
+    flushQueue(false);
+  };
+  var last=Date.now();
+  function heartbeat(useBeacon){
+    var now=Date.now(),elapsed=Math.max(0,Math.min(30,Math.round((now-last)/1000)));
+    last=now;
+    if(!useBeacon&&document.visibilityState!=="visible")return;
+    if(elapsed<10)return;
+    var payload={visitor_id:getVisitorId(),seconds:elapsed,visit_id:getOrCreateVisitId()};
+    sendEvent("app/activity",payload,!!useBeacon).then(function(res){
+      if(!(res&&res.ok)&&!(res&&res.drop)&&!useBeacon){
+        enqueue({event_id:"hb_"+makeId(),endpoint:"app/activity",payload:payload});
+        scheduleRetry();
+      }
+    });
+  }
+  var initPath=(typeof location!=="undefined"?(location.pathname+(location.search||"")+(location.hash||"")):"/")||"/";
+  window.__pxTrackVisit({pageView:false,path:initPath});
+  setInterval(function(){heartbeat(false);},15000);
+  document.addEventListener("visibilitychange",function(){
+    if(document.visibilityState==="visible"){last=Date.now();flushQueue(false);}
+    else{heartbeat(true);}
+  });
+  window.addEventListener("online",function(){retryAttempt=0;flushQueue(false);});
+  window.addEventListener("pagehide",function(){heartbeat(true);flushQueue(true);});
+  window.addEventListener("hashchange",function(){
+    try{window.__pxTrackVisit({pageView:true,path:location.pathname+(location.hash||"")});}catch(e){}
+  });
+  if(typeof document!=="undefined"&&typeof document.addEventListener==="function"){
+    document.addEventListener("click",function(ev){
+      var el=ev&&ev.target&&ev.target.closest?ev.target.closest("nav [data-t]"):null;
+      if(!el)return;
+      var t=el.getAttribute("data-t");
+      if(t)setTimeout(function(){window.__pxTrackVisit({pageView:true,path:"/"+t,viewKey:"view:"+t});},50);
+    },true);
+  }
+})();
+</script><script src="auth.js"></script><div id="app">
 <header>
 <h1><button class="chip" id="msgBtn" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 0 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMenu()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="setBtn" aria-label="Settings" title="Settings" style="display:none;order:-1;padding:4px;margin:4px 4px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="S.mt='Settings';window.scrollTo(0,0);render()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="12" r="2.9"/><path d="M9.75 4.70 L10.05 2.40 L13.95 2.40 L14.25 4.70 L15.57 5.25 L17.41 3.83 L20.17 6.59 L18.75 8.43 L19.30 9.75 L21.60 10.05 L21.60 13.95 L19.30 14.25 L18.75 15.57 L20.17 17.41 L17.41 20.17 L15.57 18.75 L14.25 19.30 L13.95 21.60 L10.05 21.60 L9.75 19.30 L8.43 18.75 L6.59 20.17 L3.83 17.41 L5.25 15.57 L4.70 14.25 L2.40 13.95 L2.40 10.05 L4.70 9.75 L5.25 8.43 L3.83 6.59 L6.59 3.83 L8.43 5.25Z"/></svg></button><div id="logo">Procinity</div><div style="display:flex;gap:6px;margin-left:auto"><button id="bkBtn" class="chip" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="bkMenu(this)"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="reloadAppBtn" aria-label="Reload app" title="Reload app (clear cache)" style="display:none;padding:4px;margin:4px 6px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="window.hardReloadApp&&hardReloadApp()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button class="chip" id="meMsgBtn" aria-label="Messages" title="Messages" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMessages()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M7.5 9h9M7.5 12.5h5"/></svg></button><button class="chip" id="menuBtn" aria-label="Messages" title="Messages" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openMessages()"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8.5 20.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M7.5 9h9M7.5 12.5h5"/></svg></button><button class="chip" id="qrBtn" aria-label="Scan QR code" title="Scan QR code" style="display:none;padding:4px;margin:4px 8px 0 0;border:0;background:none;color:var(--tx);line-height:0" onclick="openQrScanner()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="5.6" y="5.6" width="5.4" height="5.4" rx="1.1" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="8" y="8" width="1" height="1" fill="currentColor"/><rect x="13" y="5.6" width="5.4" height="5.4" rx="1.1" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="15.4" y="8" width="1" height="1" fill="currentColor"/><rect x="5.6" y="13" width="5.4" height="5.4" rx="1.1" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="8" y="15.4" width="1" height="1" fill="currentColor"/><rect x="13" y="13" width="2" height="2" fill="currentColor" stroke="none"/><rect x="16" y="13" width="2" height="2" fill="currentColor" stroke="none"/><rect x="13" y="16" width="2" height="2" fill="currentColor" stroke="none"/><rect x="16" y="16" width="2" height="2" fill="currentColor" stroke="none"/></svg></button><button class="chip" id="shopMenuBtn" aria-label="Menu" title="Menu" style="display:none;padding:4px;margin:4px 2px 0 0;border:0;background:none;color:var(--tx);line-height:0"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="chip" id="locBtn" aria-label="Show businesses closest to me" title="Closest to me"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button><button class="chip" id="cartBtn">🛒 <span id="cartN">0</span></button></div></h1>
 <div style="position:relative"><input id="q" placeholder="Search businesses, personnel, items…"><button id="qClear" aria-label="Clear search" title="Clear" style="display:none;position:absolute;right:46px;top:50%;transform:translateY(-50%);width:28px;height:28px;border:0;border-radius:50%;background:none;color:var(--mu);align-items:center;justify-content:center;padding:0;cursor:pointer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button id="qCam" aria-label="Search by photo" title="Search by photo" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:36px;height:28px;border:0;border-radius:50%;background:none;color:var(--mu);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer" onclick="toast('Search by photo')"><svg viewBox="0 0 28 22" width="28" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4.5l1-2h6l1 2h4a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3h4z"/><circle cx="14" cy="12" r="4"/><circle cx="21.5" cy="8" r=".5" fill="currentColor"/></svg></button></div>
@@ -16748,7 +16951,11 @@ function adminView(){
   var visSub=visActiveLabel+" · "+fmt(vs.total_visits||0)+" visits";
   var conv=d.conversion||{};
   var convDisplay=(conv.rate_percent===null||conv.rate_percent===undefined)?"—":(Number(conv.rate_percent).toFixed(1)+"%");
-  var convSub=(conv.visitors>0)?(fmt(conv.registrations||0)+" / "+fmt(conv.visitors)+" visitors · "+visActiveLabel):"No genuine visitors in period";
+  var convSub=(conv.visitors>0)
+    ? (Number(conv.unattributed_registrations||0)>0
+        ? (fmt(conv.registrations||0)+" / "+fmt(conv.visitors)+" tracked · "+fmt(conv.unattributed_registrations)+" unattributed")
+        : (fmt(conv.registrations||0)+" / "+fmt(conv.visitors)+" visitors · "+visActiveLabel))
+    : "No genuine visitors in period";
   var diag=d.diagnostics||{};
   var bizTotal=(t.businesses_count===undefined)?((d.businesses||[]).length):t.businesses_count;
   var newRegVal=(t.registered_in_visitor_window===undefined)?(t.registered_selected===undefined?t.total_users:t.registered_selected):t.registered_in_visitor_window;
@@ -16771,7 +16978,7 @@ function adminView(){
     '<div class="card pad" style="min-width:0"><div class="mu">Average daily use</div><div style="font-size:25px;font-weight:700;margin-top:5px">'+mins(du.avg_daily_seconds)+'</div><div class="row" style="margin-top:5px;gap:6px"><select aria-label="Average daily use period" onchange="window._adminUsageDays=Number(this.value);loadAdminDashboard(true)" style="max-width:115px;padding:5px 22px 5px 7px"><option value="1" '+(window._adminUsageDays===1?'selected':"")+'>24 hours</option><option value="7" '+(window._adminUsageDays===7?'selected':"")+'>7 days</option><option value="30" '+(window._adminUsageDays===30?'selected':"")+'>30 days</option></select></div></div></div>'+
     '<div class="card pad" style="display:grid;gap:5px"><div style="font-size:13px;font-weight:600">Application vs Cloudflare diagnostics ('+PX.e(diag.timezone||"UTC")+')</div>'+
       '<div class="mu" style="font-size:11.5px;line-height:1.5">Verified human visits: '+fmt(vs.total_visits||0)+' · Unique: '+fmt(vs.unique_visitors===undefined?d.visitors:vs.unique_visitors)+' · Returning: '+fmt(retVal)+' · Active sessions: '+fmt(vs.active_sessions||0)+' · Page views: '+fmt(vs.page_views||0)+'</div>'+
-      '<div class="mu" style="font-size:11.5px;line-height:1.5">Excluded: '+fmt(diag.bot_filtered_requests||0)+' bot/automated requests · '+fmt(diag.admin_excluded_visits||vs.admin_excluded_visits||0)+' admin visits</div>'+
+      '<div class="mu" style="font-size:11.5px;line-height:1.5">Excluded: '+fmt(diag.bot_filtered_requests||0)+' bot/automated requests · '+fmt(diag.admin_excluded_visits||vs.admin_excluded_visits||0)+' admin visits'+(Number(diag.admin_excluded_visitors||vs.admin_excluded_visitors||0)>0?' ('+fmt(diag.admin_excluded_visitors||vs.admin_excluded_visitors)+' browser'+(Number(diag.admin_excluded_visitors||vs.admin_excluded_visitors)===1?'':'s')+')':'')+'</div>'+
       '<div class="mu" style="font-size:11.5px;line-height:1.5">Last recorded visit: '+PX.e(when(diag.last_visit_recorded_at))+' · Last registration: '+PX.e(when(diag.last_registration_at))+'</div>'+
       '<div class="mu" style="font-size:11px;line-height:1.45">'+PX.e(diag.cloudflare_comparison_note||"Cloudflare HTTP requests include static assets, API polling, crawlers, and repeated loads — not unique human visitors.")+'</div>'+
     '</div>'+
@@ -20621,194 +20828,6 @@ function feedView(){
   return tabs+cards;
 }
 function meView(){return (S.mt==="Learning"?learningView():S.mt==="Work"?jobsView():S.mt==="Listings"?listingsView():S.mt==="Cart"?cartView():S.mt==="Businesses"?businessesView():S.mt==="BizProfile"?bizManageView():S.mt==="Bookings"?bookingsView():S.mt==="Notifications"?notifView():S.mt==="ShopCur"?curView():S.mt==="DelLoc"?locView():S.mt==="Admin"?adminView():S.mt==="PayM"||S.mt==="Premium"?payView():S.mt==="ShipAddr"?shipView():S.mt==="Settings"?settingsView():(S.mt?"":feedView()))+(S.mt==="Work"||S.mt==="Learning"?'':'<div class="chips" style="display:none;padding:0'+(S.mt==="Work"?';display:none':'')+'">'+["Listings"].map(function(t){return '<button class="chip '+(S.mt===t?'on':'')+'" onclick="S.mt=S.mt===\''+t+'\'?\'\':\''+t+'\';render()">'+t+'</button>'}).join("")+'</div>')}
-(function(){
-  if(window.__pxUsageTracker)return;
-  window.__pxUsageTracker=true;
-  var QUEUE_KEY="_pxAnalyticsQueue";
-  var VISIT_KEY="_pxVisitSession";
-  var INACTIVITY_MS=30*60*1000;
-  function makeId(){
-    try{if(window.crypto&&window.crypto.randomUUID)return window.crypto.randomUUID().replace(/-/g,"");}catch(e){}
-    return String(Date.now())+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
-  }
-  var cachedVisitorId="";
-  function readCookieVid(){
-    try{
-      var m=String(document.cookie||"").match(/(?:^|;\s*)pc_vid=([A-Za-z0-9_-]{16,100})/);
-      return m?m[1]:"";
-    }catch(e){return "";}
-  }
-  function writeCookieVid(v){
-    try{
-      var sec=(typeof location!=="undefined"&&location.protocol==="https:")?"; Secure":"";
-      document.cookie="pc_vid="+v+"; Path=/; SameSite=Lax"+sec+"; Max-Age=31536000";
-    }catch(e){}
-  }
-  function getVisitorId(){
-    if(/^[A-Za-z0-9_-]{16,100}$/.test(cachedVisitorId))return cachedVisitorId;
-    var v="";
-    try{v=localStorage.getItem("_pxVisitorId")||"";}catch(e){}
-    if(!/^[A-Za-z0-9_-]{16,100}$/.test(v))v=readCookieVid();
-    if(!/^[A-Za-z0-9_-]{16,100}$/.test(v))v=makeId();
-    cachedVisitorId=v;
-    try{localStorage.setItem("_pxVisitorId",v);}catch(e){}
-    writeCookieVid(v);
-    return v;
-  }
-  window.__pxGetVisitorId=getVisitorId;
-  window.__pxAnalyticsHealth={ok:null,lastStatus:0,lastError:"",lastSentAt:0,pending:0};
-  function getOrCreateVisitId(){
-    var now=Date.now(),rec=null;
-    try{rec=JSON.parse(sessionStorage.getItem(VISIT_KEY)||"null");}catch(e){}
-    if(!rec||!rec.id||!/^[A-Za-z0-9_-]{12,100}$/.test(rec.id)||(now-Number(rec.ts||0))>INACTIVITY_MS){
-      rec={id:"vs_"+makeId(),ts:now};
-    } else {
-      rec.ts=now;
-    }
-    try{sessionStorage.setItem(VISIT_KEY,JSON.stringify(rec));}catch(e){}
-    window.__pxUsageVisitId=rec.id;
-    return rec.id;
-  }
-  function readQueue(){
-    try{var q=JSON.parse(localStorage.getItem(QUEUE_KEY)||"[]");return Array.isArray(q)?q.slice(-25):[];}catch(e){return [];}
-  }
-  function writeQueue(q){
-    try{localStorage.setItem(QUEUE_KEY,JSON.stringify(q.slice(-25)));}catch(e){}
-    try{window.__pxAnalyticsHealth.pending=Math.min(25,q.length);}catch(e){}
-  }
-  function enqueue(item){
-    var q=readQueue();
-    if(q.some(function(x){return x&&x.event_id===item.event_id;}))return;
-    q.push(item);
-    writeQueue(q);
-  }
-  function dequeue(eventId){
-    var q=readQueue().filter(function(x){return x&&x.event_id!==eventId;});
-    writeQueue(q);
-  }
-  var retryTimer=null,retryAttempt=0,flushing=false;
-  function sendEvent(endpoint,payload,useBeacon){
-    var url="/api/"+endpoint;
-    var bodyStr=JSON.stringify(payload);
-    if(useBeacon&&typeof navigator!=="undefined"&&typeof navigator.sendBeacon==="function"){
-      try{
-        var blob=new Blob([bodyStr],{type:"application/json"});
-        if(navigator.sendBeacon(url,blob))return Promise.resolve({ok:true,status:202,drop:false});
-      }catch(e){}
-    }
-    return fetch(url,{
-      method:"POST",
-      credentials:"include",
-      cache:"no-store",
-      keepalive:true,
-      headers:{"content-type":"application/json"},
-      body:bodyStr
-    }).then(function(res){
-      var st=res?Number(res.status||0):0;
-      var ok=!!(res&&res.ok);
-      var drop=!ok&&st>=400&&st<500&&st!==429;
-      window.__pxAnalyticsHealth={ok:ok,lastStatus:st,lastError:ok?"":("HTTP "+st),lastSentAt:Date.now(),pending:readQueue().length};
-      return {ok:ok,status:st,drop:drop};
-    }).catch(function(err){
-      window.__pxAnalyticsHealth={ok:false,lastStatus:0,lastError:String((err&&err.message)||"network"),lastSentAt:Date.now(),pending:readQueue().length};
-      return {ok:false,status:0,drop:false};
-    });
-  }
-  function scheduleRetry(){
-    if(retryTimer||retryAttempt>=5)return;
-    var delays=[2500,8000,20000,45000,90000];
-    var wait=delays[Math.min(retryAttempt,delays.length-1)];
-    retryAttempt++;
-    retryTimer=setTimeout(function(){retryTimer=null;flushQueue(false);},wait);
-  }
-  function flushQueue(useBeacon){
-    if(flushing&&!useBeacon)return;
-    var q=readQueue();
-    if(!q.length){retryAttempt=0;return;}
-    if(useBeacon){
-      q.forEach(function(item){
-        if(item&&item.endpoint&&item.payload){
-          sendEvent(item.endpoint,item.payload,true);
-        }
-      });
-      return;
-    }
-    flushing=true;
-    var item=q[0];
-    sendEvent(item.endpoint,item.payload,false).then(function(res){
-      flushing=false;
-      if(res&&(res.ok||res.drop)){
-        dequeue(item.event_id);
-        retryAttempt=0;
-        if(readQueue().length)setTimeout(function(){flushQueue(false);},120);
-      } else {
-        scheduleRetry();
-      }
-    }).catch(function(){
-      flushing=false;
-      scheduleRetry();
-    });
-  }
-  var visitorId=getVisitorId();
-  var lastTrackedTab="";
-  window.__pxTrackVisit=function(opts){
-    opts=opts||{};
-    var vid=getVisitorId();
-    var vsid=getOrCreateVisitId();
-    var tabPath=opts.path||((typeof location!=="undefined"?location.pathname:"/")+(window.S&&S.tab?"#"+S.tab:""));
-    if(opts.pageView){
-      var key=String(opts.viewKey||tabPath);
-      if(key===lastTrackedTab)return;
-      lastTrackedTab=key;
-    }
-    var evId=opts.syncAuth?("sync_"+vsid):("ev_"+makeId());
-    var payload={
-      visitor_id:vid,
-      visit_id:vsid,
-      event_id:evId,
-      path:tabPath,
-      referrer:typeof document!=="undefined"?(document.referrer||""):"",
-      is_pageview:!!opts.pageView,
-      is_auth_sync:!!opts.syncAuth
-    };
-    enqueue({event_id:payload.event_id,endpoint:"analytics/visit",payload:payload});
-    retryAttempt=0;
-    flushQueue(false);
-  };
-  var last=Date.now();
-  function heartbeat(useBeacon){
-    var now=Date.now(),elapsed=Math.max(0,Math.min(30,Math.round((now-last)/1000)));
-    last=now;
-    if(!useBeacon&&document.visibilityState!=="visible")return;
-    if(elapsed<10)return;
-    var payload={visitor_id:getVisitorId(),seconds:elapsed,visit_id:getOrCreateVisitId()};
-    sendEvent("analytics/heartbeat",payload,!!useBeacon).then(function(res){
-      if(!(res&&res.ok)&&!(res&&res.drop)&&!useBeacon){
-        enqueue({event_id:"hb_"+makeId(),endpoint:"analytics/heartbeat",payload:payload});
-        scheduleRetry();
-      }
-    });
-  }
-  window.__pxTrackVisit({pageView:false});
-  setInterval(function(){heartbeat(false);},15000);
-  document.addEventListener("visibilitychange",function(){
-    if(document.visibilityState==="visible"){last=Date.now();flushQueue(false);}
-    else{heartbeat(true);}
-  });
-  window.addEventListener("online",function(){retryAttempt=0;flushQueue(false);});
-  window.addEventListener("pagehide",function(){heartbeat(true);flushQueue(true);});
-  window.addEventListener("hashchange",function(){
-    try{window.__pxTrackVisit({pageView:true,path:location.pathname+(location.hash||"")});}catch(e){}
-  });
-  if(typeof document!=="undefined"&&typeof document.addEventListener==="function"){
-    document.addEventListener("click",function(ev){
-      var el=ev&&ev.target&&ev.target.closest?ev.target.closest("nav [data-t]"):null;
-      if(!el)return;
-      var t=el.getAttribute("data-t");
-      if(t)setTimeout(function(){window.__pxTrackVisit({pageView:true,path:"/"+t,viewKey:"tab:"+t});},50);
-    },true);
-  }
-})();
 function profMenu(btn,o){
   var old=o.querySelector("#pgMenu");if(old){old.remove();return}
   if(!o._pmc){o._pmc=1;o.addEventListener("click",function(){var m=o.querySelector("#pgMenu");if(m)m.remove()})}
@@ -21495,6 +21514,16 @@ function render(){
   if(window._nav&&_nav.onRender)_nav.onRender();
   document.body.setAttribute("data-tab",S.tab);
   document.body.setAttribute("data-mt",S.tab==="me"?(S.mt||""):"");
+  try{
+    if(typeof window.__pxTrackVisit==="function"){
+      var viewSec=S.tab==="me"?(S.mt?("me/"+S.mt):"me"):S.tab;
+      var isInitialRender=!window._pxInitialViewRendered;
+      window._pxInitialViewRendered=true;
+      if(S.tab!=="me"||S.mt!=="Admin"){
+        window.__pxTrackVisit({pageView:true,path:"/"+String(viewSec||"discover"),viewKey:"view:"+String(viewSec||"discover"),seedOnly:isInitialRender});
+      }
+    }
+  }catch(e){}
   var v=$("view"),h="";
   v.style.padding=S.tab==="market"?"12px 0 0":S.tab==="discover"?"12px 0":"";
   $("app").style.maxWidth=(S.tab==="discover"||S.tab==="market")?"720px":"";
@@ -27485,6 +27514,11 @@ $("modal").addEventListener("pointerdown",function(e){if(e.target===this)closeMo
 })();
 window.openShopPage=function(name){
   if((name==="Orders"||name==="Wishlist")&&window.PX&&!PX.u){authRun("Sign in to view your "+name.toLowerCase()+".",function(){openShopPage(name)});return}
+  try{
+    if(typeof window.__pxTrackVisit==="function"){
+      window.__pxTrackVisit({pageView:true,path:"/shopping/"+encodeURIComponent(String(name||"page").toLowerCase()),viewKey:"shop:"+String(name||"page")});
+    }
+  }catch(e){}
   var oldShop=$("shopPage");if(oldShop)oldShop.remove();
   var o=document.createElement("div");o.id="shopPage";
   if(name==="Coupons"||name==="Special deals")o.dataset.prem="1";
