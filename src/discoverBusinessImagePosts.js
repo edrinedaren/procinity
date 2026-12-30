@@ -577,5 +577,84 @@ export const DISCOVER_BUSINESS_IMAGE_POSTS = [
       { id: "bravado-garden-massage", img: "/assets/discover-massage/bravado_4.webp", caption: "Soothing Swedish shoulder and full-body relaxation massage performed in a tranquil open-air garden setting at Bravado Spa (Entebbe: +256 326 333-000 | Zana: +256 326 333-001)." },
     ],
   },
+  // Verified upscale US restaurants showcasing signature plated dishes from their official websites.
+  {
+    id: "aqua-new-york",
+    n: "Aqua New York",
+    c: "Restaurants",
+    loc: "Flatiron, New York, NY, United States",
+    website: "https://aqua-nyc.com/",
+    posts: [
+      { id: "aqua-nyc-sushi-platter", img: "https://aqua-nyc.com/wp-content/uploads/sites/2/2025/06/Aqua_Kyoto_SushiPlatter2_Credit_EvanSung-1536x1024.jpg", caption: "Chef-selected nigiri and sashimi platter served tableside over dry ice at Aqua New York, Flatiron, Manhattan." },
+      { id: "aqua-nyc-spicy-tuna", img: "https://aqua-nyc.com/wp-content/uploads/sites/2/2025/03/AquaKyoto_SpicyTunaRoll_Credit_AquaKyoto5-1024x683.jpg", caption: "Spicy tuna rolls topped with crispy threads and herb rice from Aqua Kyoto at Aqua New York." },
+      { id: "aqua-nyc-cappellacci", img: "https://aqua-nyc.com/wp-content/uploads/sites/2/2026/10/Aqua-Roma_New-York_Cappellacci_Credit_Carlos-Salazar5-1-819x1024.jpg", caption: "Handmade cappellacci pasta finished with roasted mushrooms, savory jus and fresh thyme at Aqua Roma New York." },
+      { id: "aqua-nyc-branzino", img: "https://aqua-nyc.com/wp-content/uploads/sites/2/2026/12/Aqua_Roma_SaltCrustedBranzino_Credit_HKG3-e1796649130750-1024x853.png", caption: "Whole salt-crusted branzino flambéed tableside at Aqua Roma in Flatiron, New York City." },
+      { id: "aqua-nyc-beef-tartare", img: "https://aqua-nyc.com/wp-content/uploads/sites/2/2026/09/AquaRoma_RosemaryBeefSmokedTartare_Credit_CarlosSalazar2-1024x768.png", caption: "Rosemary-smoked beef tartare topped with caviar and quail yolk, unveiled under a smoke-filled glass cloche with toasted brioche at Aqua New York." },
+      { id: "aqua-nyc-truffle-fettuccine", img: "https://aqua-nyc.com/wp-content/uploads/sites/2/2026/09/White-Truffle-Fettuccine-e1792572732791-1024x645.png", caption: "Fresh fettuccine tossed tableside inside a hollowed Pecorino Romano wheel with shaved truffles by the Executive Chef at Aqua New York." },
+    ],
+  },
+  {
+    id: "rpm-steak-chicago",
+    n: "RPM Steak",
+    c: "Restaurants",
+    loc: "River North, Chicago, IL, United States",
+    website: "https://www.rpmrestaurants.com/rpm-steak-chicago/",
+    posts: [
+      { id: "rpm-steak-westholme-strip", img: "https://storage.googleapis.com/rpmrestaurants_bucket/wp-content/uploads/6fc39c5b-rpm-steak_westholme-strip-2.jpg", caption: "Char-grilled Westholme Wagyu New York strip steak, sliced medium-rare and finished with flaky sea salt at RPM Steak, Chicago." },
+    ],
+  },
+  {
+    id: "rpm-seafood-chicago",
+    n: "RPM Seafood",
+    c: "Restaurants",
+    loc: "River North, Chicago, IL, United States",
+    website: "https://www.rpmrestaurants.com/rpm-seafood-chicago/",
+    posts: [
+      { id: "rpm-seafood-royal-tower", img: "https://storage.googleapis.com/rpmrestaurants_bucket/wp-content/uploads/RPMSeafood_RoyalSeafoodTower4_JohnStoffer-1-scaled.jpg", caption: "The Royal Seafood Tower featuring chilled lobster, caviar, trout roe, crab claws and scallop crudo on crushed ice at RPM Seafood, Chicago." },
+      { id: "rpm-seafood-lobster-rolls", img: "https://storage.googleapis.com/rpmrestaurants_bucket/wp-content/uploads/14e1d1a6-rpm-events_rpm-seafood-mini-lobster-rolls-1007-3.jpg", caption: "Butter-toasted brioche mini lobster rolls garnished with fresh chives, presented tableside at RPM Seafood in Chicago." },
+    ],
+  },
+  {
+    id: "rpm-italian-chicago",
+    n: "RPM Italian",
+    c: "Restaurants",
+    loc: "River North, Chicago, IL, United States",
+    website: "https://www.rpmrestaurants.com/rpm-italian-chicago/",
+    posts: [
+      { id: "rpm-italian-spaghetti-tignanello", img: "https://storage.googleapis.com/rpmrestaurants_bucket/wp-content/uploads/c3fb71b2-rpm-italian_tignanello-antinori-sangiovese-cabernet-sauvignon-and-cabernet-franc-wine-by-the-glass-with-spaghetti-meatball-1006.jpg", caption: "Handmade spaghetti and prime beef meatball with fresh basil, paired with a glass of Tignanello 2020 at RPM Italian, Chicago." },
+    ],
+  },
+  {
+    id: "aba-chicago",
+    n: "Aba",
+    c: "Restaurants",
+    loc: "West Loop, Chicago, IL, United States",
+    website: "https://www.abarestaurants.com/chicago/",
+    posts: [
+      { id: "aba-jumbo-shrimp-cocktail", img: "https://storage.googleapis.com/aba2025_bucket/wp-content/uploads/c5afba86-aba_jumboshrimpcocktail_samantha-brauer.jpg", caption: "Chilled jumbo shrimp cocktail served over crisp greens with fresh dill, lemon and house cocktail sauce at Aba, Chicago." },
+      { id: "aba-mezze-spread", img: "https://storage.googleapis.com/aba2025_bucket/wp-content/uploads/2787ca32-aba_overhead_jan2025_jeffmarini_10-1.jpg", caption: "Elevated Mediterranean dining spread featuring smoky garlic hummus, crispy falafel, whipped feta with pistachios, Greek salad, warm pita and kebabs at Aba." },
+      { id: "aba-jerusalem-bagel-salmon", img: "https://storage.googleapis.com/aba2025_bucket/wp-content/uploads/7d258273-aba_jerusalembagelsmokedsalmonspread_samfrawley_2-1.jpg", caption: "Toasted sesame Jerusalem bagel served with herbed smoked salmon spread, heirloom tomatoes, capers and whipped labneh at Aba, West Loop." },
+    ],
+  },
+  {
+    id: "joes-seafood-chicago",
+    n: "Joe's Seafood, Prime Steak & Stone Crab",
+    c: "Restaurants",
+    loc: "River North, Chicago, IL, United States",
+    website: "https://www.joes.net/chicago/",
+    posts: [
+      { id: "joes-signature-spread", img: "https://storage.googleapis.com/joes_2024_bucket/wp-content/uploads/c36ddeef-joes-994-1024x1536.jpg", caption: "Joe's signature crispy fried chicken, sliced prime steak, club sandwiches and house-made chips plated fresh from Joe's Seafood, Prime Steak & Stone Crab, Chicago." },
+    ],
+  },
+  {
+    id: "sushi-by-bou",
+    n: "Sushi by Bou",
+    c: "Restaurants",
+    loc: "New York, NY, United States",
+    website: "https://www.sushibybou.com/",
+    posts: [
+      { id: "sushi-by-bou-toro-caviar", img: "https://images.getbento.com/accounts/ff1d7339d9b66523699273fb3c0b41d9/media/images/81211DSCF6099_SUSHI-BY-BOU_w--CAVIAR_1.jpg?w=1200&fit=max&auto=compress,format", caption: "Scored fatty bluefin tuna nigiri crowned with caviar on dark slate from the omakase counter at Sushi by Bou, New York." },
+    ],
+  },
 
 ];
