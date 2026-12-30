@@ -9620,7 +9620,7 @@ window._feedRequestCoordinator=(function(){
     return count;
   }
   function get(key){return active[String(key||"feed")]||null}
-  function isActive(key){var e=active[String(key||"feed")];return !!(e&&!e.finished)}
+  function isActive(key){var e=active[String(key||"feed")];return !!(e&&!e.finished&&!e.timedOut)}
   function getState(key){return cloneState(ensureState(key))}
   function getAllStates(){
     var out={};
