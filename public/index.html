@@ -18194,8 +18194,19 @@ window.loadSocialFeed=function(opts){
       _soc.lastSuccessfulSync=Number(d.last_successful_sync_at||d.last_sync_at||0);
       _soc.qLoaded=q;
       _soc.loaded=true;_soc.loading=false;_soc.loadingMore=false;_soc.err="";
+      _soc._lastAppendFailAt=0;
       _soc.renderSeq=Number(_soc.renderSeq||0)+1;
-      if(S.tab==="me"&&!S.mt&&(S.ft==null||S.ft===1)){render();if(window._socSyncAutoSentinel)window._socSyncAutoSentinel();}
+      if(S.tab==="me"&&!S.mt&&(S.ft==null||S.ft===1)){
+        render();
+        if(window._socSyncAutoSentinel)window._socSyncAutoSentinel();
+      }
+      if(!append&&!q&&(_soc.hasMore||_soc.videoHasMore)&&(_soc.items||[]).length<=25&&typeof IntersectionObserver==="function"){
+        setTimeout(function(){
+          if(window.S&&S.tab==="me"&&!S.mt&&(S.ft==null||S.ft===1)&&_soc.loaded&&!_soc.loading&&!_soc.loadingMore&&(_soc.hasMore||_soc.videoHasMore)){
+            loadSocialFeed({append:true});
+          }
+        },0);
+      }
       return true;
     });
   }).catch(function(err){
@@ -18208,10 +18219,12 @@ window.loadSocialFeed=function(opts){
     _soc.renderSeq=Number(_soc.renderSeq||0)+1;
     var hasExisting=!!((Array.isArray(_soc.items)&&_soc.items.length)||(Array.isArray(_soc.userPosts)&&_soc.userPosts.length)||(Array.isArray(_soc.videos)&&_soc.videos.length));
     if(hasExisting&&(append||opts.refresh||opts.force)){
-      if(!opts.batch||(S.ft==null||S.ft===1)){
+      if(append){
+        _soc._lastAppendFailAt=Date.now();
+      }else if(!opts.batch||(S.ft==null||S.ft===1)){
         try{if(typeof toast==="function")toast(timedOut?"Social refresh timed out.":"Could not refresh Social feed.");}catch(e){}
       }
-      if(S.tab==="me"&&!S.mt&&(S.ft==null||S.ft===1))render();
+      if(S.tab==="me"&&!S.mt&&(S.ft==null||S.ft===1)){render();if(window._socSyncAutoSentinel)window._socSyncAutoSentinel();}
       return false;
     }
     _soc.err=msg;
@@ -18289,8 +18302,16 @@ window.loadSocialFollowing=function(opts){
       _soc.folTotal=Number(d.total||(_soc.folItems.length+_soc.folUserPosts.length+_soc.folVideos.length));
       _soc.folQLoaded=q;
       _soc.folLoaded=true;_soc.folLoading=false;_soc.folLoadingMore=false;_soc.folErr="";
+      _soc._lastFolAppendFailAt=0;
       _soc.renderSeq=Number(_soc.renderSeq||0)+1;
-      if(S.tab==="me"&&!S.mt&&S.ft===0)render();
+      if(S.tab==="me"&&!S.mt&&S.ft===0){render();if(window._socSyncAutoSentinel)window._socSyncAutoSentinel();}
+      if(!append&&!q&&_soc.folHasMore&&(_soc.folItems||[]).length<=25&&typeof IntersectionObserver==="function"){
+        setTimeout(function(){
+          if(window.S&&S.tab==="me"&&!S.mt&&S.ft===0&&_soc.folLoaded&&!_soc.folLoading&&!_soc.folLoadingMore&&_soc.folHasMore){
+            loadSocialFollowing({append:true});
+          }
+        },0);
+      }
       return true;
     });
   }).catch(function(err){
@@ -18303,10 +18324,12 @@ window.loadSocialFollowing=function(opts){
     _soc.renderSeq=Number(_soc.renderSeq||0)+1;
     var hasExisting=!!((Array.isArray(_soc.folItems)&&_soc.folItems.length)||(Array.isArray(_soc.folUserPosts)&&_soc.folUserPosts.length)||(Array.isArray(_soc.folVideos)&&_soc.folVideos.length));
     if(hasExisting&&(append||opts.refresh||opts.force)){
-      if(!opts.batch||S.ft===0){
+      if(append){
+        _soc._lastFolAppendFailAt=Date.now();
+      }else if(!opts.batch||S.ft===0){
         try{if(typeof toast==="function")toast(timedOut?"Following refresh timed out.":"Could not refresh Following.");}catch(e){}
       }
-      if(S.tab==="me"&&!S.mt&&S.ft===0)render();
+      if(S.tab==="me"&&!S.mt&&S.ft===0){render();if(window._socSyncAutoSentinel)window._socSyncAutoSentinel();}
       return false;
     }
     _soc.folErr=msg;
@@ -18500,8 +18523,16 @@ window.loadSocialCommunities=function(opts){
       else if(d.mode==="external")_soc.mode="external";
       _soc.commFallbackPlaceholder=!!d.fallbackPlaceholder;
       _soc.commLoaded=true;_soc.commLoading=false;_soc.commLoadingMore=false;_soc.commErr="";
+      _soc._lastCommAppendFailAt=0;
       _soc.renderSeq=Number(_soc.renderSeq||0)+1;
-      if(S.tab==="me"&&!S.mt&&S.ft===2)render();
+      if(S.tab==="me"&&!S.mt&&S.ft===2){render();if(window._socSyncAutoSentinel)window._socSyncAutoSentinel();}
+      if(!append&&!q&&_soc.commHasMore&&(_soc.commItems||[]).length<=25&&typeof IntersectionObserver==="function"){
+        setTimeout(function(){
+          if(window.S&&S.tab==="me"&&!S.mt&&S.ft===2&&S.cs!==2&&_soc.commLoaded&&!_soc.commLoading&&!_soc.commLoadingMore&&_soc.commHasMore){
+            loadSocialCommunities({append:true});
+          }
+        },0);
+      }
       return true;
     });
   }).catch(function(err){
@@ -18514,10 +18545,12 @@ window.loadSocialCommunities=function(opts){
     _soc.renderSeq=Number(_soc.renderSeq||0)+1;
     var hasExisting=!!((Array.isArray(_soc.commItems)&&_soc.commItems.length)||(Array.isArray(_soc.commCommunities)&&_soc.commCommunities.length));
     if(hasExisting&&(append||opts.refresh||opts.force)){
-      if(!opts.batch||S.ft===2){
+      if(append){
+        _soc._lastCommAppendFailAt=Date.now();
+      }else if(!opts.batch||S.ft===2){
         try{if(typeof toast==="function")toast(timedOut?"Communities refresh timed out.":"Could not refresh Communities.");}catch(e){}
       }
-      if(S.tab==="me"&&!S.mt&&S.ft===2)render();
+      if(S.tab==="me"&&!S.mt&&S.ft===2){render();if(window._socSyncAutoSentinel)window._socSyncAutoSentinel();}
       return false;
     }
     _soc.commErr=msg;
@@ -18767,14 +18800,15 @@ window._socRefreshNow=function(){
   function _triggerNext(){
     if(!window.S||S.tab!=="me"||S.mt)return;
     if(_soc.mode==="placeholder")return;
+    var now=Date.now();
     if(S.ft===0){
-      if(_soc.folLoaded&&!_soc.folLoadingMore&&!_soc.folLoading&&_soc.folHasMore)loadSocialFollowing({append:true});
+      if(_soc.folLoaded&&!_soc.folLoadingMore&&!_soc.folLoading&&_soc.folHasMore&&(!_soc._lastFolAppendFailAt||now-_soc._lastFolAppendFailAt>=2500))loadSocialFollowing({append:true});
     }else if(S.ft==null||S.ft===1){
-      if(_soc.loaded&&!_soc.loadingMore&&!_soc.loading&&(_soc.hasMore||_soc.videoHasMore))loadSocialFeed({append:true});
+      if(_soc.loaded&&!_soc.loadingMore&&!_soc.loading&&(_soc.hasMore||_soc.videoHasMore)&&(!_soc._lastAppendFailAt||now-_soc._lastAppendFailAt>=2500))loadSocialFeed({append:true});
     }else if(S.ft===3){
       if(_soc.persLoaded&&!_soc.persLoadingMore&&!_soc.persLoading&&_soc.persHasMore)loadSocialPersonnel({append:true});
     }else if(S.ft===2&&S.cs!==2){
-      if(_soc.commLoaded&&!_soc.commLoadingMore&&!_soc.commLoading&&_soc.commHasMore)loadSocialCommunities({append:true});
+      if(_soc.commLoaded&&!_soc.commLoadingMore&&!_soc.commLoading&&_soc.commHasMore&&(!_soc._lastCommAppendFailAt||now-_soc._lastCommAppendFailAt>=2500))loadSocialCommunities({append:true});
     }
   }
   window._socSyncAutoSentinel=function(){
@@ -18989,9 +19023,7 @@ function commList(){
 
   var html=items.map(externalCommPost).join("");
   if(_soc.commHasMore&&S.cs!==1){
-    html+='<div id="socAutoSentinel" data-soc-sentinel="1" class="mu" style="padding:10px 0 16px;text-align:center;font-size:13px;min-height:2px">'
-      +(_soc.commLoadingMore?"Loading more posts…":"")
-    +'</div>';
+    html+='<div id="socAutoSentinel" data-soc-sentinel="1" class="mu" style="padding:14px 0 20px;text-align:center;font-size:13.5px">Loading social feed...</div>';
   }
   return html;
 }
@@ -20498,9 +20530,7 @@ function feedView(){
         if(folHtml){
           cards=folHtml;
           if(_soc.folHasMore){
-            cards+='<div id="socAutoSentinel" data-soc-sentinel="1" class="mu" style="padding:10px 0 16px;text-align:center;font-size:13px;min-height:2px">'
-              +(_soc.folLoadingMore?"Loading more posts…":"")
-            +'</div>';
+            cards+='<div id="socAutoSentinel" data-soc-sentinel="1" class="mu" style="padding:14px 0 20px;text-align:center;font-size:13.5px">Loading social feed...</div>';
           }
         }else if(fq){
           cards='<div class="mu">No posts found.</div>';
@@ -20577,9 +20607,7 @@ function feedView(){
       if(combined.length){
         cards=combined.join("");
         if(_soc.hasMore||_soc.videoHasMore){
-          cards+='<div id="socAutoSentinel" data-soc-sentinel="1" class="mu" style="padding:10px 0 16px;text-align:center;font-size:13px;min-height:2px">'
-            +(_soc.loadingMore?"Loading more posts…":"")
-          +'</div>';
+          cards+='<div id="socAutoSentinel" data-soc-sentinel="1" class="mu" style="padding:14px 0 20px;text-align:center;font-size:13.5px">Loading social feed...</div>';
         }
       }else if(_soc.err){
         cards='<div class="card pad" data-explore-err="1" style="border-color:#2b2b2e;text-align:center;padding:24px 16px"><div class="name" style="font-size:15px">Social feed unavailable</div><div class="mu" style="margin-top:6px;font-size:13px">'+esc(_soc.err)+'</div><button type="button" class="pri" style="margin-top:12px;padding:8px 18px" onclick="loadSocialFeed({force:true})">Retry</button></div>';
