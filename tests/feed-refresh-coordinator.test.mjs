@@ -47,6 +47,7 @@ test("coordinator timeout aborts a stalled request and remains safely finishable
   await new Promise((resolve) => setTimeout(resolve, 30));
   assert.equal(request.signal.aborted, true, "timeout must abort the stalled request");
   assert.equal(request.isCurrent(), true, "timeout must not allow an old response to take ownership");
+  assert.equal(sandbox.window._feedRequestCoordinator.isActive("discover:first"), false, "timed-out requests must not block later refresh attempts");
   assert.equal(request.finish(), true);
 });
 
@@ -84,7 +85,7 @@ test("Discover first-page and pagination requests share coordinator ownership", 
   const start = html.indexOf("window._discRefreshNow=function(){");
   const end = html.indexOf("// Next page of the current session.", start);
   const refresh = html.slice(start, end);
-  assert.match(refresh, /_feedRequestCoordinator\.cancel\("discover:first"\)/);
+  assert.match(refresh, /coord\.cancel\("discover:first","superseded"\)/);
   assert.match(refresh, /_feedRequestCoordinator\.cancel\("discover:page"\)/);
 });
 
