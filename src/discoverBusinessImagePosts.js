@@ -656,5 +656,78 @@ export const DISCOVER_BUSINESS_IMAGE_POSTS = [
       { id: "sushi-by-bou-toro-caviar", img: "https://images.getbento.com/accounts/ff1d7339d9b66523699273fb3c0b41d9/media/images/81211DSCF6099_SUSHI-BY-BOU_w--CAVIAR_1.jpg?w=1200&fit=max&auto=compress,format", caption: "Scored fatty bluefin tuna nigiri crowned with caviar on dark slate from the omakase counter at Sushi by Bou, New York." },
     ],
   },
+  // Verified upscale Ugandan restaurants in Kampala showcasing signature plated dishes from their official websites.
+  {
+    id: "mezo-noir-kampala",
+    n: "Mezo Noir",
+    c: "Restaurants",
+    loc: "Plot 08 Somero Road, Kololo, Kampala, Uganda",
+    website: "https://www.mezonoir.co.ug/",
+    posts: [
+      { id: "mezo-noir-seared-starter", img: "https://www.mezonoir.co.ug/assets/img/food-starter.webp", caption: "Seared chef's starter served on toasted brioche with shaved cheese and fresh herbs at Mezo Noir, Kololo, Kampala." },
+      { id: "mezo-noir-pistachio-lamb-rack", img: "https://www.mezonoir.co.ug/assets/img/food-17.webp", caption: "Pistachio and herb-crusted rack of lamb plated over seasoned couscous with rich jus and fresh rosemary at Mezo Noir, Kampala." },
+      { id: "mezo-noir-charred-steak", img: "https://www.mezonoir.co.ug/assets/img/food-53.webp", caption: "Herb-charred steak cuts presented on black slate with blistered cherry tomatoes and rosemary at Mezo Noir Restaurant & Champagne Lounge, Kololo." },
+      { id: "mezo-noir-butter-herb-prawns", img: "https://www.mezonoir.co.ug/assets/img/food-04.webp", caption: "Butter-herb prawns over rich romesco sauce with ribbon pasta and charred lemon on black ceramic at Mezo Noir, Kampala." },
+      { id: "mezo-noir-mango-passion-dessert", img: "https://www.mezonoir.co.ug/assets/img/food-dessert.webp", caption: "Glossy mango-passion mousse dessert finished with crimson coral tuile, meringue, crumble and fresh strawberries at Mezo Noir, Kololo." },
+      { id: "mezo-noir-brunch-spread", img: "https://www.mezonoir.co.ug/assets/img/food-breakfast.webp", caption: "Chef's brunch spread featuring crispy herb potatoes with a sunny egg, kiwi chia bowl, berry smoothie bowl and waffle at Mezo Noir, Kampala." },
+    ],
+  },
+  {
+    id: "aldea-restaurant-kampala",
+    n: "Aldea Restaurant & Lounge",
+    c: "Restaurants",
+    loc: "Windsor Crescent, Kampala, Uganda",
+    website: "https://www.aldearestaurant.co.ug/",
+    posts: [
+      { id: "aldea-dining-spread", img: "https://www.aldearestaurant.co.ug/wp-content/uploads/2024/04/Aldea-Restaurant-and-Lounge-1.jpg", caption: "Signature dining table spread with artisan beef and onion pizza, creamy penne pasta, burger with hand-cut fries and Caprese salad at Aldea Restaurant & Lounge, Kampala." },
+      { id: "aldea-caprese-salad", img: "https://www.aldearestaurant.co.ug/wp-content/uploads/2024/04/Aldea-Restaurant-and-Lounge-3.jpg", caption: "Fresh Caprese salad layered with heirloom tomatoes, mozzarella, basil and vibrant house emulsions at Aldea Restaurant & Lounge, Kampala." },
+      { id: "aldea-grilled-bone-in-chop", img: "https://www.aldearestaurant.co.ug/wp-content/uploads/2024/04/Aldea-Restaurant-and-Lounge-5.jpg", caption: "Char-grilled frenched bone-in chop plated with roasted seasonal vegetables, mango-beet purée, peppercorn jus and crispy potato wedges at Aldea, Kampala." },
+      { id: "aldea-cream-soup-bruschetta", img: "https://www.aldearestaurant.co.ug/wp-content/uploads/2024/04/Aldea-Restaurant-and-Lounge-6.jpg", caption: "Velvety cream soup garnished with purple basil alongside baked cheesy cashew bruschetta on herb purée and warm house bread at Aldea Restaurant & Lounge." },
+      { id: "aldea-creamy-penne", img: "https://www.aldearestaurant.co.ug/wp-content/uploads/2024/04/Aldea-Restaurant-and-Lounge-7.jpg", caption: "Creamy penne pasta tossed with crisp bacon, basil and toasted garlic bread, plated on artisan stoneware at Aldea, Kampala." },
+    ],
+  },
+  {
+    id: "golden-hill-kampala",
+    n: "Golden Hill Restaurant & Lounge",
+    c: "Restaurants",
+    loc: "Plot 3077, Tank Hill Road, Kampala, Uganda",
+    website: "https://goldenhillrestaurant.com/",
+    posts: [
+      { id: "golden-hill-mushroom-cream", img: "https://goldenhillrestaurant.com/wp-content/uploads/2024/03/asetqw-1.jpg", caption: "Rich creamy mushroom sauce with fresh herbs served alongside steamed basmati rice on dark ceramic at Golden Hill Restaurant & Lounge, Tank Hill, Kampala." },
+      { id: "golden-hill-roast-platter", img: "https://goldenhillrestaurant.com/wp-content/uploads/2024/03/gallery1-1.jpg", caption: "Golden roasted chicken quarter and seared beef platter finished with charred lemon, sweet peppers and cherry tomatoes on a wooden board at Golden Hill, Kampala." },
+      { id: "golden-hill-spiced-sliders", img: "https://goldenhillrestaurant.com/wp-content/uploads/2022/04/food.jpg", caption: "Three warm stuffed sliders filled with spiced beef, roasted red pepper, house cream sauce and fresh cilantro at Golden Hill Restaurant & Lounge, Kampala." },
+    ],
+  },
+  {
+    id: "the-lawns-kampala",
+    n: "The Lawns Restaurant",
+    c: "Restaurants",
+    loc: "Plot 3A, Lower Kololo Terrace, Kampala, Uganda",
+    website: "https://thelawns.co.ug/",
+    posts: [
+      { id: "the-lawns-seared-salmon", img: "https://thelawns.co.ug/wp-content/uploads/2026/09/salmon.jpeg", caption: "Pan-seared salmon fillet crowned with caramelized blood orange over sautéed garden greens and vegetables at The Lawns Restaurant, Kololo, Kampala." },
+    ],
+  },
+  {
+    id: "piato-restaurant-kampala",
+    n: "Piato Restaurant",
+    c: "Restaurants",
+    loc: "Plot 20 Lumumba Avenue, Nakasero, Kampala, Uganda",
+    website: "https://piatokampala.com/",
+    posts: [
+      { id: "piato-grilled-chicken-lunch", img: "https://piatokampala.com/wp-content/uploads/2024/02/Lunch.jpg", caption: "Char-grilled chicken leg plated over sautéed greens and creamy mash, served with a glass of red wine in the garden courtyard at Piato Restaurant, Nakasero, Kampala." },
+      { id: "piato-full-breakfast", img: "https://piatokampala.com/wp-content/uploads/2024/02/Breakfast.jpg", caption: "Classic full plated breakfast with a sunny-side egg, grilled sausages, baked beans, roasted tomato and fresh toast at Piato Restaurant, Kampala." },
+    ],
+  },
+  {
+    id: "the-hickory-kampala",
+    n: "The Hickory",
+    c: "Restaurants",
+    loc: "Plot 11 Ngabo Road, Kololo, Kampala, Uganda",
+    website: "https://thehickorykampala.com/",
+    posts: [
+      { id: "the-hickory-grilled-skewer", img: "https://thehickorykampala.com/wp-content/uploads/2021/04/hickory-slider-1.jpg", caption: "Char-grilled beef and bell pepper skewer plated over sautéed vegetables and crispy golden onion rings at The Hickory, Kololo, Kampala." },
+    ],
+  },
 
 ];
