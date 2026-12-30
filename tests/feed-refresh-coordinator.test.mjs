@@ -200,7 +200,8 @@ test("open panels count as refreshed only when their callback starts a real data
   const start = html.indexOf("window._pxRefresh=function(source){");
   const end = html.indexOf('window._pxRegisterRefresh("discover",', start);
   const dispatcher = html.slice(start, end);
-  assert.match(dispatcher, /return el\._pxRefresh\(\)===true/, "redraw-only panel callbacks must not count as a refresh");
+  assert.match(dispatcher, /var result=el\._pxRefresh\(\);return result&&typeof result\.then==="function"\?result:result===true;/, "async panel refreshes must be tracked while redraw-only callbacks remain ignored");
+  assert.doesNotMatch(dispatcher, /source==="navigation"&&tab==="me"&&mt/, "subsection navigation must not skip open-panel refreshes");
   const productStart = html.indexOf('o._pxRefresh=function(){', html.indexOf('function openItem('));
   const productEnd = html.indexOf('};', productStart);
   assert.ok(productStart >= 0 && productEnd > productStart);
