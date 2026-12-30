@@ -9404,12 +9404,12 @@ window._discLoadCache=function(seedOpt){
   if(legHit)return legHit;
   return null;
 };
-window._discSaveCache=function(items,fetchedAt){
+window._discSaveCache=function(items,fetchedAt,seedOpt){
   try{
-    window._discLsSet(DISC_CACHE_KEY,JSON.stringify({
-      items:items,
-      fetchedAt:fetchedAt||Date.now()
-    }));
+    var payload={items:items,fetchedAt:fetchedAt||Date.now()};
+    var s=Number(seedOpt||(window._discLive&&window._discLive.seed)||0);
+    if(isFinite(s)&&s>0)payload.seed=s;
+    window._discLsSet(DISC_CACHE_KEY,JSON.stringify(payload));
   }catch(e){}
 };
 window._discClearRealSlots=function(){
@@ -9728,8 +9728,19 @@ window._pxSetStatusIndicator=function(show,label,token){
 // post from the same business only comes back after many other businesses.
 var DISC_RECENT_KEY="procinity_disc_recent_v1";
 var DISC_PAGE_SIZE=24;
-var DISC_RECENT_MAX=600;
+var DISC_RECENT_MAX=1200;
 var DISC_REPEAT_GAP=20;
+window._discGetViewerKey=function(){
+  try{
+    var gk="procinity_disc_vid_guest_v1";
+    var k=String(window._discLsGet(gk)||"").replace(/[^a-zA-Z0-9_-]/g,"").slice(0,64);
+    if(!k){
+      k="g_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,10);
+      window._discLsSet(gk,k);
+    }
+    return k;
+  }catch(e){return "";}
+};
 window._discLive={
   loading:false,
   paging:false,
@@ -9786,8 +9797,8 @@ window._discSessionNoteKeys=function(bizKeys,itemIds){
     if(st.seenItems.indexOf(id)===-1)st.seenItems.push(id);
     window._discPushUnique(rs.items,id,DISC_RECENT_MAX);
   });
-  if(st.seenBiz.length>2500)st.seenBiz.splice(0,st.seenBiz.length-2500);
-  if(st.seenItems.length>2500)st.seenItems.splice(0,st.seenItems.length-2500);
+  if(st.seenBiz.length>5000)st.seenBiz.splice(0,st.seenBiz.length-5000);
+  if(st.seenItems.length>5000)st.seenItems.splice(0,st.seenItems.length-5000);
   window._discLsSet(DISC_RECENT_KEY,JSON.stringify(rs));
 };
 window._discSessionNote=function(items){
@@ -10102,7 +10113,8 @@ window.fetchDiscoverReal=function(opts){
       seen:[],
       seenItems:[],
       recent:Array.isArray(history.biz)?history.biz.slice():[],
-      recentItems:Array.isArray(history.items)?history.items.slice():[]
+      recentItems:Array.isArray(history.items)?history.items.slice():[],
+      viewerKey:window._discGetViewerKey?window._discGetViewerKey():""
     };
     var reqP;
     try{
@@ -10313,7 +10325,8 @@ window.fetchDiscoverMore=function(){
     seen:st.seenBiz.slice(),
     seenItems:st.seenItems.slice(),
     recent:st.recentBiz,
-    recentItems:st.recentItems
+    recentItems:st.recentItems,
+    viewerKey:window._discGetViewerKey?window._discGetViewerKey():""
   };
   if(activeCat)payload.category=activeCat;
   var p=window._discRequestFeed(payload,pagingController).then(function(res){

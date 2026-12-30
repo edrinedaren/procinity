@@ -2800,6 +2800,9 @@ async function handle(request, env, url, ctx = null) {
     await ensureDiscoverOEmbedSeeded(env); // instant, no network
     try {
       const b = await body();
+      const viewer = await currentUser(env, request);
+      const rawClientKey = String((b && b.viewerKey) || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+      const viewerKey = viewer ? "u_" + viewer.id : (rawClientKey ? (rawClientKey.startsWith("g_") ? rawClientKey : "g_" + rawClientKey) : "");
       return json(await getDiscoverFeed(env, {
         seed: b.seed,
         limit: b.limit,
@@ -2808,6 +2811,10 @@ async function handle(request, env, url, ctx = null) {
         seenItems: b.seenItems,
         recent: b.recent,
         recentItems: b.recentItems,
+        viewerKey,
+        itemCounts: b.itemCounts,
+        bizCounts: b.bizCounts,
+        record: b.record,
         origin: url.origin,
         ctx: typeof ctx !== "undefined" ? ctx : null,
       }), 200, { "Cache-Control": "no-store" });
@@ -2820,6 +2827,9 @@ async function handle(request, env, url, ctx = null) {
   if (path === "discover/real" && method === "GET") {
     const sp = url.searchParams;
     try {
+      const viewer = await currentUser(env, request);
+      const rawClientKey = String(sp.get("viewerKey") || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+      const viewerKey = viewer ? "u_" + viewer.id : (rawClientKey ? (rawClientKey.startsWith("g_") ? rawClientKey : "g_" + rawClientKey) : "");
       return json(await getLiveDiscoverReal(env, {
         exclude: sp.get("exclude") || "",
         excludeBusinesses: sp.get("excludeBusinesses") || "",
@@ -2828,6 +2838,7 @@ async function handle(request, env, url, ctx = null) {
         page: sp.get("page") || "",
         offset: sp.get("offset") || "",
         category: sp.get("category") || "",
+        viewerKey,
       }));
     } catch (err) {
       console.error("[Discover Provider Error]", err && err.message ? err.message : err);

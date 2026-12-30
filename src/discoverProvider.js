@@ -1766,7 +1766,7 @@ function imageIdentity(u) {
 async function fetchDbDiscoverPosts(env) {
   if (!env || !env.DB) return [];
   const cols = "bp.id, bp.business_id, bp.content, bp.image, bp.created_at, b.name, b.category, b.location, b.logo, b.phone, b.email";
-  const tail = " ORDER BY bp.created_at DESC, bp.id DESC LIMIT 3000";
+  const tail = " ORDER BY bp.created_at DESC, bp.id DESC LIMIT 5000";
   let rows = [];
   try {
     const res = await env.DB.prepare(
@@ -2040,7 +2040,7 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
   try {
     const adminPhotos = await env.DB.prepare(
       "SELECT id,caption,image_url,creator_name,creator_url,original_url,business_name,category,location,created_at " +
-      "FROM admin_discover_posts WHERE status='active' ORDER BY created_at DESC LIMIT 500"
+      "FROM admin_discover_posts WHERE status='active' ORDER BY created_at DESC LIMIT 3000"
     ).all();
     for (const p of adminPhotos.results || []) {
       if (!p || !p.id || !p.image_url || isBannedDiscoverName(p.business_name || p.creator_name, p.id)) continue;
@@ -2086,7 +2086,7 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
   try {
     const adminVideos = await env.DB.prepare(
       "SELECT id,caption,video_url,thumbnail_url,author,creator_url,source_url,business_name,category,location,created_at " +
-      "FROM discover_videos WHERE source_provider='admin_upload' AND status='active' ORDER BY created_at DESC LIMIT 500"
+      "FROM discover_videos WHERE source_provider='admin_upload' AND status='active' ORDER BY created_at DESC LIMIT 3000"
     ).all();
     for (const v of adminVideos.results || []) {
       if (!v || !v.id || !v.video_url) continue;
@@ -2413,7 +2413,7 @@ async function fetchDbDiscoverBusinessRows(env) {
   if (!env || !env.DB) return [];
   try {
     const res = await env.DB.prepare(
-      "SELECT id, name, category, location, description, phone, email, images, logo, created_at FROM businesses ORDER BY created_at DESC, id DESC LIMIT 3000"
+      "SELECT id, name, category, location, description, phone, email, images, logo, created_at FROM businesses ORDER BY created_at DESC, id DESC LIMIT 5000"
     ).all();
     const rows = (res && res.results) || [];
     const out = [];
@@ -2490,12 +2490,121 @@ export async function getAdminDiscoverItems(env, { origin = "" } = {}) {
   );
 }
 
+const _discoverExposureReady = new WeakSet();
+const DISCOVER_EXPOSURE_MAX_ROWS = 4000;
+async function ensureDiscoverExposureTable(env) {
+  if (!env || !env.DB) return false;
+  if (_discoverExposureReady.has(env.DB)) return true;
+  try {
+    await env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS discover_item_exposure (" +
+      "viewer_key TEXT NOT NULL, " +
+      "item_id TEXT NOT NULL, " +
+      "impressions INTEGER NOT NULL DEFAULT 0, " +
+      "last_seen_at INTEGER NOT NULL DEFAULT 0, " +
+      "PRIMARY KEY (viewer_key, item_id))"
+    ).run();
+    try {
+      await env.DB.prepare(
+        "CREATE INDEX IF NOT EXISTS idx_discover_item_exposure_viewer ON discover_item_exposure(viewer_key, last_seen_at DESC)"
+      ).run();
+    } catch {}
+    _discoverExposureReady.add(env.DB);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function mergeCountObjects(dbMap, rawClient) {
+  const merged = new Map();
+  if (dbMap instanceof Map) {
+    for (const [k, v] of dbMap.entries()) {
+      const n = Number(v);
+      if (k && Number.isFinite(n) && n > 0) merged.set(String(k), Math.floor(n));
+    }
+  }
+  if (rawClient && typeof rawClient === "object") {
+    const entries = rawClient instanceof Map ? rawClient.entries() : Object.entries(rawClient);
+    for (const [k, v] of entries) {
+      const key = String(k || "").trim().slice(0, 160);
+      const n = Number(v);
+      if (!key || !Number.isFinite(n) || n <= 0) continue;
+      const prev = merged.get(key) || 0;
+      if (n > prev) merged.set(key, Math.min(100000, Math.floor(n)));
+      if (merged.size >= 15000) break;
+    }
+  }
+  return merged.size ? merged : null;
+}
+
+async function loadDiscoverExposure(env, viewerKey) {
+  const key = String(viewerKey || "").trim().slice(0, 96);
+  if (!key || !env || !env.DB) return null;
+  try {
+    const ok = await ensureDiscoverExposureTable(env);
+    if (!ok) return null;
+    const res = await env.DB.prepare(
+      "SELECT item_id, impressions FROM discover_item_exposure WHERE viewer_key=? ORDER BY last_seen_at DESC LIMIT ?"
+    ).bind(key, DISCOVER_EXPOSURE_MAX_ROWS).all();
+    const map = new Map();
+    for (const row of (res && res.results) || []) {
+      const id = String(row && row.item_id || "").trim();
+      const imp = Number(row && row.impressions || 0);
+      if (id && imp > 0) map.set(id, imp);
+    }
+    return map;
+  } catch {
+    return null;
+  }
+}
+
+async function recordDiscoverExposure(env, viewerKey, items) {
+  const key = String(viewerKey || "").trim().slice(0, 96);
+  if (!key || !env || !env.DB || !Array.isArray(items) || !items.length) return 0;
+  try {
+    const ok = await ensureDiscoverExposureTable(env);
+    if (!ok) return 0;
+    const now = Date.now();
+    const seen = new Set();
+    const ids = [];
+    for (const it of items) {
+      const id = String(it && it.id || "").trim().slice(0, 160);
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        ids.push(id);
+      }
+      if (ids.length >= 120) break;
+    }
+    if (!ids.length) return 0;
+    const stmts = ids.map((id) =>
+      env.DB.prepare(
+        "INSERT INTO discover_item_exposure (viewer_key, item_id, impressions, last_seen_at) " +
+        "VALUES (?, ?, 1, ?) " +
+        "ON CONFLICT(viewer_key, item_id) DO UPDATE SET " +
+        "impressions = discover_item_exposure.impressions + 1, " +
+        "last_seen_at = excluded.last_seen_at"
+      ).bind(key, id, now)
+    );
+    if (typeof env.DB.batch === "function") {
+      await env.DB.batch(stmts);
+    } else {
+      for (const s of stmts) await s.run();
+    }
+    return ids.length;
+  } catch {
+    return 0;
+  }
+}
+
 /**
  * Discover feed page. The session is carried by the client:
  *   seen / seenItems     - businesses and items already displayed this session
  *   recent / recentItems - businesses and items displayed in earlier sessions
+ *   viewerKey            - optional viewer identifier for persistent D1 exposure counts
+ *   itemCounts/bizCounts - optional cumulative exposure counts
  * Each call returns the next page for that session: businesses not yet shown
- * come first, so paging and refreshing introduce new businesses.
+ * come first, and cumulative exposure rotates the full eligible pool fairly.
  */
 export async function getDiscoverFeed(env, params = {}) {
   const R = DISCOVER_FEED_RULES;
@@ -2503,10 +2612,14 @@ export async function getDiscoverFeed(env, params = {}) {
   const limit = Math.min(Math.max(parseInt(params.limit, 10) || R.PAGE_SIZE, 1), R.MAX_PAGE_SIZE);
   const category = String(params.category || "").trim();
   const singleCategory = Boolean(category && category !== "All" && category !== "Browse");
+  const viewerKey = String(params.viewerKey || "").trim().slice(0, 96);
 
   maybeLazySyncDiscoverSocial(env, params.ctx);
-  const { groups: builtGroups, report } = await buildDiscoverBusinessGroups(env, { origin: params.origin || "" });
-  const overrides = await loadDiscoverAdminOverrides(env);
+  const [{ groups: builtGroups, report }, overrides, dbItemCounts] = await Promise.all([
+    buildDiscoverBusinessGroups(env, { origin: params.origin || "" }),
+    loadDiscoverAdminOverrides(env),
+    viewerKey ? loadDiscoverExposure(env, viewerKey) : Promise.resolve(null),
+  ]);
   const groups = applyDiscoverAdminOverrides(builtGroups, overrides);
   // Frozen items (business cards and posts) must NEVER appear in Discover,
   // regardless of ranking, source, pagination, or eligible pool size.
@@ -2514,6 +2627,8 @@ export async function getDiscoverFeed(env, params = {}) {
     .map((group) => ({ ...group, items: group.items.filter((item) => !item.adminFrozen) }))
     .filter((group) => group.items.length);
   const pool = singleCategory ? eligibleGroups.filter((g) => categoryMatches(g.category, category)) : eligibleGroups;
+  const itemCounts = mergeCountObjects(dbItemCounts, params.itemCounts);
+  const bizCounts = mergeCountObjects(null, params.bizCounts);
 
   const ranked = rankDiscoverFeed({
     groups: pool,
@@ -2522,9 +2637,15 @@ export async function getDiscoverFeed(env, params = {}) {
     seenItems: toList(params.seenItems),
     recent: toList(params.recent),
     recentItems: toList(params.recentItems),
+    itemCounts,
+    bizCounts,
     limit,
     singleCategory,
   });
+
+  if (viewerKey && params.record !== false && ranked.items.length) {
+    await recordDiscoverExposure(env, viewerKey, ranked.items);
+  }
 
   return {
     ok: true,
@@ -2555,12 +2676,16 @@ export async function getLiveDiscoverReal(env, params = {}) {
     : (page - 1) * limit;
   const category = String(params.category || "").trim();
   const singleCategory = Boolean(category && category !== "All" && category !== "Browse");
+  const viewerKey = String(params.viewerKey || "").trim().slice(0, 96);
 
   const excludeIds = new Set(toList(params.exclude).map(normKey));
   const excludeNames = new Set(toList(params.excludeBusinesses).map((x) => discoverNameKey(x)));
 
-  const { groups: builtGroups } = await buildDiscoverBusinessGroups(env, { origin: params.origin || "" });
-  const overrides = await loadDiscoverAdminOverrides(env);
+  const [{ groups: builtGroups }, overrides, dbItemCounts] = await Promise.all([
+    buildDiscoverBusinessGroups(env, { origin: params.origin || "" }),
+    loadDiscoverAdminOverrides(env),
+    viewerKey ? loadDiscoverExposure(env, viewerKey) : Promise.resolve(null),
+  ]);
   const groups = applyDiscoverAdminOverrides(builtGroups, overrides)
     .map((group) => ({ ...group, items: group.items.filter((item) => !item.adminFrozen) }))
     .filter((group) => group.items.length);
@@ -2570,8 +2695,9 @@ export async function getLiveDiscoverReal(env, params = {}) {
     if (g.registeredId && excludeIds.has(normKey(g.registeredId))) return false;
     return g.items.some((it) => it.kind !== "listing" && !excludeIds.has(normKey(it.id)));
   }).map((g) => ({ ...g, items: g.items.filter((it) => !excludeIds.has(normKey(it.id))) }));
+  const itemCounts = mergeCountObjects(dbItemCounts, params.itemCounts);
 
-  const ranked = rankDiscoverFeed({ groups: pool, seed, limit: offset + limit + 1, singleCategory });
+  const ranked = rankDiscoverFeed({ groups: pool, seed, itemCounts, limit: offset + limit + 1, singleCategory });
   const items = ranked.items.slice(offset, offset + limit).map((it) => ({ ...it, key: normKey(it.id) }));
   return {
     ok: true,
