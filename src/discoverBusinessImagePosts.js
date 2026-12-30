@@ -536,5 +536,46 @@ export const DISCOVER_BUSINESS_IMAGE_POSTS = [
       { id: "tt-opulent-facial-massage", img: "/assets/discover-tiktok/7417468619250076933.jpg", caption: "Deluxe and classic facial massage services at 50% off (Cleanse, Exfoliate, Steam, Extraction, Massage, Mask, Tone, Serum) at Opulent Aesthetics & Spa UG. WhatsApp: +256 764 211 350." },
     ],
   },
+  {
+    id: "soothing-spot-spa",
+    n: "Soothing Spot Spa",
+    c: "Fitness",
+    loc: "Acacia Mall, Kololo, Kampala, Uganda",
+    website: "https://soothingspotspa.care/",
+    posts: [
+      { id: "soothing-spot-aroma-massage", img: "/assets/discover-massage/soothing_img4.png", caption: "Aromatherapy full-body back massage using blended essential oils and calming botanicals at Soothing Spot Spa, Acacia Mall, Kololo. Call/WhatsApp: 0783 356 744 / 0772 426 691." },
+      { id: "soothing-spot-candle-massage", img: "/assets/discover-massage/soothing_img1.png", caption: "Warm aromatic candle oil massage session—melted soy and botanical oils poured gently along the back to ease muscle tension at Soothing Spot Spa, Kampala." },
+    ],
+  },
+  {
+    id: "executive-serenity-spa",
+    n: "Executive Serenity Spa",
+    c: "Fitness",
+    loc: "Mengo & Sir Apollo Kaggwa Rd, Kampala, Uganda",
+    website: "https://www.executiveserenityspa.com/",
+    posts: [
+      { id: "executive-serenity-deep-tissue", img: "/assets/discover-massage/serenity_about.jpg", caption: "Deep-tissue scapular and upper-back massage targeting muscle knots, stiff shoulders, and stress relief at Executive Serenity Spa, Mengo & Sir Apollo Kaggwa Rd, Kampala." },
+    ],
+  },
+  {
+    id: "meriggiare-spa",
+    n: "Meriggiare Spa",
+    c: "Fitness",
+    loc: "Block 216, Ntinda-Kigowa Rd, Kampala, Uganda",
+    website: "https://meriggiarespa.com/",
+    posts: [
+      { id: "meriggiare-hot-stone-massage", img: "/assets/discover-massage/meriggiare_1.webp", caption: "Heated smooth basalt stones placed carefully along the spine during hot stone therapy to melt muscular tension at Meriggiare Spa, Ntinda-Kigowa Rd. Tel: 0758 199 494." },
+    ],
+  },
+  {
+    id: "bravado-spa",
+    n: "Bravado Spa",
+    c: "Fitness",
+    loc: "Zana & Entebbe, Uganda",
+    website: "https://bravadospa.com/",
+    posts: [
+      { id: "bravado-garden-massage", img: "/assets/discover-massage/bravado_4.webp", caption: "Soothing Swedish shoulder and full-body relaxation massage performed in a tranquil open-air garden setting at Bravado Spa (Entebbe: +256 326 333-000 | Zana: +256 326 333-001)." },
+    ],
+  },
 
 ];

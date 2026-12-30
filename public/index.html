@@ -30,7 +30,7 @@ input[type=date]{min-width:0;-webkit-appearance:none;appearance:none;position:re
 *{box-sizing:border-box;scrollbar-width:none;-ms-overflow-style:none}html{scroll-padding-top:env(safe-area-inset-top,0px);scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior-y:contain}html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:none;width:0;height:0}
 body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;overscroll-behavior-y:contain}
 #app{max-width:520px;margin:0 auto;min-height:100vh;padding-bottom:64px;overflow-x:clip}
-header{position:static;background:var(--bg);z-index:5;padding:12px 14px 2px;border-bottom:0}.adminTopNav{position:static!important;inset:auto!important;bottom:auto!important;left:auto!important;right:auto!important;z-index:auto!important;background:transparent!important;border:0!important;padding:0 0 5px!important;display:flex;align-items:center;justify-content:flex-start;gap:12px;flex:1 1 0;width:0;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x;margin:3px 6px 0 0}.adminTopNav::-webkit-scrollbar{display:none;width:0;height:0}.adminTopNav button{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:38px;height:38px;padding:0 15px;border:1px solid #55585d;border-radius:10px;background:transparent;color:#fff;font:600 12px/1 system-ui,-apple-system,Segoe UI,sans-serif;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}.adminTopNav button[aria-current=page]{border-color:var(--act);color:var(--act);background:rgba(46,255,185,.09)}
+header{position:static;background:var(--bg);z-index:5;padding:12px 14px 2px;border-bottom:0}.adminTopNav{position:static!important;inset:auto!important;bottom:auto!important;left:auto!important;right:auto!important;z-index:auto!important;background:transparent!important;border:0!important;padding:0 0 5px!important;display:flex;align-items:center;justify-content:flex-start;gap:12px;flex:1 1 0;width:0;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y;margin:3px 6px 0 0}.adminTopNav::-webkit-scrollbar{display:none;width:0;height:0}.adminTopNav button{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:38px;height:38px;padding:0 15px;border:1px solid #55585d;border-radius:10px;background:transparent;color:#fff;font:600 12px/1 system-ui,-apple-system,Segoe UI,sans-serif;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}.adminTopNav button[aria-current=page]{border-color:var(--act);color:var(--act);background:rgba(46,255,185,.09)}
 h1{margin:0 0 8px;font-size:20px;display:flex;justify-content:space-between;align-items:center}
 h1.meC{position:relative}
 h1.meC #logo{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
@@ -134,6 +134,65 @@ html[data-font="system"] *,html[data-font="system"] body{font-family:system-ui,-
 @keyframes discFeedSpin{to{transform:rotate(360deg)}}
 .card[data-disc-type="post"]>.cover,.card[data-disc-type="biz"]>.cover,#discPostModal .disc-photo-frame{position:relative;width:100%;height:auto;padding:0;overflow:hidden}
 .card[data-disc-type="post"]>.cover>img,.card[data-disc-type="biz"]>.cover>img,#discPostModal .disc-photo-frame>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.adm-acc-page{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;max-width:100%;min-width:0;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px));touch-action:pan-y}
+.adm-acc-page>*,.adm-acc-page .card{min-width:0;max-width:100%}
+.adm-acc-page .card,.adm-acc-section,.adm-modal-card{grid-template-columns:minmax(0,1fr)}
+.adm-acc-page .card{overflow:visible}
+.adm-acc-section{scroll-margin-top:68px}
+.adm-acc-topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0 10px;margin:-4px 0 2px;background:var(--bg);border-bottom:1px solid var(--bd);min-width:0;max-width:100%;touch-action:pan-y}
+.adm-acc-topbar-title{min-width:0;flex:1;font-size:14.5px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-acc-back{min-height:38px;padding:6px 11px;font-size:13px;flex:none}
+.adm-acc-menu{position:relative;flex:none}
+.adm-acc-menu summary{list-style:none;cursor:pointer;font-size:21px;line-height:1;width:38px;height:38px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+.adm-acc-menu summary::-webkit-details-marker{display:none}
+.adm-acc-menu-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:95;width:min(232px,calc(100vw - 24px));max-height:min(65dvh,360px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:grid;gap:6px;padding:10px;background:var(--card,#0e0e11);border:1px solid #35353c;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.82)}
+.adm-acc-menu-panel button{width:100%;min-height:38px;justify-content:flex-start;text-align:left;font-size:13px}
+.adm-acc-hero{display:flex;align-items:flex-start;gap:11px;min-width:0}
+.adm-acc-avatar{width:50px;height:50px;border-radius:50%;object-fit:cover;flex:none;border:1px solid #303038}
+.adm-acc-avatar-fallback{width:50px;height:50px;border-radius:50%;background:#222228;border:1px solid #303038;display:grid;place-items:center;font-weight:700;font-size:19px;flex:none}
+.adm-acc-hero-info{min-width:0;flex:1;display:grid;gap:3px}
+.adm-acc-hero-name{font-weight:700;font-size:18px;line-height:1.25;overflow-wrap:anywhere;word-break:break-word}
+.adm-acc-hero-sub{font-size:12.5px;line-height:1.35;overflow-wrap:anywhere;word-break:break-word}
+.adm-kv-row{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 0;min-width:0;max-width:100%}
+.adm-kv-row.bd{border-bottom:1px solid #26262a}
+.adm-kv-k{font-size:12px;line-height:1.25;color:var(--mu)}
+.adm-kv-v{font-size:13.5px;font-weight:500;line-height:1.4;width:100%;text-align:left;overflow-wrap:anywhere;word-break:break-word;min-width:0}
+.adm-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;min-width:0}
+.adm-biz-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;min-width:0}
+.adm-stat-tile{background:#19191d;border:1px solid #27272e;border-radius:10px;padding:9px 10px;min-width:0;max-width:100%}
+.adm-stat-lbl{font-size:11.5px;line-height:1.25;overflow-wrap:anywhere}
+.adm-stat-val{font-size:18px;font-weight:700;margin-top:3px;line-height:1.2}
+.adm-biz-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0}
+.adm-biz-gallery{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;max-width:100%;min-width:0;padding-top:4px}
+.adm-post-filters{display:flex;flex-wrap:wrap;gap:6px;min-width:0;max-width:100%}
+.adm-video-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;min-width:0}
+.adm-video-card{min-width:0;width:100%;max-width:100%;border:1px solid #2a2a31;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;background:var(--card)}
+.adm-video-card video{width:100%;max-width:100%;aspect-ratio:16/10;background:#000;display:block;object-fit:cover}
+.adm-photo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;min-width:0}
+.adm-photo-tile{border:1px solid #2a2a31;border-radius:10px;background:#141417;color:inherit;padding:0;overflow:hidden;text-align:left;cursor:pointer;display:flex;flex-direction:column;min-width:0;width:100%;max-width:100%}
+.adm-photo-cap{font-size:12px;font-weight:600;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.adm-text-tile{width:100%;min-width:0;max-width:100%;text-align:left;color:inherit;cursor:pointer;display:grid;gap:5px;border:1px solid #2a2a31;overflow-wrap:anywhere}
+.adm-modal-card{overflow-y:auto!important;overflow-x:hidden!important;max-height:90dvh;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;min-width:0;max-width:100%}
+@media (max-width:499px){
+  body[data-tab="me"][data-mt="Admin"] main{padding:10px 12px}
+  .adm-acc-page .card.pad{padding:11px}
+}
+@media (min-width:500px){
+  .adm-acc-page{gap:12px}
+  .adm-acc-avatar,.adm-acc-avatar-fallback{width:56px;height:56px}
+  .adm-kv-row{flex-direction:row;justify-content:space-between;align-items:baseline;gap:12px}
+  .adm-kv-k{flex:none;font-size:13px}
+  .adm-kv-v{width:auto;text-align:right;font-size:13px}
+  .adm-stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .adm-biz-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .adm-video-grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+  .adm-photo-grid{grid-template-columns:repeat(auto-fill,minmax(145px,1fr))}
+}
+html[data-theme="light"] .adm-stat-tile{background:#f5f5f7;border-color:#e2e2e6}
+html[data-theme="light"] .adm-photo-tile{background:#f8f8fa;border-color:#e2e2e6}
+html[data-theme="light"] .adm-video-card,html[data-theme="light"] .adm-text-tile{border-color:#e2e2e6}
+html[data-theme="light"] .adm-kv-row.bd{border-bottom-color:#e6e6eb}
+html[data-theme="light"] .adm-acc-menu-panel{background:#fff;border-color:#d4d4d8;box-shadow:0 12px 28px rgba(0,0,0,.18)}
 </style><meta name="theme-color" content="#000000"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Procinity"><script>
 window.PRO_STAYS = [
   {
@@ -10468,7 +10527,8 @@ if(!window._discConnListenersBound){
     "msgPage","nearMap","searchPage","checkoutPage","cartPage","shopMenu",
     "restaurantPage","tableConfirmPage","vehiclePage","stayPage","ticketPage",
     "tripPage","servicePage","profilePage","accountPage","pxGate","pxSheet",
-    "disc-embed-viewer","adminDiscoverPreview","prodFormPage","bizFormPage",
+    "disc-embed-viewer","adminDiscoverPreview","adminAccountPostModal","adminAccountConfirmModal",
+    "prodFormPage","bizFormPage",
     "bizTxModalPage","bizLeadFormPage","bizVideoFormPage","bizPostFormPage"
   ];
   function _pullHasOpenOverlay(){
@@ -10504,7 +10564,7 @@ if(!window._discConnListenersBound){
   var _feedPullStartY=null,_feedPullStartX=null,_feedPullTriggered=false;
   document.addEventListener("touchstart",function(e){
     _feedPullStartY=null;_feedPullStartX=null;_feedPullTriggered=false;
-    if(!window.S||(window.scrollY||window.pageYOffset||0)>2||!e.touches||e.touches.length!==1)return;
+    if(!window.S||(window.S.tab==="me"&&window.S.mt==="Admin")||(window.scrollY||window.pageYOffset||0)>2||!e.touches||e.touches.length!==1)return;
     if(_pullHasOpenOverlay())return;
     var target=e.target;
     if(target&&target.closest&&target.closest("button,a,input,textarea,select,video,[contenteditable='true']"))return;
@@ -16299,6 +16359,7 @@ window.openAdminAccountDetail = function(id, ev){
   if(!cleanId) return;
   window._adminRegistrationFilterOpen = false;
   window._adminVisitorsFilterOpen = false;
+  if(typeof window.scrollTo === "function") try{ window.scrollTo(0, 0); }catch(e){}
   window.loadAdminAccountDetail(cleanId);
 };
 
@@ -16369,9 +16430,9 @@ window.openAdminAccountPostModal = function(postId){
 
   var media = "";
   if(item.media_type === "video" && item.video_url){
-    media = '<video src="'+PX.e(item.video_url)+'"'+(item.thumbnail_url?' poster="'+PX.e(item.thumbnail_url)+'"':'')+' controls autoplay playsinline style="display:block;width:100%;max-height:60vh;background:#000;border-radius:10px"></video>';
+    media = '<video src="'+PX.e(item.video_url)+'"'+(item.thumbnail_url?' poster="'+PX.e(item.thumbnail_url)+'"':'')+' controls autoplay playsinline style="display:block;width:100%;max-width:100%;max-height:55dvh;background:#000;border-radius:10px"></video>';
   } else if(item.image_url){
-    media = '<img src="'+PX.e(item.image_url)+'" alt="" onerror="this.outerHTML=\'<div style=&quot;padding:32px;text-align:center;color:var(--mu)&quot;>Image unavailable</div>\'" style="display:block;max-width:100%;max-height:62vh;object-fit:contain;margin:0 auto;border-radius:10px">';
+    media = '<img src="'+PX.e(item.image_url)+'" alt="" onerror="this.outerHTML=\'<div style=&quot;padding:32px;text-align:center;color:var(--mu)&quot;>Image unavailable</div>\'" style="display:block;max-width:100%;max-height:55dvh;object-fit:contain;margin:0 auto;border-radius:10px">';
   }
 
   var authorName = acc.name || acc.handle || acc.email || "Account";
@@ -16381,33 +16442,33 @@ window.openAdminAccountPostModal = function(postId){
   var typeLabel = item.media_type === "video" ? "Video post" : (item.media_type === "photo" ? "Photo post" : "Business update");
   var dateStr = item.created_at ? new Date(Number(item.created_at)).toLocaleString() : "Date unavailable";
   var bizHtml = (item.business_id || item.business_name)
-    ? '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;background:#1b1b1f;border:1px solid #2b2b31">'
-      + '<div style="min-width:0"><div style="font-size:12px" class="mu">Associated business</div><div style="font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(item.business_name || "Business")+'</div>'
-      + (item.business_location?'<div class="mu" style="font-size:11.5px">'+PX.e(item.business_location)+'</div>':'')
+    ? '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 10px;padding:10px 12px;border-radius:10px;background:#1b1b1f;border:1px solid #2b2b31">'
+      + '<div style="min-width:0;flex:1 1 160px"><div style="font-size:12px" class="mu">Associated business</div><div style="font-size:13.5px;font-weight:600;overflow-wrap:anywhere">'+PX.e(item.business_name || "Business")+'</div>'
+      + (item.business_location?'<div class="mu" style="font-size:11.5px;overflow-wrap:anywhere">'+PX.e(item.business_location)+'</div>':'')
       + '</div>'
-      + (item.business_id?'<button type="button" class="sec" style="padding:6px 10px;font-size:12px;white-space:nowrap" onclick="document.getElementById(\'adminAccountPostModal\').remove();if(window.openRegisteredBusiness)window.openRegisteredBusiness(\''+PX.e(item.business_id)+'\')">Open business ↗</button>':'')
+      + (item.business_id?'<button type="button" class="sec" style="padding:7px 11px;font-size:12px;white-space:nowrap;flex:none" onclick="document.getElementById(\'adminAccountPostModal\').remove();if(window.openRegisteredBusiness)window.openRegisteredBusiness(\''+PX.e(item.business_id)+'\')">Open business ↗</button>':'')
       + '</div>'
     : '';
 
   var overlay = document.createElement("div");
   overlay.id = "adminAccountPostModal";
-  overlay.style.cssText = "position:fixed;inset:0;z-index:1000000;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box";
+  overlay.style.cssText = "position:fixed;inset:0;z-index:1000000;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top,12px)) 12px max(12px,env(safe-area-inset-bottom,12px));box-sizing:border-box";
   overlay.innerHTML =
-    '<div class="card" style="width:min(680px,100%);max-height:92vh;overflow-y:auto;padding:14px;display:grid;gap:12px;border:1px solid #35353c">'
-    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px">'
-      + '<div style="display:flex;align-items:center;gap:10px;min-width:0">'
+    '<div class="card adm-modal-card" style="width:min(680px,100%);padding:14px;display:grid;gap:12px;border:1px solid #35353c">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0">'
+      + '<div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">'
         + authorAvatar
-        + '<div style="min-width:0"><div style="font-weight:650;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(authorName)+'</div><div class="mu" style="font-size:11.5px">'+PX.e(typeLabel)+' · '+PX.e(dateStr)+'</div></div>'
+        + '<div style="min-width:0;flex:1"><div style="font-weight:650;font-size:14px;overflow-wrap:anywhere">'+PX.e(authorName)+'</div><div class="mu" style="font-size:11.5px;overflow-wrap:anywhere">'+PX.e(typeLabel)+' · '+PX.e(dateStr)+'</div></div>'
       + '</div>'
-      + '<button type="button" aria-label="Close post details" onclick="document.getElementById(\'adminAccountPostModal\').remove()" style="font-size:22px;line-height:1;padding:6px 11px;border:0;border-radius:8px;background:#29292e;color:#fff;cursor:pointer">×</button>'
+      + '<button type="button" aria-label="Close post details" onclick="document.getElementById(\'adminAccountPostModal\').remove()" style="font-size:22px;line-height:1;min-width:38px;min-height:38px;padding:6px 10px;border:0;border-radius:8px;background:#29292e;color:#fff;cursor:pointer;flex:none">×</button>'
     + '</div>'
-    + (media ? '<div style="background:#0c0c0e;border-radius:10px;overflow:hidden">' + media + '</div>' : '')
+    + (media ? '<div style="background:#0c0c0e;border-radius:10px;overflow:hidden;max-width:100%">' + media + '</div>' : '')
     + (item.title && item.title !== item.caption ? '<div style="font-weight:650;font-size:15px;overflow-wrap:anywhere">'+PX.e(item.title)+'</div>' : '')
     + '<div style="font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere">'+PX.e(item.caption || "No caption provided.")+'</div>'
-    + (item.product_name ? '<div class="mu" style="font-size:12.5px">Tagged product: <b style="color:var(--tx)">'+PX.e(item.product_name)+'</b></div>' : '')
-    + (item.location ? '<div class="mu" style="font-size:12px">Location: '+PX.e(item.location)+'</div>' : '')
+    + (item.product_name ? '<div class="mu" style="font-size:12.5px;overflow-wrap:anywhere">Tagged product: <b style="color:var(--tx)">'+PX.e(item.product_name)+'</b></div>' : '')
+    + (item.location ? '<div class="mu" style="font-size:12px;overflow-wrap:anywhere">Location: '+PX.e(item.location)+'</div>' : '')
     + bizHtml
-    + '<div style="display:flex;flex-wrap:wrap;gap:14px;padding-top:8px;border-top:1px solid #26262a;font-size:12.5px">'
+    + '<div style="display:flex;flex-wrap:wrap;gap:10px 14px;padding-top:8px;border-top:1px solid #26262a;font-size:12.5px">'
       + '<span>Likes: <b>'+Number(item.likes_count || 0).toLocaleString()+'</b></span>'
       + '<span>Comments: <b>'+Number(item.comments_count || 0).toLocaleString()+'</b></span>'
       + (item.views_count !== null && item.views_count !== undefined ? '<span>Views: <b>'+Number(item.views_count).toLocaleString()+'</b></span>' : '')
@@ -16447,15 +16508,15 @@ window.openAdminAccountActionConfirm = function(actionType){
 
   var modal = document.createElement("div");
   modal.id = "adminAccountConfirmModal";
-  modal.style.cssText = "position:fixed;inset:0;z-index:1000001;background:rgba(0,0,0,.84);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box";
+  modal.style.cssText = "position:fixed;inset:0;z-index:1000001;background:rgba(0,0,0,.84);display:flex;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top,14px)) 14px max(14px,env(safe-area-inset-bottom,14px));box-sizing:border-box";
   modal.innerHTML =
-    '<div class="card pad" style="width:min(420px,100%);display:grid;gap:12px;border:1px solid #35353c">'
-    + '<div style="font-size:17px;font-weight:700">'+PX.e(title)+'</div>'
-    + '<div class="mu" style="font-size:13px;line-height:1.45">'+PX.e(desc)+'</div>'
+    '<div class="card pad adm-modal-card" style="width:min(420px,100%);display:grid;gap:12px;border:1px solid #35353c">'
+    + '<div style="font-size:17px;font-weight:700;overflow-wrap:anywhere">'+PX.e(title)+'</div>'
+    + '<div class="mu" style="font-size:13px;line-height:1.45;overflow-wrap:anywhere">'+PX.e(desc)+'</div>'
     + (isSuspend ? '<div><label class="mu" style="font-size:12px">Reason (optional)</label><input id="adminSuspendReasonInput" placeholder="Reason for suspension" style="width:100%;margin-top:4px"></div>' : '')
     + (isDelete ? '<div><label class="mu" style="font-size:12px">Type DELETE to confirm</label><input id="adminDeleteConfirmInput" placeholder="DELETE" autocomplete="off" style="width:100%;margin-top:4px"></div>' : '')
-    + '<div id="adminAccountConfirmErr" style="color:#ff9b9b;font-size:12.5px;display:none"></div>'
-    + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:2px">'
+    + '<div id="adminAccountConfirmErr" style="color:#ff9b9b;font-size:12.5px;display:none;overflow-wrap:anywhere"></div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:2px">'
       + '<button type="button" class="sec" id="adminAccConfirmCancel">Cancel</button>'
       + '<button type="button" class="'+(isDelete || isSuspend ? 'sec' : 'pri')+'" id="adminAccConfirmGo" style="'+(isDelete?'color:#ff8585;border-color:#7a3333':(isSuspend?'color:#ffd27d;border-color:#6d5628':''))+'">'+PX.e(btnLabel)+'</button>'
     + '</div>'
@@ -16572,8 +16633,9 @@ if(!window._adminAlgorithmDismissBound){
     document.addEventListener("touchmove",function(e){
       window._dismissAdminPostMenus(e.target);
     },{capture:true,passive:true});
-    document.addEventListener("scroll",function(){
-      window._dismissAdminPostMenus(null);
+    document.addEventListener("scroll",function(e){
+      var t=e&&e.target&&e.target.nodeType===1?e.target:null;
+      window._dismissAdminPostMenus(t);
     },true);
   }
 }
@@ -17040,10 +17102,10 @@ function adminAccountDetailView(){
   var fmtDate = function(v){ return v ? new Date(Number(v)).toLocaleString([], { month:"short", day:"numeric", year:"numeric", hour:"2-digit", minute:"2-digit" }) : "—"; };
   var fmtShort = function(v){ return v ? new Date(Number(v)).toLocaleDateString([], { month:"short", day:"numeric", year:"numeric" }) : "—"; };
   if(window._adminAccountDetailLoading){
-    return '<div style="display:grid;gap:12px"><div class="row"><div class="name" style="font-size:22px">Account details</div><button class="sec" onclick="closeAdminAccountDetail()">Back</button></div><div class="card pad mu">Loading account details…</div></div>';
+    return '<div id="adminAccountDetailPage" class="adm-acc-page"><div class="adm-acc-topbar"><button type="button" class="sec adm-acc-back" onclick="closeAdminAccountDetail()">← Back</button><div class="adm-acc-topbar-title">Account details</div></div><div class="card pad mu">Loading account details…</div></div>';
   }
   if(window._adminAccountDetailErr || !a){
-    return '<div style="display:grid;gap:12px"><div class="row"><div class="name" style="font-size:22px">Account details</div><button class="sec" onclick="closeAdminAccountDetail()">Back</button></div><div class="card pad" style="color:#ffaaaa">'+PX.e(window._adminAccountDetailErr || "Account not found.")+'</div></div>';
+    return '<div id="adminAccountDetailPage" class="adm-acc-page"><div class="adm-acc-topbar"><button type="button" class="sec adm-acc-back" onclick="closeAdminAccountDetail()">← Back</button><div class="adm-acc-topbar-title">Account details</div></div><div class="card pad" style="color:#ffaaaa;overflow-wrap:anywhere">'+PX.e(window._adminAccountDetailErr || "Account not found.")+'</div></div>';
   }
 
   var title = a.name || a.handle || a.email || "Account";
@@ -17057,38 +17119,56 @@ function adminAccountDetailView(){
   var statusLabel = a.status_label || (isSuspended ? "Suspended" : (a.is_restricted ? "Restricted" : "Active"));
 
   var avatarHtml = a.avatar
-    ? '<img src="'+PX.e(a.avatar)+'" alt="" onerror="this.style.display=\'none\'" style="width:58px;height:58px;border-radius:50%;object-fit:cover;flex:none;border:1px solid #303038">'
-    : '<div style="width:58px;height:58px;border-radius:50%;background:#222228;border:1px solid #303038;display:grid;place-items:center;font-weight:700;font-size:21px;flex:none">'+PX.e(String(title).slice(0,1).toUpperCase())+'</div>';
+    ? '<img class="adm-acc-avatar" src="'+PX.e(a.avatar)+'" alt="" onerror="this.style.display=\'none\'">'
+    : '<div class="adm-acc-avatar-fallback">'+PX.e(String(title).slice(0,1).toUpperCase())+'</div>';
 
   var actionMenu =
-    '<details id="adminAccountActionMenu" style="position:relative;flex:none">'
-    + '<summary aria-label="Account options" title="Account management" style="list-style:none;cursor:pointer;font-size:23px;line-height:30px;width:34px;height:34px;display:grid;place-items:center;border-radius:8px;border:1px solid var(--bd)">⋮</summary>'
-    + '<div class="card pad" style="position:absolute;right:0;top:calc(100% + 6px);z-index:90;width:min(230px,calc(100vw - 32px));display:grid;gap:6px;box-shadow:0 12px 28px rgba(0,0,0,.78);border:1px solid #35353c">'
-      + '<button type="button" class="sec" style="text-align:left;font-size:13px" onclick="scrollToAdminAccountSection(\'adminAccountProfileSection\')">View profile</button>'
-      + '<button type="button" class="sec" style="text-align:left;font-size:13px" onclick="scrollToAdminAccountSection(\'adminAccountPublishedPosts\')">View published posts</button>'
+    '<details id="adminAccountActionMenu" class="adm-acc-menu">'
+    + '<summary aria-label="Account options" title="Account management">⋮</summary>'
+    + '<div class="adm-acc-menu-panel">'
+      + '<button type="button" class="sec" onclick="scrollToAdminAccountSection(\'adminAccountProfileSection\')">Profile information</button>'
+      + '<button type="button" class="sec" onclick="scrollToAdminAccountSection(\'adminAccountActivitySection\')">Account activity</button>'
+      + '<button type="button" class="sec" onclick="scrollToAdminAccountSection(\'adminAccountPublishedPosts\')">Published posts</button>'
+      + (businesses.length > 0 ? '<button type="button" class="sec" onclick="scrollToAdminAccountSection(\'adminAccountBusinessSection\')">Business information</button>' : '')
       + (!a.is_admin ? (isSuspended
-          ? '<button type="button" class="sec" style="text-align:left;font-size:13px;color:var(--act,#2effb9)" onclick="openAdminAccountActionConfirm(\'restore\')">Restore account</button>'
-          : '<button type="button" class="sec" style="text-align:left;font-size:13px;color:#ffd27d" onclick="openAdminAccountActionConfirm(\'suspend\')">Suspend account</button>'
+          ? '<button type="button" class="sec" style="color:var(--act,#2effb9)" onclick="openAdminAccountActionConfirm(\'restore\')">Restore account</button>'
+          : '<button type="button" class="sec" style="color:#ffd27d" onclick="openAdminAccountActionConfirm(\'suspend\')">Suspend account</button>'
         ) : '')
-      + (!a.is_admin ? '<button type="button" class="sec" style="text-align:left;font-size:13px;color:#ff8585" onclick="openAdminAccountActionConfirm(\'delete\')">Delete account</button>' : '')
+      + (!a.is_admin ? '<button type="button" class="sec" style="color:#ff8585" onclick="openAdminAccountActionConfirm(\'delete\')">Delete account</button>' : '')
     + '</div>'
     + '</details>';
 
   var kvRow = function(k, v, noBorder){
-    return '<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;'+(noBorder?'':'border-bottom:1px solid #26262a')+'"><span class="mu" style="font-size:13px">'+PX.e(k)+'</span><span style="text-align:right;overflow-wrap:anywhere;font-weight:500;font-size:13px">'+PX.e(v)+'</span></div>';
+    return '<div class="adm-kv-row'+(noBorder?'':' bd')+'"><span class="adm-kv-k">'+PX.e(k)+'</span><span class="adm-kv-v">'+PX.e(v)+'</span></div>';
   };
 
   var statTile = function(label, val){
-    return '<div style="background:#19191d;border:1px solid #27272e;border-radius:10px;padding:9px 10px;min-width:0">'
-      + '<div class="mu" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+PX.e(label)+'</div>'
-      + '<div style="font-size:18px;font-weight:700;margin-top:3px">'+Number(val || 0).toLocaleString()+'</div>'
+    return '<div class="adm-stat-tile">'
+      + '<div class="mu adm-stat-lbl">'+PX.e(label)+'</div>'
+      + '<div class="adm-stat-val">'+Number(val || 0).toLocaleString()+'</div>'
       + '</div>';
   };
 
+  var heroCard =
+    '<div class="card pad">'
+    + '<div class="adm-acc-hero">'
+      + avatarHtml
+      + '<div class="adm-acc-hero-info">'
+        + '<div class="adm-acc-hero-name">'+PX.e(title)+'</div>'
+        + '<div class="mu adm-acc-hero-sub">'+(a.handle?'@'+PX.e(a.handle)+(a.email?' · ':''):'')+PX.e(a.email || "")+'</div>'
+        + '<div style="display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:2px;font-size:12px;font-weight:600">'
+          + '<span style="color:'+statusColor+'">● '+PX.e(statusLabel)+'</span>'
+          + (a.is_admin ? '<span style="color:var(--act,#2effb9)">· Admin</span>' : '')
+          + (a.is_premium ? '<span style="color:#f5d77f">· Premium</span>' : '')
+        + '</div>'
+      + '</div>'
+    + '</div>'
+    + '</div>';
+
   // Profile Information Card
   var profileCard =
-    '<div id="adminAccountProfileSection" class="card pad" style="display:grid;gap:4px">'
-    + '<div style="font-size:14px;font-weight:700;margin-bottom:4px">Profile information</div>'
+    '<div id="adminAccountProfileSection" class="card pad adm-acc-section" style="display:grid;gap:2px">'
+    + '<div style="font-size:14.5px;font-weight:700;margin-bottom:4px">Profile information</div>'
     + kvRow("Full name", a.name || "—")
     + kvRow("Username", a.handle ? "@"+a.handle : "Not set")
     + kvRow("Email address", a.email || "—")
@@ -17106,9 +17186,9 @@ function adminAccountDetailView(){
 
   // Account Activity Card
   var activityCard =
-    '<div class="card pad" style="display:grid;gap:10px">'
-    + '<div style="font-size:14px;font-weight:700">Account activity</div>'
-    + '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">'
+    '<div id="adminAccountActivitySection" class="card pad adm-acc-section" style="display:grid;gap:10px">'
+    + '<div style="font-size:14.5px;font-weight:700">Account activity</div>'
+    + '<div class="adm-stat-grid">'
       + statTile("Total posts", act.total_posts)
       + statTile("Photo posts", act.photo_posts)
       + statTile("Video posts", act.video_posts)
@@ -17116,7 +17196,7 @@ function adminAccountDetailView(){
       + statTile("Likes received", act.likes_received)
       + statTile("Comments", act.comments_received)
     + '</div>'
-    + '<div style="display:grid">'
+    + '<div style="display:grid;min-width:0">'
       + kvRow("Most recent activity", (act.most_recent_activity || "Registered account") + (act.most_recent_activity_at ? " · " + fmtDate(act.most_recent_activity_at) : ""))
       + kvRow("Last active date", act.last_active_at ? fmtDate(act.last_active_at) : "Not recorded")
       + kvRow("Tracked visits & views", Number(a.visits || 0).toLocaleString() + " visits · " + Number(a.page_views || 0).toLocaleString() + " page views", true)
@@ -17128,52 +17208,52 @@ function adminAccountDetailView(){
   if(businesses.length > 0){
     var bizCards = businesses.map(function(b){
       var bLogo = b.logo
-        ? '<img src="'+PX.e(b.logo)+'" alt="" onerror="this.style.display=\'none\'" style="width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none">'
-        : '<div style="width:44px;height:44px;border-radius:10px;background:#222228;display:grid;place-items:center;font-weight:700;flex:none">🏪</div>';
+        ? '<img src="'+PX.e(b.logo)+'" alt="" onerror="this.style.display=\'none\'" style="width:42px;height:42px;border-radius:10px;object-fit:cover;flex:none">'
+        : '<div style="width:42px;height:42px;border-radius:10px;background:#222228;display:grid;place-items:center;font-weight:700;flex:none">🏪</div>';
       var bImgs = (Array.isArray(b.images) ? b.images : []).filter(Boolean);
       var bGalleryHtml = bImgs.length
-        ? '<div style="display:flex;gap:6px;overflow-x:auto;padding-top:4px">'
+        ? '<div class="adm-biz-gallery">'
           + bImgs.slice(0, 8).map(function(src){ return '<img src="'+PX.e(src)+'" alt="" loading="lazy" style="width:68px;height:68px;object-fit:cover;border-radius:8px;flex:none">'; }).join("")
           + '</div>'
         : '';
       var prods = Array.isArray(b.products) ? b.products : [];
       var prodsHtml = prods.length
-        ? '<div style="display:grid;gap:6px;padding-top:6px;border-top:1px solid #26262a">'
+        ? '<div style="display:grid;gap:6px;padding-top:6px;border-top:1px solid #26262a;min-width:0">'
           + '<div class="mu" style="font-size:12px;font-weight:600">Products & services ('+Number(b.products_count || prods.length)+')</div>'
           + prods.slice(0, 6).map(function(pr){
               var pImg = (Array.isArray(pr.images) && pr.images[0]) ? '<img src="'+PX.e(pr.images[0])+'" alt="" loading="lazy" style="width:36px;height:36px;border-radius:7px;object-fit:cover;flex:none">' : '';
-              return '<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;background:#19191d;border-radius:8px">'
+              return '<div style="display:flex;align-items:center;gap:8px;padding:7px 9px;background:#19191d;border-radius:8px;min-width:0">'
                 + pImg
-                + '<div style="min-width:0;flex:1"><div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(pr.name)+'</div><div class="mu" style="font-size:11px">'+PX.e(pr.category || "")+(pr.price!==undefined&&pr.price!==null&&pr.price!==""?' · '+PX.e((pr.currency?pr.currency+' ':'')+String(pr.price)):'')+'</div></div>'
+                + '<div style="min-width:0;flex:1"><div style="font-size:12.5px;font-weight:600;overflow-wrap:anywhere">'+PX.e(pr.name)+'</div><div class="mu" style="font-size:11px;overflow-wrap:anywhere">'+PX.e(pr.category || "")+(pr.price!==undefined&&pr.price!==null&&pr.price!==""?' · '+PX.e((pr.currency?pr.currency+' ':'')+String(pr.price)):'')+'</div></div>'
                 + '</div>';
             }).join("")
           + '</div>'
         : '<div class="mu" style="font-size:12px;padding-top:4px">No products or services published yet.</div>';
 
       return '<div class="card pad" style="display:grid;gap:10px">'
-        + '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">'
-          + '<div style="display:flex;align-items:center;gap:10px;min-width:0">'
+        + '<div class="adm-biz-head">'
+          + '<div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 180px">'
             + bLogo
-            + '<div style="min-width:0">'
+            + '<div style="min-width:0;flex:1">'
               + '<div style="font-size:15.5px;font-weight:700;overflow-wrap:anywhere">'+PX.e(b.name)+'</div>'
-              + '<div class="mu" style="font-size:12px">'+PX.e(b.category || "Business")+(b.location?' · '+PX.e(b.location):'')+(b.rating?' · ★ '+Number(b.rating).toFixed(1):'')+'</div>'
+              + '<div class="mu" style="font-size:12px;overflow-wrap:anywhere">'+PX.e(b.category || "Business")+(b.location?' · '+PX.e(b.location):'')+(b.rating?' · ★ '+Number(b.rating).toFixed(1):'')+'</div>'
             + '</div>'
           + '</div>'
-          + '<button type="button" class="sec" style="padding:6px 10px;font-size:12px;white-space:nowrap;flex:none" onclick="if(window.openRegisteredBusiness)window.openRegisteredBusiness(\''+PX.e(b.id)+'\')">View profile ↗</button>'
+          + '<button type="button" class="sec" style="padding:7px 11px;font-size:12px;white-space:nowrap;flex:none" onclick="if(window.openRegisteredBusiness)window.openRegisteredBusiness(\''+PX.e(b.id)+'\')">View profile ↗</button>'
         + '</div>'
-        + (b.description ? '<div style="font-size:13px;line-height:1.45;color:var(--tx)">'+PX.e(b.description)+'</div>' : '')
-        + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">'
+        + (b.description ? '<div style="font-size:13px;line-height:1.45;color:var(--tx);overflow-wrap:anywhere">'+PX.e(b.description)+'</div>' : '')
+        + '<div class="adm-biz-stats">'
           + statTile("Posts", b.posts_count)
           + statTile("Products", b.products_count)
           + statTile("Photos", b.photos_count)
           + statTile("Videos", b.videos_count)
         + '</div>'
-        + '<div class="mu" style="font-size:12px">Registered '+PX.e(fmtShort(b.created_at))+(b.phone?' · '+PX.e(b.phone):'')+(b.email?' · '+PX.e(b.email):'')+'</div>'
+        + '<div class="mu" style="font-size:12px;overflow-wrap:anywhere;line-height:1.4">Registered '+PX.e(fmtShort(b.created_at))+(b.phone?' · '+PX.e(b.phone):'')+(b.email?' · '+PX.e(b.email):'')+'</div>'
         + bGalleryHtml
         + prodsHtml
         + '</div>';
     }).join("");
-    bizSection = '<div style="display:grid;gap:8px"><div style="font-size:15px;font-weight:700;padding:2px 2px 0">Business Account Information ('+businesses.length+')</div>'+bizCards+'</div>';
+    bizSection = '<div id="adminAccountBusinessSection" class="adm-acc-section" style="display:grid;gap:8px;min-width:0"><div style="font-size:15px;font-weight:700;padding:2px 2px 0">Business Account Information ('+businesses.length+')</div>'+bizCards+'</div>';
   }
 
   // Published Posts Section (photo grid + playable videos + text/business posts)
@@ -17184,7 +17264,7 @@ function adminAccountDetailView(){
     ["business", "Business (" + Number(act.business_posts || 0) + ")"],
   ].map(function(t){
     var sel = postsFilter === t[0];
-    return '<button type="button" class="'+(sel?'pri':'sec')+'" style="padding:6px 11px;font-size:12px;white-space:nowrap" onclick="loadMoreAdminAccountPosts(\''+t[0]+'\')">'+t[1]+'</button>';
+    return '<button type="button" class="'+(sel?'pri':'sec')+'" style="padding:7px 11px;font-size:12px;white-space:nowrap;flex:0 0 auto" onclick="loadMoreAdminAccountPosts(\''+t[0]+'\')">'+t[1]+'</button>';
   }).join("");
 
   var videoItems = posts.filter(function(p){ return p.media_type === "video"; });
@@ -17192,18 +17272,18 @@ function adminAccountDetailView(){
   var textItems = posts.filter(function(p){ return p.media_type !== "video" && p.media_type !== "photo"; });
 
   var videoHtml = videoItems.length
-    ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px">'
+    ? '<div class="adm-video-grid">'
       + videoItems.map(function(p){
-          return '<div class="card" style="overflow:hidden;display:grid;border:1px solid #2a2a31">'
+          return '<div class="adm-video-card">'
             + (p.video_url
-                ? '<video src="'+PX.e(p.video_url)+'"'+(p.thumbnail_url?' poster="'+PX.e(p.thumbnail_url)+'"':'')+' controls preload="metadata" playsinline style="width:100%;aspect-ratio:16/10;background:#000;display:block;object-fit:cover"></video>'
+                ? '<video src="'+PX.e(p.video_url)+'"'+(p.thumbnail_url?' poster="'+PX.e(p.thumbnail_url)+'"':'')+' controls preload="metadata" playsinline></video>'
                 : '<div style="aspect-ratio:16/10;background:#141418;display:grid;place-items:center" class="mu">Video unavailable</div>')
-            + '<div style="padding:10px;display:grid;gap:6px">'
-              + '<div style="font-size:13px;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+PX.e(p.caption || p.title || "Video post")+'</div>'
-              + (p.business_name ? '<div class="mu" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(p.business_name)+'</div>' : '')
-              + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px" class="mu">'
+            + '<div style="padding:10px;display:grid;gap:6px;min-width:0">'
+              + '<div style="font-size:13px;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere">'+PX.e(p.caption || p.title || "Video post")+'</div>'
+              + (p.business_name ? '<div class="mu" style="font-size:11.5px;overflow-wrap:anywhere">'+PX.e(p.business_name)+'</div>' : '')
+              + '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 8px" class="mu">'
                 + '<span style="font-size:11.5px">♥ '+Number(p.likes_count || 0)+' · 💬 '+Number(p.comments_count || 0)+' · '+PX.e(fmtShort(p.created_at))+'</span>'
-                + '<button type="button" class="sec" style="padding:4px 9px;font-size:11.5px" onclick="openAdminAccountPostModal(\''+PX.e(p.id)+'\')">Details</button>'
+                + '<button type="button" class="sec" style="padding:5px 10px;font-size:11.5px;flex:none" onclick="openAdminAccountPostModal(\''+PX.e(p.id)+'\')">Details</button>'
               + '</div>'
             + '</div>'
           + '</div>';
@@ -17212,16 +17292,16 @@ function adminAccountDetailView(){
     : '';
 
   var photoGridHtml = photoItems.length
-    ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px">'
+    ? '<div class="adm-photo-grid">'
       + photoItems.map(function(p){
-          return '<button type="button" onclick="openAdminAccountPostModal(\''+PX.e(p.id)+'\')" style="border:1px solid #2a2a31;border-radius:10px;background:#141417;color:inherit;padding:0;overflow:hidden;text-align:left;cursor:pointer;display:grid">'
+          return '<button type="button" class="adm-photo-tile" onclick="openAdminAccountPostModal(\''+PX.e(p.id)+'\')">'
             + (p.image_url
                 ? '<img src="'+PX.e(p.image_url)+'" alt="" loading="lazy" onerror="this.style.display=\'none\'" style="width:100%;aspect-ratio:1/1;object-fit:cover;display:block">'
                 : '<div style="width:100%;aspect-ratio:1/1;display:grid;place-items:center" class="mu">No photo</div>')
-            + '<div style="padding:8px;display:grid;gap:3px;min-width:0">'
-              + '<div style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(p.caption || "Photo post")+'</div>'
+            + '<div style="padding:8px;display:grid;gap:3px;min-width:0;width:100%">'
+              + '<div class="adm-photo-cap">'+PX.e(p.caption || "Photo post")+'</div>'
               + (p.business_name ? '<div class="mu" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(p.business_name)+'</div>' : '')
-              + '<div class="mu" style="font-size:11px">♥ '+Number(p.likes_count || 0)+' · 💬 '+Number(p.comments_count || 0)+' · '+PX.e(fmtShort(p.created_at))+'</div>'
+              + '<div class="mu" style="font-size:11px;overflow-wrap:anywhere">♥ '+Number(p.likes_count || 0)+' · 💬 '+Number(p.comments_count || 0)+' · '+PX.e(fmtShort(p.created_at))+'</div>'
             + '</div>'
           + '</button>';
         }).join("")
@@ -17229,10 +17309,10 @@ function adminAccountDetailView(){
     : '';
 
   var textListHtml = textItems.length
-    ? '<div style="display:grid;gap:8px">'
+    ? '<div style="display:grid;gap:8px;min-width:0">'
       + textItems.map(function(p){
-          return '<button type="button" onclick="openAdminAccountPostModal(\''+PX.e(p.id)+'\')" class="card pad" style="width:100%;text-align:left;color:inherit;cursor:pointer;display:grid;gap:5px;border:1px solid #2a2a31">'
-            + (p.business_name ? '<div style="font-size:12px;font-weight:600;color:var(--act,#2effb9)">'+PX.e(p.business_name)+'</div>' : '')
+          return '<button type="button" onclick="openAdminAccountPostModal(\''+PX.e(p.id)+'\')" class="card pad adm-text-tile">'
+            + (p.business_name ? '<div style="font-size:12px;font-weight:600;color:var(--act,#2effb9);overflow-wrap:anywhere">'+PX.e(p.business_name)+'</div>' : '')
             + '<div style="font-size:13px;line-height:1.45;overflow-wrap:anywhere">'+PX.e(p.caption || "Post")+'</div>'
             + '<div class="mu" style="font-size:11.5px">♥ '+Number(p.likes_count || 0)+' · 💬 '+Number(p.comments_count || 0)+' · '+PX.e(fmtShort(p.created_at))+'</div>'
           + '</button>';
@@ -17245,38 +17325,26 @@ function adminAccountDetailView(){
     : '';
 
   var publishedPostsSection =
-    '<div id="adminAccountPublishedPosts" class="card pad" style="display:grid;gap:12px">'
+    '<div id="adminAccountPublishedPosts" class="card pad adm-acc-section" style="display:grid;gap:11px">'
     + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'
       + '<div><div style="font-size:15px;font-weight:700">Published Posts</div><div class="mu" style="font-size:12px">'+Number(window._adminAccountPostsTotal || posts.length).toLocaleString()+' total matching</div></div>'
     + '</div>'
-    + '<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:2px">'+filterTabs+'</div>'
-    + (videoHtml ? '<div style="display:grid;gap:6px"><div class="mu" style="font-size:12px;font-weight:600">Video posts ('+videoItems.length+')</div>'+videoHtml+'</div>' : '')
-    + (photoGridHtml ? '<div style="display:grid;gap:6px"><div class="mu" style="font-size:12px;font-weight:600">Photo posts ('+photoItems.length+')</div>'+photoGridHtml+'</div>' : '')
-    + (textListHtml ? '<div style="display:grid;gap:6px"><div class="mu" style="font-size:12px;font-weight:600">Business updates ('+textItems.length+')</div>'+textListHtml+'</div>' : '')
+    + '<div class="adm-post-filters">'+filterTabs+'</div>'
+    + (videoHtml ? '<div style="display:grid;gap:6px;min-width:0"><div class="mu" style="font-size:12px;font-weight:600">Video posts ('+videoItems.length+')</div>'+videoHtml+'</div>' : '')
+    + (photoGridHtml ? '<div style="display:grid;gap:6px;min-width:0"><div class="mu" style="font-size:12px;font-weight:600">Photo posts ('+photoItems.length+')</div>'+photoGridHtml+'</div>' : '')
+    + (textListHtml ? '<div style="display:grid;gap:6px;min-width:0"><div class="mu" style="font-size:12px;font-weight:600">Business updates ('+textItems.length+')</div>'+textListHtml+'</div>' : '')
     + postsEmptyHtml
-    + (window._adminAccountPostsHasMore ? '<button type="button" class="sec" style="width:100%" '+(window._adminAccountPostsLoadingMore?'disabled':'')+' onclick="loadMoreAdminAccountPosts()">'+(window._adminAccountPostsLoadingMore?'Loading posts…':'Load more posts')+'</button>' : '')
+    + (window._adminAccountPostsHasMore ? '<button type="button" class="sec" style="width:100%;min-height:42px" '+(window._adminAccountPostsLoadingMore?'disabled':'')+' onclick="loadMoreAdminAccountPosts()">'+(window._adminAccountPostsLoadingMore?'Loading posts…':'Load more posts')+'</button>' : '')
     + '</div>';
 
-  return '<div style="display:grid;gap:12px">'
-    + '<div class="row" style="align-items:center;gap:10px">'
-      + '<div style="display:flex;align-items:center;gap:11px;min-width:0;flex:1">'
-        + avatarHtml
-        + '<div style="min-width:0">'
-          + '<div class="name" style="font-size:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(title)+'</div>'
-          + '<div class="mu" style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(a.handle?'@'+PX.e(a.handle)+' · ':'')+PX.e(a.email || "")+'</div>'
-          + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;font-size:11.5px;font-weight:600">'
-            + '<span style="color:'+statusColor+'">● '+PX.e(statusLabel)+'</span>'
-            + (a.is_admin ? '<span style="color:var(--act,#2effb9)">· Admin</span>' : '')
-            + (a.is_premium ? '<span style="color:#f5d77f">· Premium</span>' : '')
-          + '</div>'
-        + '</div>'
-      + '</div>'
-      + '<div style="display:flex;align-items:center;gap:6px;flex:none">'
-        + actionMenu
-        + '<button class="sec" onclick="closeAdminAccountDetail()">Back</button>'
-      + '</div>'
+  return '<div id="adminAccountDetailPage" class="adm-acc-page">'
+    + '<div class="adm-acc-topbar">'
+      + '<button type="button" class="sec adm-acc-back" onclick="closeAdminAccountDetail()">← Back</button>'
+      + '<div class="adm-acc-topbar-title">'+PX.e(title)+'</div>'
+      + actionMenu
     + '</div>'
-    + (isSuspended ? '<div class="card pad" style="border-color:#7a3333;color:#ffaaaa;font-size:13px"><b>Account suspended:</b> '+PX.e((a.moderation && a.moderation.last_reason) || "Sign-in and publishing are currently disabled.")+'</div>' : '')
+    + heroCard
+    + (isSuspended ? '<div class="card pad" style="border-color:#7a3333;color:#ffaaaa;font-size:13px;overflow-wrap:anywhere"><b>Account suspended:</b> '+PX.e((a.moderation && a.moderation.last_reason) || "Sign-in and publishing are currently disabled.")+'</div>' : '')
     + profileCard
     + activityCard
     + publishedPostsSection
@@ -17311,7 +17379,7 @@ function adminAccountsView(){
     var sel=Number(window._adminRegistrationDays||0)===o[0];
     return '<button type="button" class="'+(sel?'pri':'sec')+'" style="padding:5px 9px;font-size:12px" onclick="window._adminRegistrationDays='+o[0]+';loadAdminAccounts(1,window._adminAccountsQuery||\'\',true)">'+o[1]+'</button>';
   }).join("");
-  return '<div style="display:grid;gap:12px"><div class="row"><div><div class="name" style="font-size:22px">Registered accounts</div><div class="mu">'+(window._adminAccountsLoading?"Loading…":total.toLocaleString()+" matching · "+regPeriodLabel)+'</div></div><button class="sec" onclick="closeAdminAccounts()">Back</button></div><div class="card pad"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'+periodBtns+'</div><div style="display:flex;gap:8px;margin-bottom:8px"><input id="adminAccountSearch" type="search" value="'+PX.e(window._adminAccountsQuery)+'" placeholder="Search name, username or email" onkeydown="if(event.key===\'Enter\'){loadAdminAccounts(1,this.value,true)}" style="flex:1;min-width:0;margin:0"><button type="button" class="sec" onclick="loadAdminAccounts(1,document.getElementById(\'adminAccountSearch\').value,true)" style="white-space:nowrap">Search</button></div>'+(window._adminAccountsErr?'<div class="mu" style="color:#ffaaaa;margin-top:10px">'+PX.e(window._adminAccountsErr)+'</div>':"")+(list||(!window._adminAccountsLoading?'<div class="mu" style="padding:14px 0">No matching accounts.</div>':""))+'<div class="row" style="margin-top:12px"><button class="sec" '+(window._adminAccountsPage<=1?'disabled':"")+' onclick="loadAdminAccounts('+Math.max(1,window._adminAccountsPage-1)+')">Previous</button><span class="mu">Page '+window._adminAccountsPage+' of '+pages+'</span><button class="sec" '+(window._adminAccountsPage>=pages?'disabled':"")+' onclick="loadAdminAccounts('+Math.min(pages,window._adminAccountsPage+1)+')">Next</button></div></div></div>';
+  return '<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;max-width:100%;padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))"><div class="row" style="min-width:0"><div style="min-width:0"><div class="name" style="font-size:22px">Registered accounts</div><div class="mu">'+(window._adminAccountsLoading?"Loading…":total.toLocaleString()+" matching · "+regPeriodLabel)+'</div></div><button class="sec" style="flex:none" onclick="closeAdminAccounts()">Back</button></div><div class="card pad" style="min-width:0;max-width:100%"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'+periodBtns+'</div><div style="display:flex;gap:8px;margin-bottom:8px;min-width:0"><input id="adminAccountSearch" type="search" value="'+PX.e(window._adminAccountsQuery)+'" placeholder="Search name, username or email" onkeydown="if(event.key===\'Enter\'){loadAdminAccounts(1,this.value,true)}" style="flex:1;min-width:0;margin:0"><button type="button" class="sec" style="white-space:nowrap;flex:none" onclick="loadAdminAccounts(1,document.getElementById(\'adminAccountSearch\').value,true)">Search</button></div>'+(window._adminAccountsErr?'<div class="mu" style="color:#ffaaaa;margin-top:10px">'+PX.e(window._adminAccountsErr)+'</div>':"")+(list||(!window._adminAccountsLoading?'<div class="mu" style="padding:14px 0">No matching accounts.</div>':""))+'<div class="row" style="margin-top:12px;flex-wrap:wrap;gap:8px"><button class="sec" '+(window._adminAccountsPage<=1?'disabled':"")+' onclick="loadAdminAccounts('+Math.max(1,window._adminAccountsPage-1)+')">Previous</button><span class="mu">Page '+window._adminAccountsPage+' of '+pages+'</span><button class="sec" '+(window._adminAccountsPage>=pages?'disabled':"")+' onclick="loadAdminAccounts('+Math.min(pages,window._adminAccountsPage+1)+')">Next</button></div></div></div>';
 }
 function adminView(){
   if(!window.PX||!PX.u)return '<div class="card pad"><div class="name">Sign in to access Admin.</div></div>';

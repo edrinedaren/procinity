@@ -480,3 +480,105 @@ test("Admin can permanently delete a non-admin account with confirmation, removi
   const bizRow = sqlite.prepare("SELECT id FROM businesses WHERE id=?").get(bizId);
   assert.equal(bizRow, undefined);
 });
+
+test("Account details UI is mobile-responsive and preserves full vertical scrolling without scroll traps", () => {
+  const html = fs.readFileSync(path.join(ROOT, "public/index.html"), "utf-8");
+
+  // Responsive layout & touch-scroll rules present in CSS
+  assert.ok(html.includes(".adm-acc-page{"), "Expected .adm-acc-page container rules");
+  assert.ok(html.includes("touch-action:pan-y"), "Expected vertical touch scrolling enabled on account details page");
+  assert.ok(html.includes("touch-action:pan-x pan-y"), "Expected .adminTopNav to allow vertical pan-y swipe scrolling");
+  assert.ok(html.includes(".adm-acc-topbar{position:sticky;top:0"), "Expected sticky accessible header");
+  assert.ok(html.includes(".adm-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))"), "Expected 2-column mobile stat grid");
+  assert.ok(html.includes(".adm-biz-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))"), "Expected 2-column mobile business stat grid");
+  assert.ok(html.includes(".adm-photo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))"), "Expected 2-column mobile photo grid");
+  assert.ok(html.includes(".adm-video-grid{display:grid;grid-template-columns:minmax(0,1fr)"), "Expected 1-column mobile video stack");
+  assert.ok(html.includes("max-height:90dvh"), "Expected scrollable dvh modal container");
+  assert.ok(html.includes("padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))"), "Expected bottom clearance above fixed navigation bar");
+  assert.ok(html.includes('(window.S.tab==="me"&&window.S.mt==="Admin")'), "Expected pull-to-refresh touchmove hook disabled on Admin views");
+
+  // Execute adminAccountDetailView in VM with long emails/handles, posts, and business info
+  const startIdx = html.indexOf("function adminAccountDetailView(){");
+  const endIdx = html.indexOf("function adminAccountsView(){");
+  assert.ok(startIdx > 0 && endIdx > startIdx);
+  const fnSource = html.slice(startIdx, endIdx);
+
+  const esc = (s) => String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const sandbox = {
+    PX: { e: esc },
+    window: {
+      _adminAccountDetail: {
+        id: "u1",
+        name: "VeryLongFirstAndLastNameThatShouldWrapCleanlyOn360pxScreens",
+        handle: "super_long_username_for_mobile_layout_testing",
+        email: "extremely.long.email.address.testing.wrapping@sub.procinity.example.com",
+        bio: "Bio text with https://procinity.example.com/very/long/unbroken/url/path/for/wrapping",
+        location: "Kampala, Central Region, Uganda",
+        created_at: Date.now(),
+        registered_method: "Google",
+        auth_methods: ["Google", "Password"],
+        status_label: "Active",
+        is_suspended: false,
+        is_restricted: false,
+        is_admin: false,
+        is_premium: true,
+        activity: {
+          total_posts: 3,
+          photo_posts: 1,
+          video_posts: 1,
+          business_posts: 2,
+          likes_received: 42,
+          comments_received: 9,
+          most_recent_activity: "Published a post",
+          most_recent_activity_at: Date.now(),
+          last_active_at: Date.now(),
+        },
+        businesses: [
+          {
+            id: "b1",
+            name: "Kampala Wellness & Therapeutic Lounge",
+            category: "Spa & Wellness",
+            location: "Kololo",
+            description: "Full body therapeutic massage sessions.",
+            posts_count: 2,
+            products_count: 1,
+            photos_count: 2,
+            videos_count: 1,
+            images: ["/img/1.jpg"],
+            products: [{ id: "pr1", name: "Deep Tissue 60m", category: "Massage", price: 120000, currency: "UGX", images: ["/img/p1.jpg"] }],
+          },
+        ],
+        posts: [
+          { id: "p1", media_type: "photo", image_url: "/img/1.jpg", caption: "Photo caption", likes_count: 5, comments_count: 1, created_at: Date.now(), business_name: "Kampala Wellness" },
+          { id: "p2", media_type: "video", video_url: "/vid/1.mp4", thumbnail_url: "/img/v1.jpg", caption: "Video caption", likes_count: 8, comments_count: 2, created_at: Date.now(), business_name: "Kampala Wellness" },
+          { id: "p3", media_type: "text", caption: "Business update text", likes_count: 2, comments_count: 0, created_at: Date.now(), business_name: "Kampala Wellness" },
+        ],
+      },
+      _adminAccountPosts: [
+        { id: "p1", media_type: "photo", image_url: "/img/1.jpg", caption: "Photo caption", likes_count: 5, comments_count: 1, created_at: Date.now(), business_name: "Kampala Wellness" },
+        { id: "p2", media_type: "video", video_url: "/vid/1.mp4", thumbnail_url: "/img/v1.jpg", caption: "Video caption", likes_count: 8, comments_count: 2, created_at: Date.now(), business_name: "Kampala Wellness" },
+        { id: "p3", media_type: "text", caption: "Business update text", likes_count: 2, comments_count: 0, created_at: Date.now(), business_name: "Kampala Wellness" },
+      ],
+      _adminAccountPostsTotal: 30,
+      _adminAccountPostsHasMore: true,
+      _adminAccountPostsFilter: "all",
+    },
+  };
+
+  vm.createContext(sandbox);
+  const rendered = vm.runInContext(fnSource + "; adminAccountDetailView();", sandbox);
+
+  assert.ok(rendered.includes('id="adminAccountDetailPage" class="adm-acc-page"'));
+  assert.ok(rendered.includes('class="adm-acc-topbar"'));
+  assert.ok(rendered.includes('class="adm-stat-grid"'));
+  assert.ok(rendered.includes('class="adm-biz-stats"'));
+  assert.ok(rendered.includes('class="adm-photo-grid"'));
+  assert.ok(rendered.includes('class="adm-video-grid"'));
+  assert.ok(rendered.includes('class="adm-kv-row bd"'));
+  assert.ok(rendered.includes('id="adminAccountPublishedPosts"'));
+  assert.ok(rendered.includes('id="adminAccountBusinessSection"'));
+  assert.ok(rendered.includes("Load more posts"));
+  assert.ok(!rendered.includes("height:100vh"), "Account details markup must never lock container height to 100vh");
+});
+
