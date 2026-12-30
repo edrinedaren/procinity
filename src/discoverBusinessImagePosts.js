@@ -729,5 +729,139 @@ export const DISCOVER_BUSINESS_IMAGE_POSTS = [
       { id: "the-hickory-grilled-skewer", img: "https://thehickorykampala.com/wp-content/uploads/2021/04/hickory-slider-1.jpg", caption: "Char-grilled beef and bell pepper skewer plated over sautéed vegetables and crispy golden onion rings at The Hickory, Kololo, Kampala." },
     ],
   },
+  // ── Lingerie & Intimates (mainly Uganda, then US, UK, Rest of the World) ──
+  {
+    id: "braworld-uganda",
+    n: "Bra World Uganda",
+    c: "Boutiques",
+    loc: "Park Royal Arcade, Kampala Road, Kampala, Uganda",
+    website: "https://www.braworldug.com/",
+    posts: [
+      { id: "braworld-black-mesh-bra", img: "https://static.wixstatic.com/media/893deb_d76b1973f8494ba7884f8034648cde83~mv2.jpg", caption: "Full-support black dotted sheer-mesh bra modeled during a campaign showcase for Bra World Uganda, Kampala." },
+      { id: "braworld-rose-floral-bra", img: "https://static.wixstatic.com/media/893deb_57d9464716734e71add8b02325ababad~mv2.jpg", caption: "Rose pink floral jacquard full-support bra modeled outdoors in Kampala for Bra World Uganda." },
+      { id: "braworld-black-jacquard-bra", img: "https://static.wixstatic.com/media/893deb_5f2584d224f04e1b80298162c6429893~mv2.jpg", caption: "Classic black floral jacquard full-support bra featured in an outdoor fitting campaign by Bra World Uganda." },
+      { id: "braworld-champagne-lace-bra", img: "https://static.wixstatic.com/media/893deb_d9565629024943c3b7b31c6971e7ff44~mv2.jpg", caption: "Champagne-taupe lace full-coverage underwire bra modeled in studio for Bra World Uganda, Kampala." },
+      { id: "braworld-black-textured-bra", img: "https://static.wixstatic.com/media/893deb_25846475b15641f0894706867dae1379~mv2.jpg", caption: "Black textured everyday underwire bra modeled outdoors for Bra World Uganda's size-inclusive collection." },
+    ],
+  },
+  {
+    id: "double-dees-lingerie-kampala",
+    n: "Double Dee's Lingerie",
+    c: "Boutiques",
+    loc: "Plot 99 Bukoto Street, Kampala, Uganda",
+    website: "https://doubledees.africa/",
+    posts: [
+      { id: "double-dees-dusty-blue-set", img: "https://doubledees.africa/wp-content/uploads/2024/12/Namrah_SEW_Landing-.png", caption: "Dusty blue floral-embroidered full-support bra and matching brief set featured in the festive campaign by Double Dee's Lingerie, Bukoto, Kampala." },
+      { id: "double-dees-chocolate-satin-bra", img: "https://doubledees.africa/wp-content/uploads/2024/12/Goddess_CHT_Landing.png", caption: "Chocolate-bronze satin full-support bra showcased in a studio portrait campaign by Double Dee's Lingerie, Kampala." },
+      { id: "double-dees-black-striped-set", img: "https://doubledees.africa/wp-content/uploads/2024/12/Fusion_BLK_Landing.png", caption: "Black ribbed sheer-trim full-support bra and matching brief set modeled for Double Dee's Lingerie, Bukoto Street, Kampala." },
+      { id: "double-dees-high-impact-sports-bra", img: "https://doubledees.africa/wp-content/uploads/2024/12/Sonic_Landing.png", caption: "High-impact black sports bra with silver piping demonstrated from front and racerback views by models for Double Dee's Lingerie, Kampala." },
+      { id: "double-dees-smooth-strapless-bra", img: "https://doubledees.africa/wp-content/uploads/2024/11/Smooth-Strapless.png", caption: "Smooth black strapless moulded bra styled with high-waist denim in a studio showcase by Double Dee's Lingerie, Kampala." },
+    ],
+  },
+  {
+    id: "bel-deluxe-kampala",
+    n: "Bel Deluxe",
+    c: "Boutiques",
+    loc: "Old Portbell Road, Kampala, Uganda",
+    website: "https://beldeluxe.co/",
+    posts: [
+      { id: "bel-deluxe-ivory-silk-kimono", img: "https://beldeluxe.co/wp-content/uploads/2025/02/IMG_1311.jpg", caption: "Ivory floral silk kimono robe finished with a contrast black sash, modeled for Bel Deluxe Kampala." },
+      { id: "bel-deluxe-blush-camisole-set", img: "https://beldeluxe.co/wp-content/uploads/2024/04/IMG_5559-scaled.jpg", caption: "Blush pink silk halter camisole and matching shorts set modeled for Bel Deluxe, Kampala." },
+      { id: "bel-deluxe-yellow-silk-set", img: "https://beldeluxe.co/wp-content/uploads/2024/05/WhatsApp-Image-2024-05-03-at-15.47.261.jpeg", caption: "Bright yellow silk camisole lingerie set modeled inside the Bel Deluxe boutique in Kampala, Uganda." },
+    ],
+  },
+  {
+    id: "angela-friedman-nyc",
+    n: "Angela Friedman",
+    c: "Boutiques",
+    loc: "New York, NY, USA",
+    website: "https://www.angelafriedman.com/",
+    posts: [
+      { id: "angela-friedman-electra-bralette", img: "https://cdn.shopify.com/s/files/1/0016/2519/4590/files/Electra-bralette.jpg?v=1792759945", caption: "Gold and blue embroidered silk triangle bralette modeled in a studio lookbook for Angela Friedman, New York." },
+      { id: "angela-friedman-saffron-robe", img: "https://cdn.shopify.com/s/files/1/0016/2519/4590/files/Julianna-saffron-robe1.jpg?v=1792672294", caption: "Saffron gold silk satin kimono robe styled in a studio portrait campaign for Angela Friedman, New York." },
+    ],
+  },
+  {
+    id: "only-hearts-nyc",
+    n: "Only Hearts",
+    c: "Boutiques",
+    loc: "New York, NY, USA",
+    website: "https://onlyhearts.com/",
+    posts: [
+      { id: "only-hearts-whisper-gown", img: "https://cdn.shopify.com/s/files/1/0587/7943/5203/files/70275.jpg?v=1797975910", caption: "Black sheer-overlay strappy lingerie gown modeled in an editorial lookbook for Only Hearts, New York." },
+      { id: "only-hearts-plaid-slip-dress", img: "https://cdn.shopify.com/s/files/1/0587/7943/5203/files/61535.jpg?v=1790017498", caption: "Lace-trimmed plaid bias-cut slip dress modeled for Only Hearts, New York." },
+    ],
+  },
+  {
+    id: "fleur-du-mal-nyc",
+    n: "Fleur du Mal",
+    c: "Boutiques",
+    loc: "New York, NY, USA",
+    website: "https://fleurdumal.com/",
+    posts: [
+      { id: "fleur-du-mal-bianca-lace-set", img: "https://cdn.shopify.com/s/files/1/1312/6537/files/FDM_041125_5156_full_c2435088-fde8-4a9f-9ffd-0afadb7594a6.jpg?v=1797529427", caption: "Black floral lace underwire bra and matching garter belt set modeled in studio for Fleur du Mal, New York." },
+    ],
+  },
+  {
+    id: "katherine-hamilton-uk",
+    n: "Katherine Hamilton",
+    c: "Boutiques",
+    loc: "London, United Kingdom",
+    website: "https://katherinehamilton.com/",
+    posts: [
+      { id: "katherine-hamilton-cora-set", img: "https://cdn.shopify.com/s/files/1/0623/4721/5035/files/cora-jade-green-gold-bra-set.jpg?v=1795266136", caption: "Jade-green and gold embroidered lace bra and matching brief set modeled for Katherine Hamilton, UK." },
+    ],
+  },
+  {
+    id: "fleur-of-england-uk",
+    n: "Fleur of England",
+    c: "Boutiques",
+    loc: "Bristol & London, United Kingdom",
+    website: "https://fleurofengland.com/",
+    posts: [
+      { id: "fleur-of-england-grace-set", img: "https://cdn.shopify.com/s/files/1/0252/6321/0578/files/fleur-of-england-grace-embroidered-balcony-bra-1265081801.jpg?v=1793377152", caption: "Blush pink and mocha embroidered balcony bra and brief set featured in an editorial campaign by Fleur of England, UK." },
+    ],
+  },
+  {
+    id: "gilda-and-pearl-london",
+    n: "Gilda & Pearl",
+    c: "Boutiques",
+    loc: "London, United Kingdom",
+    website: "https://gildapearl.co.uk/",
+    posts: [
+      { id: "gilda-pearl-golden-silk-robe", img: "https://cdn.shopify.com/s/files/1/0079/5852/8064/files/gilda-pearl-robe-secret-garden-short-robe-1210057055.jpg?v=1772533103", caption: "Golden yellow silk and lace short robe modeled in an editorial chair portrait for Gilda & Pearl, London." },
+      { id: "gilda-pearl-saratoga-velvet-robe", img: "https://cdn.shopify.com/s/files/1/0079/5852/8064/products/gilda-pearl-robes-saratoga-velvet-robe-29457154113645.jpg?v=1666108788", caption: "Deep damson silk velvet full-length wrap robe modeled for Gilda & Pearl, London." },
+    ],
+  },
+  {
+    id: "maison-lejaby-france",
+    n: "Maison Lejaby",
+    c: "Boutiques",
+    loc: "Lyon & Paris, France",
+    website: "https://www.maisonlejaby.com/",
+    posts: [
+      { id: "maison-lejaby-watercolor-robe", img: "https://cdn.shopify.com/s/files/1/0870/4150/7665/files/N1291-N1295-I0055.5177.jpg?v=1771519579", caption: "Pastel watercolor floral silk robe layered over a matching chemise, modeled for Maison Lejaby, France." },
+    ],
+  },
+  {
+    id: "cosabella-italy",
+    n: "Cosabella",
+    c: "Boutiques",
+    loc: "Italy",
+    website: "https://cosabella.com/",
+    posts: [
+      { id: "cosabella-virna-slip-and-robe", img: "https://cdn.shopify.com/s/files/1/0248/1455/1074/files/VIRNA8000_BL-NE_LB_CA_L.jpg?v=1787259525", caption: "Black satin slip dress with floral-embroidered tulle cups paired with a matching satin robe, modeled for Cosabella, Italy." },
+    ],
+  },
+  {
+    id: "nette-rose-cape-town",
+    n: "Nette Rose",
+    c: "Boutiques",
+    loc: "Cape Town, South Africa",
+    website: "https://netterose.co.za/",
+    posts: [
+      { id: "nette-rose-black-sparkle-bralette", img: "https://cdn.shopify.com/s/files/1/0083/7268/2799/files/Black_sparkle_set16.jpg?v=1797260680", caption: "Sparkling black sequin bralette modeled against a soft pink curtain backdrop for Nette Rose, Cape Town." },
+    ],
+  },
 
 ];
