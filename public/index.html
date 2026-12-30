@@ -19383,13 +19383,10 @@ window._pxRefresh=function(source){
     var refreshed=false;
     ids.forEach(function(id){
       var el=document.getElementById(id);
-      if(el&&typeof el._pxRefresh==="function")refreshed=run(function(){return el._pxRefresh()===true;})||refreshed;
+      if(el&&typeof el._pxRefresh==="function")refreshed=run(function(){var result=el._pxRefresh();return result&&typeof result.then==="function"?result:result===true;})||refreshed;
     });
     return refreshed;
   };
-  if(source==="navigation"&&tab==="me"&&mt){
-    return finishBatch(false);
-  }
   var panelRefreshed=refreshOpenPanels();
   var registered=window._pxRefreshRegistry[tab];
   if(registered&&(tab!=="me"||!mt)){
