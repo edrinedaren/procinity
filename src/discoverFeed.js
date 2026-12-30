@@ -268,48 +268,15 @@ export function rankDiscoverFeed({
     return bc > 0 ? bc / kItems.length : 0;
   };
 
-  // Pick one winning candidate per (source, kind) inside a business.
-  // When cumulative exposure counts are tracked, strictly prefer the
-  // least-exposed item first so multi-post businesses rotate every post
-  // fairly; break ties with the rank-weighted exponential race (never age
-  // or insertion order).
+  // Keep EVERY eligible post in the ranking pool. Collapsing a business
+  // to one candidate per source/kind made older posts from that same source
+  // effectively invisible until a narrow candidate happened to rotate.
+  // The exposure-aware score below now chooses among the full inventory;
+  // business repeat-gap rules still prevent consecutive posts from one seller.
   function nextItems(g) {
-    const choices = new Map();
-    for (const it of g.items) {
-      if (seenItemSet.has(it.id)) continue;
-      const src = sourceOf(it);
-      const choiceKey = src + ":" + kindOf(it);
-      const existing = choices.get(choiceKey);
-      if (!existing) {
-        choices.set(choiceKey, it);
-        continue;
-      }
-      if (hasExposureCounts) {
-        const expExisting = itemExposureOf(existing);
-        const expNext = itemExposureOf(it);
-        if (expNext < expExisting) {
-          choices.set(choiceKey, it);
-          continue;
-        }
-        if (expNext > expExisting) continue;
-      }
-      const existingRecent = recentItemSet.has(existing.id);
-      const nextRecent = recentItemSet.has(it.id);
-      if (existingRecent && !nextRecent) {
-        choices.set(choiceKey, it);
-      } else if (existingRecent === nextRecent) {
-        if (
-          exponentialRaceScore(seed, it, "discover-candidate:") <
-          exponentialRaceScore(seed, existing, "discover-candidate:")
-        ) {
-          choices.set(choiceKey, it);
-        }
-      }
-    }
-    return [...choices.entries()].map(([key, item]) => [
-      key.slice(0, key.lastIndexOf(":")),
-      item,
-    ]);
+    return g.items
+      .filter((it) => it && it.id && !seenItemSet.has(it.id))
+      .map((item) => [sourceOf(item), item]);
   }
 
   function distinctSinceLast(key) {
