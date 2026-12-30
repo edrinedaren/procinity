@@ -55,6 +55,7 @@ import {
   verifyAndSyncDiscoverVideos,
 } from "./discoverVideos.js";
 import {
+  ensureSocialVideoTables,
   getSocialVideosFeed,
   recordSeenSocialVideos,
   reportUnavailableSocialVideo,
@@ -848,6 +849,22 @@ async function ensureAdminBootstrap(env, dbUser, verifiedGoogle) {
   return dbUser;
 }
 
+async function isAccountSuspended(env, userId) {
+  if (!env || !env.DB || !userId) return { suspended: false, reason: "" };
+  try {
+    const row = await env.DB.prepare(
+      "SELECT is_banned, last_reason FROM user_moderation_status WHERE user_id=?"
+    ).bind(userId).first();
+    if (row && Number(row.is_banned || 0) === 1) {
+      return {
+        suspended: true,
+        reason: String(row.last_reason || "").trim() || "This account has been suspended by an administrator.",
+      };
+    }
+  } catch {}
+  return { suspended: false, reason: "" };
+}
+
 async function currentUser(env, request) {
   const token = cookies(request)[COOKIE];
   if (!token) return null;
@@ -855,7 +872,12 @@ async function currentUser(env, request) {
   const row = await env.DB.prepare(
     "SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>?"
   ).bind(id, Date.now()).first();
-  return row || null;
+  if (!row) return null;
+  if (!row.is_admin) {
+    const susp = await isAccountSuspended(env, row.id);
+    if (susp.suspended) return null;
+  }
+  return row;
 }
 async function requireUser(env, request) {
   const u = await currentUser(env, request);
@@ -1800,6 +1822,10 @@ async function handle(request, env, url, ctx = null) {
       if (user && !user.pw_hash) throw bad("This account has no password. Use Google or a passkey, or reset your password.", 401);
       throw bad("Incorrect email or password.", 401);
     }
+    if (!user.is_admin) {
+      const susp = await isAccountSuspended(env, user.id);
+      if (susp.suspended) throw bad("This account has been suspended. " + susp.reason, 403);
+    }
     await clearLimit(env, "login:" + email);
     return json(
       { user: publicUser(user), state: JSON.parse(user.state || "{}"), passkeys: await passkeyList(env, user.id) },
@@ -2015,6 +2041,10 @@ async function handle(request, env, url, ctx = null) {
         sub,
         email,
       });
+      if (!user.is_admin) {
+        const susp = await isAccountSuspended(env, user.id);
+        if (susp.suspended) throw bad("This account has been suspended. " + susp.reason, 403);
+      }
 
       authStage = "session_create";
       let parsedState = {};
@@ -2104,6 +2134,10 @@ async function handle(request, env, url, ctx = null) {
     await env.DB.prepare("UPDATE passkeys SET counter=? WHERE id=?").bind(counter, pk.id).run();
     const user = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(pk.user_id).first();
     if (!user) throw bad("Account not found.", 401);
+    if (!user.is_admin) {
+      const susp = await isAccountSuspended(env, user.id);
+      if (susp.suspended) throw bad("This account has been suspended. " + susp.reason, 403);
+    }
     return json(
       { user: publicUser(user), state: JSON.parse(user.state || "{}"), passkeys: await passkeyList(env, user.id) },
       200,
@@ -5188,10 +5222,436 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     return json({ok:true,deleted:true});
   }
 
+  const deriveAccountStatus = (modRow) => {
+    const nowTs = Date.now();
+    const isBanned = Number((modRow && modRow.is_banned) || 0) === 1;
+    const isRestricted = Number((modRow && modRow.is_restricted) || 0) === 1 && Number((modRow && modRow.restricted_until) || 0) > nowTs;
+    if (isBanned) {
+      return {
+        status: "suspended",
+        status_label: "Suspended",
+        is_suspended: true,
+        is_restricted: true,
+        restricted_until: Number((modRow && modRow.restricted_until) || 0) || null,
+        reason: String((modRow && modRow.last_reason) || ""),
+      };
+    }
+    if (isRestricted) {
+      return {
+        status: "restricted",
+        status_label: "Restricted",
+        is_suspended: false,
+        is_restricted: true,
+        restricted_until: Number((modRow && modRow.restricted_until) || 0) || null,
+        reason: String((modRow && modRow.last_reason) || ""),
+      };
+    }
+    return {
+      status: "active",
+      status_label: "Active",
+      is_suspended: false,
+      is_restricted: false,
+      restricted_until: null,
+      reason: "",
+    };
+  };
+
+  const normNumTs = (v) => {
+    if (v === null || v === undefined || v === "") return null;
+    const n = Number(v);
+    if (Number.isFinite(n) && n > 0) return n < 100000000000 ? n * 1000 : n;
+    const parsed = Date.parse(String(v));
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  };
+
+  const safeAccountAvatar = (v) => {
+    const s = String(v || "").trim();
+    if (!s) return "";
+    if (s.startsWith("/api/images/") || /^https:\/\//i.test(s)) return s;
+    return "";
+  };
+
+  const safePostMedia = (v) => {
+    const s = String(v || "").trim();
+    if (!s) return "";
+    if (s.startsWith("/api/images/") || s.startsWith("/api/videos/") || s.startsWith("/images/") || s.startsWith("/assets/") || /^https:\/\//i.test(s)) return s;
+    return "";
+  };
+
+  const ensureAccountDetailSchemas = async () => {
+    await Promise.all([
+      ensureAdminAnalyticsTables(env).catch(() => {}),
+      ensureModerationTables(env).catch(() => {}),
+      ensureBusinessPostsTable(env).catch(() => {}),
+      ensureDiscoverVideoBusinessSchema(env).catch(() => {}),
+      ensureAdminDiscoverPostsTable(env).catch(() => {}),
+      ensureSocialVideoTables(env).catch(() => {}),
+      ensureDiscoverVideoAnalyticsTable(env).catch(() => {}),
+      ensurePaymentsTable(env).catch(() => {}),
+    ]);
+    await env.DB.batch([
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS social_post_likes (post_id TEXT NOT NULL, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (post_id, user_id))"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS social_comments (id TEXT PRIMARY KEY, post_id TEXT NOT NULL, parent_comment_id TEXT NOT NULL DEFAULT '', parent_source TEXT NOT NULL DEFAULT 'external', user_id TEXT NOT NULL, author_name TEXT NOT NULL DEFAULT '', text TEXT NOT NULL, created_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active')"),
+    ]).catch(() => {});
+  };
+
+  const countPostsByUserIds = async (userIds) => {
+    const counts = new Map();
+    const cleanIds = [...new Set((userIds || []).map((x) => String(x || "").trim()).filter(Boolean))];
+    if (!cleanIds.length) return counts;
+    for (const id of cleanIds) counts.set(id, 0);
+
+    const ph = cleanIds.map(() => "?").join(",");
+    // Map every business owned by this page's users back to its owner user_id
+    const bizToOwner = new Map();
+    const bizRows = await env.DB.prepare(
+      `SELECT id, user_id FROM businesses WHERE user_id IN (${ph})`
+    ).bind(...cleanIds).all().catch(() => ({ results: [] }));
+    for (const b of bizRows.results || []) {
+      bizToOwner.set(String(b.id), String(b.user_id));
+    }
+    const ownedBizIds = [...bizToOwner.keys()];
+    const bizPh = ownedBizIds.map(() => "?").join(",");
+
+    // Deduplicated post identifiers / canonical video URLs per owner user
+    const seenPostKeysByUser = new Map();
+    for (const id of cleanIds) seenPostKeysByUser.set(id, new Set());
+    const addKey = (uid, key) => {
+      if (!uid || !seenPostKeysByUser.has(uid)) return;
+      const set = seenPostKeysByUser.get(uid);
+      if (set.has(key)) return;
+      set.add(key);
+      counts.set(uid, set.size);
+    };
+
+    // 1. business_posts
+    const bpSql = ownedBizIds.length
+      ? `SELECT id, user_id, business_id FROM business_posts WHERE user_id IN (${ph}) OR business_id IN (${bizPh})`
+      : `SELECT id, user_id, business_id FROM business_posts WHERE user_id IN (${ph})`;
+    const bpBinds = ownedBizIds.length ? [...cleanIds, ...ownedBizIds] : cleanIds;
+    const bpRes = await env.DB.prepare(bpSql).bind(...bpBinds).all().catch(() => ({ results: [] }));
+    for (const r of bpRes.results || []) {
+      const ownerId = seenPostKeysByUser.has(String(r.user_id))
+        ? String(r.user_id)
+        : (bizToOwner.get(String(r.business_id)) || "");
+      addKey(ownerId, "bp:" + String(r.id));
+    }
+
+    // 2. admin_discover_posts
+    const adRes = await env.DB.prepare(
+      `SELECT id, user_id FROM admin_discover_posts WHERE user_id IN (${ph}) AND COALESCE(status,'active')='active'`
+    ).bind(...cleanIds).all().catch(() => ({ results: [] }));
+    for (const r of adRes.results || []) {
+      addKey(String(r.user_id), "ad:" + String(r.id));
+    }
+
+    // 3. discover_videos
+    const dvWhere = ownedBizIds.length
+      ? `owner_user_id IN (${ph}) OR (procinity_business_id IN (${bizPh}) AND source_provider IN ('procinity_business','procinity_user'))`
+      : `owner_user_id IN (${ph})`;
+    const dvRes = await env.DB.prepare(
+      `SELECT id, owner_user_id, procinity_business_id, video_url FROM discover_videos WHERE COALESCE(status,'active')<>'deleted' AND (${dvWhere})`
+    ).bind(...bpBinds).all().catch(() => ({ results: [] }));
+    const seenVideoUrlByUser = new Map();
+    for (const id of cleanIds) seenVideoUrlByUser.set(id, new Set());
+    for (const r of dvRes.results || []) {
+      const ownerId = seenPostKeysByUser.has(String(r.owner_user_id))
+        ? String(r.owner_user_id)
+        : (bizToOwner.get(String(r.procinity_business_id)) || "");
+      if (!ownerId) continue;
+      if (r.video_url) seenVideoUrlByUser.get(ownerId)?.add(String(r.video_url).trim());
+      addKey(ownerId, "vid:" + String(r.id));
+    }
+
+    // 4. social_videos (deduped against discover_videos by id or video_url)
+    const svWhere = ownedBizIds.length
+      ? `(owner_user_id IN (${ph}) OR procinity_business_id IN (${bizPh}))`
+      : `owner_user_id IN (${ph})`;
+    const svRes = await env.DB.prepare(
+      `SELECT id, owner_user_id, procinity_business_id, video_url FROM social_videos WHERE COALESCE(status,'active')='active' AND source_provider IN ('procinity_business','procinity_user') AND ${svWhere}`
+    ).bind(...bpBinds).all().catch(() => ({ results: [] }));
+    for (const r of svRes.results || []) {
+      const ownerId = seenPostKeysByUser.has(String(r.owner_user_id))
+        ? String(r.owner_user_id)
+        : (bizToOwner.get(String(r.procinity_business_id)) || "");
+      if (!ownerId) continue;
+      const vUrl = String(r.video_url || "").trim();
+      const vidUrlSet = seenVideoUrlByUser.get(ownerId);
+      if (seenPostKeysByUser.get(ownerId)?.has("vid:" + String(r.id))) continue;
+      if (vUrl && vidUrlSet && vidUrlSet.has(vUrl)) continue;
+      if (vUrl && vidUrlSet) vidUrlSet.add(vUrl);
+      addKey(ownerId, "vid:" + String(r.id));
+    }
+
+    return counts;
+  };
+
+  const collectUserPublishedPosts = async (userId, ownedBusinesses) => {
+    const bizIds = (ownedBusinesses || []).map((b) => String(b.id));
+    const bizById = new Map((ownedBusinesses || []).map((b) => [String(b.id), b]));
+    const collected = [];
+    const seenVideoIds = new Set();
+    const seenVideoUrls = new Set();
+
+    // 1. business_posts strictly belonging to userId or user's businesses
+    const bpWhere = bizIds.length
+      ? `(bp.user_id=? OR bp.business_id IN (${bizIds.map(() => "?").join(",")}))`
+      : `bp.user_id=?`;
+    const bpBinds = bizIds.length ? [userId, ...bizIds] : [userId];
+    const bpRows = await env.DB.prepare(
+      "SELECT bp.id, bp.business_id, bp.user_id, bp.content, bp.image, COALESCE(bp.moderation_status,'active') AS moderation_status, bp.created_at, bp.updated_at, " +
+      "b.name AS business_name, b.category AS business_category, b.location AS business_location, b.logo AS business_logo " +
+      "FROM business_posts bp LEFT JOIN businesses b ON b.id=bp.business_id " +
+      `WHERE ${bpWhere} ORDER BY bp.created_at DESC`
+    ).bind(...bpBinds).all().catch(() => ({ results: [] }));
+    for (const r of bpRows.results || []) {
+      const biz = bizById.get(String(r.business_id || "")) || {};
+      const img = safePostMedia(r.image);
+      collected.push({
+        id: "bp_" + String(r.id),
+        raw_id: String(r.id),
+        post_source: "business_post",
+        media_type: img ? "photo" : "text",
+        is_business_post: true,
+        caption: String(r.content || ""),
+        title: "",
+        image_url: img,
+        video_url: "",
+        thumbnail_url: img,
+        mime_type: "",
+        duration_sec: null,
+        created_at: normNumTs(r.created_at),
+        updated_at: normNumTs(r.updated_at || r.created_at),
+        status: String(r.moderation_status || "active"),
+        business_id: String(r.business_id || ""),
+        business_name: String(r.business_name || biz.name || ""),
+        business_category: String(r.business_category || biz.category || ""),
+        business_location: String(r.business_location || biz.location || ""),
+        business_logo: safeAccountAvatar(r.business_logo || biz.logo),
+        product_id: "",
+        product_name: "",
+        location: String(r.business_location || biz.location || ""),
+        source_url: "",
+        creator_url: "",
+        likes_count: 0,
+        comments_count: 0,
+        views_count: null,
+        _lookupIds: [String(r.id), "bp_" + String(r.id)],
+      });
+    }
+
+    // 2. admin_discover_posts published by userId
+    const adRows = await env.DB.prepare(
+      "SELECT id, user_id, caption, image_url, creator_name, creator_url, original_url, business_name, business_id, category, location, created_at, status " +
+      "FROM admin_discover_posts WHERE user_id=? AND COALESCE(status,'active')='active' ORDER BY created_at DESC"
+    ).bind(userId).all().catch(() => ({ results: [] }));
+    for (const r of adRows.results || []) {
+      const biz = bizById.get(String(r.business_id || "")) || {};
+      const img = safePostMedia(r.image_url);
+      const bName = String(r.business_name || biz.name || "");
+      collected.push({
+        id: String(r.id),
+        raw_id: String(r.id),
+        post_source: "admin_photo",
+        media_type: "photo",
+        is_business_post: Boolean(r.business_id || bName),
+        caption: String(r.caption || ""),
+        title: "",
+        image_url: img,
+        video_url: "",
+        thumbnail_url: img,
+        mime_type: "",
+        duration_sec: null,
+        created_at: normNumTs(r.created_at),
+        updated_at: normNumTs(r.created_at),
+        status: String(r.status || "active"),
+        business_id: String(r.business_id || ""),
+        business_name: bName,
+        business_category: String(r.category || biz.category || ""),
+        business_location: String(r.location || biz.location || ""),
+        business_logo: safeAccountAvatar(biz.logo),
+        product_id: "",
+        product_name: "",
+        location: String(r.location || biz.location || ""),
+        source_url: String(r.original_url || ""),
+        creator_url: String(r.creator_url || ""),
+        likes_count: 0,
+        comments_count: 0,
+        views_count: null,
+        _lookupIds: [String(r.id)],
+      });
+    }
+
+    // 3. discover_videos owned by userId or user's businesses
+    const dvWhere = bizIds.length
+      ? `(dv.owner_user_id=? OR (dv.procinity_business_id IN (${bizIds.map(() => "?").join(",")}) AND dv.source_provider IN ('procinity_business','procinity_user')))`
+      : `dv.owner_user_id=?`;
+    const dvRows = await env.DB.prepare(
+      "SELECT dv.id, dv.source_provider, dv.source_title, dv.source_url, dv.creator_url, dv.caption, dv.category, dv.location, " +
+      "dv.thumbnail_url, dv.video_url, dv.video_url_low, dv.mime_type, dv.duration_sec, dv.business_name, dv.business_category, " +
+      "dv.procinity_business_id, dv.product_id, dv.status, dv.created_at, dv.updated_at, " +
+      "b.name AS biz_name, b.category AS biz_category, b.location AS biz_location, b.logo AS biz_logo " +
+      "FROM discover_videos dv LEFT JOIN businesses b ON b.id=dv.procinity_business_id " +
+      `WHERE COALESCE(dv.status,'active')<>'deleted' AND ${dvWhere} ORDER BY dv.created_at DESC`
+    ).bind(...bpBinds).all().catch(() => ({ results: [] }));
+    for (const r of dvRows.results || []) {
+      const vid = String(r.id);
+      const vUrl = safePostMedia(r.video_url || r.video_url_low);
+      seenVideoIds.add(vid);
+      if (vUrl) seenVideoUrls.add(vUrl);
+      const biz = bizById.get(String(r.procinity_business_id || "")) || {};
+      const bName = String(r.business_name || r.biz_name || biz.name || "");
+      collected.push({
+        id: vid,
+        raw_id: vid,
+        post_source: "discover_video",
+        media_type: "video",
+        is_business_post: Boolean(r.procinity_business_id || bName || r.source_provider === "procinity_business"),
+        caption: String(r.caption || ""),
+        title: String(r.source_title || ""),
+        image_url: safePostMedia(r.thumbnail_url),
+        video_url: vUrl,
+        thumbnail_url: safePostMedia(r.thumbnail_url),
+        mime_type: String(r.mime_type || "video/mp4"),
+        duration_sec: r.duration_sec != null && Number.isFinite(Number(r.duration_sec)) ? Number(r.duration_sec) : null,
+        created_at: normNumTs(r.created_at),
+        updated_at: normNumTs(r.updated_at || r.created_at),
+        status: String(r.status || "active"),
+        business_id: String(r.procinity_business_id || ""),
+        business_name: bName,
+        business_category: String(r.business_category || r.biz_category || r.category || biz.category || ""),
+        business_location: String(r.location || r.biz_location || biz.location || ""),
+        business_logo: safeAccountAvatar(r.biz_logo || biz.logo),
+        product_id: String(r.product_id || ""),
+        product_name: "",
+        location: String(r.location || r.biz_location || ""),
+        source_url: String(r.source_url || ""),
+        creator_url: String(r.creator_url || ""),
+        likes_count: 0,
+        comments_count: 0,
+        views_count: null,
+        _lookupIds: [vid],
+      });
+    }
+
+    // 4. social_videos owned by userId or user's businesses (deduped)
+    const svWhere = bizIds.length
+      ? `(sv.owner_user_id=? OR sv.procinity_business_id IN (${bizIds.map(() => "?").join(",")}))`
+      : `sv.owner_user_id=?`;
+    const svRows = await env.DB.prepare(
+      "SELECT sv.id, sv.source_provider, sv.title, sv.caption, sv.topic_category, sv.location, sv.thumbnail_url, sv.video_url, sv.video_url_low, " +
+      "sv.mime_type, sv.duration_sec, sv.source_url, sv.creator_url, sv.procinity_business_id, sv.status, sv.created_at, sv.updated_at, " +
+      "b.name AS biz_name, b.category AS biz_category, b.location AS biz_location, b.logo AS biz_logo " +
+      "FROM social_videos sv LEFT JOIN businesses b ON b.id=sv.procinity_business_id " +
+      `WHERE COALESCE(sv.status,'active')='active' AND sv.source_provider IN ('procinity_business','procinity_user') AND ${svWhere} ORDER BY sv.created_at DESC`
+    ).bind(...bpBinds).all().catch(() => ({ results: [] }));
+    for (const r of svRows.results || []) {
+      const vid = String(r.id);
+      const vUrl = safePostMedia(r.video_url || r.video_url_low);
+      if (seenVideoIds.has(vid) || (vUrl && seenVideoUrls.has(vUrl))) continue;
+      seenVideoIds.add(vid);
+      if (vUrl) seenVideoUrls.add(vUrl);
+      const biz = bizById.get(String(r.procinity_business_id || "")) || {};
+      const bName = String(r.biz_name || biz.name || "");
+      collected.push({
+        id: vid,
+        raw_id: vid,
+        post_source: "social_video",
+        media_type: "video",
+        is_business_post: Boolean(r.procinity_business_id || bName || r.source_provider === "procinity_business"),
+        caption: String(r.caption || r.title || ""),
+        title: String(r.title || ""),
+        image_url: safePostMedia(r.thumbnail_url),
+        video_url: vUrl,
+        thumbnail_url: safePostMedia(r.thumbnail_url),
+        mime_type: String(r.mime_type || "video/mp4"),
+        duration_sec: r.duration_sec != null && Number.isFinite(Number(r.duration_sec)) ? Number(r.duration_sec) : null,
+        created_at: normNumTs(r.created_at),
+        updated_at: normNumTs(r.updated_at || r.created_at),
+        status: String(r.status || "active"),
+        business_id: String(r.procinity_business_id || ""),
+        business_name: bName,
+        business_category: String(r.biz_category || r.topic_category || biz.category || ""),
+        business_location: String(r.location || r.biz_location || biz.location || ""),
+        business_logo: safeAccountAvatar(r.biz_logo || biz.logo),
+        product_id: "",
+        product_name: "",
+        location: String(r.location || ""),
+        source_url: String(r.source_url || ""),
+        creator_url: String(r.creator_url || ""),
+        likes_count: 0,
+        comments_count: 0,
+        views_count: null,
+        _lookupIds: [vid],
+      });
+    }
+
+    // Attach product names & engagement metrics in safe chunks
+    const productIds = [...new Set(collected.map((p) => p.product_id).filter(Boolean))];
+    if (productIds.length) {
+      const prodNames = new Map();
+      for (let i = 0; i < productIds.length; i += 40) {
+        const chunk = productIds.slice(i, i + 40);
+        const ph = chunk.map(() => "?").join(",");
+        const pRes = await env.DB.prepare(`SELECT id, name FROM products WHERE id IN (${ph})`).bind(...chunk).all().catch(() => ({ results: [] }));
+        for (const pr of pRes.results || []) prodNames.set(String(pr.id), String(pr.name || ""));
+      }
+      for (const p of collected) {
+        if (p.product_id && prodNames.has(p.product_id)) p.product_name = prodNames.get(p.product_id);
+      }
+    }
+
+    const allLookupIds = [...new Set(collected.flatMap((p) => p._lookupIds || [p.id]).filter(Boolean))];
+    const likesByPostId = new Map();
+    const commentsByPostId = new Map();
+    const vidAnaByPostId = new Map();
+    for (let i = 0; i < allLookupIds.length; i += 40) {
+      const chunk = allLookupIds.slice(i, i + 40);
+      const ph = chunk.map(() => "?").join(",");
+      const lRes = await env.DB.prepare(
+        `SELECT post_id, COUNT(*) AS cnt FROM social_post_likes WHERE post_id IN (${ph}) GROUP BY post_id`
+      ).bind(...chunk).all().catch(() => ({ results: [] }));
+      for (const row of lRes.results || []) likesByPostId.set(String(row.post_id), Number(row.cnt || 0));
+
+      const cRes = await env.DB.prepare(
+        `SELECT post_id, COUNT(*) AS cnt FROM social_comments WHERE status='active' AND post_id IN (${ph}) GROUP BY post_id`
+      ).bind(...chunk).all().catch(() => ({ results: [] }));
+      for (const row of cRes.results || []) commentsByPostId.set(String(row.post_id), Number(row.cnt || 0));
+
+      const aRes = await env.DB.prepare(
+        `SELECT video_id, COALESCE(SUM(liked),0) AS likes, COALESCE(SUM(commented),0) AS comments, COALESCE(SUM(qualified_view),0) AS views FROM discover_video_analytics WHERE video_id IN (${ph}) GROUP BY video_id`
+      ).bind(...chunk).all().catch(() => ({ results: [] }));
+      for (const row of aRes.results || []) {
+        vidAnaByPostId.set(String(row.video_id), {
+          likes: Number(row.likes || 0),
+          comments: Number(row.comments || 0),
+          views: Number(row.views || 0),
+        });
+      }
+    }
+
+    for (const p of collected) {
+      let sLikes = 0;
+      let sComments = 0;
+      for (const lid of (p._lookupIds || [p.id])) {
+        sLikes += likesByPostId.get(lid) || 0;
+        sComments += commentsByPostId.get(lid) || 0;
+      }
+      const va = vidAnaByPostId.get(p.id) || vidAnaByPostId.get(p.raw_id);
+      p.likes_count = Math.max(sLikes, va ? va.likes : 0);
+      p.comments_count = Math.max(sComments, va ? va.comments : 0);
+      if (p.media_type === "video" && va) p.views_count = va.views;
+      delete p._lookupIds;
+    }
+
+    collected.sort((a, b) => Number(b.created_at || 0) - Number(a.created_at || 0));
+    return collected;
+  };
+
   if (path === "admin/accounts" && method === "GET") {
     const u = await requireUser(env, request);
     if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
-    await ensureAdminAnalyticsTables(env);
+    await ensureAccountDetailSchemas();
     const info = await env.DB.prepare("PRAGMA table_info(users)").all();
     const cols = new Set((info.results || []).map((c) => c.name));
     const page = Math.max(1, Math.min(100000, Number(url.searchParams.get("page") || 1) || 1));
@@ -5201,7 +5661,7 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     const reqDays = Number(url.searchParams.get("days") || 0);
     const days = [1, 3, 7, 30].includes(reqDays) ? reqDays : 0;
     const hasCreated = cols.has("created_at"), hasHandle = cols.has("handle"), hasName = cols.has("name"), hasEmail = cols.has("email");
-    const hasGoogle = cols.has("google_sub"), hasPw = cols.has("pw_hash");
+    const hasGoogle = cols.has("google_sub"), hasPw = cols.has("pw_hash"), hasAvatar = cols.has("avatar");
     const normCreated = hasCreated ? normalizeTsExpr("created_at") : "NULL";
     const whereParts = [], binds = [];
     if (days > 0 && hasCreated) {
@@ -5209,11 +5669,11 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
       binds.push(Date.now() - days * 86400000);
     }
     if (search) {
-      const like = "%" + search + "%";
+      const like = "%" + search.replace(/[!%_]/g, "!$&") + "%";
       const terms = [];
-      if (hasName) terms.push("name LIKE ?");
-      if (hasEmail) terms.push("email LIKE ?");
-      if (hasHandle) terms.push("handle LIKE ?");
+      if (hasName) terms.push("LOWER(name) LIKE LOWER(?) ESCAPE '!'");
+      if (hasEmail) terms.push("LOWER(email) LIKE LOWER(?) ESCAPE '!'");
+      if (hasHandle) terms.push("LOWER(handle) LIKE LOWER(?) ESCAPE '!'");
       if (terms.length) {
         whereParts.push("(" + terms.join(" OR ") + ")");
         for (let i = 0; i < terms.length; i++) binds.push(like);
@@ -5226,6 +5686,7 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
       hasName ? "name" : "'' AS name",
       hasEmail ? "email" : "'' AS email",
       hasHandle ? "handle" : "'' AS handle",
+      hasAvatar ? "avatar" : "'' AS avatar",
       hasCreated ? (normCreated + " AS created_at") : "NULL AS created_at",
       cols.has("is_admin") ? "is_admin" : "0 AS is_admin",
       cols.has("is_premium") ? "is_premium" : "0 AS is_premium",
@@ -5237,24 +5698,206 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     const rows = await env.DB.prepare(
       "SELECT " + fields.join(",") + " FROM users" + where + " ORDER BY " + (hasCreated ? (normCreated + " DESC, id DESC") : "id DESC") + " LIMIT ? OFFSET ?"
     ).bind(...binds, limitRows, (page - 1) * limitRows).all();
-    const accounts = (rows.results || []).map((row) => {
+
+    const userRows = rows.results || [];
+    const pageUserIds = userRows.map((r) => String(r.id));
+    const modMap = new Map();
+    if (pageUserIds.length) {
+      const ph = pageUserIds.map(() => "?").join(",");
+      const modRes = await env.DB.prepare(
+        `SELECT user_id, strike_count, is_restricted, restricted_until, is_banned, last_reason FROM user_moderation_status WHERE user_id IN (${ph})`
+      ).bind(...pageUserIds).all().catch(() => ({ results: [] }));
+      for (const m of modRes.results || []) modMap.set(String(m.user_id), m);
+    }
+    const postsCountMap = await countPostsByUserIds(pageUserIds);
+
+    const accounts = userRows.map((row) => {
       const authMethods = [];
       if (Number(row.has_google) === 1) authMethods.push("Google");
       if (Number(row.has_password) === 1) authMethods.push("Password");
       if (Number(row.passkey_count) > 0) authMethods.push("Passkey");
+      const st = deriveAccountStatus(modMap.get(String(row.id)));
       return {
         id: row.id,
         name: row.name || "",
         email: row.email || "",
         handle: row.handle || "",
+        avatar: safeAccountAvatar(row.avatar),
         created_at: row.created_at || null,
         is_admin: Number(row.is_admin || 0) === 1,
         is_premium: Number(row.is_premium || 0) === 1,
+        status: st.status,
+        status_label: st.status_label,
+        is_suspended: st.is_suspended,
+        is_restricted: st.is_restricted,
         auth_methods: authMethods,
         registered_method: row.registered_method || (authMethods.length ? authMethods.join(" / ") : "Unknown"),
+        posts_count: Number(postsCountMap.get(String(row.id)) || 0),
       };
     });
     return json({ ok: true, total: Number((totalRow && totalRow.n) || 0), page, page_size: limitRows, days, timezone: "UTC", accounts });
+  }
+
+  if (path.match(/^admin\/accounts\/[^/]+\/posts$/) && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    const id = decodeURIComponent(path.slice("admin/accounts/".length, -"/posts".length));
+    if (!id || id.length > 120) throw bad("Invalid account identifier.", 400);
+    await ensureAccountDetailSchemas();
+    const exists = await env.DB.prepare("SELECT id FROM users WHERE id=?").bind(id).first();
+    if (!exists) throw bad("Account not found.", 404);
+    const ownedBusinesses = (await env.DB.prepare("SELECT id, name, category, location, logo FROM businesses WHERE user_id=?").bind(id).all().catch(() => ({ results: [] }))).results || [];
+    const allPosts = await collectUserPublishedPosts(id, ownedBusinesses);
+    const filterType = String(url.searchParams.get("filter") || "all").trim().toLowerCase();
+    const filtered = allPosts.filter((p) => {
+      if (filterType === "photos") return p.media_type === "photo";
+      if (filterType === "videos") return p.media_type === "video";
+      if (filterType === "business") return !!p.is_business_post;
+      return true;
+    });
+    const page = Math.max(1, Math.min(10000, Number(url.searchParams.get("page") || 1) || 1));
+    const reqSize = Number(url.searchParams.get("page_size") || 24);
+    const pageSize = Math.max(1, Math.min(50, Number.isFinite(reqSize) && reqSize > 0 ? Math.round(reqSize) : 24));
+    const start = (page - 1) * pageSize;
+    const paged = filtered.slice(start, start + pageSize);
+    return json({
+      ok: true,
+      posts: paged,
+      total: filtered.length,
+      page,
+      page_size: pageSize,
+      has_more: start + paged.length < filtered.length,
+    });
+  }
+
+  if (path.match(/^admin\/accounts\/[^/]+\/status$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    const id = decodeURIComponent(path.slice("admin/accounts/".length, -"/status".length));
+    if (!id || id.length > 120) throw bad("Invalid account identifier.", 400);
+    await ensureAccountDetailSchemas();
+    const target = await env.DB.prepare("SELECT id, email, is_admin FROM users WHERE id=?").bind(id).first();
+    if (!target) throw bad("Account not found.", 404);
+    const b = await body();
+    const action = String((b && b.action) || "").trim().toLowerCase();
+    if (action !== "suspend" && action !== "restore") {
+      throw bad("Invalid action. Use 'suspend' or 'restore'.", 400);
+    }
+    if (action === "suspend") {
+      if (target.id === u.id) throw bad("You cannot suspend your own active admin account.", 400);
+      if (Number(target.is_admin || 0) === 1) throw bad("Administrator accounts cannot be suspended from here.", 403);
+      const reason = cleanText((b && b.reason) || "Suspended by administrator", 220, "Reason") || "Suspended by administrator";
+      const now = Date.now();
+      const restrictedUntil = now + 3650 * 86400000;
+      const normEmail = String(target.email || "").trim().toLowerCase();
+      await env.DB.batch([
+        env.DB.prepare(
+          "INSERT INTO user_moderation_status(user_id,email_normalized,strike_count,is_restricted,restricted_until,is_banned,last_violation_at,last_reason,updated_at) " +
+          "VALUES(?,?,0,1,?,1,?,?,?) " +
+          "ON CONFLICT(user_id) DO UPDATE SET " +
+            "email_normalized=CASE WHEN excluded.email_normalized<>'' THEN excluded.email_normalized ELSE user_moderation_status.email_normalized END," +
+            "is_restricted=1, restricted_until=excluded.restricted_until, is_banned=1, last_violation_at=excluded.last_violation_at, last_reason=excluded.last_reason, updated_at=excluded.updated_at"
+        ).bind(target.id, normEmail, restrictedUntil, now, reason, now),
+        env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(target.id),
+      ]);
+      return json({ ok: true, id: target.id, status: "suspended", status_label: "Suspended", is_suspended: true, is_restricted: true, reason });
+    }
+    const now = Date.now();
+    const normEmail = String(target.email || "").trim().toLowerCase();
+    await env.DB.prepare(
+      "INSERT INTO user_moderation_status(user_id,email_normalized,strike_count,is_restricted,restricted_until,is_banned,last_violation_at,last_reason,updated_at) " +
+      "VALUES(?,?,0,0,0,0,0,'',?) " +
+      "ON CONFLICT(user_id) DO UPDATE SET is_restricted=0, restricted_until=0, is_banned=0, last_reason='', updated_at=excluded.updated_at"
+    ).bind(target.id, normEmail, now).run();
+    return json({ ok: true, id: target.id, status: "active", status_label: "Active", is_suspended: false, is_restricted: false, reason: "" });
+  }
+
+  if ((path.match(/^admin\/accounts\/[^/]+\/delete$/) && method === "POST") || (path.match(/^admin\/accounts\/[^/]+$/) && method === "DELETE")) {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    const id = decodeURIComponent(
+      method === "DELETE"
+        ? path.slice("admin/accounts/".length)
+        : path.slice("admin/accounts/".length, -"/delete".length)
+    );
+    if (!id || id.length > 120) throw bad("Invalid account identifier.", 400);
+    const b = method === "DELETE" ? await body().catch(() => ({})) : await body();
+    const confirmed = b && (b.confirm === true || String(b.confirm || "").trim().toUpperCase() === "DELETE");
+    if (!confirmed) throw bad("Explicit confirmation is required to delete an account.", 400);
+    await ensureAccountDetailSchemas();
+    await ensureBusinessReviewsTables(env);
+    await ensureSavedAndBlockedTables(env);
+    const target = await env.DB.prepare("SELECT id, email, avatar, is_admin FROM users WHERE id=?").bind(id).first();
+    if (!target) throw bad("Account not found.", 404);
+    if (target.id === u.id) throw bad("You cannot delete your own active admin account.", 400);
+    if (Number(target.is_admin || 0) === 1) throw bad("Administrator accounts cannot be deleted from here.", 403);
+
+    const oldAvatarKey = extractB2Key(target.avatar);
+    const userBizs = await env.DB.prepare("SELECT id, logo, images FROM businesses WHERE user_id=?").bind(target.id).all().catch(() => ({ results: [] }));
+    const bizIds = (userBizs.results || []).map((r) => String(r.id));
+    const userProds = await env.DB.prepare("SELECT images FROM products WHERE user_id=?").bind(target.id).all().catch(() => ({ results: [] }));
+    const userPosts = await env.DB.prepare("SELECT image FROM business_posts WHERE user_id=?").bind(target.id).all().catch(() => ({ results: [] }));
+    const userVideos = await env.DB.prepare("SELECT video_url, thumbnail_url FROM discover_videos WHERE owner_user_id=?").bind(target.id).all().catch(() => ({ results: [] }));
+    const userSocVideos = await env.DB.prepare("SELECT video_url, thumbnail_url FROM social_videos WHERE owner_user_id=?").bind(target.id).all().catch(() => ({ results: [] }));
+    const userAdminPhotos = await env.DB.prepare("SELECT image_url FROM admin_discover_posts WHERE user_id=?").bind(target.id).all().catch(() => ({ results: [] }));
+
+    const stmts = [
+      env.DB.prepare("DELETE FROM business_review_reports WHERE reporter_user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM business_reviews WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM business_posts WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM products WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM discover_videos WHERE owner_user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM social_videos WHERE owner_user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM admin_discover_posts WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM social_post_likes WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM social_comments WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM businesses WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM passkeys WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM challenges WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM reset_codes WHERE email=?").bind(target.email || ""),
+      env.DB.prepare("DELETE FROM saved_items WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM blocked_entities WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM registration_events WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM user_moderation_status WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM users WHERE id=?").bind(target.id),
+    ];
+    if (bizIds.length) {
+      const bph = bizIds.map(() => "?").join(",");
+      stmts.unshift(
+        env.DB.prepare(`DELETE FROM business_posts WHERE business_id IN (${bph})`).bind(...bizIds),
+        env.DB.prepare(`DELETE FROM products WHERE business_id IN (${bph})`).bind(...bizIds),
+        env.DB.prepare(`DELETE FROM business_reviews WHERE business_id IN (${bph})`).bind(...bizIds)
+      );
+    }
+    try {
+      await env.DB.prepare("DELETE FROM user_follows WHERE user_id=?").bind(target.id).run();
+    } catch {}
+    await env.DB.batch(stmts);
+
+    const safeDeleteKey = async (k) => { if (k) await b2DeleteObject(env, k).catch(() => {}); };
+    await safeDeleteKey(oldAvatarKey);
+    for (const bRow of (userBizs.results || [])) {
+      if (bRow.logo) await safeDeleteKey(extractB2Key(bRow.logo));
+      for (const imgUrl of safeParseImages(bRow.images)) await safeDeleteKey(extractB2Key(imgUrl));
+    }
+    for (const pRow of (userProds.results || [])) {
+      for (const imgUrl of safeParseImages(pRow.images)) await safeDeleteKey(extractB2Key(imgUrl));
+    }
+    for (const bpRow of (userPosts.results || [])) {
+      if (bpRow.image) await safeDeleteKey(extractB2Key(bpRow.image));
+    }
+    for (const apRow of (userAdminPhotos.results || [])) {
+      if (apRow.image_url) await safeDeleteKey(extractB2Key(apRow.image_url));
+    }
+    for (const vRow of [...(userVideos.results || []), ...(userSocVideos.results || [])]) {
+      const vk = extractVideoKey(vRow.video_url);
+      if (vk) await safeDeleteKey(vk);
+      const tk = extractB2Key(vRow.thumbnail_url);
+      if (tk) await safeDeleteKey(tk);
+    }
+    invalidateDiscoverGroupsCache();
+    return json({ ok: true, deleted: true, id: target.id });
   }
 
   if (path.match(/^admin\/accounts\/[^/]+$/) && method === "GET") {
@@ -5262,25 +5905,153 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
     const id = decodeURIComponent(path.slice("admin/accounts/".length));
     if (!id || id.length > 120) throw bad("Invalid account identifier.", 400);
-    await ensureAdminAnalyticsTables(env);
-    await ensurePaymentsTable(env);
-    const normCreated = normalizeTsExpr("created_at");
+    await ensureAccountDetailSchemas();
+    await ensureBusinessCoordsColumns(env);
+    await ensureBusinessReviewsTables(env);
+    const info = await env.DB.prepare("PRAGMA table_info(users)").all();
+    const uCols = new Set((info.results || []).map((c) => c.name));
+    const normCreated = uCols.has("created_at") ? normalizeTsExpr("created_at") : "NULL";
     const row = await env.DB.prepare(
-      "SELECT id,name,email,handle,headline,location,is_admin,is_premium," + normCreated + " AS created_at,updated_at," +
-      "CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END AS has_google," +
-      "CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END AS has_password " +
+      "SELECT id,name,email,handle," +
+      (uCols.has("headline") ? "headline," : "'' AS headline,") +
+      (uCols.has("bio") ? "bio," : "'' AS bio,") +
+      (uCols.has("location") ? "location," : "'' AS location,") +
+      (uCols.has("avatar") ? "avatar," : "'' AS avatar,") +
+      (uCols.has("is_admin") ? "is_admin," : "0 AS is_admin,") +
+      (uCols.has("is_premium") ? "is_premium," : "0 AS is_premium,") +
+      normCreated + " AS created_at," +
+      (uCols.has("updated_at") ? "updated_at," : "NULL AS updated_at,") +
+      (uCols.has("google_sub") ? "CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END AS has_google," : "0 AS has_google,") +
+      (uCols.has("pw_hash") ? "CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END AS has_password " : "0 AS has_password ") +
       "FROM users WHERE id=?"
     ).bind(id).first();
     if (!row) throw bad("Account not found.", 404);
-    const pkRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM passkeys WHERE user_id=?").bind(id).first();
-    const bizRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM businesses WHERE user_id=?").bind(id).first();
-    const payRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM payments WHERE user_id=? AND status='verified'").bind(id).first();
-    const visitRow = await env.DB.prepare("SELECT COUNT(*) AS visits, COALESCE(SUM(page_views),0) AS page_views, MAX(last_seen_at) AS last_seen_at FROM site_visits WHERE user_id=?").bind(id).first();
+
+    const modRow = await env.DB.prepare(
+      "SELECT strike_count, is_restricted, restricted_until, is_banned, last_violation_at, last_reason, updated_at FROM user_moderation_status WHERE user_id=?"
+    ).bind(id).first().catch(() => null);
+    const accountStatus = deriveAccountStatus(modRow);
+
+    const pkRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM passkeys WHERE user_id=?").bind(id).first().catch(() => ({ n: 0 }));
+    const payRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM payments WHERE user_id=? AND status='verified'").bind(id).first().catch(() => ({ n: 0 }));
+    const visitRow = await env.DB.prepare("SELECT COUNT(*) AS visits, COALESCE(SUM(page_views),0) AS page_views, MAX(last_seen_at) AS last_seen_at FROM site_visits WHERE user_id=?").bind(id).first().catch(() => null);
     const regRow = await env.DB.prepare("SELECT auth_method, visitor_id FROM registration_events WHERE user_id=?").bind(id).first().catch(() => null);
+    const lastUsageRow = await env.DB.prepare("SELECT MAX(last_seen_at) AS last_seen_at FROM site_usage_sessions WHERE user_id=?").bind(id).first().catch(() => null);
+
+    // Owned businesses (only if user has registered any)
+    const bizRows = (await env.DB.prepare(
+      "SELECT b.*, " +
+      "(SELECT COUNT(*) FROM business_reviews br WHERE br.business_id=b.id AND br.status='active') AS review_count, " +
+      "(SELECT AVG(br.rating) FROM business_reviews br WHERE br.business_id=b.id AND br.status='active') AS avg_rating " +
+      "FROM businesses b WHERE b.user_id=? ORDER BY b.created_at DESC"
+    ).bind(id).all().catch(() => ({ results: [] }))).results || [];
+
+    const ownedBizIds = bizRows.map((b) => String(b.id));
+    let allProds = [];
+    if (ownedBizIds.length) {
+      const bph = ownedBizIds.map(() => "?").join(",");
+      allProds = (await env.DB.prepare(
+        `SELECT id, business_id, name, category, price, currency, condition, description, images, COALESCE(published,1) AS published, created_at FROM products WHERE business_id IN (${bph}) OR user_id=? ORDER BY created_at DESC`
+      ).bind(...ownedBizIds, id).all().catch(() => ({ results: [] }))).results || [];
+    }
+
+    const allPosts = await collectUserPublishedPosts(id, bizRows);
+
+    // Build detailed per-business breakdown strictly for businesses owned by this user
+    const prodsByBiz = new Map();
+    for (const pr of allProds) {
+      const bid = String(pr.business_id || "");
+      if (!prodsByBiz.has(bid)) prodsByBiz.set(bid, []);
+      prodsByBiz.get(bid).push({
+        id: pr.id,
+        name: pr.name || "",
+        category: pr.category || "",
+        price: pr.price != null ? pr.price : "",
+        currency: pr.currency || "",
+        condition: pr.condition || "",
+        description: pr.description || "",
+        images: safeParseImages(pr.images),
+        published: Number(pr.published ?? 1) === 1,
+        created_at: normNumTs(pr.created_at),
+      });
+    }
+    const businessesDetailed = bizRows.map((b) => {
+      const bid = String(b.id);
+      const gallery = safeParseImages(b.images);
+      const logo = safeAccountAvatar(b.logo);
+      const bizPosts = allPosts.filter((p) => p.business_id === bid);
+      const bizVideos = bizPosts.filter((p) => p.media_type === "video");
+      const bizPhotoPosts = bizPosts.filter((p) => p.media_type === "photo");
+      const bizProds = prodsByBiz.get(bid) || [];
+      return {
+        id: bid,
+        name: b.name || "",
+        category: b.category || "",
+        location: b.location || "",
+        phone: b.phone || "",
+        email: b.email || "",
+        description: b.description || "",
+        logo,
+        images: gallery,
+        rating: b.avg_rating != null && Number(b.review_count || 0) > 0 ? Math.round(Number(b.avg_rating) * 10) / 10 : null,
+        review_count: Number(b.review_count || 0),
+        created_at: normNumTs(b.created_at),
+        updated_at: normNumTs(b.updated_at),
+        products_count: bizProds.length,
+        products: bizProds.slice(0, 20),
+        photos_count: gallery.length + (logo ? 1 : 0) + bizPhotoPosts.length,
+        videos_count: bizVideos.length,
+        posts_count: bizPosts.length,
+      };
+    });
+
+    const photoPostsCount = allPosts.filter((p) => p.media_type === "photo").length;
+    const videoPostsCount = allPosts.filter((p) => p.media_type === "video").length;
+    const businessPostsCount = allPosts.filter((p) => p.is_business_post).length;
+    const textPostsCount = allPosts.filter((p) => p.media_type === "text").length;
+    const likesReceived = allPosts.reduce((sum, p) => sum + Number(p.likes_count || 0), 0);
+    const commentsReceived = allPosts.reduce((sum, p) => sum + Number(p.comments_count || 0), 0);
+
+    // Determine most recent activity & reliably recorded last active timestamp
+    const createdAtTs = normNumTs(row.created_at);
+    const visitLastSeenTs = normNumTs(visitRow && visitRow.last_seen_at);
+    const pingLastTs = normNumTs(lastUsageRow && lastUsageRow.last_seen_at);
+    const lastActiveAt = visitLastSeenTs && pingLastTs
+      ? Math.max(visitLastSeenTs, pingLastTs)
+      : (visitLastSeenTs || pingLastTs || null);
+
+    const activityCandidates = [];
+    if (allPosts.length && allPosts[0].created_at) {
+      const latestP = allPosts[0];
+      const postVerb = latestP.media_type === "video"
+        ? "Published video post"
+        : (latestP.media_type === "photo" ? "Published photo post" : "Published business post");
+      activityCandidates.push({ label: postVerb, at: latestP.created_at });
+    }
+    if (businessesDetailed.length && businessesDetailed[0].created_at) {
+      activityCandidates.push({ label: "Registered business (" + businessesDetailed[0].name + ")", at: businessesDetailed[0].created_at });
+    }
+    if (lastActiveAt) {
+      activityCandidates.push({ label: "Visited Procinity", at: lastActiveAt });
+    }
+    const updatedAtTs = normNumTs(row.updated_at);
+    if (updatedAtTs && createdAtTs && updatedAtTs > createdAtTs + 60000) {
+      activityCandidates.push({ label: "Updated profile details", at: updatedAtTs });
+    }
+    if (createdAtTs) {
+      activityCandidates.push({ label: "Registered account", at: createdAtTs });
+    }
+    activityCandidates.sort((a, b) => Number(b.at || 0) - Number(a.at || 0));
+    const latestAct = activityCandidates[0] || { label: "Registered account", at: createdAtTs };
+
     const authMethods = [];
     if (Number(row.has_google) === 1) authMethods.push("Google");
     if (Number(row.has_password) === 1) authMethods.push("Password");
     if (Number((pkRow && pkRow.n) || 0) > 0) authMethods.push("Passkey");
+
+    const postsPageSize = 24;
+    const pagedPosts = allPosts.slice(0, postsPageSize);
+
     return json({
       ok: true,
       account: {
@@ -5289,20 +6060,52 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
         email: row.email || "",
         handle: row.handle || "",
         headline: row.headline || "",
+        bio: row.bio || "",
         location: row.location || "",
+        avatar: safeAccountAvatar(row.avatar),
         is_admin: Number(row.is_admin || 0) === 1,
         is_premium: Number(row.is_premium || 0) === 1,
-        created_at: row.created_at || null,
-        updated_at: row.updated_at || null,
+        status: accountStatus.status,
+        status_label: accountStatus.status_label,
+        is_suspended: accountStatus.is_suspended,
+        is_restricted: accountStatus.is_restricted,
+        moderation: {
+          strike_count: Number((modRow && modRow.strike_count) || 0),
+          is_banned: Number((modRow && modRow.is_banned) || 0) === 1,
+          is_restricted: accountStatus.is_restricted,
+          restricted_until: accountStatus.restricted_until,
+          last_reason: accountStatus.reason,
+          updated_at: normNumTs(modRow && modRow.updated_at),
+        },
+        created_at: createdAtTs,
+        updated_at: updatedAtTs,
         auth_methods: authMethods,
         registered_method: (regRow && regRow.auth_method) || (authMethods.length ? authMethods.join(" / ") : "Unknown"),
         linked_visitor_ref: regRow && regRow.visitor_id ? String(regRow.visitor_id).slice(0, 8) : "",
         passkey_count: Number((pkRow && pkRow.n) || 0),
-        businesses_count: Number((bizRow && bizRow.n) || 0),
+        businesses_count: businessesDetailed.length,
+        businesses: businessesDetailed,
         verified_payments: Number((payRow && payRow.n) || 0),
         visits: Number((visitRow && visitRow.visits) || 0),
         page_views: Number((visitRow && visitRow.page_views) || 0),
-        last_seen_at: (visitRow && visitRow.last_seen_at) || null,
+        last_seen_at: lastActiveAt,
+        activity: {
+          total_posts: allPosts.length,
+          photo_posts: photoPostsCount,
+          video_posts: videoPostsCount,
+          business_posts: businessPostsCount,
+          text_posts: textPostsCount,
+          likes_received: likesReceived,
+          comments_received: commentsReceived,
+          most_recent_activity: latestAct.label,
+          most_recent_activity_at: latestAct.at || null,
+          last_active_at: lastActiveAt,
+        },
+        posts: pagedPosts,
+        posts_total: allPosts.length,
+        posts_page: 1,
+        posts_page_size: postsPageSize,
+        posts_has_more: allPosts.length > pagedPosts.length,
       },
     });
   }

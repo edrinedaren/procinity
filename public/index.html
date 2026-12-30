@@ -16244,17 +16244,30 @@ window.loadAdminRegPopupAccounts = function(page){
       render();
     });
 };
-window.openAdminAccountDetail = function(id, ev){
-  if(ev){ev.preventDefault();ev.stopPropagation();}
-  var cleanId = String(id || "").trim();
+window._adminAccountPosts = [];
+window._adminAccountPostsTotal = 0;
+window._adminAccountPostsPage = 1;
+window._adminAccountPostsHasMore = false;
+window._adminAccountPostsLoadingMore = false;
+window._adminAccountPostsFilter = "all";
+window._adminAccountActionBusy = false;
+
+window.loadAdminAccountDetail = function(id, opts){
+  var cleanId = String(id || window._adminAccountDetailId || "").trim();
   if(!cleanId) return;
-  window._adminRegistrationFilterOpen = false;
-  window._adminVisitorsFilterOpen = false;
+  var silent = !!(opts && opts.silent);
   window._adminAccountDetailId = cleanId;
-  window._adminAccountDetail = null;
-  window._adminAccountDetailErr = "";
-  window._adminAccountDetailLoading = true;
-  render();
+  if(!silent){
+    window._adminAccountDetail = null;
+    window._adminAccountPosts = [];
+    window._adminAccountPostsTotal = 0;
+    window._adminAccountPostsPage = 1;
+    window._adminAccountPostsHasMore = false;
+    window._adminAccountPostsFilter = "all";
+    window._adminAccountDetailErr = "";
+    window._adminAccountDetailLoading = true;
+    render();
+  }
   var reqId = (window._adminAccountDetailReqSeq = (window._adminAccountDetailReqSeq || 0) + 1);
   _premRequest("GET", "admin/accounts/" + encodeURIComponent(cleanId))
     .then(function(r){
@@ -16262,6 +16275,11 @@ window.openAdminAccountDetail = function(id, ev){
       window._adminAccountDetailLoading = false;
       if(r && r.ok && r.d && r.d.ok && r.d.account){
         window._adminAccountDetail = r.d.account;
+        window._adminAccountPosts = Array.isArray(r.d.account.posts) ? r.d.account.posts : [];
+        window._adminAccountPostsTotal = Number(r.d.account.posts_total || window._adminAccountPosts.length || 0);
+        window._adminAccountPostsPage = Number(r.d.account.posts_page || 1);
+        window._adminAccountPostsHasMore = !!r.d.account.posts_has_more;
+        window._adminAccountDetailErr = "";
       } else {
         window._adminAccountDetailErr = (r && r.d && r.d.error) || "Could not load account details.";
       }
@@ -16274,12 +16292,227 @@ window.openAdminAccountDetail = function(id, ev){
       render();
     });
 };
+
+window.openAdminAccountDetail = function(id, ev){
+  if(ev){ev.preventDefault();ev.stopPropagation();}
+  var cleanId = String(id || "").trim();
+  if(!cleanId) return;
+  window._adminRegistrationFilterOpen = false;
+  window._adminVisitorsFilterOpen = false;
+  window.loadAdminAccountDetail(cleanId);
+};
+
 window.closeAdminAccountDetail = function(){
   window._adminAccountDetailId = "";
   window._adminAccountDetail = null;
+  window._adminAccountPosts = [];
+  window._adminAccountPostsTotal = 0;
+  window._adminAccountPostsPage = 1;
+  window._adminAccountPostsHasMore = false;
+  window._adminAccountPostsFilter = "all";
   window._adminAccountDetailErr = "";
   window._adminAccountDetailLoading = false;
   render();
+};
+
+window.loadMoreAdminAccountPosts = function(filterOverride){
+  var cleanId = String(window._adminAccountDetailId || "").trim();
+  if(!cleanId || window._adminAccountPostsLoadingMore) return;
+  var resetFilter = typeof filterOverride === "string";
+  if(resetFilter){
+    window._adminAccountPostsFilter = filterOverride;
+    window._adminAccountPostsPage = 1;
+  } else {
+    window._adminAccountPostsPage = (Number(window._adminAccountPostsPage) || 1) + 1;
+  }
+  var nextPage = window._adminAccountPostsPage;
+  var activeFilter = window._adminAccountPostsFilter || "all";
+  window._adminAccountPostsLoadingMore = true;
+  render();
+  _premRequest("GET", "admin/accounts/" + encodeURIComponent(cleanId) + "/posts?page=" + nextPage + "&page_size=24&filter=" + encodeURIComponent(activeFilter))
+    .then(function(r){
+      window._adminAccountPostsLoadingMore = false;
+      if(String(window._adminAccountDetailId || "") !== cleanId) return;
+      if(r && r.ok && r.d && r.d.ok){
+        var incoming = Array.isArray(r.d.posts) ? r.d.posts : [];
+        window._adminAccountPosts = resetFilter ? incoming : (window._adminAccountPosts || []).concat(incoming);
+        window._adminAccountPostsTotal = Number(r.d.total || window._adminAccountPosts.length);
+        window._adminAccountPostsHasMore = !!r.d.has_more;
+      } else {
+        toast((r && r.d && r.d.error) || "Could not load posts.");
+      }
+      render();
+    })
+    .catch(function(){
+      window._adminAccountPostsLoadingMore = false;
+      toast("Network error loading posts.");
+      render();
+    });
+};
+
+window.scrollToAdminAccountSection = function(sectionId){
+  var menu = document.getElementById("adminAccountActionMenu");
+  if(menu) menu.removeAttribute("open");
+  var el = document.getElementById(sectionId);
+  if(el && typeof el.scrollIntoView === "function"){
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+};
+
+window.openAdminAccountPostModal = function(postId){
+  var posts = window._adminAccountPosts || [];
+  var item = posts.find(function(p){ return String(p.id) === String(postId); });
+  var acc = window._adminAccountDetail || {};
+  if(!item) return;
+  var prev = document.getElementById("adminAccountPostModal");
+  if(prev) prev.remove();
+
+  var media = "";
+  if(item.media_type === "video" && item.video_url){
+    media = '<video src="'+PX.e(item.video_url)+'"'+(item.thumbnail_url?' poster="'+PX.e(item.thumbnail_url)+'"':'')+' controls autoplay playsinline style="display:block;width:100%;max-height:60vh;background:#000;border-radius:10px"></video>';
+  } else if(item.image_url){
+    media = '<img src="'+PX.e(item.image_url)+'" alt="" onerror="this.outerHTML=\'<div style=&quot;padding:32px;text-align:center;color:var(--mu)&quot;>Image unavailable</div>\'" style="display:block;max-width:100%;max-height:62vh;object-fit:contain;margin:0 auto;border-radius:10px">';
+  }
+
+  var authorName = acc.name || acc.handle || acc.email || "Account";
+  var authorAvatar = acc.avatar
+    ? '<img src="'+PX.e(acc.avatar)+'" alt="" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none">'
+    : '<div style="width:36px;height:36px;border-radius:50%;background:#26262b;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none">'+PX.e(String(authorName).slice(0,1).toUpperCase())+'</div>';
+  var typeLabel = item.media_type === "video" ? "Video post" : (item.media_type === "photo" ? "Photo post" : "Business update");
+  var dateStr = item.created_at ? new Date(Number(item.created_at)).toLocaleString() : "Date unavailable";
+  var bizHtml = (item.business_id || item.business_name)
+    ? '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;background:#1b1b1f;border:1px solid #2b2b31">'
+      + '<div style="min-width:0"><div style="font-size:12px" class="mu">Associated business</div><div style="font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(item.business_name || "Business")+'</div>'
+      + (item.business_location?'<div class="mu" style="font-size:11.5px">'+PX.e(item.business_location)+'</div>':'')
+      + '</div>'
+      + (item.business_id?'<button type="button" class="sec" style="padding:6px 10px;font-size:12px;white-space:nowrap" onclick="document.getElementById(\'adminAccountPostModal\').remove();if(window.openRegisteredBusiness)window.openRegisteredBusiness(\''+PX.e(item.business_id)+'\')">Open business ↗</button>':'')
+      + '</div>'
+    : '';
+
+  var overlay = document.createElement("div");
+  overlay.id = "adminAccountPostModal";
+  overlay.style.cssText = "position:fixed;inset:0;z-index:1000000;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box";
+  overlay.innerHTML =
+    '<div class="card" style="width:min(680px,100%);max-height:92vh;overflow-y:auto;padding:14px;display:grid;gap:12px;border:1px solid #35353c">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px">'
+      + '<div style="display:flex;align-items:center;gap:10px;min-width:0">'
+        + authorAvatar
+        + '<div style="min-width:0"><div style="font-weight:650;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(authorName)+'</div><div class="mu" style="font-size:11.5px">'+PX.e(typeLabel)+' · '+PX.e(dateStr)+'</div></div>'
+      + '</div>'
+      + '<button type="button" aria-label="Close post details" onclick="document.getElementById(\'adminAccountPostModal\').remove()" style="font-size:22px;line-height:1;padding:6px 11px;border:0;border-radius:8px;background:#29292e;color:#fff;cursor:pointer">×</button>'
+    + '</div>'
+    + (media ? '<div style="background:#0c0c0e;border-radius:10px;overflow:hidden">' + media + '</div>' : '')
+    + (item.title && item.title !== item.caption ? '<div style="font-weight:650;font-size:15px;overflow-wrap:anywhere">'+PX.e(item.title)+'</div>' : '')
+    + '<div style="font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere">'+PX.e(item.caption || "No caption provided.")+'</div>'
+    + (item.product_name ? '<div class="mu" style="font-size:12.5px">Tagged product: <b style="color:var(--tx)">'+PX.e(item.product_name)+'</b></div>' : '')
+    + (item.location ? '<div class="mu" style="font-size:12px">Location: '+PX.e(item.location)+'</div>' : '')
+    + bizHtml
+    + '<div style="display:flex;flex-wrap:wrap;gap:14px;padding-top:8px;border-top:1px solid #26262a;font-size:12.5px">'
+      + '<span>Likes: <b>'+Number(item.likes_count || 0).toLocaleString()+'</b></span>'
+      + '<span>Comments: <b>'+Number(item.comments_count || 0).toLocaleString()+'</b></span>'
+      + (item.views_count !== null && item.views_count !== undefined ? '<span>Views: <b>'+Number(item.views_count).toLocaleString()+'</b></span>' : '')
+      + (item.duration_sec ? '<span>Duration: <b>'+Number(item.duration_sec)+'s</b></span>' : '')
+      + (item.status && item.status !== "active" ? '<span style="color:#ff9b9b">Status: '+PX.e(item.status)+'</span>' : '')
+    + '</div>'
+    + '</div>';
+  overlay.addEventListener("click", function(e){ if(e.target === overlay) overlay.remove(); });
+  document.addEventListener("keydown", function onEsc(e){
+    if(e.key === "Escape"){
+      var el = document.getElementById("adminAccountPostModal");
+      if(el) el.remove();
+      document.removeEventListener("keydown", onEsc);
+    }
+  });
+  document.body.appendChild(overlay);
+};
+
+window.openAdminAccountActionConfirm = function(actionType){
+  var menu = document.getElementById("adminAccountActionMenu");
+  if(menu) menu.removeAttribute("open");
+  var acc = window._adminAccountDetail;
+  if(!acc || !acc.id || window._adminAccountActionBusy) return;
+  var prev = document.getElementById("adminAccountConfirmModal");
+  if(prev) prev.remove();
+
+  var nameLabel = acc.name || acc.handle || acc.email || "this account";
+  var isDelete = actionType === "delete";
+  var isSuspend = actionType === "suspend";
+  var title = isDelete ? "Delete account permanently?" : (isSuspend ? "Suspend account?" : "Restore account?");
+  var desc = isDelete
+    ? "This will permanently delete " + nameLabel + ", their profile, businesses, products, posts, and videos. This action cannot be undone."
+    : (isSuspend
+        ? "Suspending " + nameLabel + " will sign them out immediately and block sign-in and publishing until restored."
+        : "Restoring " + nameLabel + " will re-enable sign-in and publishing on Procinity.");
+  var btnLabel = isDelete ? "Delete account" : (isSuspend ? "Suspend account" : "Restore account");
+
+  var modal = document.createElement("div");
+  modal.id = "adminAccountConfirmModal";
+  modal.style.cssText = "position:fixed;inset:0;z-index:1000001;background:rgba(0,0,0,.84);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box";
+  modal.innerHTML =
+    '<div class="card pad" style="width:min(420px,100%);display:grid;gap:12px;border:1px solid #35353c">'
+    + '<div style="font-size:17px;font-weight:700">'+PX.e(title)+'</div>'
+    + '<div class="mu" style="font-size:13px;line-height:1.45">'+PX.e(desc)+'</div>'
+    + (isSuspend ? '<div><label class="mu" style="font-size:12px">Reason (optional)</label><input id="adminSuspendReasonInput" placeholder="Reason for suspension" style="width:100%;margin-top:4px"></div>' : '')
+    + (isDelete ? '<div><label class="mu" style="font-size:12px">Type DELETE to confirm</label><input id="adminDeleteConfirmInput" placeholder="DELETE" autocomplete="off" style="width:100%;margin-top:4px"></div>' : '')
+    + '<div id="adminAccountConfirmErr" style="color:#ff9b9b;font-size:12.5px;display:none"></div>'
+    + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:2px">'
+      + '<button type="button" class="sec" id="adminAccConfirmCancel">Cancel</button>'
+      + '<button type="button" class="'+(isDelete || isSuspend ? 'sec' : 'pri')+'" id="adminAccConfirmGo" style="'+(isDelete?'color:#ff8585;border-color:#7a3333':(isSuspend?'color:#ffd27d;border-color:#6d5628':''))+'">'+PX.e(btnLabel)+'</button>'
+    + '</div>'
+    + '</div>';
+  document.body.appendChild(modal);
+
+  modal.addEventListener("click", function(e){ if(e.target === modal) modal.remove(); });
+  var cancelBtn = document.getElementById("adminAccConfirmCancel");
+  if(cancelBtn) cancelBtn.onclick = function(){ modal.remove(); };
+  var goBtn = document.getElementById("adminAccConfirmGo");
+  if(goBtn) goBtn.onclick = function(){
+    var errEl = document.getElementById("adminAccountConfirmErr");
+    if(isDelete){
+      var typed = String((document.getElementById("adminDeleteConfirmInput") || {}).value || "").trim().toUpperCase();
+      if(typed !== "DELETE"){
+        if(errEl){ errEl.textContent = "Type DELETE to confirm permanent deletion."; errEl.style.display = "block"; }
+        return;
+      }
+    }
+    var reason = isSuspend ? String((document.getElementById("adminSuspendReasonInput") || {}).value || "").trim() : "";
+    goBtn.disabled = true;
+    goBtn.textContent = "Working…";
+    window._adminAccountActionBusy = true;
+    var endpoint = isDelete
+      ? ("admin/accounts/" + encodeURIComponent(acc.id) + "/delete")
+      : ("admin/accounts/" + encodeURIComponent(acc.id) + "/status");
+    var payload = isDelete
+      ? { confirm: "DELETE" }
+      : { action: isSuspend ? "suspend" : "restore", reason: reason };
+    _premRequest("POST", endpoint, payload).then(function(r){
+      window._adminAccountActionBusy = false;
+      if(!r || !r.ok || !r.d || !r.d.ok){
+        goBtn.disabled = false;
+        goBtn.textContent = btnLabel;
+        if(errEl){ errEl.textContent = (r && r.d && r.d.error) || "Action failed."; errEl.style.display = "block"; }
+        return;
+      }
+      modal.remove();
+      if(isDelete){
+        toast("Account permanently deleted.");
+        window.closeAdminAccountDetail();
+        if(typeof window.loadAdminAccounts === "function") window.loadAdminAccounts(window._adminAccountsPage || 1, window._adminAccountsQuery || "", true);
+        if(typeof window.loadAdminDashboard === "function") window.loadAdminDashboard(true);
+      } else {
+        toast(isSuspend ? "Account suspended." : "Account restored.");
+        window.loadAdminAccountDetail(acc.id, { silent: true });
+        if(window._adminAccountsOpen && typeof window.loadAdminAccounts === "function"){
+          window.loadAdminAccounts(window._adminAccountsPage || 1, window._adminAccountsQuery || "", true);
+        }
+      }
+    }).catch(function(){
+      window._adminAccountActionBusy = false;
+      goBtn.disabled = false;
+      goBtn.textContent = btnLabel;
+      if(errEl){ errEl.textContent = "Network error executing action."; errEl.style.display = "block"; }
+    });
+  };
 };
 if(!window._adminRegFilterDismissBound){
   window._adminRegFilterDismissBound = true;
@@ -16326,7 +16559,7 @@ if(!window._adminAlgorithmDismissBound){
   window._dismissAdminPostMenus=function(target){
     if(typeof document==="undefined"||typeof document.querySelectorAll!=="function")return;
     document.querySelectorAll('details[open]').forEach(function(menu){
-      if((menu.querySelector('summary[aria-label="Post options"]')||menu.querySelector('summary[aria-label="Card options"]'))&&!menu.contains(target))menu.removeAttribute("open");
+      if((menu.querySelector('summary[aria-label="Post options"]')||menu.querySelector('summary[aria-label="Card options"]')||menu.querySelector('summary[aria-label="Account options"]'))&&!menu.contains(target))menu.removeAttribute("open");
     });
   };
   if(typeof document!=="undefined"&&typeof document.addEventListener==="function"){
@@ -16804,47 +17037,281 @@ function adminVideosView(){
 }
 function adminAccountDetailView(){
   var a = window._adminAccountDetail;
-  var fmtDate = function(v){ return v ? new Date(Number(v)).toLocaleString() : "—"; };
-  var methods = (a && Array.isArray(a.auth_methods) && a.auth_methods.length) ? a.auth_methods.join(", ") : "None recorded";
+  var fmtDate = function(v){ return v ? new Date(Number(v)).toLocaleString([], { month:"short", day:"numeric", year:"numeric", hour:"2-digit", minute:"2-digit" }) : "—"; };
+  var fmtShort = function(v){ return v ? new Date(Number(v)).toLocaleDateString([], { month:"short", day:"numeric", year:"numeric" }) : "—"; };
   if(window._adminAccountDetailLoading){
     return '<div style="display:grid;gap:12px"><div class="row"><div class="name" style="font-size:22px">Account details</div><button class="sec" onclick="closeAdminAccountDetail()">Back</button></div><div class="card pad mu">Loading account details…</div></div>';
   }
   if(window._adminAccountDetailErr || !a){
     return '<div style="display:grid;gap:12px"><div class="row"><div class="name" style="font-size:22px">Account details</div><button class="sec" onclick="closeAdminAccountDetail()">Back</button></div><div class="card pad" style="color:#ffaaaa">'+PX.e(window._adminAccountDetailErr || "Account not found.")+'</div></div>';
   }
+
   var title = a.name || a.handle || a.email || "Account";
-  var row = function(k, v){ return '<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #26262a"><span class="mu">'+PX.e(k)+'</span><span style="text-align:right;overflow-wrap:anywhere;font-weight:500">'+PX.e(v)+'</span></div>'; };
-  return '<div style="display:grid;gap:12px">'+
-    '<div class="row"><div><div class="name" style="font-size:22px">'+PX.e(title)+'</div><div class="mu">'+(a.handle?'@'+PX.e(a.handle):PX.e(a.email||""))+'</div></div><button class="sec" onclick="closeAdminAccountDetail()">Back</button></div>'+
-    '<div class="card pad">'+
-      row("Display name", a.name || "—")+
-      row("Username", a.handle ? "@"+a.handle : "—")+
-      row("Email", a.email || "—")+
-      row("Registered", fmtDate(a.created_at))+
-      row("Registration method", a.registered_method || methods)+
-      row("Active auth methods", methods)+
-      (a.linked_visitor_ref ? row("Origin visitor ref", a.linked_visitor_ref) : "")+
-      row("Role", a.is_admin ? "Admin" : "Member")+
-      row("Plan", a.is_premium ? "Premium" : "Standard")+
-      row("Passkeys", String(a.passkey_count || 0))+
-      row("Businesses", String(a.businesses_count || 0))+
-      row("Verified payments", String(a.verified_payments || 0))+
-      row("Tracked visits", String(a.visits || 0))+
-      row("Page views", String(a.page_views || 0))+
-      '<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0"><span class="mu">Last seen</span><span style="text-align:right">'+PX.e(fmtDate(a.last_seen_at))+'</span></div>'+
-    '</div></div>';
+  var methods = (Array.isArray(a.auth_methods) && a.auth_methods.length) ? a.auth_methods.join(", ") : "None recorded";
+  var act = a.activity || {};
+  var businesses = Array.isArray(a.businesses) ? a.businesses : [];
+  var posts = Array.isArray(window._adminAccountPosts) ? window._adminAccountPosts : (Array.isArray(a.posts) ? a.posts : []);
+  var postsFilter = String(window._adminAccountPostsFilter || "all");
+  var isSuspended = !!a.is_suspended;
+  var statusColor = isSuspended ? "#ff8585" : (a.is_restricted ? "#ffd27d" : "var(--act,#2effb9)");
+  var statusLabel = a.status_label || (isSuspended ? "Suspended" : (a.is_restricted ? "Restricted" : "Active"));
+
+  var avatarHtml = a.avatar
+    ? '<img src="'+PX.e(a.avatar)+'" alt="" onerror="this.style.display=\'none\'" style="width:58px;height:58px;border-radius:50%;object-fit:cover;flex:none;border:1px solid #303038">'
+    : '<div style="width:58px;height:58px;border-radius:50%;background:#222228;border:1px solid #303038;display:grid;place-items:center;font-weight:700;font-size:21px;flex:none">'+PX.e(String(title).slice(0,1).toUpperCase())+'</div>';
+
+  var actionMenu =
+    '<details id="adminAccountActionMenu" style="position:relative;flex:none">'
+    + '<summary aria-label="Account options" title="Account management" style="list-style:none;cursor:pointer;font-size:23px;line-height:30px;width:34px;height:34px;display:grid;place-items:center;border-radius:8px;border:1px solid var(--bd)">⋮</summary>'
+    + '<div class="card pad" style="position:absolute;right:0;top:calc(100% + 6px);z-index:90;width:min(230px,calc(100vw - 32px));display:grid;gap:6px;box-shadow:0 12px 28px rgba(0,0,0,.78);border:1px solid #35353c">'
+      + '<button type="button" class="sec" style="text-align:left;font-size:13px" onclick="scrollToAdminAccountSection(\'adminAccountProfileSection\')">View profile</button>'
+      + '<button type="button" class="sec" style="text-align:left;font-size:13px" onclick="scrollToAdminAccountSection(\'adminAccountPublishedPosts\')">View published posts</button>'
+      + (!a.is_admin ? (isSuspended
+          ? '<button type="button" class="sec" style="text-align:left;font-size:13px;color:var(--act,#2effb9)" onclick="openAdminAccountActionConfirm(\'restore\')">Restore account</button>'
+          : '<button type="button" class="sec" style="text-align:left;font-size:13px;color:#ffd27d" onclick="openAdminAccountActionConfirm(\'suspend\')">Suspend account</button>'
+        ) : '')
+      + (!a.is_admin ? '<button type="button" class="sec" style="text-align:left;font-size:13px;color:#ff8585" onclick="openAdminAccountActionConfirm(\'delete\')">Delete account</button>' : '')
+    + '</div>'
+    + '</details>';
+
+  var kvRow = function(k, v, noBorder){
+    return '<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;'+(noBorder?'':'border-bottom:1px solid #26262a')+'"><span class="mu" style="font-size:13px">'+PX.e(k)+'</span><span style="text-align:right;overflow-wrap:anywhere;font-weight:500;font-size:13px">'+PX.e(v)+'</span></div>';
+  };
+
+  var statTile = function(label, val){
+    return '<div style="background:#19191d;border:1px solid #27272e;border-radius:10px;padding:9px 10px;min-width:0">'
+      + '<div class="mu" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+PX.e(label)+'</div>'
+      + '<div style="font-size:18px;font-weight:700;margin-top:3px">'+Number(val || 0).toLocaleString()+'</div>'
+      + '</div>';
+  };
+
+  // Profile Information Card
+  var profileCard =
+    '<div id="adminAccountProfileSection" class="card pad" style="display:grid;gap:4px">'
+    + '<div style="font-size:14px;font-weight:700;margin-bottom:4px">Profile information</div>'
+    + kvRow("Full name", a.name || "—")
+    + kvRow("Username", a.handle ? "@"+a.handle : "Not set")
+    + kvRow("Email address", a.email || "—")
+    + (a.headline ? kvRow("Headline", a.headline) : "")
+    + kvRow("Bio", a.bio || "No bio provided")
+    + (a.location ? kvRow("Location", a.location) : "")
+    + kvRow("Registration date", fmtDate(a.created_at))
+    + kvRow("Registration method", a.registered_method || methods)
+    + kvRow("Active auth methods", methods)
+    + kvRow("Account status", statusLabel + (a.moderation && a.moderation.last_reason && (isSuspended || a.is_restricted) ? " (" + a.moderation.last_reason + ")" : ""))
+    + kvRow("Role & plan", (a.is_admin ? "Admin" : "Member") + " · " + (a.is_premium ? "Premium" : "Standard"), !a.linked_visitor_ref && !a.passkey_count)
+    + (a.passkey_count ? kvRow("Passkeys", String(a.passkey_count), !a.linked_visitor_ref) : "")
+    + (a.linked_visitor_ref ? kvRow("Origin visitor ref", a.linked_visitor_ref, true) : "")
+    + '</div>';
+
+  // Account Activity Card
+  var activityCard =
+    '<div class="card pad" style="display:grid;gap:10px">'
+    + '<div style="font-size:14px;font-weight:700">Account activity</div>'
+    + '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">'
+      + statTile("Total posts", act.total_posts)
+      + statTile("Photo posts", act.photo_posts)
+      + statTile("Video posts", act.video_posts)
+      + (businesses.length > 0 || Number(act.business_posts || 0) > 0 ? statTile("Business posts", act.business_posts) : "")
+      + statTile("Likes received", act.likes_received)
+      + statTile("Comments", act.comments_received)
+    + '</div>'
+    + '<div style="display:grid">'
+      + kvRow("Most recent activity", (act.most_recent_activity || "Registered account") + (act.most_recent_activity_at ? " · " + fmtDate(act.most_recent_activity_at) : ""))
+      + kvRow("Last active date", act.last_active_at ? fmtDate(act.last_active_at) : "Not recorded")
+      + kvRow("Tracked visits & views", Number(a.visits || 0).toLocaleString() + " visits · " + Number(a.page_views || 0).toLocaleString() + " page views", true)
+    + '</div>'
+    + '</div>';
+
+  // Business Account Information (ONLY if user owns a registered business)
+  var bizSection = "";
+  if(businesses.length > 0){
+    var bizCards = businesses.map(function(b){
+      var bLogo = b.logo
+        ? '<img src="'+PX.e(b.logo)+'" alt="" onerror="this.style.display=\'none\'" style="width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none">'
+        : '<div style="width:44px;height:44px;border-radius:10px;background:#222228;display:grid;place-items:center;font-weight:700;flex:none">🏪</div>';
+      var bImgs = (Array.isArray(b.images) ? b.images : []).filter(Boolean);
+      var bGalleryHtml = bImgs.length
+        ? '<div style="display:flex;gap:6px;overflow-x:auto;padding-top:4px">'
+          + bImgs.slice(0, 8).map(function(src){ return '<img src="'+PX.e(src)+'" alt="" loading="lazy" style="width:68px;height:68px;object-fit:cover;border-radius:8px;flex:none">'; }).join("")
+          + '</div>'
+        : '';
+      var prods = Array.isArray(b.products) ? b.products : [];
+      var prodsHtml = prods.length
+        ? '<div style="display:grid;gap:6px;padding-top:6px;border-top:1px solid #26262a">'
+          + '<div class="mu" style="font-size:12px;font-weight:600">Products & services ('+Number(b.products_count || prods.length)+')</div>'
+          + prods.slice(0, 6).map(function(pr){
+              var pImg = (Array.isArray(pr.images) && pr.images[0]) ? '<img src="'+PX.e(pr.images[0])+'" alt="" loading="lazy" style="width:36px;height:36px;border-radius:7px;object-fit:cover;flex:none">' : '';
+              return '<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;background:#19191d;border-radius:8px">'
+                + pImg
+                + '<div style="min-width:0;flex:1"><div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(pr.name)+'</div><div class="mu" style="font-size:11px">'+PX.e(pr.category || "")+(pr.price!==undefined&&pr.price!==null&&pr.price!==""?' · '+PX.e((pr.currency?pr.currency+' ':'')+String(pr.price)):'')+'</div></div>'
+                + '</div>';
+            }).join("")
+          + '</div>'
+        : '<div class="mu" style="font-size:12px;padding-top:4px">No products or services published yet.</div>';
+
+      return '<div class="card pad" style="display:grid;gap:10px">'
+        + '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">'
+          + '<div style="display:flex;align-items:center;gap:10px;min-width:0">'
+            + bLogo
+            + '<div style="min-width:0">'
+              + '<div style="font-size:15.5px;font-weight:700;overflow-wrap:anywhere">'+PX.e(b.name)+'</div>'
+              + '<div class="mu" style="font-size:12px">'+PX.e(b.category || "Business")+(b.location?' · '+PX.e(b.location):'')+(b.rating?' · ★ '+Number(b.rating).toFixed(1):'')+'</div>'
+            + '</div>'
+          + '</div>'
+          + '<button type="button" class="sec" style="padding:6px 10px;font-size:12px;white-space:nowrap;flex:none" onclick="if(window.openRegisteredBusiness)window.openRegisteredBusiness(\''+PX.e(b.id)+'\')">View profile ↗</button>'
+        + '</div>'
+        + (b.description ? '<div style="font-size:13px;line-height:1.45;color:var(--tx)">'+PX.e(b.description)+'</div>' : '')
+        + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">'
+          + statTile("Posts", b.posts_count)
+          + statTile("Products", b.products_count)
+          + statTile("Photos", b.photos_count)
+          + statTile("Videos", b.videos_count)
+        + '</div>'
+        + '<div class="mu" style="font-size:12px">Registered '+PX.e(fmtShort(b.created_at))+(b.phone?' · '+PX.e(b.phone):'')+(b.email?' · '+PX.e(b.email):'')+'</div>'
+        + bGalleryHtml
+        + prodsHtml
+        + '</div>';
+    }).join("");
+    bizSection = '<div style="display:grid;gap:8px"><div style="font-size:15px;font-weight:700;padding:2px 2px 0">Business Account Information ('+businesses.length+')</div>'+bizCards+'</div>';
+  }
+
+  // Published Posts Section (photo grid + playable videos + text/business posts)
+  var filterTabs = [
+    ["all", "All (" + Number(act.total_posts || 0) + ")"],
+    ["photos", "Photos (" + Number(act.photo_posts || 0) + ")"],
+    ["videos", "Videos (" + Number(act.video_posts || 0) + ")"],
+    ["business", "Business (" + Number(act.business_posts || 0) + ")"],
+  ].map(function(t){
+    var sel = postsFilter === t[0];
+    return '<button type="button" class="'+(sel?'pri':'sec')+'" style="padding:6px 11px;font-size:12px;white-space:nowrap" onclick="loadMoreAdminAccountPosts(\''+t[0]+'\')">'+t[1]+'</button>';
+  }).join("");
+
+  var videoItems = posts.filter(function(p){ return p.media_type === "video"; });
+  var photoItems = posts.filter(function(p){ return p.media_type === "photo"; });
+  var textItems = posts.filter(function(p){ return p.media_type !== "video" && p.media_type !== "photo"; });
+
+  var videoHtml = videoItems.length
+    ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px">'
+      + videoItems.map(function(p){
+          return '<div class="card" style="overflow:hidden;display:grid;border:1px solid #2a2a31">'
+            + (p.video_url
+                ? '<video src="'+PX.e(p.video_url)+'"'+(p.thumbnail_url?' poster="'+PX.e(p.thumbnail_url)+'"':'')+' controls preload="metadata" playsinline style="width:100%;aspect-ratio:16/10;background:#000;display:block;object-fit:cover"></video>'
+                : '<div style="aspect-ratio:16/10;background:#141418;display:grid;place-items:center" class="mu">Video unavailable</div>')
+            + '<div style="padding:10px;display:grid;gap:6px">'
+              + '<div style="font-size:13px;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+PX.e(p.caption || p.title || "Video post")+'</div>'
+              + (p.business_name ? '<div class="mu" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(p.business_name)+'</div>' : '')
+              + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px" class="mu">'
+                + '<span style="font-size:11.5px">♥ '+Number(p.likes_count || 0)+' · 💬 '+Number(p.comments_count || 0)+' · '+PX.e(fmtShort(p.created_at))+'</span>'
+                + '<button type="button" class="sec" style="padding:4px 9px;font-size:11.5px" onclick="openAdminAccountPostModal(\''+PX.e(p.id)+'\')">Details</button>'
+              + '</div>'
+            + '</div>'
+          + '</div>';
+        }).join("")
+      + '</div>'
+    : '';
+
+  var photoGridHtml = photoItems.length
+    ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px">'
+      + photoItems.map(function(p){
+          return '<button type="button" onclick="openAdminAccountPostModal(\''+PX.e(p.id)+'\')" style="border:1px solid #2a2a31;border-radius:10px;background:#141417;color:inherit;padding:0;overflow:hidden;text-align:left;cursor:pointer;display:grid">'
+            + (p.image_url
+                ? '<img src="'+PX.e(p.image_url)+'" alt="" loading="lazy" onerror="this.style.display=\'none\'" style="width:100%;aspect-ratio:1/1;object-fit:cover;display:block">'
+                : '<div style="width:100%;aspect-ratio:1/1;display:grid;place-items:center" class="mu">No photo</div>')
+            + '<div style="padding:8px;display:grid;gap:3px;min-width:0">'
+              + '<div style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(p.caption || "Photo post")+'</div>'
+              + (p.business_name ? '<div class="mu" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(p.business_name)+'</div>' : '')
+              + '<div class="mu" style="font-size:11px">♥ '+Number(p.likes_count || 0)+' · 💬 '+Number(p.comments_count || 0)+' · '+PX.e(fmtShort(p.created_at))+'</div>'
+            + '</div>'
+          + '</button>';
+        }).join("")
+      + '</div>'
+    : '';
+
+  var textListHtml = textItems.length
+    ? '<div style="display:grid;gap:8px">'
+      + textItems.map(function(p){
+          return '<button type="button" onclick="openAdminAccountPostModal(\''+PX.e(p.id)+'\')" class="card pad" style="width:100%;text-align:left;color:inherit;cursor:pointer;display:grid;gap:5px;border:1px solid #2a2a31">'
+            + (p.business_name ? '<div style="font-size:12px;font-weight:600;color:var(--act,#2effb9)">'+PX.e(p.business_name)+'</div>' : '')
+            + '<div style="font-size:13px;line-height:1.45;overflow-wrap:anywhere">'+PX.e(p.caption || "Post")+'</div>'
+            + '<div class="mu" style="font-size:11.5px">♥ '+Number(p.likes_count || 0)+' · 💬 '+Number(p.comments_count || 0)+' · '+PX.e(fmtShort(p.created_at))+'</div>'
+          + '</button>';
+        }).join("")
+      + '</div>'
+    : '';
+
+  var postsEmptyHtml = !posts.length
+    ? '<div class="mu" style="padding:18px 8px;text-align:center;font-size:13px">'+(postsFilter === "all" ? "No posts have been published by this account yet." : "No matching posts in this filter.")+'</div>'
+    : '';
+
+  var publishedPostsSection =
+    '<div id="adminAccountPublishedPosts" class="card pad" style="display:grid;gap:12px">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+      + '<div><div style="font-size:15px;font-weight:700">Published Posts</div><div class="mu" style="font-size:12px">'+Number(window._adminAccountPostsTotal || posts.length).toLocaleString()+' total matching</div></div>'
+    + '</div>'
+    + '<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:2px">'+filterTabs+'</div>'
+    + (videoHtml ? '<div style="display:grid;gap:6px"><div class="mu" style="font-size:12px;font-weight:600">Video posts ('+videoItems.length+')</div>'+videoHtml+'</div>' : '')
+    + (photoGridHtml ? '<div style="display:grid;gap:6px"><div class="mu" style="font-size:12px;font-weight:600">Photo posts ('+photoItems.length+')</div>'+photoGridHtml+'</div>' : '')
+    + (textListHtml ? '<div style="display:grid;gap:6px"><div class="mu" style="font-size:12px;font-weight:600">Business updates ('+textItems.length+')</div>'+textListHtml+'</div>' : '')
+    + postsEmptyHtml
+    + (window._adminAccountPostsHasMore ? '<button type="button" class="sec" style="width:100%" '+(window._adminAccountPostsLoadingMore?'disabled':'')+' onclick="loadMoreAdminAccountPosts()">'+(window._adminAccountPostsLoadingMore?'Loading posts…':'Load more posts')+'</button>' : '')
+    + '</div>';
+
+  return '<div style="display:grid;gap:12px">'
+    + '<div class="row" style="align-items:center;gap:10px">'
+      + '<div style="display:flex;align-items:center;gap:11px;min-width:0;flex:1">'
+        + avatarHtml
+        + '<div style="min-width:0">'
+          + '<div class="name" style="font-size:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(title)+'</div>'
+          + '<div class="mu" style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(a.handle?'@'+PX.e(a.handle)+' · ':'')+PX.e(a.email || "")+'</div>'
+          + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;font-size:11.5px;font-weight:600">'
+            + '<span style="color:'+statusColor+'">● '+PX.e(statusLabel)+'</span>'
+            + (a.is_admin ? '<span style="color:var(--act,#2effb9)">· Admin</span>' : '')
+            + (a.is_premium ? '<span style="color:#f5d77f">· Premium</span>' : '')
+          + '</div>'
+        + '</div>'
+      + '</div>'
+      + '<div style="display:flex;align-items:center;gap:6px;flex:none">'
+        + actionMenu
+        + '<button class="sec" onclick="closeAdminAccountDetail()">Back</button>'
+      + '</div>'
+    + '</div>'
+    + (isSuspended ? '<div class="card pad" style="border-color:#7a3333;color:#ffaaaa;font-size:13px"><b>Account suspended:</b> '+PX.e((a.moderation && a.moderation.last_reason) || "Sign-in and publishing are currently disabled.")+'</div>' : '')
+    + profileCard
+    + activityCard
+    + publishedPostsSection
+    + bizSection
+    + '</div>';
 }
 function adminAccountsView(){
-  var d=window._adminAccounts||{},rows=d.accounts||[],fmt=function(v){return v?new Date(Number(v)).toLocaleDateString():"—";};
+  var d=window._adminAccounts||{},rows=d.accounts||[],fmt=function(v){return v?new Date(Number(v)).toLocaleDateString([], { month:"short", day:"numeric", year:"numeric" }):"—";};
   if(!window._adminAccounts&&!window._adminAccountsLoading&&!window._adminAccountsErr)setTimeout(function(){loadAdminAccounts(1,"");},0);
   var list=rows.map(function(x){
     var title=x.name||x.handle||x.email||"Account";
-    var mText=(Array.isArray(x.auth_methods)&&x.auth_methods.length)?x.auth_methods.join(", "):"Unknown";
-    return '<button type="button" onclick="openAdminAccountDetail(\''+PX.e(x.id)+'\',event)" style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--bd);background:transparent;color:inherit;padding:12px 0;font:inherit;cursor:pointer"><div class="row" style="gap:8px;align-items:flex-start"><b style="min-width:0;overflow-wrap:anywhere">'+PX.e(title)+'</b>'+(x.is_admin?'<span class="mu" style="font-size:12px">Admin</span>':"")+'</div><div class="mu" style="margin-top:4px;overflow-wrap:anywhere">'+(x.handle?'@'+PX.e(x.handle)+' · ':"")+PX.e(x.email||"")+'</div><div class="mu" style="margin-top:3px;font-size:12px">Registered '+fmt(x.created_at)+' · '+PX.e(mText)+(x.is_premium?' · Premium':"")+'</div></button>';
+    var mText=x.registered_method||((Array.isArray(x.auth_methods)&&x.auth_methods.length)?x.auth_methods.join(" / "):"Unknown");
+    var postsCnt=Number(x.posts_count||0);
+    var postsLbl=postsCnt===1?"1 post":(postsCnt.toLocaleString()+" posts");
+    var statusLabel=x.status_label||(x.is_suspended?"Suspended":(x.is_restricted?"Restricted":"Active"));
+    var statusCol=x.is_suspended?"#ff8585":(x.is_restricted?"#ffd27d":"var(--act,#2effb9)");
+    var avatar=x.avatar
+      ?'<img src="'+PX.e(x.avatar)+'" alt="" loading="lazy" onerror="this.style.display=\'none\'" style="width:40px;height:40px;border-radius:50%;object-fit:cover;flex:none;border:1px solid #303038">'
+      :'<div style="width:40px;height:40px;border-radius:50%;background:#222228;border:1px solid #303038;display:grid;place-items:center;font-weight:700;font-size:15px;flex:none">'+PX.e(String(title).slice(0,1).toUpperCase())+'</div>';
+    return '<button type="button" onclick="openAdminAccountDetail(\''+PX.e(x.id)+'\',event)" style="display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--bd);background:transparent;color:inherit;padding:12px 0;font:inherit;cursor:pointer">'
+      + avatar
+      + '<div style="min-width:0;flex:1">'
+        + '<div class="row" style="gap:8px;align-items:center"><b style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(title)+'</b><span style="font-size:11.5px;font-weight:600;color:'+statusCol+';flex:none">● '+PX.e(statusLabel)+(x.is_admin?' · Admin':'')+'</span></div>'
+        + '<div class="mu" style="margin-top:3px;font-size:12.5px;overflow-wrap:anywhere">'+(x.handle?'@'+PX.e(x.handle)+' · ':"")+PX.e(x.email||"")+'</div>'
+        + '<div class="mu" style="margin-top:4px;font-size:12px">Registered '+fmt(x.created_at)+' · '+PX.e(mText)+' · '+postsLbl+(x.is_premium?' · Premium':"")+'</div>'
+      + '</div>'
+    + '</button>';
   }).join("");
   var total=Number(d.total||0),pages=Math.max(1,Math.ceil(total/(Number(d.page_size)||50)));
   var regPeriodLabel={0:"All time",1:"Last 24 hours",3:"Last 3 days",7:"Last 7 days",30:"Last 30 days"}[Number(window._adminRegistrationDays||0)]||"All time";
-  return '<div style="display:grid;gap:12px"><div class="row"><div><div class="name" style="font-size:22px">Registered accounts</div><div class="mu">'+(window._adminAccountsLoading?"Loading…":total.toLocaleString()+" matching · "+regPeriodLabel)+'</div></div><button class="sec" onclick="closeAdminAccounts()">Back</button></div><div class="card pad"><input id="adminAccountSearch" value="'+PX.e(window._adminAccountsQuery)+'" placeholder="Search name, email or username" style="width:100%;margin-bottom:8px"><button class="sec" style="width:100%" onclick="loadAdminAccounts(1,document.getElementById(\'adminAccountSearch\').value)">Search accounts</button>'+(window._adminAccountsErr?'<div class="mu" style="color:#ffaaaa;margin-top:10px">'+PX.e(window._adminAccountsErr)+'</div>':"")+(list||(!window._adminAccountsLoading?'<div class="mu" style="padding:14px 0">No matching accounts.</div>':""))+'<div class="row" style="margin-top:12px"><button class="sec" '+(window._adminAccountsPage<=1?'disabled':"")+' onclick="loadAdminAccounts('+Math.max(1,window._adminAccountsPage-1)+')">Previous</button><span class="mu">Page '+window._adminAccountsPage+' of '+pages+'</span><button class="sec" '+(window._adminAccountsPage>=pages?'disabled':"")+' onclick="loadAdminAccounts('+Math.min(pages,window._adminAccountsPage+1)+')">Next</button></div></div></div>';
+  var periodBtns=[[0,"All"],[1,"24h"],[3,"3d"],[7,"7d"],[30,"30d"]].map(function(o){
+    var sel=Number(window._adminRegistrationDays||0)===o[0];
+    return '<button type="button" class="'+(sel?'pri':'sec')+'" style="padding:5px 9px;font-size:12px" onclick="window._adminRegistrationDays='+o[0]+';loadAdminAccounts(1,window._adminAccountsQuery||\'\',true)">'+o[1]+'</button>';
+  }).join("");
+  return '<div style="display:grid;gap:12px"><div class="row"><div><div class="name" style="font-size:22px">Registered accounts</div><div class="mu">'+(window._adminAccountsLoading?"Loading…":total.toLocaleString()+" matching · "+regPeriodLabel)+'</div></div><button class="sec" onclick="closeAdminAccounts()">Back</button></div><div class="card pad"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'+periodBtns+'</div><div style="display:flex;gap:8px;margin-bottom:8px"><input id="adminAccountSearch" type="search" value="'+PX.e(window._adminAccountsQuery)+'" placeholder="Search name, username or email" onkeydown="if(event.key===\'Enter\'){loadAdminAccounts(1,this.value,true)}" style="flex:1;min-width:0;margin:0"><button type="button" class="sec" onclick="loadAdminAccounts(1,document.getElementById(\'adminAccountSearch\').value,true)" style="white-space:nowrap">Search</button></div>'+(window._adminAccountsErr?'<div class="mu" style="color:#ffaaaa;margin-top:10px">'+PX.e(window._adminAccountsErr)+'</div>':"")+(list||(!window._adminAccountsLoading?'<div class="mu" style="padding:14px 0">No matching accounts.</div>':""))+'<div class="row" style="margin-top:12px"><button class="sec" '+(window._adminAccountsPage<=1?'disabled':"")+' onclick="loadAdminAccounts('+Math.max(1,window._adminAccountsPage-1)+')">Previous</button><span class="mu">Page '+window._adminAccountsPage+' of '+pages+'</span><button class="sec" '+(window._adminAccountsPage>=pages?'disabled':"")+' onclick="loadAdminAccounts('+Math.min(pages,window._adminAccountsPage+1)+')">Next</button></div></div></div>';
 }
 function adminView(){
   if(!window.PX||!PX.u)return '<div class="card pad"><div class="name">Sign in to access Admin.</div></div>';
@@ -16921,10 +17388,17 @@ function adminView(){
     popAccListHtml=popAccRows.map(function(acc){
       var displayName=acc.name||acc.handle||acc.email||"Account";
       var handleTxt=acc.handle?"@"+acc.handle:"No username";
-      var methodTxt=(Array.isArray(acc.auth_methods)&&acc.auth_methods.length)?acc.auth_methods.join(" / "):"Unknown";
-      return '<button type="button" onclick="openAdminAccountDetail(\''+PX.e(acc.id)+'\',event)" style="display:block;width:100%;text-align:left;border:0;border-top:1px solid #26262a;background:transparent;color:inherit;padding:8px 4px;font:inherit;cursor:pointer">'+
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><span style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(displayName)+'</span><span class="mu" style="font-size:10.5px;white-space:nowrap;flex:none">'+PX.e(fmtShortDate(acc.created_at))+'</span></div>'+
-        '<div class="mu" style="font-size:11.5px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(handleTxt)+' · '+PX.e(methodTxt)+(acc.is_admin?' · Admin':'')+(acc.is_premium?' · Premium':'')+'</div>'+
+      var methodTxt=acc.registered_method||((Array.isArray(acc.auth_methods)&&acc.auth_methods.length)?acc.auth_methods.join(" / "):"Unknown");
+      var pCnt=Number(acc.posts_count||0);
+      var av=acc.avatar
+        ?'<img src="'+PX.e(acc.avatar)+'" alt="" loading="lazy" onerror="this.style.display=\'none\'" style="width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none">'
+        :'<div style="width:30px;height:30px;border-radius:50%;background:#222228;display:grid;place-items:center;font-weight:700;font-size:12px;flex:none">'+PX.e(String(displayName).slice(0,1).toUpperCase())+'</div>';
+      return '<button type="button" onclick="openAdminAccountDetail(\''+PX.e(acc.id)+'\',event)" style="display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;border-top:1px solid #26262a;background:transparent;color:inherit;padding:8px 4px;font:inherit;cursor:pointer">'+
+        av+
+        '<div style="min-width:0;flex:1">'+
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><span style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(displayName)+'</span><span class="mu" style="font-size:10.5px;white-space:nowrap;flex:none">'+PX.e(fmtShortDate(acc.created_at))+'</span></div>'+
+          '<div class="mu" style="font-size:11.5px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(handleTxt)+' · '+PX.e(methodTxt)+' · '+pCnt+' '+(pCnt===1?'post':'posts')+(acc.is_suspended?' · Suspended':'')+(acc.is_admin?' · Admin':'')+'</div>'+
+        '</div>'+
       '</button>';
     }).join("");
   } else {
