@@ -2942,24 +2942,32 @@ async function handle(request, env, url, ctx = null) {
         } else if (section === "community") {
           const hasNoComms = (data.communities || []).length === 0 && !q && !community;
           const hasTooFewPosts = (data.items || []).length < 10 && offsetParam === 0 && !q && !community;
+          const needsMoreCommDepth = !q && !community && (data.total || 0) < 120;
           const missingCommCounts = (data.communities || []).length > 0 && !(data.communities || []).some((c) => c.members_count != null);
           if (hasNoComms || hasTooFewPosts) {
             if (hasNoComms) await syncSocialCommunities(env);
-            if (hasTooFewPosts) await syncSocialFeed(env, { force: true, maxSources: 10, maxSubrequests: 14 });
+            if (hasTooFewPosts) await syncSocialFeed(env, { force: true, maxSources: 16, maxSubrequests: 20 });
             data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed, seen, excludeVideos, recentVideos });
-          } else if (isStale || missingCommCounts || missingOrigEngagement || isSocialSyncInProgress()) {
+            if ((data.total || 0) < 120) {
+              scheduleBg(() => syncSocialFeed(env, { force: true, maxSources: 16, maxSubrequests: 20 }));
+            }
+          } else if (isStale || needsMoreCommDepth || missingCommCounts || missingOrigEngagement || isSocialSyncInProgress()) {
             scheduleBg(async () => {
               if (missingCommCounts) await syncSocialCommunities(env);
-              await syncSocialFeed(env, { force: false, maxSources: 10, maxSubrequests: 14 });
+              await syncSocialFeed(env, { force: needsMoreCommDepth, maxSources: 16, maxSubrequests: 20 });
             });
           }
         } else {
           const isSparseExplore = (data.items || []).length < 10 && offsetParam === 0 && !q && (data.userPosts || []).length === 0;
+          const needsMoreDepth = !q && (data.total || 0) < 250;
           if (isSparseExplore) {
-            await syncSocialFeed(env, { force: true, maxSources: 10, maxSubrequests: 16 });
+            await syncSocialFeed(env, { force: true, maxSources: 16, maxSubrequests: 20 });
             data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed, seen, excludeVideos, recentVideos });
-          } else if (isStale || missingOrigEngagement || isSocialSyncInProgress()) {
-            scheduleBg(() => syncSocialFeed(env, { force: false, maxSources: 12, maxSubrequests: 18 }));
+            if ((data.total || 0) < 250) {
+              scheduleBg(() => syncSocialFeed(env, { force: true, maxSources: 16, maxSubrequests: 20 }));
+            }
+          } else if (isStale || needsMoreDepth || missingOrigEngagement || isSocialSyncInProgress()) {
+            scheduleBg(() => syncSocialFeed(env, { force: needsMoreDepth, maxSources: 16, maxSubrequests: 20 }));
           } else {
             scheduleBg(() => syncSocialVideos(env, { force: false }));
           }
@@ -3021,11 +3029,11 @@ async function handle(request, env, url, ctx = null) {
         }
         if (section === "community") {
           const comms = await syncSocialCommunities(env);
-          const feedRes = await syncSocialFeed(env, { force: true, maxSources: 10, maxSubrequests: 14 });
+          const feedRes = await syncSocialFeed(env, { force: true, maxSources: 16, maxSubrequests: 20 });
           return { communities: comms.length, ...feedRes };
         }
         if (section !== "following") {
-          return await syncSocialFeed(env, { force: true, maxSources: 12, maxSubrequests: 18 });
+          return await syncSocialFeed(env, { force: true, maxSources: 16, maxSubrequests: 22 });
         }
         return { skipped: true };
       };

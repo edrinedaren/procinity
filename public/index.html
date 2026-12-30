@@ -18112,7 +18112,7 @@ window.loadSocialFeed=function(opts){
   var coord=window._feedRequestCoordinator;
 
   if(append){
-    if(_soc.loadingMore||_soc.loading||!_soc.hasMore||(coord&&coord.isActive&&coord.isActive("social:explore"))){
+    if(_soc.loadingMore||_soc.loading||(!_soc.hasMore&&!_soc.videoHasMore)||(coord&&coord.isActive&&coord.isActive("social:explore"))){
       return false;
     }
   }else{
@@ -18195,7 +18195,7 @@ window.loadSocialFeed=function(opts){
       _soc.qLoaded=q;
       _soc.loaded=true;_soc.loading=false;_soc.loadingMore=false;_soc.err="";
       _soc.renderSeq=Number(_soc.renderSeq||0)+1;
-      if(S.tab==="me"&&!S.mt&&(S.ft==null||S.ft===1))render();
+      if(S.tab==="me"&&!S.mt&&(S.ft==null||S.ft===1)){render();if(window._socSyncAutoSentinel)window._socSyncAutoSentinel();}
       return true;
     });
   }).catch(function(err){
@@ -18762,6 +18762,42 @@ window._socRefreshNow=function(){
 };
 (function(){
   var t=null;
+  var _obs=null;
+  var _obsEl=null;
+  function _triggerNext(){
+    if(!window.S||S.tab!=="me"||S.mt)return;
+    if(_soc.mode==="placeholder")return;
+    if(S.ft===0){
+      if(_soc.folLoaded&&!_soc.folLoadingMore&&!_soc.folLoading&&_soc.folHasMore)loadSocialFollowing({append:true});
+    }else if(S.ft==null||S.ft===1){
+      if(_soc.loaded&&!_soc.loadingMore&&!_soc.loading&&(_soc.hasMore||_soc.videoHasMore))loadSocialFeed({append:true});
+    }else if(S.ft===3){
+      if(_soc.persLoaded&&!_soc.persLoadingMore&&!_soc.persLoading&&_soc.persHasMore)loadSocialPersonnel({append:true});
+    }else if(S.ft===2&&S.cs!==2){
+      if(_soc.commLoaded&&!_soc.commLoadingMore&&!_soc.commLoading&&_soc.commHasMore)loadSocialCommunities({append:true});
+    }
+  }
+  window._socSyncAutoSentinel=function(){
+    if(typeof IntersectionObserver!=="function"||typeof document==="undefined")return;
+    var el=document.getElementById("socAutoSentinel");
+    if(!el){
+      if(_obs&&_obsEl){try{_obs.unobserve(_obsEl)}catch(e){}}
+      _obsEl=null;
+      return;
+    }
+    if(_obsEl===el)return;
+    if(!_obs){
+      _obs=new IntersectionObserver(function(entries){
+        for(var i=0;i<entries.length;i++){
+          if(entries[i].isIntersecting){_triggerNext();break;}
+        }
+      },{rootMargin:"2000px 0px"});
+    }else if(_obsEl){
+      try{_obs.unobserve(_obsEl)}catch(e){}
+    }
+    _obsEl=el;
+    try{_obs.observe(el)}catch(e){}
+  };
   window.addEventListener("scroll",function(){
     if(!window.S||S.tab!=="me"||S.mt)return;
     if(_soc.mode==="placeholder")return;
@@ -18770,18 +18806,11 @@ window._socRefreshNow=function(){
       t=null;
       var sb=(window.innerHeight||document.documentElement.clientHeight||800)+(window.scrollY||window.pageYOffset||0);
       var th=document.documentElement.scrollHeight||document.body.scrollHeight||0;
-      if(th>0&&(th-sb)<900){
-        if(S.ft===0){
-          if(_soc.folLoaded&&!_soc.folLoadingMore&&_soc.folHasMore)loadSocialFollowing({append:true});
-        }else if(S.ft==null||S.ft===1){
-          if(_soc.loaded&&!_soc.loadingMore&&_soc.hasMore)loadSocialFeed({append:true});
-        }else if(S.ft===3){
-          if(_soc.persLoaded&&!_soc.persLoadingMore&&_soc.persHasMore)loadSocialPersonnel({append:true});
-        }else if(S.ft===2&&S.cs!==2){
-          if(_soc.commLoaded&&!_soc.commLoadingMore&&_soc.commHasMore)loadSocialCommunities({append:true});
-        }
+      if(th>0&&(th-sb)<2200){
+        _triggerNext();
       }
-    },160);
+      if(window._socSyncAutoSentinel)window._socSyncAutoSentinel();
+    },45);
   },{passive:true});
 })();
 window.setSocialFeedMode=function(mode){
@@ -18960,9 +18989,9 @@ function commList(){
 
   var html=items.map(externalCommPost).join("");
   if(_soc.commHasMore&&S.cs!==1){
-    html+='<div style="padding:8px 0 18px;text-align:center"><button type="button" class="sec" onclick="loadSocialCommunities({append:true})" style="width:100%;padding:11px 16px;border-radius:12px;border:1px solid #2b2b2e;font-size:14px">'
-      +(_soc.commLoadingMore?"Loading more posts…":"Load more posts")
-    +'</button></div>';
+    html+='<div id="socAutoSentinel" data-soc-sentinel="1" class="mu" style="padding:10px 0 16px;text-align:center;font-size:13px;min-height:2px">'
+      +(_soc.commLoadingMore?"Loading more posts…":"")
+    +'</div>';
   }
   return html;
 }
@@ -20469,9 +20498,9 @@ function feedView(){
         if(folHtml){
           cards=folHtml;
           if(_soc.folHasMore){
-            cards+='<div style="padding:8px 0 18px;text-align:center"><button type="button" class="sec" onclick="loadSocialFollowing({append:true})" style="width:100%;padding:11px 16px;border-radius:12px;border:1px solid #2b2b2e;font-size:14px">'
-              +(_soc.folLoadingMore?"Loading more posts…":"Load more posts")
-            +'</button></div>';
+            cards+='<div id="socAutoSentinel" data-soc-sentinel="1" class="mu" style="padding:10px 0 16px;text-align:center;font-size:13px;min-height:2px">'
+              +(_soc.folLoadingMore?"Loading more posts…":"")
+            +'</div>';
           }
         }else if(fq){
           cards='<div class="mu">No posts found.</div>';
@@ -20548,9 +20577,9 @@ function feedView(){
       if(combined.length){
         cards=combined.join("");
         if(_soc.hasMore||_soc.videoHasMore){
-          cards+='<div style="padding:8px 0 18px;text-align:center"><button type="button" class="sec" onclick="loadSocialFeed({append:true})" style="width:100%;padding:11px 16px;border-radius:12px;border:1px solid #2b2b2e;font-size:14px">'
-            +(_soc.loadingMore?"Loading more posts…":"Load more posts")
-          +'</button></div>';
+          cards+='<div id="socAutoSentinel" data-soc-sentinel="1" class="mu" style="padding:10px 0 16px;text-align:center;font-size:13px;min-height:2px">'
+            +(_soc.loadingMore?"Loading more posts…":"")
+          +'</div>';
         }
       }else if(_soc.err){
         cards='<div class="card pad" data-explore-err="1" style="border-color:#2b2b2e;text-align:center;padding:24px 16px"><div class="name" style="font-size:15px">Social feed unavailable</div><div class="mu" style="margin-top:6px;font-size:13px">'+esc(_soc.err)+'</div><button type="button" class="pri" style="margin-top:12px;padding:8px 18px" onclick="loadSocialFeed({force:true})">Retry</button></div>';

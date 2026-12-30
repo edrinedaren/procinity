@@ -25,12 +25,12 @@ import {
 export const SOCIAL_SYNC_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
 export const MAX_POST_RETENTION_MS = 72 * 3600 * 1000; // 72 hours preferred fresh window (3 days)
 export const MAX_ARCHIVE_RETENTION_MS = 14 * 24 * 3600 * 1000; // 14 days DB retention cap so low-frequency topics & sparse DBs stay populated
-const MAX_ACTIVE_POSTS_KEPT = 1500;
-const MAX_COMMUNITY_POSTS_KEPT = 800;
+const MAX_ACTIVE_POSTS_KEPT = 1800;
+const MAX_COMMUNITY_POSTS_KEPT = 900;
 const MAX_COMMUNITY_DETAIL_KEPT = 300;
 const MAX_FEED_CANDIDATE_POOL = 1500;
-const FEED_RECENCY_POOL_LIMIT = 650;
-const FEED_POPULAR_POOL_LIMIT = 450;
+const FEED_RECENCY_POOL_LIMIT = 800;
+const FEED_POPULAR_POOL_LIMIT = 550;
 const FEED_ARCHIVE_POOL_LIMIT = 400;
 const ELIGIBLE_POST_MODERATION_SQL =
   "status='active' AND COALESCE(moderation_status,'') NOT IN ('rejected','quarantined','blocked','removed','flagged')";
@@ -248,7 +248,7 @@ export const BSKY_PUBLISHER_SOURCES = [
     name: "MIT Technology Review",
     section: "explore",
     topic: "Technology",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=technologyreview.com&filter=posts_no_replies&limit=20",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=technologyreview.com&filter=posts_no_replies&limit=35",
   },
   {
     id: "bsky_techcrunch",
@@ -258,7 +258,7 @@ export const BSKY_PUBLISHER_SOURCES = [
     name: "TechCrunch",
     section: "explore",
     topic: "Entrepreneurship & Tech",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=techcrunch.com&filter=posts_no_replies&limit=20",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=techcrunch.com&filter=posts_no_replies&limit=35",
   },
   {
     id: "bsky_fastcompany",
@@ -268,7 +268,7 @@ export const BSKY_PUBLISHER_SOURCES = [
     name: "Fast Company",
     section: "explore",
     topic: "Business & Innovation",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=fastcompany.com&filter=posts_no_replies&limit=20",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=fastcompany.com&filter=posts_no_replies&limit=35",
   },
   {
     id: "bsky_inc",
@@ -278,7 +278,7 @@ export const BSKY_PUBLISHER_SOURCES = [
     name: "Inc. Magazine",
     section: "explore",
     topic: "Entrepreneurship",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=inc.com&filter=posts_no_replies&limit=20",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=inc.com&filter=posts_no_replies&limit=35",
   },
   {
     id: "bsky_edsurge",
@@ -288,7 +288,7 @@ export const BSKY_PUBLISHER_SOURCES = [
     name: "EdSurge",
     section: "explore",
     topic: "Education",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=edsurge.com&filter=posts_no_replies&limit=20",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=edsurge.com&filter=posts_no_replies&limit=35",
   },
   {
     id: "bsky_khanacademy",
@@ -298,7 +298,7 @@ export const BSKY_PUBLISHER_SOURCES = [
     name: "Khan Academy",
     section: "explore",
     topic: "Education",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=khanacademy.org&filter=posts_no_replies&limit=20",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=khanacademy.org&filter=posts_no_replies&limit=35",
   },
   {
     id: "bsky_economist",
@@ -308,7 +308,7 @@ export const BSKY_PUBLISHER_SOURCES = [
     name: "The Economist",
     section: "explore",
     topic: "Business",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=economist.com&filter=posts_no_replies&limit=20",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=economist.com&filter=posts_no_replies&limit=35",
   },
   {
     id: "bsky_arstechnica",
@@ -318,7 +318,7 @@ export const BSKY_PUBLISHER_SOURCES = [
     name: "Ars Technica",
     section: "explore",
     topic: "Technology",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=arstechnica.com&filter=posts_no_replies&limit=20",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=arstechnica.com&filter=posts_no_replies&limit=35",
   },
 ];
 
@@ -333,7 +333,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Designers",
     role: "AI Researcher & Open Source Founder",
     topic: "Technology & Software Design",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=simonwillison.net&filter=posts_no_replies&limit=12",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=simonwillison.net&filter=posts_no_replies&limit=20",
   },
   {
     id: "bsky_prof_galloway",
@@ -345,7 +345,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Marketing",
     role: "NYU Stern Professor & Serial Entrepreneur",
     topic: "Marketing & Strategy",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=profgalloway.com&filter=posts_no_replies&limit=12",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=profgalloway.com&filter=posts_no_replies&limit=20",
   },
   {
     id: "bsky_prof_masnick",
@@ -357,7 +357,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Lawyers",
     role: "Techdirt Founder & IP / Tech Policy Lead",
     topic: "Lawyers & Tech Policy",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=masnick.com&filter=posts_no_replies&limit=12",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=masnick.com&filter=posts_no_replies&limit=20",
   },
   {
     id: "bsky_prof_jerry",
@@ -369,7 +369,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Lawyers",
     role: "Commercial Attorney & Legal Tech Evangelist",
     topic: "Lawyers & Commercial Legal",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=jerrylevine.com&filter=posts_no_replies&limit=12",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=jerrylevine.com&filter=posts_no_replies&limit=20",
   },
   {
     id: "bsky_prof_edzitron",
@@ -381,7 +381,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Brand Managers",
     role: "CEO at EZPR & Brand Strategist",
     topic: "Brand Strategy & Communications",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=edzitron.com&filter=posts_no_replies&limit=12",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=edzitron.com&filter=posts_no_replies&limit=20",
   },
   {
     id: "bsky_prof_casey",
@@ -393,7 +393,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Marketing",
     role: "Founder & Editor at Platformer",
     topic: "Digital Media & Growth",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=caseynewton.bsky.social&filter=posts_no_replies&limit=12",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=caseynewton.bsky.social&filter=posts_no_replies&limit=20",
   },
   {
     id: "bsky_prof_rand",
@@ -405,7 +405,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Marketing",
     role: "Co-founder of SparkToro & Business Author",
     topic: "Audience Research & Marketing",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=randfish.bsky.social&filter=posts_no_replies&limit=12",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=randfish.bsky.social&filter=posts_no_replies&limit=20",
   },
   {
     id: "bsky_prof_tim",
@@ -417,7 +417,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Brand Managers",
     role: "Founder & CEO at O'Reilly Media",
     topic: "Brand Leadership & Publishing",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=timoreilly.bsky.social&filter=posts_no_replies&limit=12",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=timoreilly.bsky.social&filter=posts_no_replies&limit=20",
   },
   {
     id: "bsky_prof_reid",
@@ -429,7 +429,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Main",
     role: "Co-Founder of LinkedIn & Entrepreneur",
     topic: "Entrepreneurship & Scaling",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=reidhoffman.bsky.social&filter=posts_no_replies&limit=12",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=reidhoffman.bsky.social&filter=posts_no_replies&limit=20",
   },
   {
     id: "bsky_prof_gabriella",
@@ -441,7 +441,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Photographers",
     role: "Professional Photographer & Visual Creator",
     topic: "Photographers & Visuals",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=gabriellanonino.com&filter=posts_no_replies&limit=12",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=gabriellanonino.com&filter=posts_no_replies&limit=20",
   },
   {
     id: "bsky_prof_kyle",
@@ -453,7 +453,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Photographers",
     role: "Street & Film Photographer",
     topic: "Photographers & Visuals",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=photosbykyle.bsky.social&filter=posts_no_replies&limit=12",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=photosbykyle.bsky.social&filter=posts_no_replies&limit=20",
   },
   {
     id: "bsky_prof_dominik",
@@ -465,7 +465,7 @@ export const BSKY_PROFESSIONAL_SOURCES = [
     profession: "Designers",
     role: "CTO & Design Systems Lead",
     topic: "Designers & UX Architecture",
-    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=dominik-wilkowski.com&filter=posts_no_replies&limit=12",
+    feedUrl: "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=dominik-wilkowski.com&filter=posts_no_replies&limit=20",
   },
 ];
 
@@ -481,7 +481,7 @@ export const BSKY_COMMUNITY_SOURCES = [
     community_desc: c.desc,
     name: c.name,
     topic: c.topic,
-    feedUrl: `https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=${encodeURIComponent(c.feed_uri)}&limit=25`,
+    feedUrl: `https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=${encodeURIComponent(c.feed_uri)}&limit=45`,
   })),
   ...BSKY_ORG_COMMUNITIES.filter((c) => c.include_posts).map((c) => ({
     id: c.source_id + "_posts",
@@ -494,7 +494,7 @@ export const BSKY_COMMUNITY_SOURCES = [
     community_desc: "",
     name: c.actor,
     topic: c.topic,
-    feedUrl: `https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(c.actor)}&filter=posts_no_replies&limit=15`,
+    feedUrl: `https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(c.actor)}&filter=posts_no_replies&limit=25`,
   })),
 ];
 
@@ -970,7 +970,7 @@ export function parseRssOrAtomXml(xmlText, source) {
     : xml.match(/<item\b[\s\S]*?<\/item>/gi) || [];
 
   const posts = [];
-  for (const block of blocks.slice(0, 25)) {
+  for (const block of blocks.slice(0, 40)) {
     const rawTitle = extractTag(block, "title");
     const title = cleanPlainText(rawTitle, 240);
     if (!title) continue;
@@ -1413,7 +1413,8 @@ export async function syncSocialFeed(env, {
     const row = await env.DB.prepare("SELECT MAX(last_sync_at) AS last_sync FROM social_sync_state").first();
     const lastSync = Math.max(lastFull, Number(row && row.last_sync) || 0);
     const count = Number(countRow && countRow.n) || 0;
-    if (count > 0 && lastSync && nowCheck - lastSync < SOCIAL_SYNC_INTERVAL_MS) {
+    const syncCooldownMs = count >= 250 ? SOCIAL_SYNC_INTERVAL_MS : 10_000;
+    if (count > 0 && lastSync && nowCheck - lastSync < syncCooldownMs) {
       return {
         skipped: true,
         cached: true,
@@ -1486,7 +1487,7 @@ export async function syncSocialFeed(env, {
         "orig_likes=excluded.orig_likes," +
         "orig_comments=excluded.orig_comments," +
         "orig_reposts=excluded.orig_reposts," +
-        "status=CASE WHEN external_social_posts.status='moderation_blocked' THEN 'moderation_blocked' ELSE excluded.status END," +
+        "status=CASE WHEN external_social_posts.status='moderation_blocked' THEN 'moderation_blocked' WHEN excluded.status='moderation_quarantined' AND external_social_posts.status='active' THEN 'active' ELSE excluded.status END," +
         "moderation_status=CASE WHEN external_social_posts.status='moderation_blocked' THEN external_social_posts.moderation_status ELSE excluded.moderation_status END," +
         "moderation_version=excluded.moderation_version," +
         "moderation_reason=CASE WHEN external_social_posts.status='moderation_blocked' THEN external_social_posts.moderation_reason ELSE excluded.moderation_reason END," +
@@ -1511,7 +1512,7 @@ export async function syncSocialFeed(env, {
     let connectedSources = 0;
     let attemptedSources = 0;
     const failedErrors = [];
-    const checkImagesOnSync = hasAiClassifierConfigured(env);
+    const syncAiBudget = { used: 0, limit: 6 };
 
     for (let i = 0; i < selectedSources.length; i++) {
       const src = selectedSources[i];
@@ -1547,8 +1548,11 @@ export async function syncSocialFeed(env, {
       for (const p of uniquePosts) {
         const mod = await moderateExternalSocialItem(env, p, {
           targetType: "external_social_post",
-          checkImages: !!(checkImagesOnSync && p.image_url),
+          checkImages: false,
           actorType: "sync",
+          skipCleanAi: true,
+          failOpenOnTransient: true,
+          aiBudget: syncAiBudget,
         });
         const rowStatus = mod.allowed ? "active" : (mod.failClosed ? "moderation_quarantined" : "moderation_blocked");
         if (mod.allowed) safePostsCount++;
@@ -1651,7 +1655,7 @@ export async function syncSocialFeed(env, {
         .bind(MAX_COMMUNITY_DETAIL_KEPT)
         .run().catch(() => {});
     }
-    await recheckStaleExternalPosts(env, { limit: 20, checkImages: checkImagesOnSync }).catch(() => {});
+    await recheckStaleExternalPosts(env, { limit: 300, checkImages: false }).catch(() => {});
     if (fullSync || !budget || (budget.limit - budget.used >= 12)) {
       await syncSocialVideos(env, { force: !!fullSync }).catch(() => {});
     }

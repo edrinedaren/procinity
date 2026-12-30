@@ -678,7 +678,8 @@ test("Pagination continues working after refresh and failed pagination resets lo
   sandbox.window._pxRefresh("manual");
   await sandbox.window._feedRequestCoordinator.whenIdle(allKeys);
   assert.match(viewEl.innerHTML, /Page 0 item/);
-  assert.match(viewEl.innerHTML, /Load more posts/);
+  assert.doesNotMatch(viewEl.innerHTML, /Load more posts/);
+  assert.match(viewEl.innerHTML, /id="socAutoSentinel"/);
 
   pageFail = true;
   await sandbox.window.loadSocialFeed({ append: true });

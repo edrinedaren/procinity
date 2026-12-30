@@ -123,7 +123,7 @@ const EXPLICIT_SOLICITATION_PATTERNS = [
 ];
 
 const BENIGN_CONTEXT_TERMS_RX = /\b(breast\s*feed(ing)?|lactat(ing|ion)|newborn|nursing\s+mother|swimwear|swimsuit|bikini|beachwear|poolside|sportswear|activewear|fitness|gym|workout|marathon|yoga|athletic|medical|anatomy|gynecology|urology|obstetrics|oncology|breast\s+cancer|mammogram|dermatology|physiotherapy|physical\s+therapy|museum|sculpture|renaissance|gallery|education|biology)\b/i;
-const BORDERLINE_TERMS_RX = /\b(nude|nudity|naked|lingerie|bikini|swimwear|erotic|sensual|boudoir|seductive|onlyfans|adult|nsfw|18\+|intimacy|sexual|fetish|escort|strip|cam|thigh|cleavage|topless)\b/i;
+const BORDERLINE_TERMS_RX = /\b(nude|nudity|naked|lingerie|bikini|swimwear|erotic|sensual|boudoir|seductive|onlyfans|fansly|nsfw|18\+|sexual|fetish|escort|camgirl|camsite|striptease|stripper|strip\s+club|adult\s+(?:film|video|content|site|club|star|entertainment)|web\s*cam\s*(?:girl|model|show)|cleavage|topless)\b/i;
 
 const _readyModDbs = new WeakSet();
 const _mediaApprovalCache = new Map(); // storage_key -> { approved, status, reason, sha256, ts }
@@ -2240,11 +2240,19 @@ export async function moderateExternalSocialItem(env, item, {
   targetType = "external_social_post",
   checkImages = false,
   actorType = "auto",
+  skipCleanAi = false,
+  failOpenOnTransient = false,
+  aiBudget = null,
 } = {}) {
   if (!item || typeof item !== "object") {
     return { allowed: false, status: "rejected", category: "invalid", reason: "Empty item." };
   }
   await ensureModerationTables(env);
+
+  const isBulkSync = actorType === "sync" || actorType === "rule_recheck" || actorType === "video_sync";
+  const effectiveSkipCleanAi = !!(skipCleanAi || isBulkSync);
+  const effectiveFailOpen = !!(failOpenOnTransient || isBulkSync);
+  const effectiveCheckImages = !!(checkImages && (!isBulkSync || actorType === "report_recheck"));
 
   // 1. Platform labels & explicit flags
   const labels = item._platformLabels || item.labels;
@@ -2298,7 +2306,7 @@ export async function moderateExternalSocialItem(env, item, {
   const contentHash = await sha256HexString(`${item.id || ""}:${combinedText}:${allUrls.join("|")}`);
 
   const urlAudit = await normalizeAndInspectUrls([combinedText, ...allUrls], {
-    resolveRedirects: checkImages || actorType === "report_recheck",
+    resolveRedirects: actorType === "report_recheck" || (!isBulkSync && effectiveCheckImages),
     timeoutMs: 3000,
   });
   if (urlAudit.blocked) {
@@ -2331,7 +2339,8 @@ export async function moderateExternalSocialItem(env, item, {
   }
 
   const aiConfigured = hasAiClassifierConfigured(env);
-  const extCacheKey = `ext:${MODERATION_RULE_VERSION}:${aiConfigured ? (checkImages ? "aiimg" : "aitxt") : "basic"}:${contentHash}`;
+  const runAiForThisItem = (aiConfigured && (!effectiveSkipCleanAi || effectiveCheckImages || det.needsSemanticReview)) || det.needsSemanticReview;
+  const extCacheKey = `ext:${MODERATION_RULE_VERSION}:${aiConfigured ? (effectiveCheckImages ? "aiimg" : "aitxt") : "basic"}:${contentHash}`;
   if (env.DB) {
     const now = Date.now();
     const cached = await env.DB.prepare(
@@ -2360,7 +2369,7 @@ export async function moderateExternalSocialItem(env, item, {
   }
 
   let effectiveAiActive = aiConfigured;
-  if (effectiveAiActive || det.needsSemanticReview || (checkImages && effectiveAiActive)) {
+  if (runAiForThisItem) {
     const mediaUrls = [...new Set([
       item.image_url,
       ...(Array.isArray(extra.images) ? extra.images : []),
@@ -2369,10 +2378,13 @@ export async function moderateExternalSocialItem(env, item, {
     ].filter((u) => typeof u === "string" && u.startsWith("https://")))].slice(0, 2);
 
     const visualPayloads = [];
-    if (checkImages && effectiveAiActive && mediaUrls.length) {
+    if (effectiveCheckImages && effectiveAiActive && mediaUrls.length) {
       for (const mu of mediaUrls) {
         const fetched = await fetchPublicMediaBytes(mu, { timeoutMs: 5000, maxBytes: 5 * 1024 * 1024 });
         if (!fetched.ok) {
+          if (effectiveFailOpen && !fetched.blocked) {
+            continue;
+          }
           await recordModerationDecision(env, {
             targetType,
             targetId: String(item.id || ""),
@@ -2399,7 +2411,19 @@ export async function moderateExternalSocialItem(env, item, {
       }
     }
 
+    const canSpendAiBudget = !aiBudget || (typeof aiBudget.limit === "number" && (aiBudget.used || 0) < aiBudget.limit);
+    if (!canSpendAiBudget && effectiveFailOpen) {
+      return {
+        allowed: true,
+        status: det.needsSemanticReview ? "pending_ai_review" : "approved",
+        category: "safe",
+        reason: "",
+        contentHash,
+      };
+    }
+
     if (effectiveAiActive || det.needsSemanticReview) {
+      if (aiBudget && typeof aiBudget.used === "number") aiBudget.used++;
       const aiRes = await classifyWithGemini({
         title: item.title || item.name || "",
         text: combinedText,
@@ -2408,12 +2432,20 @@ export async function moderateExternalSocialItem(env, item, {
         images: visualPayloads,
         kind: targetType,
         env,
-        timeoutMs: 9000,
+        timeoutMs: isBulkSync ? 5500 : 9000,
       });
       if (!aiRes.ok || aiRes.failClosed) {
         if (aiRes.invalidKey && !det.needsSemanticReview) {
           effectiveAiActive = false;
-        } else if (effectiveAiActive || det.needsSemanticReview || checkImages) {
+        } else if (effectiveFailOpen) {
+          return {
+            allowed: true,
+            status: det.needsSemanticReview ? "pending_ai_review" : "approved",
+            category: "safe",
+            reason: "",
+            contentHash,
+          };
+        } else if (effectiveAiActive || det.needsSemanticReview || effectiveCheckImages) {
           return {
             allowed: false,
             status: "quarantined",
@@ -2696,23 +2728,28 @@ export async function submitSocialContentReport(env, {
 
 // ---------- Rule-Bump Recheck & Existing Content Audit ----------
 
-export async function recheckStaleExternalPosts(env, { limit = 25, checkImages = false } = {}) {
-  if (!env || !env.DB) return { checked: 0, blocked: 0 };
+export async function recheckStaleExternalPosts(env, { limit = 150, checkImages = false } = {}) {
+  if (!env || !env.DB) return { checked: 0, blocked: 0, recovered: 0 };
   await ensureModerationTables(env);
   const now = Date.now();
   const res = await env.DB.prepare(
-    "SELECT * FROM external_social_posts WHERE (status='active' AND COALESCE(moderation_version,0) < ?) OR status='moderation_quarantined' ORDER BY updated_at DESC LIMIT ?"
+    "SELECT * FROM external_social_posts WHERE status='moderation_quarantined' OR (status='active' AND COALESCE(moderation_version,0) < ?) ORDER BY CASE WHEN status='moderation_quarantined' THEN 0 ELSE 1 END, updated_at DESC LIMIT ?"
   )
-    .bind(MODERATION_RULE_VERSION, Math.max(1, Math.min(200, Number(limit) || 25)))
+    .bind(MODERATION_RULE_VERSION, Math.max(1, Math.min(1000, Number(limit) || 150)))
     .all()
     .catch(() => ({ results: [] }));
   const rows = res.results || [];
   let blocked = 0;
+  let recovered = 0;
+  const aiBudget = { used: 0, limit: 6 };
   for (const row of rows) {
     const mod = await moderateExternalSocialItem(env, row, {
       targetType: "external_social_post",
       checkImages: !!(checkImages && row.image_url),
       actorType: "rule_recheck",
+      skipCleanAi: !checkImages,
+      failOpenOnTransient: !checkImages,
+      aiBudget,
     });
     if (!mod.allowed) {
       blocked++;
@@ -2724,6 +2761,7 @@ export async function recheckStaleExternalPosts(env, { limit = 25, checkImages =
         .run()
         .catch(() => {});
     } else {
+      if (row.status === "moderation_quarantined") recovered++;
       await env.DB.prepare(
         "UPDATE external_social_posts SET status='active', moderation_status=?, moderation_version=?, moderation_reason='', content_hash=? WHERE id=?"
       )
@@ -2732,7 +2770,7 @@ export async function recheckStaleExternalPosts(env, { limit = 25, checkImages =
         .catch(() => {});
     }
   }
-  return { checked: rows.length, blocked };
+  return { checked: rows.length, blocked, recovered };
 }
 
 export async function auditStoredSocialContent(env, { checkImages = false } = {}) {
