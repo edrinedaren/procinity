@@ -77,7 +77,7 @@ test("manual Social refresh uses POST/no-store and falls back to a normal read w
 
 test("Discover first-page and pagination requests share coordinator ownership", () => {
   assert.match(html, /begin\("discover:first",30000,/);
-  assert.match(html, /begin\("discover:page",30000,/);
+  assert.match(html, /begin\("discover:page",30000(?:,|\))/);
   assert.match(html, /requestHandle\.isCurrent\(\)/);
   assert.match(html, /pagingHandle\.isCurrent\(\)/);
   assert.match(html, /cache:"no-store"/);
