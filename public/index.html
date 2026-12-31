@@ -173,6 +173,94 @@
   };
 })();
 </script>
+<script type="text/javascript">
+(function(){
+  if(window.__pxClarityInit)return;
+  window.__pxClarityInit=true;
+  var CLARITY_ID="101seq7gn2o";
+  var CLARITY_SRC="https://www.clarity.ms/tag/"+CLARITY_ID;
+  try{
+    var existing=document.querySelector('script[src="'+CLARITY_SRC+'"]');
+    if(!existing){
+      (function(c,l,a,r,i,t,y){
+        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+      })(window,document,"clarity","script",CLARITY_ID);
+    }else if(typeof window.clarity!=="function"){
+      window.clarity=function(){(window.clarity.q=window.clarity.q||[]).push(arguments)};
+    }
+  }catch(e){}
+
+  var MASK_SEL=[
+    "#pxGate","#pxSheet","#profilePage","#accountPage","#profileSettingsPage",
+    "#msgPage","#convPage","#checkoutPage",
+    "#adminAccountDetailPage","#adminAccountProfileSection","#adminAccountSearch",
+    "#adminRegFilterPopup","#adminVisitorsPopup",
+    "input[type='password']","input[type='email']","input[type='tel']","textarea",
+    "input[autocomplete*='password' i]","input[autocomplete*='email' i]",
+    "input[autocomplete*='tel' i]","input[autocomplete*='one-time-code' i]",
+    "input[autocomplete*='street-address' i]","input[autocomplete*='cc-' i]",
+    "input[name*='password' i]","input[name*='passwd' i]",
+    "input[name*='email' i]","input[name*='phone' i]","input[name*='token' i]",
+    "[data-ph-no-capture]"
+  ].join(",");
+
+  function maskNode(node){
+    try{
+      if(!node||node.nodeType!==1)return;
+      if(node.matches&&node.matches(MASK_SEL)&&!node.hasAttribute("data-clarity-mask")){
+        node.setAttribute("data-clarity-mask","true");
+      }
+      if(node.querySelectorAll){
+        var list=node.querySelectorAll(MASK_SEL);
+        for(var i=0;i<list.length;i++){
+          if(!list[i].hasAttribute("data-clarity-mask")){
+            list[i].setAttribute("data-clarity-mask","true");
+          }
+        }
+      }
+    }catch(e){}
+  }
+
+  function startMaskObserver(){
+    try{
+      maskNode(document.documentElement);
+      if(typeof MutationObserver==="function"&&document.documentElement){
+        var obs=new MutationObserver(function(muts){
+          for(var i=0;i<muts.length;i++){
+            var added=muts[i].addedNodes;
+            if(!added)continue;
+            for(var j=0;j<added.length;j++){
+              maskNode(added[j]);
+            }
+          }
+        });
+        obs.observe(document.documentElement,{childList:true,subtree:true});
+      }
+    }catch(e){}
+  }
+  if(document.readyState==="loading"){
+    document.addEventListener("DOMContentLoaded",startMaskObserver);
+  }else{
+    startMaskObserver();
+  }
+
+  var lastClarityTab="";
+  window.__pxClarity={
+    setTab:function(rawTab){
+      try{
+        if(typeof window.clarity!=="function")return;
+        var base=String(rawTab||"discover").split(/[?#\/]/)[0];
+        var safe=base.toLowerCase().replace(/[^a-z0-9_-]/g,"").slice(0,32)||"discover";
+        if(safe===lastClarityTab)return;
+        lastClarityTab=safe;
+        window.clarity("set","tab",safe);
+      }catch(e){}
+    }
+  };
+})();
+</script>
 </head><body lang="en" class="notranslate" translate="no">
 <style>
 :root{--bg:#000;--card:#000;--tx:#f1eee7;--mu:#a1a1aa;--ac:#2effb9;--act:#2effb9;--pc:#1db386;--ac2:#2effb9;--bd:#2b2b2e;--prem-gold:#d4af37;--prem-gold-grad:linear-gradient(135deg, #f5d77f 0%, #d4af37 50%, #aa7c11 100%);color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -6540,6 +6628,10 @@ window.addEventListener("scroll", function() {
         if(key.indexOf("biz:")===0){
           window.__pxPH.capture("business_profile_viewed",{business_id:key.slice(4),tab:tabName});
         }
+      }
+      if(window.__pxClarity&&typeof window.__pxClarity.setTab==="function"){
+        var cTab=String((window.S&&S.tab)||"").trim()||String(tabPath||"/").replace(/^\/+/,"").split("/")[0]||"discover";
+        window.__pxClarity.setTab(cTab);
       }
     }
     var evId=opts.syncAuth?("sync_"+vsid+"_"+makeId().slice(0,8)):("ev_"+makeId());
