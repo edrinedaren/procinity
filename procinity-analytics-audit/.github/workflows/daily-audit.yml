@@ -1,0 +1,77 @@
+name: Procinity Independent Analytics Audit
+
+on:
+  schedule:
+    # Runs daily at 00:30 UTC for the previous completed UTC calendar day
+    - cron: "30 0 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Audit run mode"
+        required: true
+        default: "daily"
+        type: choice
+        options:
+          - baseline
+          - daily
+          - recovery_missed_day
+          - rerun_correction
+      date:
+        description: "Target UTC date (YYYY-MM-DD); leave empty for previous completed UTC day"
+        required: false
+        type: string
+      supersedes:
+        description: "Prior report_sha256 if mode=rerun_correction"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  audit-production-d1:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout external audit runner repository
+        uses: actions/checkout@v4
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run external audit unit tests first
+        run: npm test
+
+      - name: Execute read-only D1 audit and publish immutable WORM snapshot
+        env:
+          PROCINITY_CF_ACCOUNT_ID: ${{ secrets.PROCINITY_CF_ACCOUNT_ID }}
+          PROCINITY_CF_D1_DATABASE_ID: "17c6024d-df21-48d4-9be9-afbbbbe2d770"
+          PROCINITY_AUDIT_D1_READ_TOKEN: ${{ secrets.PROCINITY_AUDIT_D1_READ_TOKEN }}
+          AUDIT_CUTOVER_MS: ${{ vars.AUDIT_CUTOVER_MS }}
+          AUDIT_S3_ENDPOINT: ${{ vars.AUDIT_S3_ENDPOINT }}
+          AUDIT_S3_REGION: ${{ vars.AUDIT_S3_REGION }}
+          AUDIT_S3_BUCKET: ${{ secrets.AUDIT_S3_BUCKET }}
+          AUDIT_S3_ACCESS_KEY_ID: ${{ secrets.AUDIT_S3_ACCESS_KEY_ID }}
+          AUDIT_S3_SECRET_ACCESS_KEY: ${{ secrets.AUDIT_S3_SECRET_ACCESS_KEY }}
+          AUDIT_S3_RETENTION_DAYS: "2555"
+          AUDIT_ANCHOR_WEBHOOK_URL: ${{ secrets.AUDIT_ANCHOR_WEBHOOK_URL }}
+          AUDIT_ANCHOR_WEBHOOK_TOKEN: ${{ secrets.AUDIT_ANCHOR_WEBHOOK_TOKEN }}
+        run: |
+          ARGS="--mode=${{ github.event.inputs.mode || 'daily' }}"
+          if [ -n "${{ github.event.inputs.date }}" ]; then
+            ARGS="$ARGS --date=${{ github.event.inputs.date }}"
+          fi
+          if [ -n "${{ github.event.inputs.supersedes }}" ]; then
+            ARGS="$ARGS --supersedes=${{ github.event.inputs.supersedes }}"
+          fi
+          node src/cli/run-daily-audit.mjs $ARGS
+
+      - name: Independently verify stored WORM snapshot integrity and chain
+        env:
+          AUDIT_S3_ENDPOINT: ${{ vars.AUDIT_S3_ENDPOINT }}
+          AUDIT_S3_REGION: ${{ vars.AUDIT_S3_REGION }}
+          AUDIT_S3_BUCKET: ${{ secrets.AUDIT_S3_BUCKET }}
+          AUDIT_VERIFY_S3_ACCESS_KEY_ID: ${{ secrets.AUDIT_VERIFY_S3_ACCESS_KEY_ID }}
+          AUDIT_VERIFY_S3_SECRET_ACCESS_KEY: ${{ secrets.AUDIT_VERIFY_S3_SECRET_ACCESS_KEY }}
+        run: node src/cli/verify-snapshots.mjs --prefix=production_d1/daily/

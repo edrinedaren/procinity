@@ -1,0 +1,16 @@
+{
+  "name": "procinity-analytics-audit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Standalone, read-only, tamper-evident independent analytics verification runner for Procinity.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "baseline": "node src/cli/run-baseline.mjs",
+    "audit": "node src/cli/run-daily-audit.mjs",
+    "verify": "node src/cli/verify-snapshots.mjs"
+  }
+}

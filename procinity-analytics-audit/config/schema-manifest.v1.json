@@ -1,0 +1,53 @@
+{
+  "version": "v1",
+  "tables": {
+    "users": {
+      "required": true,
+      "columns": ["id", "email", "name", "handle", "pw_hash", "google_sub", "is_premium", "is_admin", "created_at", "updated_at"]
+    },
+    "sessions": {
+      "required": true,
+      "columns": ["id", "user_id", "created_at", "expires_at", "ua"]
+    },
+    "businesses": {
+      "required": true,
+      "columns": ["id", "user_id", "name", "category", "created_at", "updated_at"]
+    },
+    "registration_events": {
+      "required": true,
+      "columns": ["user_id", "visitor_id", "visit_id", "auth_method", "created_at"]
+    },
+    "site_visitors": {
+      "required": true,
+      "columns": ["visitor_id", "first_seen_at", "last_seen_at", "visit_count", "is_admin_seen", "last_user_id", "last_device_type"]
+    },
+    "site_visits": {
+      "required": true,
+      "columns": ["visit_id", "visitor_id", "user_id", "is_authenticated", "is_admin", "is_returning", "device_type", "path", "page_views", "first_seen_at", "last_seen_at"]
+    },
+    "site_usage_sessions": {
+      "required": true,
+      "columns": ["session_id", "visitor_id", "user_id", "is_admin", "active_seconds", "first_seen_at", "last_seen_at"]
+    },
+    "site_usage_daily": {
+      "required": true,
+      "columns": ["visitor_id", "day", "active_seconds", "is_admin"]
+    },
+    "site_page_view_events": {
+      "required": true,
+      "columns": ["event_id", "visit_id", "visitor_id", "user_id", "is_admin", "path", "created_at"]
+    },
+    "analytics_counters": {
+      "required": true,
+      "columns": ["day", "metric", "count"]
+    },
+    "payments": {
+      "required": false,
+      "columns": ["id", "user_id", "status", "created_at", "verified_at"]
+    },
+    "passkeys": {
+      "required": false,
+      "columns": ["id", "user_id", "created_at"]
+    }
+  }
+}

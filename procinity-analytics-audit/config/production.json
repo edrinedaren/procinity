@@ -1,0 +1,10 @@
+{
+  "environment": "production_d1",
+  "database_name": "procinity",
+  "database_id": "17c6024d-df21-48d4-9be9-afbbbbe2d770",
+  "worker_name": "procinity-ai-studio-transfer",
+  "cutover_ms": null,
+  "cutover_note": "Exact live deployment timestamp for migrations/0026_analytics_reliability.sql is UNKNOWN until verified from Cloudflare/GitHub deployment history.",
+  "report_version": "1.0.0",
+  "schema_manifest_version": "v1"
+}
