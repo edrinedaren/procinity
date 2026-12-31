@@ -5731,10 +5731,14 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     const search = String(url.searchParams.get("q") || "").trim().slice(0, 120);
     const reqDays = Number(url.searchParams.get("days") || 0);
     const days = [1, 3, 7, 30].includes(reqDays) ? reqDays : 0;
+    const excludeAdmins = url.searchParams.get("exclude_admins") === "1";
     const hasCreated = cols.has("created_at"), hasHandle = cols.has("handle"), hasName = cols.has("name"), hasEmail = cols.has("email");
     const hasGoogle = cols.has("google_sub"), hasPw = cols.has("pw_hash"), hasAvatar = cols.has("avatar");
     const normCreated = hasCreated ? normalizeTsExpr("created_at") : "NULL";
     const whereParts = [], binds = [];
+    if (excludeAdmins && cols.has("is_admin")) {
+      whereParts.push("COALESCE(is_admin,0)=0");
+    }
     if (days > 0 && hasCreated) {
       whereParts.push(normCreated + ">=?");
       binds.push(Date.now() - days * 86400000);
@@ -6204,11 +6208,30 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
         return fallback;
       }
     };
+    const parsePeriodParam = (name) => {
+      const raw = url.searchParams.get(name);
+      if (raw === null || raw === "") return null;
+      if (raw === "0") return 0;
+      const n = Number(raw);
+      return [1, 3, 7, 30].includes(n) ? n : null;
+    };
+    const sharedDays = parsePeriodParam("days") ?? parsePeriodParam("period_days");
+    const visitorDays = parsePeriodParam("visitor_days") ?? sharedDays ?? 1;
+    const registrationDays = parsePeriodParam("registration_days") ?? sharedDays ?? visitorDays ?? 1;
+    const usageDays = parsePeriodParam("usage_days") ?? sharedDays ?? visitorDays ?? 1;
+    const periodDays = sharedDays ?? visitorDays ?? 1;
+
     const userColumns = await read("user_columns", async () => {
       const info = await env.DB.prepare("PRAGMA table_info(users)").all();
       return new Set((info.results || []).map((c) => c.name));
     }, null);
+    const bizColumns = await read("biz_columns", async () => {
+      const info = await env.DB.prepare("PRAGMA table_info(businesses)").all();
+      return new Set((info.results || []).map((c) => c.name));
+    }, null);
     const normUserCreated = normalizeTsExpr("created_at");
+    const normBizCreated = normalizeTsExpr("created_at");
+    const nonAdminUserFilter = userColumns && userColumns.has("is_admin") ? "COALESCE(is_admin,0)=0" : "1=1";
     const nonAdminVisitFilter =
       "COALESCE(is_admin,0)=0 AND (COALESCE(user_id,'')='' OR NOT EXISTS (SELECT 1 FROM users ua WHERE ua.id=site_visits.user_id AND COALESCE(ua.is_admin,0)=1))";
     const nonAdminVisitFilterAlias =
@@ -6216,55 +6239,59 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     const nonAdminUsageFilter =
       "COALESCE(is_admin,0)=0 AND (COALESCE(user_id,'')='' OR NOT EXISTS (SELECT 1 FROM users ua WHERE ua.id=site_usage_sessions.user_id AND COALESCE(ua.is_admin,0)=1))";
 
+    const countUsersSince = async (daysCount) => {
+      if (!userColumns || !userColumns.has("created_at")) return 0;
+      if (!daysCount) {
+        const row = await env.DB.prepare("SELECT COUNT(DISTINCT id) AS n FROM users WHERE " + nonAdminUserFilter).first();
+        return Number((row && row.n) || 0);
+      }
+      const row = await env.DB.prepare(
+        "SELECT COUNT(DISTINCT id) AS n FROM users WHERE " + nonAdminUserFilter + " AND " + normUserCreated + ">=?"
+      ).bind(now - daysCount * day).first();
+      return Number((row && row.n) || 0);
+    };
+
+    const countBusinessesSince = async (daysCount) => {
+      if (!bizColumns || !bizColumns.has("created_at")) {
+        if (daysCount) return 0;
+        const row = await env.DB.prepare("SELECT COUNT(DISTINCT id) AS n FROM businesses").first();
+        return Number((row && row.n) || 0);
+      }
+      if (!daysCount) {
+        const row = await env.DB.prepare("SELECT COUNT(DISTINCT id) AS n FROM businesses").first();
+        return Number((row && row.n) || 0);
+      }
+      const row = await env.DB.prepare(
+        "SELECT COUNT(DISTINCT id) AS n FROM businesses WHERE " + normBizCreated + ">=?"
+      ).bind(now - daysCount * day).first();
+      return Number((row && row.n) || 0);
+    };
+
+    const visitorCutoff = visitorDays ? (now - visitorDays * day) : 0;
+    const periodCutoff = periodDays ? (now - periodDays * day) : 0;
+
     const totals = {
-      total_users: await read("total_users", async () => {
-        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first();
-        return Number((row && row.n) || 0);
-      }, 0),
-      businesses_count: await read("businesses_count", async () => {
-        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM businesses").first();
-        return Number((row && row.n) || 0);
-      }, 0),
       premium_subscribers: await read("premium_subscribers", async () => {
         if (userColumns && userColumns.has("is_premium")) {
-          const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE COALESCE(is_premium,0)=1").first();
+          const row = await env.DB.prepare("SELECT COUNT(DISTINCT id) AS n FROM users WHERE COALESCE(is_premium,0)=1").first();
           if (row && Number(row.n) > 0) return Number(row.n);
         }
         const row = await env.DB.prepare("SELECT COUNT(DISTINCT user_id) AS n FROM payments WHERE status='verified'").first();
         return Number((row && row.n) || 0);
       }, 0),
-      registered_24h: await read("registered_24h", async () => {
-        if (!userColumns || !userColumns.has("created_at")) return 0;
-        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE " + normUserCreated + ">=?").bind(now - day).first();
-        return Number((row && row.n) || 0);
-      }, 0),
-      registered_3d: await read("registered_3d", async () => {
-        if (!userColumns || !userColumns.has("created_at")) return 0;
-        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE " + normUserCreated + ">=?").bind(now - 3 * day).first();
-        return Number((row && row.n) || 0);
-      }, 0),
-      registered_7d: await read("registered_7d", async () => {
-        if (!userColumns || !userColumns.has("created_at")) return 0;
-        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE " + normUserCreated + ">=?").bind(now - 7 * day).first();
-        return Number((row && row.n) || 0);
-      }, 0),
-      registered_30d: await read("registered_30d", async () => {
-        if (!userColumns || !userColumns.has("created_at")) return 0;
-        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE " + normUserCreated + ">=?").bind(now - 30 * day).first();
-        return Number((row && row.n) || 0);
-      }, 0),
+      registered_24h: await read("registered_24h", () => countUsersSince(1), 0),
+      registered_3d: await read("registered_3d", () => countUsersSince(3), 0),
+      registered_7d: await read("registered_7d", () => countUsersSince(7), 0),
+      registered_30d: await read("registered_30d", () => countUsersSince(30), 0),
+      businesses_24h: await read("businesses_24h", () => countBusinessesSince(1), 0),
+      businesses_3d: await read("businesses_3d", () => countBusinessesSince(3), 0),
+      businesses_7d: await read("businesses_7d", () => countBusinessesSince(7), 0),
+      businesses_30d: await read("businesses_30d", () => countBusinessesSince(30), 0),
     };
-    const requestedRegistrationDays = Number(url.searchParams.get("registration_days") || 0);
-    const registrationDays = [1, 3, 7, 30].includes(requestedRegistrationDays) ? requestedRegistrationDays : 0;
-    totals.registered_selected = registrationDays ? await read("registered_selected", async () => {
-      if (!userColumns || !userColumns.has("created_at")) return 0;
-      const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE " + normUserCreated + ">=?").bind(now - registrationDays * day).first();
-      return Number((row && row.n) || 0);
-    }, totals.total_users) : totals.total_users;
-
-    const requestedVisitorDays = Number(url.searchParams.get("visitor_days") || 0);
-    const visitorDays = [1, 3, 7, 30].includes(requestedVisitorDays) ? requestedVisitorDays : 0;
-    const visitorCutoff = visitorDays ? (now - visitorDays * day) : 0;
+    totals.registered_selected = await read("registered_selected", () => countUsersSince(registrationDays), 0);
+    totals.businesses_selected = await read("businesses_selected", () => countBusinessesSince(periodDays), 0);
+    totals.businesses_in_period = totals.businesses_selected;
+    totals.businesses_count = totals.businesses_selected;
 
     const visitorStats = await read("visitors", async () => {
       const timeClause = visitorDays ? " AND last_seen_at>=?" : "";
@@ -6291,6 +6318,7 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
       ).bind(...timeBinds).first();
 
       return {
+        period_days: visitorDays,
         total_visits: Number((row && row.total_visits) || 0),
         unique_visitors: Number((row && row.unique_visitors) || 0),
         returning_visitors: Number((row && row.returning_visitors) || 0),
@@ -6306,6 +6334,7 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
         },
       };
     }, {
+      period_days: visitorDays,
       total_visits: 0,
       unique_visitors: 0,
       returning_visitors: 0,
@@ -6317,9 +6346,15 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
       devices: { mobile: 0, desktop: 0, tablet: 0 },
     });
 
-    const registeredInVisitorWindow = visitorDays
-      ? (visitorDays === 1 ? totals.registered_24h : visitorDays === 3 ? totals.registered_3d : visitorDays === 7 ? totals.registered_7d : totals.registered_30d)
-      : totals.total_users;
+    const registeredInVisitorWindow = visitorDays === 1
+      ? totals.registered_24h
+      : visitorDays === 3
+        ? totals.registered_3d
+        : visitorDays === 7
+          ? totals.registered_7d
+          : visitorDays === 30
+            ? totals.registered_30d
+            : await read("registered_in_visitor_window", () => countUsersSince(0), 0);
     totals.registered_in_visitor_window = registeredInVisitorWindow;
     const normRegCreated = normalizeTsExpr("re.created_at");
     const nonAdminVisitFilterSv =
@@ -6333,7 +6368,7 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
         (visitorDays ? " AND sv.last_seen_at>=?" : "") + ")";
       const attrBinds = visitorDays ? [visitorCutoff, visitorCutoff] : [];
       const attrRow = await env.DB.prepare(attrSql).bind(...attrBinds).first();
-      const nonAdminRegSql = "SELECT COUNT(*) AS n FROM users WHERE COALESCE(is_admin,0)=0" + (visitorDays ? " AND " + normUserCreated + ">=?" : "");
+      const nonAdminRegSql = "SELECT COUNT(DISTINCT id) AS n FROM users WHERE " + nonAdminUserFilter + (visitorDays ? " AND " + normUserCreated + ">=?" : "");
       const nonAdminRegRow = await env.DB.prepare(nonAdminRegSql).bind(...(visitorDays ? [visitorCutoff] : [])).first();
       const attributed = Number((attrRow && attrRow.n) || 0);
       const nonAdminTotal = Number((nonAdminRegRow && nonAdminRegRow.n) || 0);
@@ -6347,7 +6382,7 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     const conversion = {
       period_days: visitorDays,
       registrations: convStats.attributed,
-      total_registrations: registeredInVisitorWindow,
+      total_registrations: convStats.nonAdminTotal,
       unattributed_registrations: convStats.unattributed,
       visitors: visitorStats.unique_visitors,
       rate_percent: visitorStats.unique_visitors > 0
@@ -6380,33 +6415,53 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
 
     const visitors = visitorStats.unique_visitors;
 
-    const registrationMethods = await read("registration_methods", () => env.DB.prepare(
-      "SELECT SUM(CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END) AS google_accounts," +
-      "SUM(CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END) AS password_accounts," +
-      "(SELECT COUNT(DISTINCT user_id) FROM passkeys) AS passkey_accounts FROM users"
-    ).first(), { google_accounts: 0, password_accounts: 0, passkey_accounts: 0 });
+    const registrationMethods = await read("registration_methods", () => {
+      const timeClause = periodDays && userColumns && userColumns.has("created_at")
+        ? (" AND " + normUserCreated + ">=?")
+        : "";
+      const binds = timeClause ? [periodCutoff] : [];
+      return env.DB.prepare(
+        "SELECT SUM(CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END) AS google_accounts," +
+        "SUM(CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END) AS password_accounts," +
+        "(SELECT COUNT(DISTINCT p.user_id) FROM passkeys p JOIN users pu ON pu.id=p.user_id WHERE " +
+        (userColumns && userColumns.has("is_admin") ? "COALESCE(pu.is_admin,0)=0" : "1=1") +
+        (periodDays && userColumns && userColumns.has("created_at") ? (" AND " + normalizeTsExpr("pu.created_at") + ">=?") : "") +
+        ") AS passkey_accounts FROM users WHERE " + nonAdminUserFilter + timeClause
+      ).bind(...binds, ...binds).first();
+    }, { google_accounts: 0, password_accounts: 0, passkey_accounts: 0 });
 
-    const activity = await read("activity", () => env.DB.prepare(
-      "SELECT " +
-      "COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN visitor_id END) AS active_24h," +
-      "COUNT(DISTINCT CASE WHEN last_seen_at>=? AND user_id<>'' THEN user_id END) AS active_24h_signed_in," +
-      "COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN visitor_id END) AS active_7d," +
-      "COUNT(DISTINCT visitor_id) AS tracked_users," +
-      "COALESCE(AVG(CASE WHEN last_seen_at>=? THEN active_seconds END),0) AS avg_session_seconds " +
-      "FROM site_usage_sessions WHERE " + nonAdminUsageFilter
-    ).bind(now - day, now - day, now - 7 * day, now - 30 * day).first(), {
+    const activity = await read("activity", () => {
+      const pCut = periodDays ? (now - periodDays * day) : 0;
+      return env.DB.prepare(
+        "SELECT " +
+        "COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN visitor_id END) AS active_in_period," +
+        "COUNT(DISTINCT CASE WHEN last_seen_at>=? AND user_id<>'' THEN user_id END) AS active_in_period_signed_in," +
+        "COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN visitor_id END) AS active_24h," +
+        "COUNT(DISTINCT CASE WHEN last_seen_at>=? AND user_id<>'' THEN user_id END) AS active_24h_signed_in," +
+        "COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN visitor_id END) AS active_7d," +
+        "COUNT(DISTINCT visitor_id) AS tracked_users," +
+        "COALESCE(AVG(CASE WHEN last_seen_at>=? THEN active_seconds END),0) AS avg_session_seconds " +
+        "FROM site_usage_sessions WHERE " + nonAdminUsageFilter
+      ).bind(pCut, pCut, now - day, now - day, now - 7 * day, pCut).first();
+    }, {
+      active_in_period: 0,
+      active_in_period_signed_in: 0,
       active_24h: 0,
       active_24h_signed_in: 0,
       active_7d: 0,
       tracked_users: 0,
       avg_session_seconds: 0,
     });
+    if (activity && typeof activity === "object") {
+      activity.period_days = periodDays;
+    }
 
     const registrationRows = await read("registrations", async () => {
       if (!userColumns || !userColumns.has("created_at")) return [];
+      const rowDays = periodDays || 30;
       const r = await env.DB.prepare(
-        "SELECT date(" + normUserCreated + "/1000,'unixepoch') AS day,COUNT(*) AS registrations FROM users WHERE " + normUserCreated + ">=? GROUP BY date(" + normUserCreated + "/1000,'unixepoch') ORDER BY day DESC LIMIT 30"
-      ).bind(now - 30 * day).all();
+        "SELECT date(" + normUserCreated + "/1000,'unixepoch') AS day,COUNT(DISTINCT id) AS registrations FROM users WHERE " + nonAdminUserFilter + " AND " + normUserCreated + ">=? GROUP BY date(" + normUserCreated + "/1000,'unixepoch') ORDER BY day DESC LIMIT 30"
+      ).bind(now - rowDays * day).all();
       return r.results || [];
     }, []);
     const businesses = await read("businesses", async () => {
@@ -6417,35 +6472,58 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
       const r = await env.DB.prepare("SELECT id,business_id,name FROM products ORDER BY name LIMIT 2000").all();
       return r.results || [];
     }, []);
-    const requestedUsageDays = Number(url.searchParams.get("usage_days") || 7);
-    const usageDays = [1, 7, 30].includes(requestedUsageDays) ? requestedUsageDays : 7;
-    const dailyCutoff = new Date(now - (usageDays - 1) * day).toISOString().slice(0, 10);
+    const todayUtc = new Date(now).toISOString().slice(0, 10);
+    const dailyCutoff = usageDays ? new Date(now - (usageDays - 1) * day).toISOString().slice(0, 10) : "";
+    const dailyUsageNonAdminSv =
+      "NOT EXISTS (SELECT 1 FROM site_visitors sv WHERE sv.visitor_id=d.visitor_id AND (COALESCE(sv.is_admin_seen,0)=1 OR EXISTS (SELECT 1 FROM users ua WHERE ua.id=sv.last_user_id AND COALESCE(ua.is_admin,0)=1)))";
     const dailyUsage = await read("daily_usage", () => usageDays === 1
       ? env.DB.prepare(
           "SELECT COALESCE(AVG(x.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(x.active_seconds),0) AS total_seconds,COUNT(*) AS tracked_visitors " +
           "FROM (SELECT visitor_id,SUM(active_seconds) AS active_seconds FROM site_usage_sessions WHERE " + nonAdminUsageFilter + " AND last_seen_at>=? GROUP BY visitor_id) x"
         ).bind(now - day).first()
-      : env.DB.prepare(
-          "SELECT COALESCE(AVG(d.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(d.active_seconds),0) AS total_seconds,COUNT(DISTINCT d.visitor_id) AS tracked_visitors " +
-          "FROM site_usage_daily d WHERE COALESCE(d.is_admin,0)=0 AND d.day>=? AND NOT EXISTS (SELECT 1 FROM site_visitors sv WHERE sv.visitor_id=d.visitor_id AND COALESCE(sv.is_admin_seen,0)=1 AND COALESCE(sv.last_user_id,'')='')"
-        ).bind(dailyCutoff).first(), { avg_daily_seconds: 0, total_seconds: 0, tracked_visitors: 0 });
+      : (usageDays > 1
+          ? env.DB.prepare(
+              "SELECT COALESCE(AVG(d.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(d.active_seconds),0) AS total_seconds,COUNT(DISTINCT d.visitor_id) AS tracked_visitors " +
+              "FROM site_usage_daily d WHERE COALESCE(d.is_admin,0)=0 AND d.day>=? AND d.day<=? AND " + dailyUsageNonAdminSv
+            ).bind(dailyCutoff, todayUtc).first()
+          : env.DB.prepare(
+              "SELECT COALESCE(AVG(d.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(d.active_seconds),0) AS total_seconds,COUNT(DISTINCT d.visitor_id) AS tracked_visitors " +
+              "FROM site_usage_daily d WHERE COALESCE(d.is_admin,0)=0 AND " + dailyUsageNonAdminSv
+            ).first()), { avg_daily_seconds: 0, total_seconds: 0, tracked_visitors: 0 });
 
     const diagnostics = await read("diagnostics", async () => {
       const botCutoffDay = visitorDays ? new Date(now - (visitorDays - 1) * day).toISOString().slice(0, 10) : "";
       const botRow = visitorDays
-        ? await env.DB.prepare("SELECT COALESCE(SUM(count),0) AS n FROM analytics_counters WHERE metric='bot_filtered_requests' AND day>=?").bind(botCutoffDay).first()
+        ? await env.DB.prepare("SELECT COALESCE(SUM(count),0) AS n FROM analytics_counters WHERE metric='bot_filtered_requests' AND day>=? AND day<=?").bind(botCutoffDay, todayUtc).first()
         : await env.DB.prepare("SELECT COALESCE(SUM(count),0) AS n FROM analytics_counters WHERE metric='bot_filtered_requests'").first();
+      const allTimeBotRow = await env.DB.prepare("SELECT COALESCE(SUM(count),0) AS n FROM analytics_counters WHERE metric='bot_filtered_requests'").first();
+      const allTimeUsersRow = await env.DB.prepare("SELECT COUNT(DISTINCT id) AS total_n, SUM(CASE WHEN " + nonAdminUserFilter + " THEN 1 ELSE 0 END) AS non_admin_n FROM users").first();
+      const allTimeBizRow = await env.DB.prepare("SELECT COUNT(DISTINCT id) AS n FROM businesses").first();
+      const allTimeVisitsRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM site_visits WHERE " + nonAdminVisitFilter).first();
+      const allTimeAdminExcludedRow = await env.DB.prepare(
+        "SELECT COUNT(*) AS n, COUNT(DISTINCT visitor_id) AS visitors_n FROM site_visits WHERE (COALESCE(is_admin,0)=1 OR EXISTS (SELECT 1 FROM users ua WHERE ua.id=site_visits.user_id AND COALESCE(ua.is_admin,0)=1))"
+      ).first();
       const lastVisitRow = await env.DB.prepare("SELECT MAX(last_seen_at) AS ts FROM site_visits WHERE " + nonAdminVisitFilter).first();
       const lastRegRow = userColumns && userColumns.has("created_at")
-        ? await env.DB.prepare("SELECT MAX(" + normUserCreated + ") AS ts FROM users").first()
+        ? await env.DB.prepare("SELECT MAX(" + normUserCreated + ") AS ts FROM users WHERE " + nonAdminUserFilter).first()
         : null;
       return {
         timezone: "UTC",
+        period_days: periodDays,
         db_binding: "DB",
         tables_ready: tablesReady,
         bot_filtered_requests: Number((botRow && botRow.n) || 0),
         admin_excluded_visits: visitorStats.admin_excluded_visits,
         admin_excluded_visitors: visitorStats.admin_excluded_visitors,
+        cumulative: {
+          total_accounts: Number((allTimeUsersRow && allTimeUsersRow.total_n) || 0),
+          non_admin_accounts: Number((allTimeUsersRow && allTimeUsersRow.non_admin_n) || 0),
+          total_businesses: Number((allTimeBizRow && allTimeBizRow.n) || 0),
+          total_visits: Number((allTimeVisitsRow && allTimeVisitsRow.n) || 0),
+          bot_filtered_requests: Number((allTimeBotRow && allTimeBotRow.n) || 0),
+          admin_excluded_visits: Number((allTimeAdminExcludedRow && allTimeAdminExcludedRow.n) || 0),
+          admin_excluded_visitors: Number((allTimeAdminExcludedRow && allTimeAdminExcludedRow.visitors_n) || 0),
+        },
         last_visit_recorded_at: (lastVisitRow && lastVisitRow.ts) || null,
         last_registration_at: (lastRegRow && lastRegRow.ts) || null,
         static_assets_note: "Static HTML, scripts, styles, and images are served directly from Cloudflare Assets (run_worker_first = [\"/api/*\"]) and do not invoke the Worker.",
@@ -6453,11 +6531,21 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
       };
     }, {
       timezone: "UTC",
+      period_days: periodDays,
       db_binding: "DB",
       tables_ready: tablesReady,
       bot_filtered_requests: 0,
       admin_excluded_visits: visitorStats.admin_excluded_visits,
       admin_excluded_visitors: visitorStats.admin_excluded_visitors,
+      cumulative: {
+        total_accounts: 0,
+        non_admin_accounts: 0,
+        total_businesses: 0,
+        total_visits: 0,
+        bot_filtered_requests: 0,
+        admin_excluded_visits: visitorStats.admin_excluded_visits,
+        admin_excluded_visitors: visitorStats.admin_excluded_visitors,
+      },
       last_visit_recorded_at: null,
       last_registration_at: null,
       static_assets_note: "Static assets are served directly by Cloudflare Assets outside the Worker.",
@@ -6468,6 +6556,7 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
       ok: true,
       generated_at: now,
       timezone: "UTC",
+      period_days: periodDays,
       totals,
       visitors,
       visitor_stats: visitorStats,
