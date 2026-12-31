@@ -575,8 +575,8 @@ export function maybeLazySyncDiscoverSocial(env, ctx) {
   const now = Date.now();
   if (!env || !env.DB || !ctx || typeof ctx.waitUntil !== "function" || now - lastLazySyncAt < DISCOVER_SOCIAL_RULES.LAZY_SYNC_GAP_MS) return;
   lastLazySyncAt = now;
-  ctx.waitUntil(syncDiscoverSocialSources(env, { maxSources: 5 }).catch(() => {}));
-  ctx.waitUntil(syncDiscoverOEmbedSources(env, { maxSources: 6 }).catch(() => {}));
+  ctx.waitUntil(syncDiscoverSocialSources(env, { maxSources: 2 }).catch(() => {}));
+  ctx.waitUntil(syncDiscoverOEmbedSources(env, { maxSources: 2 }).catch(() => {}));
   // Run the first-load bootstrap once per Worker isolate. It publishes the
   // verified oEmbed seeds immediately and warms the first Wikimedia batch.
   // Later isolates continue through this same path; the scheduled sync fills

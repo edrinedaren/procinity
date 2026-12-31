@@ -2341,7 +2341,7 @@ export async function moderateExternalSocialItem(env, item, {
   const aiConfigured = hasAiClassifierConfigured(env);
   const runAiForThisItem = (aiConfigured && (!effectiveSkipCleanAi || effectiveCheckImages || det.needsSemanticReview)) || det.needsSemanticReview;
   const extCacheKey = `ext:${MODERATION_RULE_VERSION}:${aiConfigured ? (effectiveCheckImages ? "aiimg" : "aitxt") : "basic"}:${contentHash}`;
-  if (env.DB) {
+  if (env.DB && runAiForThisItem) {
     const now = Date.now();
     const cached = await env.DB.prepare(
       "SELECT decision,category,reason,expires_at FROM moderation_text_cache WHERE cache_key=?"

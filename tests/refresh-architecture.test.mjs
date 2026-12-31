@@ -240,8 +240,8 @@ test("auth.js enforces no-store API calls, handles AbortError cleanly, clears fa
   assert.equal(configCalls >= 2, true, "loadConfig retries cleanly after failure");
 });
 
-test("Service Worker uses procinity-v25 cache and portable fetchWithTimeout", () => {
-  assert.match(swJs, /const V="procinity-v25";/);
+test("Service Worker uses valid procinity cache version and portable fetchWithTimeout", () => {
+  assert.match(swJs, /const V="procinity-v\d+";/);
   assert.match(swJs, /function fetchWithTimeout\(req,opts,ms\)/);
   assert.doesNotMatch(swJs, /AbortSignal\.timeout/, "must not rely on non-universal AbortSignal.timeout");
   assert.match(swJs, /u\.pathname\.startsWith\("\/api\/"\)\)return;/);

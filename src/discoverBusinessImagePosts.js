@@ -670,6 +670,9 @@ export const DISCOVER_BUSINESS_IMAGE_POSTS = [
       { id: "mezo-noir-butter-herb-prawns", img: "https://www.mezonoir.co.ug/assets/img/food-04.webp", caption: "Butter-herb prawns over rich romesco sauce with ribbon pasta and charred lemon on black ceramic at Mezo Noir, Kampala." },
       { id: "mezo-noir-mango-passion-dessert", img: "https://www.mezonoir.co.ug/assets/img/food-dessert.webp", caption: "Glossy mango-passion mousse dessert finished with crimson coral tuile, meringue, crumble and fresh strawberries at Mezo Noir, Kololo." },
       { id: "mezo-noir-brunch-spread", img: "https://www.mezonoir.co.ug/assets/img/food-breakfast.webp", caption: "Chef's brunch spread featuring crispy herb potatoes with a sunny egg, kiwi chia bowl, berry smoothie bowl and waffle at Mezo Noir, Kampala." },
+      { id: "mezo-noir-sunset-lounge", img: "https://www.mezonoir.co.ug/assets/img/out-03.webp", caption: "Sunset arrival at Mezo Noir's open-air terrace and illuminated courtyard entrance in Kololo, Kampala." },
+      { id: "mezo-noir-dj-opening", img: "https://www.mezonoir.co.ug/assets/img/ev-spinny-opening.webp", caption: "DJ mixing live on the Pioneer decks under golden club lighting during opening night at Mezo Noir, Kampala." },
+      { id: "mezo-noir-spinny-crowd", img: "https://www.mezonoir.co.ug/assets/img/ev-spinny-festival.webp", caption: "Packed crowd behind the decks during Spinny & Friends night at Mezo Noir Restaurant & Champagne Lounge, Kololo." },
     ],
   },
   {
@@ -861,6 +864,96 @@ export const DISCOVER_BUSINESS_IMAGE_POSTS = [
     website: "https://netterose.co.za/",
     posts: [
       { id: "nette-rose-black-sparkle-bralette", img: "https://cdn.shopify.com/s/files/1/0083/7268/2799/files/Black_sparkle_set16.jpg?v=1797260680", caption: "Sparkling black sequin bralette modeled against a soft pink curtain backdrop for Nette Rose, Cape Town." },
+    ],
+  },
+  // ── Bars & Nightclubs ──
+  {
+    id: "nomad-kampala",
+    n: "Nomad Kampala",
+    c: "Restaurants",
+    loc: "Bunga–Ggaba Road, Kampala, Uganda",
+    website: "https://www.nomadkampala.com/",
+    posts: [
+      { id: "nomad-kampala-live-band", img: "https://www.nomadkampala.com/images/w/1080/05-live-band.jpg.webp", caption: "Live band with saxophone and vocalists performing on stage under blue club lights at Nomad Kampala." },
+    ],
+  },
+  {
+    id: "death-and-co",
+    n: "Death & Co",
+    c: "Restaurants",
+    loc: "New York, Denver & Los Angeles, USA",
+    website: "https://www.deathandcompany.com/",
+    posts: [
+      { id: "death-and-co-marble-bar", img: "https://images.getbento.com/accounts/b407703cbc06b7de17a1aab05567665c/media/images/30270Bar_interiors_2840.jpg?w=1200&fit=crop&auto=compress,format&cs=origin&crop=focalpoint&fp-x=0.5&fp-y=0.5", caption: "Candlelit marble cocktail bar, backlit bottle wall and arched lounge booths at Death & Co." },
+      { id: "death-and-co-bartender-pour", img: "https://images.getbento.com/accounts/b407703cbc06b7de17a1aab05567665c/media/images/17231DeathCo_Party_122.jpg?w=1200&fit=crop&auto=compress,format&cs=origin&crop=focalpoint&fp-x=0.5&fp-y=0.5", caption: "Bartender pouring craft cocktails for guests seated along the glowing spirit bar at Death & Co." },
+    ],
+  },
+  {
+    id: "nightjar-london",
+    n: "Nightjar",
+    c: "Restaurants",
+    loc: "129 City Road, Shoreditch, London, UK",
+    website: "https://www.barnightjar.com/",
+    posts: [
+      { id: "nightjar-london-speakeasy-bar", img: "https://images.squarespace-cdn.com/content/v1/62b344ecbe334e15a55d2eb1/0118fb70-c6dd-4e93-a657-2eecc727d56f/bar.jpg", caption: "Vintage tin ceiling, wooden barstools and illuminated spirit shelves inside Nightjar speakeasy cocktail bar, London." },
+      { id: "nightjar-london-box-cocktail", img: "https://images.squarespace-cdn.com/content/v1/62b344ecbe334e15a55d2eb1/1792670608206-FYE5YN5O5ES3XFDOFB1X/presidente+4.jpg", caption: "Signature bottled craft cocktail served in a vintage wooden box over a hand-cut ice block at Nightjar, Shoreditch." },
+    ],
+  },
+  {
+    id: "ministry-of-sound-london",
+    n: "Ministry of Sound",
+    c: "Restaurants",
+    loc: "103 Gaunt Street, London, UK",
+    website: "https://www.ministryofsound.com/",
+    posts: [
+      { id: "ministry-of-sound-light-tunnel", img: "https://ministryofsound.com/wp-content/uploads/2026/10/ENTRANCE-FIXED_299A7314-HDR-1024x683.jpg", caption: "Magenta beam-lit club entrance tunnel leading into the main rooms at Ministry of Sound, London." },
+      { id: "ministry-of-sound-vip-lounge", img: "https://ministryofsound.com/wp-content/uploads/2025/12/table-section-image-1.png", caption: "Elevated VIP table lounge featuring a teal-lit bar overlooking the crimson main room at Ministry of Sound, London." },
+    ],
+  },
+  // ── Clothing Boutiques Showing Mannequins (mostly Uganda) ──
+  {
+    id: "abryanz-kampala",
+    n: "Abryanz",
+    c: "Boutiques",
+    loc: "Kampala, Uganda",
+    website: "https://abryanz.com/",
+    posts: [
+      { id: "abryanz-kampala-casual-mannequin", img: "https://abryanz.com/photos/flagship.webp", caption: "Store mannequin dressed in an olive utility jacket, cap and crossbody bag beside the sneaker and denim displays inside the Abryanz Casual Section flagship boutique in Kampala, Uganda." },
+    ],
+  },
+  {
+    id: "bellas-ladies-collection-kampala",
+    n: "Bella's Ladies Collection",
+    c: "Boutiques",
+    loc: "Kampala, Uganda",
+    website: "https://bellascollection.blog/",
+    posts: [
+      { id: "bellas-mannequin-navy-bow-dress", img: "https://i0.wp.com/bellascollection.blog/wp-content/uploads/2024/11/November-8th-2024-25621.jpg?w=900&quality=85&ssl=1", caption: "Navy and white patterned bow-neck office dress displayed on a full-body boutique mannequin at Bella's Ladies Collection, Kampala." },
+      { id: "bellas-mannequin-tan-pant-suit", img: "https://i0.wp.com/bellascollection.blog/wp-content/uploads/2026/07/New-suits-for-ladies-in-Kampala-at-Bellas-26.jpg?w=900&quality=85&ssl=1", caption: "Tailored tan two-piece ladies' pant suit styled over a black top on a display mannequin at Bella's Ladies Collection, Kampala." },
+      { id: "bellas-mannequin-navy-skirt-suit", img: "https://i0.wp.com/bellascollection.blog/wp-content/uploads/2026/07/New-suits-for-ladies-in-Kampala-at-Bellas-11.jpg?w=900&quality=85&ssl=1", caption: "Navy blue executive skirt suit with satin shawl lapel and rose corsage displayed on a boutique mannequin at Bella's Ladies Collection, Kampala." },
+      { id: "bellas-mannequin-black-vest-skirt-suit", img: "https://i0.wp.com/bellascollection.blog/wp-content/uploads/2026/07/New-suits-for-ladies-in-Kampala-at-Bellas-20.jpg?w=900&quality=85&ssl=1", caption: "Tailored black vest suit layered over a watercolor blue blouse and pencil skirt on a full-body mannequin at Bella's Ladies Collection, Kampala." },
+      { id: "bellas-mannequin-black-vest-pant-suit", img: "https://i0.wp.com/bellascollection.blog/wp-content/uploads/2026/07/New-suits-for-ladies-in-Kampala-at-Bellas-13.jpg?w=900&quality=85&ssl=1", caption: "Smart black vest and tailored trousers paired with a patterned ivory blouse on a display mannequin at Bella's Ladies Collection, Kampala." },
+      { id: "bellas-mannequin-crimson-skirt-suit", img: "https://i0.wp.com/bellascollection.blog/wp-content/uploads/2026/07/New-suits-for-ladies-in-Kampala-at-Bellas-19.jpg?w=900&quality=85&ssl=1", caption: "Crimson red satin-lapel skirt suit accented with a matching rose corsage on a boutique mannequin at Bella's Ladies Collection, Kampala." },
+    ],
+  },
+  {
+    id: "dash-miami-boutique",
+    n: "DASH Miami",
+    c: "Boutiques",
+    loc: "815 Washington Ave, Miami Beach, FL, USA",
+    website: "https://commons.wikimedia.org/wiki/File:Dash_Boutique_in_Miami.JPG",
+    posts: [
+      { id: "dash-miami-window-mannequins", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/7/78/Dash_Boutique_in_Miami.JPG/960px-Dash_Boutique_in_Miami.JPG", caption: "Boutique storefront window displaying two mannequins in a black patterned mini dress and a cream-and-gold sequin jacket outfit." },
+    ],
+  },
+  {
+    id: "armand-thiery-sens",
+    n: "Armand Thiery",
+    c: "Boutiques",
+    loc: "Sens, France",
+    website: "https://commons.wikimedia.org/wiki/File:Sens-FR-89-boutique_AT-a2.jpg",
+    posts: [
+      { id: "armand-thiery-window-mannequins", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/f/fc/Sens-FR-89-boutique_AT-a2.jpg/1280px-Sens-FR-89-boutique_AT-a2.jpg", caption: "Clothing boutique window display featuring two male mannequins dressed in red seasonal tees." },
     ],
   },
 

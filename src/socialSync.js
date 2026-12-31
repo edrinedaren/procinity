@@ -1276,7 +1276,9 @@ async function writeSyncSettings(env, entries, now = Date.now()) {
     for (let i = 0; i < stmts.length; i += 20) {
       await env.DB.batch(stmts.slice(i, i + 20));
     }
-  } catch {}
+  } catch (err) {
+    console.warn("[writeSyncSettings Error]", err && err.message ? err.message : err);
+  }
 }
 
 export async function getSocialSyncStatus(env) {
@@ -1392,12 +1394,12 @@ async function fetchSourcePosts(source, { retries = 1, timeoutMs = 6500, budget 
 
 export async function syncSocialFeed(env, {
   force = false,
-  maxSources = 12,
+  maxSources = 6,
   fullSync = false,
   includeProfiles = false,
   includeCommunities = false,
-  maxSubrequests = 18,
-  retries = 2,
+  maxSubrequests = 10,
+  retries = 1,
 } = {}) {
   if (!env || !env.DB) return { skipped: true, reason: "no_db" };
   await ensureSocialTables(env);
@@ -1446,7 +1448,7 @@ export async function syncSocialFeed(env, {
     const startCursor = fullSync ? 0 : (Math.max(0, Number(settings.sync_cursor || 0) || 0) % allSources.length);
     const batchCount = fullSync
       ? allSources.length
-      : Math.max(1, Math.min(allSources.length, Number(maxSources) || 12));
+      : Math.max(1, Math.min(allSources.length, Number(maxSources) || 6));
 
     const selectedSources = [];
     for (let k = 0; k < batchCount; k++) {
@@ -1693,10 +1695,10 @@ export async function syncSocialFeed(env, {
     }
     await writeSyncSettings(env, nextSettings, now);
 
-    // Keep post-sync maintenance bounded so Cloudflare Worker invocations stay well within CPU limits.
-    await recheckStaleExternalPosts(env, { limit: fullSync ? 60 : 25, checkImages: false }).catch(() => {});
-    if (fullSync || !budget || (budget.limit - budget.used >= 12)) {
-      await syncSocialVideos(env, { force: !!fullSync }).catch(() => {});
+    // Run heavier post-sync maintenance only on full scheduled cron cycles, keeping interactive refreshes lightweight
+    if (fullSync) {
+      await recheckStaleExternalPosts(env, { limit: 40, checkImages: false }).catch(() => {});
+      await syncSocialVideos(env, { force: true }).catch(() => {});
     }
 
     if (includeProfiles || includeCommunities) {
@@ -1976,7 +1978,7 @@ export async function syncSocialCommunities(env) {
   await ensureSocialTables(env);
   if (_communitiesSyncPromise) return _communitiesSyncPromise;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 14000);
+  const timer = setTimeout(() => ctrl.abort(), 4000);
   _communitiesSyncPromise = (async () => {
   try {
     const feedsQuery = COMMUNITY_LIST.map((c) => `feeds=${encodeURIComponent(c.feed_uri)}`).join("&");
@@ -1993,15 +1995,16 @@ export async function syncSocialCommunities(env) {
         headers: { ...REQUEST_HEADERS, accept: "application/json" },
         signal: ctrl.signal,
       }).then((r) => (r.ok ? r.json() : null)),
-      ...LEMMY_COMMUNITIES.map((lc) =>
-        fetch(`https://${lc.host}/api/v3/community?name=${encodeURIComponent(lc.slug)}`, {
+      ...LEMMY_COMMUNITIES.map((lc) => {
+        const subCtrl = typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(2200) : ctrl.signal;
+        return fetch(`https://${lc.host}/api/v3/community?name=${encodeURIComponent(lc.slug)}`, {
           method: "GET",
           headers: { ...REQUEST_HEADERS, accept: "application/json" },
-          signal: ctrl.signal,
+          signal: subCtrl,
         })
           .then((r) => (r.ok ? r.json() : null))
-          .catch(() => null)
-      ),
+          .catch(() => null);
+      }),
     ]);
 
     const feedData = feedGenRes.status === "fulfilled" ? feedGenRes.value : null;
