@@ -740,6 +740,21 @@ function sessionCookie(request, token, maxAge) {
   attrs += ` Max-Age=${maxAge}`;
   return `${COOKIE}=${token}; ${attrs}`;
 }
+function clearSessionResponse(request, data = { ok: true }, status = 200) {
+  let isHttps = false;
+  try { isHttps = new URL(request.url).protocol === "https:"; } catch {}
+  const headers = new Headers({
+    "content-type": "application/json",
+    "cache-control": "no-store",
+  });
+  if (isHttps) {
+    headers.append("set-cookie", `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
+    headers.append("set-cookie", `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=None; Partitioned; Max-Age=0`);
+  } else {
+    headers.append("set-cookie", `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+  }
+  return new Response(JSON.stringify(data), { status, headers });
+}
 
 function socialModeCookie(request, mode) {
   let isHttps = false;
@@ -1848,8 +1863,14 @@ async function handle(request, env, url, ctx = null) {
 
   if (path === "auth/logout" && method === "POST") {
     const token = cookies(request)[COOKIE];
-    if (token) await env.DB.prepare("DELETE FROM sessions WHERE id=?").bind(await sha256hex(token)).run();
-    return json({ ok: true }, 200, { "set-cookie": sessionCookie(request, "", 0) });
+    if (token) {
+      try {
+        await env.DB.prepare("DELETE FROM sessions WHERE id=?").bind(await sha256hex(token)).run();
+      } catch (e) {
+        console.warn("[Auth Logout] Session delete warning:", e && e.message ? e.message : e);
+      }
+    }
+    return clearSessionResponse(request, { ok: true }, 200);
   }
 
   if (path === "auth/google" && method === "POST") {
@@ -2032,8 +2053,10 @@ async function handle(request, env, url, ctx = null) {
         }
         user = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(user.id).first();
       }
+      let isNewGoogleUser = false;
       if (!user) {
         authStage = "user_create";
+        isNewGoogleUser = true;
         const id = await createUser(env, { email, name: safeDisplayName, googleSub: sub });
         user = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(id).first();
         await recordRegistrationEvent(env, request, {
@@ -2067,7 +2090,7 @@ async function handle(request, env, url, ctx = null) {
         parsedState = {};
       }
       return json(
-        { user: publicUser(user), state: parsedState, passkeys: await passkeyList(env, user.id) },
+        { user: publicUser(user), state: parsedState, passkeys: await passkeyList(env, user.id), is_new: isNewGoogleUser },
         200,
         { "set-cookie": await startSession(env, request, user.id) }
       );
@@ -4988,7 +5011,7 @@ async function handle(request, env, url, ctx = null) {
       if (tk) await b2DeleteObject(env, tk);
     }
 
-    return json({ ok: true }, 200, { "set-cookie": sessionCookie(request, "", 0) });
+    return clearSessionResponse(request, { ok: true }, 200);
   }
 
   // --- passkey management ---

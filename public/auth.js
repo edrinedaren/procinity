@@ -328,14 +328,14 @@
             accounts.push({ email: email, password: pw, name: $("pxN").value, user: r.d.user });
             ls.set("px_accounts", accounts);
           }
-          return signedIn(r.d, up);
+          return signedIn(r.d, up, "email");
         }
         if (!up && r.status === 401) {
           var accounts = ls.get("px_accounts") || [];
           var found = accounts.find(function(a){ return a.email === email && a.password === pw; });
           if (found) {
             return api("POST", "auth/signup", Object.assign({ email: email, password: pw, name: found.name || email.split("@")[0] }, vMeta)).then(function (r2) {
-              if (r2.ok) return signedIn(r2.d, false);
+              if (r2.ok) return signedIn(r2.d, false, "email");
               PX.u = found.user;
               PX.synced = true;
               hideGate();
@@ -464,7 +464,7 @@
             try { gvMeta.visit_id = window.__pxUsageVisitId || undefined; } catch (e) {}
             api("POST", "auth/google", Object.assign({ accessToken: resp.access_token }, gvMeta)).then(function (r) {
               if (myAttempt !== gAttempt) return;
-              if (r.ok && r.d && r.d.user) signedIn(r.d);
+              if (r.ok && r.d && r.d.user) signedIn(r.d, !!(r.d.is_new || r.d.isNew), "google");
               else {
                 var errTxt = (r.d && r.d.error) || ("Google sign-in failed (HTTP " + r.status + ").");
                 console.warn("[PX Google] Backend auth/google failed:", r.status, errTxt);
@@ -511,7 +511,7 @@
           return api("POST", "auth/google", Object.assign({ firebaseIdToken: idToken }, fvMeta)).then(function (r) {
             if (myAttempt !== gAttempt) return;
             if (r.ok && r.d && r.d.user) {
-              signedIn(r.d);
+              signedIn(r.d, !!(r.d.is_new || r.d.isNew), "google");
             } else {
               var errTxt = (r.d && r.d.error) || ("Google sign-in failed (HTTP " + r.status + ").");
               console.warn("[PX Google] Backend auth/google failed:", r.status, errTxt);
@@ -629,7 +629,9 @@
       }
     }
   }
-  function signedIn(d, isNew) {
+  var loggingOut = false;
+  function signedIn(d, isNew, authMethod) {
+    loggingOut = false;
     var fn = pendingFn;
     pendingFn = null;
     pendingMsg = "";
@@ -661,6 +663,9 @@
     }
     if (typeof window.__pxTrackVisit === "function") {
       try { window.__pxTrackVisit({ syncAuth: true }); } catch (e) {}
+    }
+    if (window.__pxPH && typeof window.__pxPH.identify === "function") {
+      try { window.__pxPH.identify(d.user, !!isNew, authMethod || ""); } catch (e) {}
     }
     if (window.render) { try { render(); } catch (e) { console.error(e); } }
     if (typeof PX.onAuthRefresh === "function") {
@@ -727,7 +732,7 @@
     });
   };
   setInterval(function () {
-    if (!PX.u || PX.offline || !PX.synced) return;
+    if (loggingOut || !PX.u || PX.offline || !PX.synced) return;
     var s = snap(); if (s === lastSnap) return;
     var prev = lastSnap; lastSnap = s;
     api("PUT", "state", { state: JSON.parse(s) }).then(function (r) {
@@ -739,7 +744,7 @@
     });
   }, 1500);
   function flush() {
-    if (!PX.u || PX.offline || !PX.synced) return;
+    if (loggingOut || !PX.u || PX.offline || !PX.synced) return;
     var s = snap(); if (s === lastSnap) return;
     var prev = lastSnap; lastSnap = s;
     try {
@@ -768,16 +773,81 @@
   window.addEventListener("pagehide", flush);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flush(); });
 
-  PX.logout = function () {
+  function notifyAnalyticsReset(eventName) {
+    try {
+      var ph = window.__pxPH;
+      if (ph && typeof ph.capture === "function" && eventName) {
+        try { ph.capture(eventName); } catch (e) {}
+      }
+      if (ph && typeof ph.reset === "function") {
+        try { ph.reset(); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+
+  function clearLocalAuthState() {
     PX.clearPending();
     cachedGoogleAccessToken = null;
-    var signOutFb = fbState ? fbState.mod.signOut(fbState.auth).catch(function () {}) : Promise.resolve();
-    signOutFb.then(function () {
-      return api("POST", "auth/logout");
-    }).then(function () {
+    PX.u = null;
+    PX.pk = [];
+    PX.synced = false;
+    PX.offline = false;
+    PX.guest = true;
+    PX.authSettled = true;
+    lastSnap = "";
+    ls.del("px_user");
+    ls.del("px_guest");
+    if (window._biz) {
+      window._biz.my = null; window._biz.myUid = null; window._biz.dir = null;
+      window._biz.selId = null; window._biz.isPremium = false; window._biz.limit = 1;
+    }
+    if (window._prod) {
+      window._prod.my = null; window._prod.myUid = null;
+      window._prod.biz = null; window._prod.bizUid = null;
+      window._prod.pubFetchedAt = 0; window._prod.pubRetryAfter = 0;
+    }
+    window._savedItems = [];
+    window._blockedEntities = [];
+    window._userFollows = [];
+    window._premInfo = null;
+    window._adminPayments = [];
+    window._premUid = null;
+    window._premErr = "";
+    window._adminPayErr = "";
+    if (window.S && S.tab === "me" && S.mt === "Admin") S.mt = "";
+    ["pxSheet", "profilePage", "accountPage", "profileSettingsPage"].forEach(function (id) {
+      try { var el = $(id); if (el) el.remove(); } catch (e) {}
+    });
+    if (window.render) { try { render(); } catch (e) {} }
+    if (typeof PX.onAuthRefresh === "function") { try { PX.onAuthRefresh(); } catch (e) {} }
+  }
+
+  PX.logout = function () {
+    if (loggingOut) return Promise.resolve(false);
+    loggingOut = true;
+    // Analytics must never block or throw during sign-out.
+    notifyAnalyticsReset("user_logged_out");
+    // Immediately clear client auth state and flip the UI to logged-out.
+    clearLocalAuthState();
+
+    var fbSignOut = bootFetchWithAbort(function () {
+      if (!fbState || !fbState.mod || typeof fbState.mod.signOut !== "function") return Promise.resolve();
+      return Promise.resolve().then(function () { return fbState.mod.signOut(fbState.auth); }).catch(function () {});
+    }, 2500, null);
+
+    var serverLogout = bootFetchWithAbort(function (opts) {
+      return api("POST", "auth/logout", null, opts);
+    }, 4000, { ok: false, status: 0, d: {} });
+
+    return Promise.all([fbSignOut, serverLogout]).catch(function () {}).then(function () {
       ls.del("px_user");
       ls.del("px_guest");
-      location.reload();
+      try {
+        location.reload();
+      } catch (e) {
+        loggingOut = false;
+      }
+      return true;
     });
   };
 
@@ -1031,7 +1101,12 @@
       ev.preventDefault(); var btn = o.querySelector("#pxGo"), v = o.querySelector("#pxdP").value; busy(btn, true);
       api("DELETE", "me", has ? { password: v } : { confirm: v }).then(function (r) {
         if (!r.ok) { busy(btn, false, "Delete my account"); o.querySelector("#pxErr").textContent = r.d.error || "Could not delete the account."; return; }
-        ls.del("px_user"); ls.set("px_recent", recent().filter(function (x) { return x.email !== PX.u.email; })); location.reload();
+        var deletedEmail = PX.u && PX.u.email ? PX.u.email : "";
+        notifyAnalyticsReset("account_deleted");
+        loggingOut = true;
+        clearLocalAuthState();
+        if (deletedEmail) ls.set("px_recent", recent().filter(function (x) { return x.email !== deletedEmail; }));
+        try { location.reload(); } catch (e) { loggingOut = false; }
       });
     };
   };
@@ -1132,8 +1207,22 @@
       scheduleFbPreload();
       return;
     }
+    if (r.status === 401) {
+      ls.del("px_user");
+      PX.u = null;
+      PX.pk = [];
+      PX.synced = false;
+      PX.offline = false;
+      PX.guest = true;
+      PX.authSettled = true;
+      hideGate();
+      if (window.render) { try { render(); } catch (e) { console.error(e); } }
+      if (typeof PX.onAuthRefresh === "function") { try { PX.onAuthRefresh(); } catch (e) {} }
+      scheduleFbPreload();
+      return;
+    }
     var savedUser = ls.get("px_user");
-    if (savedUser && savedUser.email) {
+    if (savedUser && savedUser.email && (r.status === 0 || r.status === 408)) {
       PX.u = savedUser;
       PX.synced = true;
       PX.offline = (r.status === 0 || r.status === 408);
