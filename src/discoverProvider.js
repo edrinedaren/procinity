@@ -2038,19 +2038,28 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
   // Admin-uploaded Discover photos and videos participate in the exact same
   // distribution and ranking pipeline as ordinary posts (no tier priority).
   try {
-    const adminPhotos = await env.DB.prepare(
-      "SELECT id,caption,image_url,creator_name,creator_url,original_url,business_name,category,location,created_at " +
-      "FROM admin_discover_posts WHERE status='active' ORDER BY created_at DESC LIMIT 3000"
-    ).all();
+    let adminPhotos = { results: [] };
+    try {
+      adminPhotos = await env.DB.prepare(
+        "SELECT id,caption,image_url,creator_name,creator_url,original_url,business_name,business_id,category,location,created_at " +
+        "FROM admin_discover_posts WHERE status='active' ORDER BY created_at DESC LIMIT 3000"
+      ).all();
+    } catch {
+      adminPhotos = await env.DB.prepare(
+        "SELECT id,caption,image_url,creator_name,original_url,business_name,category,location,created_at " +
+        "FROM admin_discover_posts WHERE status='active' ORDER BY created_at DESC LIMIT 3000"
+      ).all();
+    }
     for (const p of adminPhotos.results || []) {
       if (!p || !p.id || !p.image_url || isBannedDiscoverName(p.business_name || p.creator_name, p.id)) continue;
       const businessName = String(p.business_name || p.creator_name || "Procinity Discover").trim();
+      const bizId = String(p.business_id || "").trim();
       const nk = discoverNameKey(businessName);
-      let key = (nk && aliasByName.get(nk)) || "";
+      let key = (bizId && keyByRegisteredId.get(bizId)) || (nk && aliasByName.get(nk)) || "";
       if (!key) {
-        key = discoverBusinessKey({ name: businessName });
+        key = discoverBusinessKey({ registeredId: bizId, name: businessName });
         if (nk) aliasByName.set(nk, key);
-        groups.set(key, { key, name: businessName, category: mapCategory(p.category || "Others"), subType: "", tier: 2, registeredId: "", logo: "", items: [] });
+        groups.set(key, { key, name: businessName, category: mapCategory(p.category || "Others"), subType: "", tier: 2, registeredId: bizId, logo: "", items: [] });
       }
       const g = groups.get(key);
       if (!g) continue;
@@ -2084,19 +2093,28 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
   }
 
   try {
-    const adminVideos = await env.DB.prepare(
-      "SELECT id,caption,video_url,thumbnail_url,author,creator_url,source_url,business_name,category,location,created_at " +
-      "FROM discover_videos WHERE source_provider='admin_upload' AND status='active' ORDER BY created_at DESC LIMIT 3000"
-    ).all();
+    let adminVideos = { results: [] };
+    try {
+      adminVideos = await env.DB.prepare(
+        "SELECT id,caption,video_url,thumbnail_url,author,creator_url,source_url,business_name,procinity_business_id,category,location,created_at " +
+        "FROM discover_videos WHERE source_provider='admin_upload' AND status='active' ORDER BY created_at DESC LIMIT 3000"
+      ).all();
+    } catch {
+      adminVideos = await env.DB.prepare(
+        "SELECT id,caption,video_url,thumbnail_url,author,source_url,business_name,procinity_business_id,category,location,created_at " +
+        "FROM discover_videos WHERE source_provider='admin_upload' AND status='active' ORDER BY created_at DESC LIMIT 3000"
+      ).all();
+    }
     for (const v of adminVideos.results || []) {
       if (!v || !v.id || !v.video_url) continue;
       const businessName = String(v.business_name || v.author || "Procinity Discover").trim();
+      const bizId = String(v.procinity_business_id || "").trim();
       const nk = discoverNameKey(businessName);
-      let key = (nk && aliasByName.get(nk)) || "";
+      let key = (bizId && keyByRegisteredId.get(bizId)) || (nk && aliasByName.get(nk)) || "";
       if (!key) {
-        key = discoverBusinessKey({ name: businessName });
+        key = discoverBusinessKey({ registeredId: bizId, name: businessName });
         if (nk) aliasByName.set(nk, key);
-        groups.set(key, { key, name: businessName, category: mapCategory(v.category || "Others"), subType: "", tier: 2, registeredId: "", logo: "", items: [] });
+        groups.set(key, { key, name: businessName, category: mapCategory(v.category || "Others"), subType: "", tier: 2, registeredId: bizId, logo: "", items: [] });
       }
       const g = groups.get(key);
       if (!g) continue;
@@ -2545,18 +2563,53 @@ async function loadDiscoverExposure(env, viewerKey) {
     const ok = await ensureDiscoverExposureTable(env);
     if (!ok) return null;
     const res = await env.DB.prepare(
-      "SELECT item_id, impressions FROM discover_item_exposure WHERE viewer_key=? ORDER BY last_seen_at DESC LIMIT ?"
+      "SELECT item_id, impressions, last_seen_at FROM discover_item_exposure WHERE viewer_key=? ORDER BY last_seen_at DESC LIMIT ?"
     ).bind(key, DISCOVER_EXPOSURE_MAX_ROWS).all();
-    const map = new Map();
-    for (const row of (res && res.results) || []) {
+    const counts = new Map();
+    const recentItems = [];
+    const rows = (res && res.results) || [];
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const row = rows[i];
       const id = String(row && row.item_id || "").trim();
       const imp = Number(row && row.impressions || 0);
-      if (id && imp > 0) map.set(id, imp);
+      if (id && imp > 0) {
+        counts.set(id, imp);
+        recentItems.push(id);
+      }
     }
-    return map;
+    return { counts, recentItems };
   } catch {
     return null;
   }
+}
+
+function generateFeedSeed() {
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      return (buf[0] >>> 0) || Date.now();
+    }
+  } catch {}
+  return Math.floor(Date.now() + Math.random() * 1e9);
+}
+
+function mergeRecentLists(dbList, clientList, max = 2000) {
+  const combined = [];
+  if (Array.isArray(dbList)) for (const x of dbList) if (x) combined.push(String(x));
+  if (Array.isArray(clientList)) for (const x of clientList) if (x) combined.push(String(x));
+  const seen = new Set();
+  const rev = [];
+  for (let i = combined.length - 1; i >= 0; i--) {
+    const k = combined[i];
+    if (!seen.has(k)) {
+      seen.add(k);
+      rev.push(k);
+      if (rev.length >= max) break;
+    }
+  }
+  rev.reverse();
+  return rev;
 }
 
 async function recordDiscoverExposure(env, viewerKey, items) {
@@ -2608,14 +2661,15 @@ async function recordDiscoverExposure(env, viewerKey, items) {
  */
 export async function getDiscoverFeed(env, params = {}) {
   const R = DISCOVER_FEED_RULES;
-  const seed = Number(params.seed) || Date.now();
+  const parsedSeed = Number(params.seed);
+  const seed = Number.isFinite(parsedSeed) && parsedSeed > 0 ? Math.floor(parsedSeed) : generateFeedSeed();
   const limit = Math.min(Math.max(parseInt(params.limit, 10) || R.PAGE_SIZE, 1), R.MAX_PAGE_SIZE);
   const category = String(params.category || "").trim();
   const singleCategory = Boolean(category && category !== "All" && category !== "Browse");
   const viewerKey = String(params.viewerKey || "").trim().slice(0, 96);
 
   maybeLazySyncDiscoverSocial(env, params.ctx);
-  const [{ groups: builtGroups, report }, overrides, dbItemCounts] = await Promise.all([
+  const [{ groups: builtGroups, report }, overrides, dbExposure] = await Promise.all([
     buildDiscoverBusinessGroups(env, { origin: params.origin || "" }),
     loadDiscoverAdminOverrides(env),
     viewerKey ? loadDiscoverExposure(env, viewerKey) : Promise.resolve(null),
@@ -2627,16 +2681,43 @@ export async function getDiscoverFeed(env, params = {}) {
     .map((group) => ({ ...group, items: group.items.filter((item) => !item.adminFrozen) }))
     .filter((group) => group.items.length);
   const pool = singleCategory ? eligibleGroups.filter((g) => categoryMatches(g.category, category)) : eligibleGroups;
+
+  const dbItemCounts = dbExposure && dbExposure.counts ? dbExposure.counts : null;
+  const dbRecentItems = dbExposure && Array.isArray(dbExposure.recentItems) ? dbExposure.recentItems : [];
+  const itemToBizKey = new Map();
+  for (const g of eligibleGroups) {
+    for (const it of g.items) {
+      itemToBizKey.set(String(it.id), g.key);
+    }
+  }
+  const dbRecentBiz = [];
+  for (const id of dbRecentItems) {
+    const bk = itemToBizKey.get(String(id));
+    if (bk) dbRecentBiz.push(bk);
+  }
+
+  // Derive business-level cumulative impressions from DB item counts so
+  // multi-post businesses do not escape exposure balancing across refreshes.
+  const dbBizCounts = new Map();
+  if (dbItemCounts) {
+    for (const [id, imp] of dbItemCounts.entries()) {
+      const bk = itemToBizKey.get(id);
+      if (bk) dbBizCounts.set(bk, (dbBizCounts.get(bk) || 0) + imp);
+    }
+  }
+
   const itemCounts = mergeCountObjects(dbItemCounts, params.itemCounts);
-  const bizCounts = mergeCountObjects(null, params.bizCounts);
+  const bizCounts = mergeCountObjects(dbBizCounts.size ? dbBizCounts : null, params.bizCounts);
+  const mergedRecentItems = mergeRecentLists(dbRecentItems, toList(params.recentItems), R.MAX_SESSION_KEYS);
+  const mergedRecentBiz = mergeRecentLists(dbRecentBiz, toList(params.recent), R.MAX_SESSION_KEYS);
 
   const ranked = rankDiscoverFeed({
     groups: pool,
     seed,
     seen: toList(params.seen),
     seenItems: toList(params.seenItems),
-    recent: toList(params.recent),
-    recentItems: toList(params.recentItems),
+    recent: mergedRecentBiz,
+    recentItems: mergedRecentItems,
     itemCounts,
     bizCounts,
     limit,
@@ -2681,7 +2762,7 @@ export async function getLiveDiscoverReal(env, params = {}) {
   const excludeIds = new Set(toList(params.exclude).map(normKey));
   const excludeNames = new Set(toList(params.excludeBusinesses).map((x) => discoverNameKey(x)));
 
-  const [{ groups: builtGroups }, overrides, dbItemCounts] = await Promise.all([
+  const [{ groups: builtGroups }, overrides, dbExposure] = await Promise.all([
     buildDiscoverBusinessGroups(env, { origin: params.origin || "" }),
     loadDiscoverAdminOverrides(env),
     viewerKey ? loadDiscoverExposure(env, viewerKey) : Promise.resolve(null),
@@ -2695,6 +2776,7 @@ export async function getLiveDiscoverReal(env, params = {}) {
     if (g.registeredId && excludeIds.has(normKey(g.registeredId))) return false;
     return g.items.some((it) => it.kind !== "listing" && !excludeIds.has(normKey(it.id)));
   }).map((g) => ({ ...g, items: g.items.filter((it) => !excludeIds.has(normKey(it.id))) }));
+  const dbItemCounts = dbExposure && dbExposure.counts ? dbExposure.counts : null;
   const itemCounts = mergeCountObjects(dbItemCounts, params.itemCounts);
 
   const ranked = rankDiscoverFeed({ groups: pool, seed, itemCounts, limit: offset + limit + 1, singleCategory });

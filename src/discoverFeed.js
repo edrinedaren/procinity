@@ -1,20 +1,24 @@
-// Discover feed engine: business-diversity ranking and content-type
-// distribution for the Discover feed.
+// Discover feed engine: fair, account-normalized randomization, business
+// diversity, exposure rotation, and post-specific admin ranking for Discover.
 //
-// Every candidate item (photo post, video post, or business card listing)
-// belongs to exactly one canonical business key. All sources — including
-// admin-uploaded photos and videos — participate in the same distribution,
-// repeat-gap, category-diversity, source-balance, and image-variety rules.
-//
-// Ranking uses a weighted random exponential race:
-//   score = -Math.log(random) / rankWeight
-// where Rank 5 is the neutral baseline (1.00×) and lower scores win.
-//
-// Content-type targets are soft cumulative targets evaluated across the whole
-// session (seenItems + emitted items):
-//   photo:   69.5% (target range 60–70%)
-//   video:   29.5% (target range 25–30%)
-//   listing: 1% (hard ceiling 1% while photos/videos exist)
+// Core fairness guarantees:
+//   1. Account-size neutrality: a business/creator with 20 normal (Rank 5)
+//      posts has the SAME baseline selection weight (1.00×) as a business
+//      with 1 normal post. No account dominates by posting volume.
+//   2. Post-specific admin ranking: Rank 5 is the neutral baseline (1.00×).
+//      Explicitly assigning Rank 6/7/8/9/10 boosts ONLY that individual post;
+//      sibling posts from the same owner receive zero automatic boost.
+//   3. No source/provider bias: procinity, pinterest, wikimedia, peertube,
+//      creator_personal, admin_upload, etc. all compete equally with zero
+//      editorial lane or small-provider quota boost.
+//   4. Genuine randomization & refresh rotation: weighted exponential race
+//      using a strong seed hash, combined with item-level cumulative exposure
+//      decay and business-level recent-display cooldown so consecutive
+//      refreshes explore the entire eligible catalogue.
+//   5. Strictly bounded freshness/engagement nudges: mild tie-breaking signals
+//      that never starve older/unengaged posts or let popularity dominate.
+//   6. Business repeat-gap & content-type mix preserved across pagination:
+//      photo 69.5%, video 29.5%, listing 1% (hard ceiling 1%).
 //
 // This file is pure (no I/O) so the same rules can be unit-tested directly.
 
@@ -25,11 +29,11 @@ export const ADMIN_RANK_WEIGHTS = Object.freeze([
   0.35, // Rank 3
   0.60, // Rank 4
   1.00, // Rank 5 (baseline)
-  1.08, // Rank 6
-  1.45, // Rank 7
-  2.00, // Rank 8
-  3.00, // Rank 9
-  4.50, // Rank 10
+  1.25, // Rank 6 (slightly increased probability)
+  1.90, // Rank 7 (significantly increased probability)
+  3.00, // Rank 8 (very high probability)
+  4.50, // Rank 9
+  6.50, // Rank 10
 ]);
 
 export const DISCOVER_FEED_RULES = Object.freeze({
@@ -104,6 +108,16 @@ export function discoverBusinessKey({ registeredId = "", name = "" } = {}) {
   return nk ? "name:" + nk : "";
 }
 
+function mix32(h) {
+  h |= 0;
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
 function hash32(str) {
   let h = 0x811c9dc5;
   const s = String(str);
@@ -111,22 +125,44 @@ function hash32(str) {
     h ^= s.charCodeAt(i);
     h = Math.imul(h, 0x01000193);
   }
-  h ^= h >>> 15;
-  h = Math.imul(h, 0x2c1b3c6d);
-  h ^= h >>> 12;
-  h = Math.imul(h, 0x297a2d39);
-  h ^= h >>> 15;
-  return h >>> 0;
+  return mix32(h);
 }
 
-// Stable pseudo-random number in (0, 1) for a (seed, key) pair.
+// Uniform pseudo-random number in (0, 1) for a (seed, key) pair.
+// Pre-mixes the seed so adjacent integer seeds produce uncorrelated streams.
 function jitter(seed, key) {
-  return hash32(String(seed) + "|" + key) / 4294967296;
+  const seedMix = mix32(hash32("seed:" + String(seed)));
+  return hash32(seedMix.toString(36) + "|" + key) / 4294967296;
 }
 
-function exponentialRaceScore(seed, item, salt = "discover-item:", mult = 1) {
+// Strictly bounded gentle freshness nudge in [0.92, 1.12].
+// Returns 1.00 when createdAt is missing/0 so undated older posts are never penalized.
+function freshnessMultiplier(item, nowMs) {
+  const rawTs = Number(item && (item.createdAt || item.created_at) || 0);
+  if (!Number.isFinite(rawTs) || rawTs <= 0) return 1.0;
+  const tsMs = rawTs < 1e12 ? rawTs * 1000 : rawTs;
+  const ageDays = Math.max(0, (nowMs - tsMs) / 86400000);
+  // Smooth log decay from ~1.12 (brand new) down to ~0.92 (1+ year old).
+  const norm = 1 / (1 + Math.log1p(ageDays / 14));
+  return 0.92 + 0.20 * norm;
+}
+
+// Strictly bounded gentle engagement nudge in [0.98, 1.08].
+// Popularity can gently break ties but can NEVER dominate or override fairness.
+function engagementMultiplier(item) {
+  if (!item) return 1.0;
+  const likes = Math.max(0, Number(item.likes || item.likeCount || 0) || 0);
+  const comments = Math.max(0, Number(item.comments || item.commentCount || 0) || 0);
+  const views = Math.max(0, Number(item.views || item.viewCount || 0) || 0);
+  const raw = likes + comments * 1.5 + views * 0.05;
+  if (raw <= 0) return 1.0;
+  const boost = Math.min(0.08, Math.log1p(raw) * 0.015);
+  return 1.0 + boost;
+}
+
+function exponentialRaceScore(seed, item, effectiveWeight, salt = "discover-item:") {
   const u = Math.max(1e-9, Math.min(1 - 1e-9, jitter(seed, salt + String(item && item.id))));
-  const weight = Math.max(0.01, itemRankWeight(item) * Math.max(0.02, mult));
+  const weight = Math.max(0.0005, Number(effectiveWeight) || 0.0005);
   return -Math.log(u) / weight;
 }
 
@@ -141,6 +177,22 @@ function cleanKeyList(list, max) {
   return out;
 }
 
+function dedupeKeepLast(list, max) {
+  const cleaned = cleanKeyList(list, max * 2);
+  const seen = new Set();
+  const rev = [];
+  for (let i = cleaned.length - 1; i >= 0; i--) {
+    const k = cleaned[i];
+    if (!seen.has(k)) {
+      seen.add(k);
+      rev.push(k);
+      if (rev.length >= max) break;
+    }
+  }
+  rev.reverse();
+  return rev;
+}
+
 function kindOf(it) {
   const kind = String((it && it.kind) || "photo").toLowerCase();
   return kind === "video" ? "video" : kind === "listing" ? "listing" : "photo";
@@ -148,9 +200,7 @@ function kindOf(it) {
 
 function sourceOf(it) {
   const src = String((it && it.source) || "").toLowerCase();
-  // Admin uploads intentionally map into the normal "procinity" source lane:
-  // an admin photo is a photo and an admin video is a video, with no separate
-  // editorial lane, quota, or diversity exemption.
+  // Admin uploads map into the normal "procinity" lane with no special priority.
   return [
     "tiktok",
     "instagram",
@@ -169,8 +219,8 @@ function sourceOf(it) {
  * groups: [{ key, name, category, subType, tier, items: [{ id, kind, adminRank, createdAt, ... }] }]
  * seen:        ordered business keys already displayed in this session.
  * seenItems:   item ids already displayed in this session.
- * recent:      ordered business keys displayed in earlier sessions (oldest first).
- * recentItems: item ids displayed in earlier sessions.
+ * recent:      ordered business keys displayed in earlier sessions (oldest first, newest last).
+ * recentItems: item ids displayed in earlier sessions (oldest first, newest last).
  * itemCounts:  optional Map/object of { itemId: cumulativeExposureCount }.
  * bizCounts:   optional Map/object of { bizKey: cumulativeExposureCount }.
  */
@@ -185,17 +235,21 @@ export function rankDiscoverFeed({
   bizCounts = null,
   limit = DISCOVER_FEED_RULES.PAGE_SIZE,
   singleCategory = false,
+  now = Date.now(),
 } = {}) {
   const R = DISCOVER_FEED_RULES;
   const pageSize = Math.min(Math.max(parseInt(limit, 10) || R.PAGE_SIZE, 1), 1000);
+  const nowMs = Number.isFinite(Number(now)) && Number(now) > 0 ? Number(now) : Date.now();
   const seenList = cleanKeyList(seen, R.MAX_SESSION_KEYS);
   const seenItemList = cleanKeyList(seenItems, R.MAX_SESSION_KEYS);
   const seenItemSet = new Set(seenItemList);
-  const recentList = cleanKeyList(recent, R.MAX_SESSION_KEYS);
-  const recentItemSet = new Set(cleanKeyList(recentItems, R.MAX_SESSION_KEYS));
+  const recentList = dedupeKeepLast(recent, R.MAX_SESSION_KEYS);
+  const recentItemList = dedupeKeepLast(recentItems, R.MAX_SESSION_KEYS);
+  const recentItemSet = new Set(recentItemList);
   const itemCountMap = normalizeCountMap(itemCounts, 20000);
   const bizCountMap = normalizeCountMap(bizCounts, 10000);
-  const hasExposureCounts = itemCountMap.size > 0 || bizCountMap.size > 0;
+  const hasExposureCounts = itemCountMap.size > 0;
+  const hasBizCounts = bizCountMap.size > 0;
 
   const byKey = new Map();
   for (const g of groups) {
@@ -206,9 +260,25 @@ export function rankDiscoverFeed({
   const totalBusinesses = byKey.size;
   const effGap = Math.min(R.REPEAT_GAP, Math.max(5, Math.floor((totalBusinesses - 1) * 0.9)));
 
-  const recentRank = new Map();
-  recentList.forEach((k, i) => recentRank.set(k, i));
-  const recentLen = Math.max(1, recentList.length);
+  // Build recent business cooldown map focused on the most recently shown
+  // businesses (tail of recentList). This keeps consecutive refreshes fresh
+  // even after a user has visited the entire catalogue.
+  const cooldownWindow = Math.max(24, Math.min(totalBusinesses > 0 ? Math.floor(totalBusinesses * 0.45) : 120, 180));
+  const recentBizTail = recentList.slice(-cooldownWindow);
+  const recentBizRank = new Map();
+  for (let i = 0; i < recentBizTail.length; i++) {
+    recentBizRank.set(recentBizTail[i], i);
+  }
+  const recentBizTailLen = Math.max(1, recentBizTail.length);
+
+  // Recent item recency (oldest = 0 .. newest = recentItemTailLen - 1).
+  const itemCooldownWindow = Math.max(48, Math.min(recentItemList.length, 400));
+  const recentItemTail = recentItemList.slice(-itemCooldownWindow);
+  const recentItemRank = new Map();
+  for (let i = 0; i < recentItemTail.length; i++) {
+    recentItemRank.set(recentItemTail[i], i);
+  }
+  const recentItemTailLen = Math.max(1, recentItemTail.length);
 
   const timeline = seenList.slice();
   const seenSet = new Set(timeline);
@@ -216,11 +286,9 @@ export function rankDiscoverFeed({
   const timelineMix = timeline.map((k) => (byKey.has(k) ? mixKeyOf(byKey.get(k)) : ""));
 
   const itemKindById = new Map();
-  const itemSourceById = new Map();
   for (const g of byKey.values()) {
     for (const it of g.items) {
       itemKindById.set(it.id, kindOf(it));
-      itemSourceById.set(it.id, sourceOf(it));
     }
   }
 
@@ -233,9 +301,6 @@ export function rankDiscoverFeed({
       totalShown++;
     }
   }
-
-  const lastIds = seenItemList.slice(-R.SOURCE_WINDOW);
-  const sourceWindow = lastIds.map((id) => itemSourceById.get(id) || "");
 
   const IMAGE_WINDOW = 8;
   const imgOf = (it) =>
@@ -254,29 +319,13 @@ export function rankDiscoverFeed({
     }
   }
 
-  // Per-item cumulative exposure helper (falls back to 0 when unrecorded).
   const itemExposureOf = (it) => itemCountMap.get(String(it && it.id)) || 0;
-  // Average exposure per item inside a business (prevents 1-post businesses
-  // from getting 9x more per-post exposure than 9-post businesses).
-  const bizAvgExposureOf = (g, targetKind) => {
-    const kItems = targetKind ? g.items.filter((it) => kindOf(it) === targetKind) : g.items;
-    if (!kItems.length) return bizCountMap.get(g.key) || 0;
-    let sum = 0;
-    for (let i = 0; i < kItems.length; i++) sum += itemExposureOf(kItems[i]);
-    if (sum > 0) return sum / kItems.length;
-    const bc = bizCountMap.get(g.key) || 0;
-    return bc > 0 ? bc / kItems.length : 0;
-  };
+  const bizExposureOf = (bizKey) => bizCountMap.get(String(bizKey || "")) || 0;
 
-  // Keep EVERY eligible post in the ranking pool. Collapsing a business
-  // to one candidate per source/kind made older posts from that same source
-  // effectively invisible until a narrow candidate happened to rotate.
-  // The exposure-aware score below now chooses among the full inventory;
-  // business repeat-gap rules still prevent consecutive posts from one seller.
+  // Keep every eligible post inside each business group so older posts and
+  // zero-engagement posts remain continuously reachable across refreshes.
   function nextItems(g) {
-    return g.items
-      .filter((it) => it && it.id && !seenItemSet.has(it.id))
-      .map((item) => [sourceOf(item), item]);
+    return g.items.filter((it) => it && it.id && !seenItemSet.has(it.id));
   }
 
   function distinctSinceLast(key) {
@@ -300,46 +349,39 @@ export function rankDiscoverFeed({
       : R.CATEGORY_WINDOW_MAX;
     const expected = catShare > 0 ? catShare * Math.min(n, R.CATEGORY_WINDOW) : 0;
     const excess = catShare > 0 ? Math.max(0, count - expected) : count;
-    let p = excess * 0.35;
-    if (n && timelineMix[n - 1] === mk && (numCats === 0 || numCats > 1)) p += 6;
-    if (count >= maxInWindow) p += 2.5;
+    let p = excess * 0.30;
+    if (n && timelineMix[n - 1] === mk && (numCats === 0 || numCats > 1)) p += 3.0;
+    if (count >= maxInWindow) p += 1.5;
     return p;
   }
 
-  // Smooth multiplicative exposure decay for recently/frequently shown items.
-  // - Never reaches 0 (no eligible post is ever permanently excluded).
-  // - When cumulative exposure counts are present, uses relative deficit
-  //   against the least-exposed eligible items of the same kind so EVERY
-  //   eligible post rotates fairly instead of a small subset monopolizing
-  //   the feed.
-  // - Scales proportionally with adminRank weight so higher-ranked posts
-  //   retain their advantage at equal exposure.
-  function exposureMultiplier(bizKey, item, g, minItemCount, minBizAvg, targetKind) {
+  // Smooth, strictly multiplicative exposure & cooldown factor.
+  // - Uses ONLY relative deficits so no eligible post is ever permanently starved.
+  // - Applies business-level recency cooldown equally to 1-post and 20-post
+  //   businesses so recently featured businesses rotate out immediately on refresh.
+  // - Preserves exact ADMIN_RANK_WEIGHTS ratios at equal exposure levels.
+  function exposureMultiplier(bizKey, item, minItemCount, minBizCount) {
+    let mult = 1.0;
     if (hasExposureCounts) {
       const dItem = Math.max(0, itemExposureOf(item) - minItemCount);
-      const dBizAvg = Math.max(0, bizAvgExposureOf(g, targetKind) - minBizAvg);
-      let mult = Math.pow(0.40, Math.min(dItem, 6)) * Math.pow(0.85, Math.min(dBizAvg, 4));
-      if (recentRank.has(bizKey)) {
-        const recency = (recentRank.get(bizKey) + 1) / recentLen;
-        mult *= 1 - 0.18 * recency;
-      }
-      return Math.max(0.02, mult);
+      mult *= Math.pow(0.55, Math.min(dItem, 6));
     }
-    let mult = 1.0;
-    if (recentRank.has(bizKey)) {
-      const recency = (recentRank.get(bizKey) + 1) / recentLen;
-      mult *= 1 - 0.68 * recency;
+    if (hasBizCounts) {
+      const dBiz = Math.max(0, bizExposureOf(bizKey) - minBizCount);
+      mult *= Math.pow(0.75, Math.min(dBiz, 5));
     }
-    if (recentItemSet.has(item.id)) {
-      mult *= 0.45;
+    if (recentBizRank.has(bizKey)) {
+      // Oldest in tail -> ~0.78×, most recent refresh -> ~0.22×.
+      const recency = (recentBizRank.get(bizKey) + 1) / recentBizTailLen;
+      mult *= 1 - 0.78 * recency;
     }
-    return Math.max(0.10, mult);
-  }
-
-  function exposureOffset(item, minItemCount) {
-    if (!hasExposureCounts) return 0;
-    const dItem = Math.max(0, itemExposureOf(item) - minItemCount);
-    return Math.min(dItem, 8) * 3.0;
+    if (recentItemRank.has(item.id)) {
+      const itemRecency = (recentItemRank.get(item.id) + 1) / recentItemTailLen;
+      mult *= 1 - 0.65 * itemRecency;
+    } else if (recentItemSet.has(item.id)) {
+      mult *= 0.65;
+    }
+    return Math.max(0.02, mult);
   }
 
   const unseen = [];
@@ -359,76 +401,65 @@ export function rankDiscoverFeed({
     const found = new Set();
     for (const g of pool) {
       if (filter && !filter(g)) continue;
-      for (const [, item] of candidates.get(g.key) || []) {
+      const entries = candidates.get(g.key) || [];
+      for (let j = 0; j < entries.length; j++) {
+        const item = entries[j];
         if (!seenItemSet.has(item.id)) found.add(kindOf(item));
       }
     }
     return found;
   }
 
-  function pickBestOfKind(pool, filter, targetKind, preferSourceDiversity) {
-    const frequency = new Map();
-    for (const src of sourceWindow) frequency.set(src, (frequency.get(src) || 0) + 1);
-    const lastSource = sourceWindow[sourceWindow.length - 1];
-
-    // Measure eligible ITEM counts per source and category (plus min exposure)
-    // for targetKind so source balancing and category windowing scale
-    // proportionally to the real eligible pool rather than letting 1-post
-    // businesses or tiny categories monopolize every refresh.
-    const kindSourceCounts = new Map();
+  // Account-size-neutral, post-specific exponential race picker.
+  //
+  // Inside each eligible business `g` for `targetKind`:
+  //   - Non-boosted posts (adminRank <= 5) are normalized so their combined
+  //     baseline weight across all of `g`'s eligible posts is AT MOST
+  //     max(min(1, w_rank(p))) <= 1.00.
+  //     => A 20-post business with all Rank-5 posts gets total weight 1.00,
+  //        EXACTLY equal to a 1-post business with one Rank-5 post (1.00).
+  //     => A 5-post business with all Rank-3 posts gets total weight 0.35,
+  //        EXACTLY equal to a 1-post business with one Rank-3 post (0.35).
+  //   - Explicitly boosted posts (adminRank > 5) keep their own full rank
+  //     weight (e.g. Rank 6 = 1.25×, Rank 7 = 1.90×, Rank 8 = 3.00×) purely
+  //     on that INDIVIDUAL post — sibling posts receive zero boost.
+  //   - Zero source/provider bias: all sources compete strictly on equal terms.
+  function pickBestOfKind(pool, filter, targetKind) {
     const kindCatCounts = new Map();
-    let kindPoolTotal = 0;
     let kindCatTotal = 0;
     let minItemCount = Infinity;
-    let minBizAvg = Infinity;
+    let minBizCount = Infinity;
 
     for (let i = 0; i < pool.length; i++) {
       const g = pool[i];
       if (filter && !filter(g)) continue;
       const entries = candidates.get(g.key) || [];
-      let gHasKind = false;
+      let gCount = 0;
       for (let j = 0; j < entries.length; j++) {
-        const [, item] = entries[j];
+        const item = entries[j];
         if (seenItemSet.has(item.id)) continue;
         if (targetKind && kindOf(item) !== targetKind) continue;
-        gHasKind = true;
+        gCount++;
         if (hasExposureCounts) {
           const ic = itemExposureOf(item);
           if (ic < minItemCount) minItemCount = ic;
         }
       }
-      if (!gHasKind) continue;
-      if (hasExposureCounts) {
-        const ba = bizAvgExposureOf(g, targetKind);
-        if (ba < minBizAvg) minBizAvg = ba;
+      if (!gCount) continue;
+      if (hasBizCounts) {
+        const bc = bizExposureOf(g.key);
+        if (bc < minBizCount) minBizCount = bc;
       }
       const mk = mixKeyOf(g);
-      let gItemCountForKind = 0;
-      for (let j = 0; j < g.items.length; j++) {
-        const it = g.items[j];
-        if (seenItemSet.has(it.id)) continue;
-        if (targetKind && kindOf(it) !== targetKind) continue;
-        gItemCountForKind++;
-        if (preferSourceDiversity) {
-          const src = sourceOf(it);
-          kindSourceCounts.set(src, (kindSourceCounts.get(src) || 0) + 1);
-          kindPoolTotal++;
-        }
-      }
-      if (mk && gItemCountForKind > 0) {
-        kindCatCounts.set(mk, (kindCatCounts.get(mk) || 0) + gItemCountForKind);
-        kindCatTotal += gItemCountForKind;
+      if (mk) {
+        // Count business presence (1 per business), not raw item count, so
+        // category share reflects distinct accounts rather than catalogue bloat.
+        kindCatCounts.set(mk, (kindCatCounts.get(mk) || 0) + 1);
+        kindCatTotal += 1;
       }
     }
     if (!Number.isFinite(minItemCount)) minItemCount = 0;
-    if (!Number.isFinite(minBizAvg)) minBizAvg = 0;
-
-    let kindWindowLen = 0;
-    if (preferSourceDiversity && kindSourceCounts.size > 0) {
-      for (const src of sourceWindow) {
-        if (kindSourceCounts.has(src)) kindWindowLen++;
-      }
-    }
+    if (!Number.isFinite(minBizCount)) minBizCount = 0;
     const numCats = kindCatCounts.size;
 
     let bestIdx = -1;
@@ -438,14 +469,34 @@ export function rankDiscoverFeed({
     for (let i = 0; i < pool.length; i++) {
       const g = pool[i];
       if (filter && !filter(g)) continue;
+      const rawEntries = candidates.get(g.key) || [];
+      const eligible = [];
+      let baseSum = 0;
+      let maxBase = 0;
+      for (let j = 0; j < rawEntries.length; j++) {
+        const item = rawEntries[j];
+        if (seenItemSet.has(item.id)) continue;
+        if (targetKind && kindOf(item) !== targetKind) continue;
+        const rw = itemRankWeight(item);
+        const base = Math.min(1, rw);
+        baseSum += base;
+        if (base > maxBase) maxBase = base;
+        eligible.push({ item, rw, base });
+      }
+      if (!eligible.length) continue;
+
+      const baseScale = baseSum > 0 ? Math.min(1, maxBase / baseSum) : 1;
       const mk = mixKeyOf(g);
       const catShare = mk && kindCatTotal > 0 ? (kindCatCounts.get(mk) || 0) / kindCatTotal : 0;
       const catPen = mixPenalty(mk, catShare, numCats);
-      const entries = candidates.get(g.key) || [];
-      for (let j = 0; j < entries.length; j++) {
-        const [src, item] = entries[j];
-        if (seenItemSet.has(item.id)) continue;
-        if (targetKind && kindOf(item) !== targetKind) continue;
+
+      for (let j = 0; j < eligible.length; j++) {
+        const { item, rw, base } = eligible[j];
+        const normRankWeight = rw > 1 ? rw : base * baseScale;
+        const expMult = exposureMultiplier(g.key, item, minItemCount, minBizCount);
+        const freshMult = freshnessMultiplier(item, nowMs);
+        const engMult = engagementMultiplier(item);
+        const effectiveWeight = normRankWeight * expMult * freshMult * engMult;
 
         let imagePenalty = 0;
         const iu = imgOf(item);
@@ -455,28 +506,9 @@ export function rankDiscoverFeed({
           else if (pos >= 0) imagePenalty = 2.5 + 0.5 * (recentImgs.length - pos);
         }
 
-        let sourcePenalty = 0;
-        if (preferSourceDiversity && kindSourceCounts.size > 1) {
-          const srcPoolCount = kindSourceCounts.get(src) || 0;
-          const srcShare = kindPoolTotal > 0 ? srcPoolCount / kindPoolTotal : 1;
-          const expectedInWindow = kindWindowLen > 0 ? srcShare * kindWindowLen : 0;
-          const observed = frequency.get(src) || 0;
-          const excess = kindWindowLen > 0 ? Math.max(0, observed - expectedInWindow) : 0;
-          const projOver = kindWindowLen > 0 ? Math.max(0, observed + 1 - expectedInWindow) : 0;
-          const avoidBackToBack = src === lastSource && srcShare <= 0.45 ? 1.2 : 0;
-          sourcePenalty = excess * 2.0 + projOver * 0.3 + avoidBackToBack;
-        }
-
         const score =
-          exponentialRaceScore(
-            seed,
-            item,
-            "discover-item:",
-            exposureMultiplier(g.key, item, g, minItemCount, minBizAvg, targetKind)
-          ) +
-          exposureOffset(item, minItemCount) +
+          exponentialRaceScore(seed, item, effectiveWeight, "discover-item:") +
           catPen +
-          sourcePenalty +
           imagePenalty;
 
         if (score < bestScore) {
@@ -518,8 +550,6 @@ export function rankDiscoverFeed({
     totalShown++;
     lastEmittedKind = emittedKind;
     const source = sourceOf(item);
-    sourceWindow.push(source);
-    if (sourceWindow.length > R.SOURCE_WINDOW) sourceWindow.shift();
     stats.bySource[source] = (stats.bySource[source] || 0) + 1;
     timeline.push(g.key);
     timelineMix.push(mixKeyOf(g));
@@ -538,9 +568,7 @@ export function rankDiscoverFeed({
     let repeatKinds = availableKindsIn(repeatable, repeatEligible);
     let activeRepeatFilter = repeatEligible;
     // Never deadlock tail pagination when unseen businesses are exhausted and
-    // fewer than effGap multi-post businesses remain eligible: relax the gap
-    // only to the widest achievable separation among remaining businesses so
-    // the full eligible pool (including older multi-post entries) is reachable.
+    // fewer than effGap multi-post businesses remain eligible.
     if (!unseenKinds.size && !repeatKinds.size && repeatable.length > 0) {
       let maxDist = -1;
       for (let ri = 0; ri < repeatable.length; ri++) {
@@ -572,15 +600,8 @@ export function rankDiscoverFeed({
     if (hasListing && (!nonListingAvailable || listingWithinCeiling)) {
       eligibleKinds.push("listing");
     }
+    if (!eligibleKinds.length) break;
 
-    if (!eligibleKinds.length) {
-      // Fallback safety: if listing was temporarily held only by ceiling,
-      // wait — nonListingAvailable is false only if neither photo nor video exists.
-      break;
-    }
-
-    // Give eligible business cards their exact 1% slot once due so a photo/video
-    // deficit never starves them to 0%, while still capping them strictly at 1%.
     let chosenKind;
     if (hasListing && (!nonListingAvailable || listingWithinCeiling)) {
       chosenKind = "listing";
@@ -598,18 +619,16 @@ export function rankDiscoverFeed({
       }
     }
 
-    // Always prefer unseen businesses for the chosen content kind first; only
-    // repeat a business (respecting effGap) when no unseen business offers it.
     let pool = unseenKinds.has(chosenKind) ? unseen : repeatable;
     let isRepeat = pool === repeatable;
     let filter = isRepeat ? activeRepeatFilter : null;
 
-    let picked = pickBestOfKind(pool, filter, chosenKind, true);
+    let picked = pickBestOfKind(pool, filter, chosenKind);
     if (picked.index < 0 && !isRepeat && repeatKinds.has(chosenKind)) {
       pool = repeatable;
       isRepeat = true;
       filter = activeRepeatFilter;
-      picked = pickBestOfKind(pool, filter, chosenKind, true);
+      picked = pickBestOfKind(pool, filter, chosenKind);
     }
     if (picked.index < 0) break;
 

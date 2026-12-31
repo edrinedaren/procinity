@@ -10089,7 +10089,7 @@ window.fetchDiscoverReal=function(opts){
   // Only re-render immediately for empty-feed loading state; keep existing posts
   // intact behind the "Refreshing Feed" indicator until fresh items arrive.
   if(!(st.items&&st.items.length)&&window.S&&S.tab==="discover"&&typeof render==="function")render();
-  var newSeed=Math.floor(Date.now()+Math.random()*1000000);
+  var newSeed=(function(){try{if(window.crypto&&typeof window.crypto.getRandomValues==="function"){var b=new Uint32Array(1);window.crypto.getRandomValues(b);return (b[0]>>>0)||Date.now();}}catch(e){}return Math.floor(Date.now()+Math.random()*1000000000);})();
   var history=window._discRecentStore||{biz:[],items:[]};
   var startedAt=Date.now();
   if(window._discSyncRegLookup)window._discSyncRegLookup(false);
@@ -10109,6 +10109,7 @@ window.fetchDiscoverReal=function(opts){
     if(!ownsRequest())return Promise.resolve(false);
     var reqPayload={
       seed:newSeed,
+      refresh:!!isForce,
       limit:DISC_PAGE_SIZE,
       seen:[],
       seenItems:[],
@@ -25760,7 +25761,7 @@ var IC={discover:'<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 
 $("nav").innerHTML=[["discover","🏠","Discover"],["market","🏷️","Shopping"],["me","👤","Social"],["profile","🙂","Me"]].map(function(t){return '<button data-t="'+t[0]+'"><b>'+IC[{people:"me",me:"people",profile:"meFill"}[t[0]]||t[0]]+'</b>'+t[2]+'</button>'}).join("");
 function _getActiveMainTab(){return S.tab==="me"?(S.mt?"":"me"):S.tab}
 function _clearSubsectionNavState(){S.mt="";S.from="";S.fromSocial=0;S.fromDel=0;S.bko=0;S.learnCourseId="";S.learnLessonId="";S.learnStudyId="";S.learnViewMode="";window._adminPostsOpen=false;window._adminBusinessCardsOpen=false;window._adminAlgorithmOpen=false;window._adminAccountsOpen=false;window._adminAccountDetailId="";window._adminVideosOpen=false;window._adminUploadOpen=false;window._adminVideoEditId="";window._adminPostEditId="";window._adminRegistrationFilterOpen=false;window._adminVisitorsFilterOpen=false}
-Array.prototype.forEach.call($("nav").children,function(b){b.onclick=function(){var destination=b.dataset.t;if(!destination)return;if(window._discPauseAllVideos)window._discPauseAllVideos();if(window._socVideoPlayback)window._socVideoPlayback.pauseAll();var activeMainTab=_getActiveMainTab();if(destination===activeMainTab){if(window._refreshActiveFeed)window._refreshActiveFeed("navigation");window.scrollTo(0,0);return}S.q="";if($("q"))$("q").value="";_clearSubsectionNavState();S.tab=destination;window.scrollTo(0,0);render()}});
+Array.prototype.forEach.call($("nav").children,function(b){b.onclick=function(){var destination=b.dataset.t;if(!destination)return;if(window._discPauseAllVideos)window._discPauseAllVideos();if(window._socVideoPlayback)window._socVideoPlayback.pauseAll();var activeMainTab=_getActiveMainTab();if(destination===activeMainTab){if(window._refreshActiveFeed)window._refreshActiveFeed("navigation");window.scrollTo(0,0);return}S.q="";if($("q"))$("q").value="";_clearSubsectionNavState();S.tab=destination;window.scrollTo(0,0);render();if(destination==="discover"&&window._discLive&&window.fetchDiscoverReal){var _ds=window._discLive;if(!_ds.loading&&(_ds.pendingRefresh||(Date.now()-(_ds.fetchedAt||0))>=20000)){window.fetchDiscoverReal({autoResume:true});}}}});
 window.hasValidCoords=function(b){if(!b)return false;var lat=b.latitude,lng=b.longitude;if(lat==null||lat===""||lng==null||lng==="")return false;lat=Number(lat);lng=Number(lng);return isFinite(lat)&&isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180};
 window.buildGoogleMapsDirectionsUrl=function(b){
   if(!b)return "";
