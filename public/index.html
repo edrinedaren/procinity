@@ -32375,6 +32375,17 @@ $("cartBtn").onclick=function(){
   window.marketGridHTML = function () {
     loadPublicProducts(false);
     var pubList = dedupeProducts(_prod.pub || []);
+
+    function getMixedAR(str) {
+      var ratios = ["4/5", "1/1", "3/4", "4/3", "4/5", "3/4", "1/1", "4/3", "1/1", "4/5", "3/4", "4/3"];
+      var hash = 0;
+      for (var i = 0; i < str.length; i++) {
+        hash = ((hash << 5) - hash) + str.charCodeAt(i);
+        hash |= 0;
+      }
+      return ratios[Math.abs(hash) % ratios.length];
+    }
+
     var regCards = pubList.filter(function (p) {
       return p.published &&
         (S.cond === "All" || p.condition === S.cond) &&
@@ -32382,17 +32393,18 @@ $("cartBtn").onclick=function(){
     }).map(function (p) {
       var img0 = Array.isArray(p.images) && p.images.length ? safeImgSrc(p.images[0]) : "";
       var mktKey = "rp_" + String(p.id);
+      var cardAR = getMixedAR(String(p.id || p.name));
       return {
-        ar: "4/5",
+        ar: cardAR,
         title: p.name || "",
         render: function (opts) {
           opts = opts || {};
-          var ar = opts.ar || "4/5";
+          var ar = opts.ar || cardAR;
           var bLeft = opts.borderLeft ? "border-left:1px solid #2b2b2e;" : "";
           var bBot = opts.noBottomBorder ? "border-bottom:0;" : "border-bottom:1px solid #2b2b2e;";
           return '<div class="card item" data-mkt-key="' + esc(mktKey) + '" data-rp="' + esc(p.id) + '" style="cursor:pointer;break-inside:avoid;margin:0;border:0;' + bLeft + bBot + 'border-radius:0;background:transparent;display:flex;flex-direction:column">' +
             '<div class="cover" style="height:auto;display:block;padding:0;margin:6px 6px 0;border:0.7px solid #000;border-radius:10px">' +
-              '<div style="position:relative;overflow:hidden;aspect-ratio:' + ar + ';border-radius:9.3px;background:#141416">' +
+              '<div style="position:relative;overflow:hidden;aspect-ratio:' + ar + ';min-height:170px;border-radius:9.3px;background:#141416">' +
                 (img0 ? '<img data-mkt-img-key="' + esc(mktKey) + '" data-mkt-src="' + esc(img0) + '" src="' + esc(img0) + '" loading="lazy" decoding="async" onload="window._mktImgLoad&&window._mktImgLoad(this)" onerror="window._mktImgErr&&window._mktImgErr(this)" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">' : "") +
               "</div>" +
             "</div>" +
@@ -32450,17 +32462,18 @@ $("cartBtn").onclick=function(){
       var hasPrice = window._itemHasPrice ? window._itemHasPrice(x) : (x.p != null && x.p !== "" && isFinite(Number(x.p)));
       var priceTxt = window._itemPriceText ? window._itemPriceText(x) : (hasPrice ? fmtPrice(x.p, x.cur || "USD") : (x.priceLabel || "Price on inquiry"));
       var hasMedia = gallery.length > 0;
+      var cardAR = getMixedAR(String(x._mktId || x.n || k));
       return {
-        ar: hasMedia ? (x.ar || "1/1") : "4/5",
+        ar: hasMedia ? (x.ar || cardAR) : "4/5",
         title: x.n || "",
         render: function (opts) {
           opts = opts || {};
-          var ar = opts.ar || (hasMedia ? (x.ar || "1/1") : "4/5");
+          var ar = opts.ar || (hasMedia ? (x.ar || cardAR) : "4/5");
           var bLeft = opts.borderLeft ? "border-left:1px solid #2b2b2e;" : "";
           var bBot = opts.noBottomBorder ? "border-bottom:0;" : "border-bottom:1px solid #2b2b2e;";
           var mediaHTML;
           if (hasMulti) {
-            mediaHTML = '<div style="position:relative;overflow:hidden;aspect-ratio:' + ar + ';border-radius:9.3px;background:#0b0b0d">' +
+            mediaHTML = '<div style="position:relative;overflow:hidden;aspect-ratio:' + ar + ';min-height:170px;border-radius:9.3px;background:#0b0b0d">' +
               '<div class="mkt-gtrack" data-total="' + gallery.length + '" style="display:flex;width:100%;height:100%;overflow-x:auto;scroll-snap-type:x mandatory">' +
                 gallery.map(function (src, gi) {
                   var keyAttrs = gi === 0 ? ('data-mkt-img-key="' + esc(mktKey) + '" data-mkt-src="' + esc(src) + '" onload="window._mktImgLoad&&window._mktImgLoad(this)" onerror="window._mktImgErr&&window._mktImgErr(this)" ') : '';
@@ -32473,9 +32486,9 @@ $("cartBtn").onclick=function(){
               '</div>' +
             '</div>';
           } else if (hasMedia && picUrl) {
-            mediaHTML = '<div style="position:relative;overflow:hidden;aspect-ratio:' + ar + ';border-radius:9.3px;background:#141416"><img data-mkt-img-key="' + esc(mktKey) + '" data-mkt-src="' + esc(picUrl) + '" src="' + esc(picUrl) + '" loading="lazy" decoding="async" onload="window._mktImgLoad&&window._mktImgLoad(this)" onerror="window._mktImgErr&&window._mktImgErr(this)" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></div>';
+            mediaHTML = '<div style="position:relative;overflow:hidden;aspect-ratio:' + ar + ';min-height:170px;border-radius:9.3px;background:#141416"><img data-mkt-img-key="' + esc(mktKey) + '" data-mkt-src="' + esc(picUrl) + '" src="' + esc(picUrl) + '" loading="lazy" decoding="async" onload="window._mktImgLoad&&window._mktImgLoad(this)" onerror="window._mktImgErr&&window._mktImgErr(this)" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></div>';
           } else {
-            mediaHTML = '<div style="position:relative;overflow:hidden;aspect-ratio:' + ar + ';border-radius:9.3px;display:flex;align-items:center;justify-content:center;font-size:48px;background:' + COLORS[k % 6] + '">' + x.e + "</div>";
+            mediaHTML = '<div style="position:relative;overflow:hidden;aspect-ratio:' + ar + ';min-height:170px;border-radius:9.3px;display:flex;align-items:center;justify-content:center;font-size:48px;background:' + COLORS[k % 6] + '">' + x.e + "</div>";
           }
           return '<div class="card item" data-mkt-key="' + esc(mktKey) + '" data-d="' + k + '" style="cursor:pointer;break-inside:avoid;margin:0;border:0;' + bLeft + bBot + 'border-radius:0;background:transparent;display:flex;flex-direction:column">' +
             '<div class="cover" style="height:auto;display:block;padding:0;margin:6px 6px 0;border:0.7px solid #000;border-radius:10px">' +

@@ -970,6 +970,8 @@ function publicProduct(p, viewer) {
     business_name: p.business_name || "",
     business_category: p.business_category || "",
     business_location: p.business_location || "",
+    original_url: p.original_url || "",
+    marketplace_name: p.marketplace_name || "",
     is_owner: !!(viewer && ownerId && viewer.id === ownerId),
     created_at: p.created_at,
     updated_at: p.updated_at,
@@ -2403,11 +2405,20 @@ async function handle(request, env, url, ctx = null) {
       "LEFT JOIN users u ON u.id=COALESCE(NULLIF(p.user_id,''), b.user_id) WHERE p.id=?"
     ).bind(id).first();
     const viewer = await currentUser(env, request);
-    const ownerId = row && (row.user_id || row.business_user_id);
-    if (!row || (!row.published && (!viewer || viewer.id !== ownerId))) {
-      throw bad("Product not found.", 404);
+    if (row) {
+      const ownerId = (row.user_id || row.business_user_id);
+      if (!row.published && (!viewer || viewer.id !== ownerId)) {
+        throw bad("Product not found.", 404);
+      }
+      return json({ product: publicProduct(row, viewer) });
     }
-    return json({ product: publicProduct(row, viewer) });
+
+    const extMatch = getExternalMarketplaceProducts().find((p) => p.id === id);
+    if (extMatch) {
+      return json({ product: publicProduct(extMatch, viewer) });
+    }
+
+    throw bad("Product not found.", 404);
   }
 
   if (path === "business-posts" && method === "GET") {
