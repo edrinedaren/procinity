@@ -212,10 +212,12 @@ function sourceOf(it) {
  * groups: [{ key, name, category, subType, tier, items: [{ id, kind, adminRank, createdAt, ... }] }]
  * seen:        ordered business keys already displayed in this session.
  * seenItems:   item ids already displayed in this session.
- * recent:      ordered business keys displayed in earlier sessions (oldest first, newest last).
- * recentItems: item ids displayed in earlier sessions (oldest first, newest last).
- * itemCounts:  optional Map/object of { itemId: cumulativeExposureCount }.
- * bizCounts:   optional Map/object of { bizKey: cumulativeExposureCount }.
+ * recent:       ordered business keys displayed in earlier sessions (oldest first, newest last).
+ * recentItems:  item ids displayed in earlier sessions (oldest first, newest last).
+ * prevTopItems: item ids from the previous refresh in top-first display order (index 0 = #1).
+ * prevTopBiz:   business keys from the previous refresh in top-first display order.
+ * itemCounts:   optional Map/object of { itemId: cumulativeExposureCount }.
+ * bizCounts:    optional Map/object of { bizKey: cumulativeExposureCount }.
  */
 export function rankDiscoverFeed({
   groups = [],
@@ -224,6 +226,8 @@ export function rankDiscoverFeed({
   seenItems = [],
   recent = [],
   recentItems = [],
+  prevTopItems = [],
+  prevTopBiz = [],
   itemCounts = null,
   bizCounts = null,
   limit = DISCOVER_FEED_RULES.PAGE_SIZE,
@@ -272,6 +276,27 @@ export function rankDiscoverFeed({
     recentItemRank.set(recentItemTail[i], i);
   }
   const recentItemTailLen = Math.max(1, recentItemTail.length);
+
+  // Position-aware deep demotion map from the immediately preceding refresh
+  // (index 0 = the very top post #1). Posts that appeared higher move far down
+  // toward the tail of the eligible feed instead of shifting a couple of spots.
+  const prevTopItemList = cleanKeyList(prevTopItems, 240);
+  const prevTopItemPos = new Map();
+  for (let i = 0; i < prevTopItemList.length; i++) {
+    const id = prevTopItemList[i];
+    if (!prevTopItemPos.has(id)) prevTopItemPos.set(id, i);
+  }
+  const prevTopBizList = cleanKeyList(prevTopBiz, 240);
+  const prevTopBizPos = new Map();
+  for (let i = 0; i < prevTopBizList.length; i++) {
+    const bk = prevTopBizList[i];
+    if (!prevTopBizPos.has(bk)) prevTopBizPos.set(bk, i);
+  }
+  let totalEligibleItemCount = 0;
+  for (const g of byKey.values()) totalEligibleItemCount += g.items.length;
+  // Top zone scales smoothly with pool size (12..100 items) so both small
+  // category feeds and the full catalogue push previous top posts deep down.
+  const demotionZone = Math.min(100, Math.max(12, Math.floor(totalEligibleItemCount * 0.55)));
 
   const timeline = seenList.slice();
   const seenSet = new Set(timeline);
@@ -375,6 +400,36 @@ export function rankDiscoverFeed({
       mult *= 0.65;
     }
     return Math.max(0.004, mult);
+  }
+
+  function positionDemotion(bizKey, item) {
+    if (!prevTopItemPos.size && !prevTopBizPos.size) return { mult: 1.0, offset: 0 };
+    let mult = 1.0;
+    let offset = 0;
+    if (prevTopItemPos.has(item.id)) {
+      const pos = prevTopItemPos.get(item.id);
+      if (pos < demotionZone) {
+        // prom = 1.0 for previous #1, decaying smoothly to 0.0 at demotionZone.
+        const prom = 1 - pos / demotionZone;
+        mult *= Math.max(0.025, Math.pow(0.03, prom));
+        // Additive depth floor guarantees top posts drop far below all fresh
+        // unseen items (and into the bottom tier of the feed) instead of
+        // switching places a couple of spots down.
+        offset += Math.pow(prom, 1.15) * 60;
+      }
+    }
+    if (prevTopBizPos.has(bizKey)) {
+      const bPos = prevTopBizPos.get(bizKey);
+      const bizZone = Math.min(60, Math.max(8, Math.floor(totalBusinesses * 0.40)));
+      if (bPos < bizZone) {
+        const bProm = 1 - bPos / bizZone;
+        mult *= Math.max(0.08, Math.pow(0.10, bProm));
+        // Milder business-level floor keeps the same top account's OTHER posts
+        // from immediately jumping back to #1 while still allowing deeper variety.
+        offset += Math.pow(bProm, 1.25) * 18;
+      }
+    }
+    return { mult, offset };
   }
 
   function exposureOffset(item, minItemCount) {
@@ -495,7 +550,8 @@ export function rankDiscoverFeed({
         const expMult = exposureMultiplier(g.key, item, minItemCount, minBizCount);
         const freshMult = freshnessMultiplier(item, nowMs);
         const engMult = engagementMultiplier(item);
-        const effectiveWeight = normRankWeight * expMult * freshMult * engMult;
+        const posDem = positionDemotion(g.key, item);
+        const effectiveWeight = normRankWeight * expMult * freshMult * engMult * posDem.mult;
 
         let imagePenalty = 0;
         const iu = imgOf(item);
@@ -507,6 +563,7 @@ export function rankDiscoverFeed({
 
         const score =
           exponentialRaceScore(seed, item, effectiveWeight, "discover-item:") +
+          posDem.offset +
           exposureOffset(item, minItemCount) +
           catPen +
           imagePenalty;

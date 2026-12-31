@@ -2612,13 +2612,16 @@ function mergeRecentLists(dbList, clientList, max = 2000) {
   return rev;
 }
 
-async function recordDiscoverExposure(env, viewerKey, items) {
+async function recordDiscoverExposure(env, viewerKey, items, pageOffset = 0) {
   const key = String(viewerKey || "").trim().slice(0, 96);
   if (!key || !env || !env.DB || !Array.isArray(items) || !items.length) return 0;
   try {
     const ok = await ensureDiscoverExposureTable(env);
     if (!ok) return 0;
     const now = Date.now();
+    // Encode feed position into last_seen_at so earlier (higher) positions keep
+    // strictly higher timestamps than lower positions on the same page/session.
+    const offsetBase = Math.max(0, Math.floor(Number(pageOffset) || 0)) * 4;
     const seen = new Set();
     const ids = [];
     for (const it of items) {
@@ -2630,14 +2633,14 @@ async function recordDiscoverExposure(env, viewerKey, items) {
       if (ids.length >= 120) break;
     }
     if (!ids.length) return 0;
-    const stmts = ids.map((id) =>
+    const stmts = ids.map((id, idx) =>
       env.DB.prepare(
         "INSERT INTO discover_item_exposure (viewer_key, item_id, impressions, last_seen_at) " +
         "VALUES (?, ?, 1, ?) " +
         "ON CONFLICT(viewer_key, item_id) DO UPDATE SET " +
         "impressions = discover_item_exposure.impressions + 1, " +
         "last_seen_at = excluded.last_seen_at"
-      ).bind(key, id, now)
+      ).bind(key, id, now - offsetBase - idx)
     );
     if (typeof env.DB.batch === "function") {
       await env.DB.batch(stmts);
@@ -2711,13 +2714,30 @@ export async function getDiscoverFeed(env, params = {}) {
   const mergedRecentItems = mergeRecentLists(dbRecentItems, toList(params.recentItems), R.MAX_SESSION_KEYS);
   const mergedRecentBiz = mergeRecentLists(dbRecentBiz, toList(params.recent), R.MAX_SESSION_KEYS);
 
+  const seenParam = toList(params.seen);
+  const seenItemsParam = toList(params.seenItems);
+  const clientPrevTopItems = toList(params.prevTopItems);
+  const clientPrevTopBiz = toList(params.prevTopBiz);
+
+  // When the client supplies exact top-first order from the previous refresh,
+  // honor it directly. Otherwise fall back to the latest DB exposure order
+  // (top-first, since recordDiscoverExposure encodes pos 0 with the max ts).
+  const prevTopItems = clientPrevTopItems.length
+    ? clientPrevTopItems
+    : dbRecentItems.slice(-100).reverse();
+  const prevTopBiz = clientPrevTopBiz.length
+    ? clientPrevTopBiz
+    : prevTopItems.map((id) => itemToBizKey.get(String(id)) || "").filter(Boolean);
+
   const ranked = rankDiscoverFeed({
     groups: pool,
     seed,
-    seen: toList(params.seen),
-    seenItems: toList(params.seenItems),
+    seen: seenParam,
+    seenItems: seenItemsParam,
     recent: mergedRecentBiz,
     recentItems: mergedRecentItems,
+    prevTopItems,
+    prevTopBiz,
     itemCounts,
     bizCounts,
     limit,
@@ -2725,7 +2745,7 @@ export async function getDiscoverFeed(env, params = {}) {
   });
 
   if (viewerKey && params.record !== false && ranked.items.length) {
-    await recordDiscoverExposure(env, viewerKey, ranked.items);
+    await recordDiscoverExposure(env, viewerKey, ranked.items, seenItemsParam.length);
   }
 
   return {

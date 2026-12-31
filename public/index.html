@@ -9770,9 +9770,16 @@ window._discLive={
 window._discLoadRecent=function(){
   try{
     var p=JSON.parse(window._discLsGet(DISC_RECENT_KEY)||"null");
-    if(p&&Array.isArray(p.biz)&&Array.isArray(p.items))return {biz:p.biz.slice(-DISC_RECENT_MAX),items:p.items.slice(-DISC_RECENT_MAX)};
+    if(p&&Array.isArray(p.biz)&&Array.isArray(p.items)){
+      return {
+        biz:p.biz.slice(-DISC_RECENT_MAX),
+        items:p.items.slice(-DISC_RECENT_MAX),
+        prevTopItems:Array.isArray(p.prevTopItems)?p.prevTopItems.slice(0,120):[],
+        prevTopBiz:Array.isArray(p.prevTopBiz)?p.prevTopBiz.slice(0,120):[]
+      };
+    }
   }catch(e){}
-  return {biz:[],items:[]};
+  return {biz:[],items:[],prevTopItems:[],prevTopBiz:[]};
 };
 window._discRecentStore=window._discLoadRecent();
 window._discPushUnique=function(arr,val,max){
@@ -10115,6 +10122,8 @@ window.fetchDiscoverReal=function(opts){
       seenItems:[],
       recent:Array.isArray(history.biz)?history.biz.slice():[],
       recentItems:Array.isArray(history.items)?history.items.slice():[],
+      prevTopItems:Array.isArray(history.prevTopItems)?history.prevTopItems.slice(0,120):[],
+      prevTopBiz:Array.isArray(history.prevTopBiz)?history.prevTopBiz.slice(0,120):[],
       viewerKey:window._discGetViewerKey?window._discGetViewerKey():""
     };
     var reqP;
@@ -10190,6 +10199,8 @@ window.fetchDiscoverReal=function(opts){
       st.seed=newSeed;
       st.recentBiz=Array.isArray(history.biz)?history.biz.slice():[];
       st.recentItems=Array.isArray(history.items)?history.items.slice():[];
+      st.prevTopItems=Array.isArray(history.prevTopItems)?history.prevTopItems.slice(0,120):[];
+      st.prevTopBiz=Array.isArray(history.prevTopBiz)?history.prevTopBiz.slice(0,120):[];
       st.seenBiz=[];
       st.seenItems=[];
       st.catState={};
@@ -10203,6 +10214,11 @@ window.fetchDiscoverReal=function(opts){
       window._discApplyFullBatch(clean);
       st.items=clean.slice();
       window._discSessionNote(d.items);
+      if(window._discRecentStore){
+        window._discRecentStore.prevTopItems=d.items.map(function(it){return String(it&&it.id||"");}).filter(Boolean).slice(0,120);
+        window._discRecentStore.prevTopBiz=d.items.map(function(it){return String(window._discBusinessId(it)||"");}).filter(Boolean).slice(0,120);
+        window._discLsSet(DISC_RECENT_KEY,JSON.stringify(window._discRecentStore));
+      }
       window._discSaveCache(st.items.slice(0,48),st.fetchedAt);
       var nextSeed=Math.floor(Date.now()+Math.random()*1000000);
       st.renderSeed=nextSeed;
@@ -10327,6 +10343,8 @@ window.fetchDiscoverMore=function(){
     seenItems:st.seenItems.slice(),
     recent:st.recentBiz,
     recentItems:st.recentItems,
+    prevTopItems:Array.isArray(st.prevTopItems)?st.prevTopItems.slice(0,120):[],
+    prevTopBiz:Array.isArray(st.prevTopBiz)?st.prevTopBiz.slice(0,120):[],
     viewerKey:window._discGetViewerKey?window._discGetViewerKey():""
   };
   if(activeCat)payload.category=activeCat;
@@ -10359,6 +10377,23 @@ window.fetchDiscoverMore=function(){
     // Everything the server sent counts as shown, even items this device
     // filtered out, so it is never requested again.
     window._discSessionNote(d.items);
+    if(!activeCat&&window._discRecentStore){
+      var pti=Array.isArray(window._discRecentStore.prevTopItems)?window._discRecentStore.prevTopItems:[];
+      var ptb=Array.isArray(window._discRecentStore.prevTopBiz)?window._discRecentStore.prevTopBiz:[];
+      if(pti.length<120){
+        var ptiSet=new Set(pti);
+        for(var pi=0;pi<d.items.length&&pti.length<120;pi++){
+          var pit=d.items[pi];
+          var pid=String(pit&&pit.id||"");
+          if(pid&&!ptiSet.has(pid)){ptiSet.add(pid);pti.push(pid);}
+          var pbk=String(window._discBusinessId(pit)||"");
+          if(pbk&&ptb.length<120)ptb.push(pbk);
+        }
+        window._discRecentStore.prevTopItems=pti.slice(0,120);
+        window._discRecentStore.prevTopBiz=ptb.slice(0,120);
+        window._discLsSet(DISC_RECENT_KEY,JSON.stringify(window._discRecentStore));
+      }
+    }
     function chain(){
       st.emptyPages=(st.emptyPages||0)+1;
       if(moreLeft&&st.emptyPages<=4)setTimeout(function(){if(window.fetchDiscoverMore)window.fetchDiscoverMore()},0);

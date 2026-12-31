@@ -2846,6 +2846,8 @@ async function handle(request, env, url, ctx = null) {
         seenItems: b.seenItems,
         recent: b.recent,
         recentItems: b.recentItems,
+        prevTopItems: b.prevTopItems,
+        prevTopBiz: b.prevTopBiz,
         viewerKey,
         itemCounts: b.itemCounts,
         bizCounts: b.bizCounts,
