@@ -6271,6 +6271,10 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     const periodCutoff = periodDays ? (now - periodDays * day) : 0;
 
     const totals = {
+      total_users: await read("total_users", async () => {
+        const row = await env.DB.prepare("SELECT COUNT(DISTINCT id) AS n FROM users").first();
+        return Number((row && row.n) || 0);
+      }, 0),
       premium_subscribers: await read("premium_subscribers", async () => {
         if (userColumns && userColumns.has("is_premium")) {
           const row = await env.DB.prepare("SELECT COUNT(DISTINCT id) AS n FROM users WHERE COALESCE(is_premium,0)=1").first();

@@ -90,7 +90,7 @@ async function apiCall(env, method, apiPath, body, cookie) {
   return { status: res.status, data, cookie: nextCookie };
 }
 
-test("public/index.html admin dashboard defaults to Last 24 Hours, has 1/3/7/30d filters without All Time, and updates all cards", () => {
+test("public/index.html admin dashboard keeps Registered Accounts on total_users, adds 5-option independent popup filter incl. All Time, and preserves 24h dashboard default", () => {
   const html = fs.readFileSync(path.join(ROOT, "public/index.html"), "utf-8");
 
   // Compile all inline scripts to ensure zero SyntaxErrors
@@ -103,36 +103,66 @@ test("public/index.html admin dashboard defaults to Last 24 Hours, has 1/3/7/30d
   }
   assert.ok(idx > 0);
 
-  // Check default state initialization in source
+  // Extract state initialization + popup/dashboard handlers cleanly
   const initStart = html.indexOf("window._adminDash = window._adminDash || null;");
-  const initEnd = html.indexOf("window.toggleAdminRegFilter = function", initStart);
+  const initEnd = html.indexOf("window._adminAccountPosts = [];", initStart);
   assert.ok(initStart > 0 && initEnd > initStart);
   const initSrc = html.slice(initStart, initEnd);
 
   const calls = [];
+  const requestedPaths = [];
   const initSandbox = {
     window: {},
-    render: () => {},
+    render: () => calls.push(["render"]),
+    _premRequest: async (method, reqPath) => {
+      requestedPaths.push(reqPath);
+      return {
+        ok: true,
+        d: { ok: true, total: reqPath.includes("days=0") ? 4 : 1, page: 1, page_size: 20, accounts: [] },
+      };
+    },
   };
   initSandbox.window.loadAdminDashboard = (f) => calls.push(["dash", f, initSandbox.window._adminPeriodDays]);
-  initSandbox.window.loadAdminRegPopupAccounts = (p) => calls.push(["regPopup", p, initSandbox.window._adminPeriodDays]);
   vm.createContext(initSandbox);
   vm.runInContext(initSrc, initSandbox);
 
+  // Main dashboard defaults to 24h (1), popup filter defaults independently to All Time (0)
   assert.equal(initSandbox.window._adminPeriodDays, 1);
   assert.equal(initSandbox.window._adminUsageDays, 1);
   assert.equal(initSandbox.window._adminRegistrationDays, 1);
   assert.equal(initSandbox.window._adminVisitorsDays, 1);
+  assert.equal(initSandbox.window._adminRegPopupDays, 0);
 
-  // Changing filter updates all synchronized period vars & reloads dashboard
+  // 1) Popup filtering updates _adminRegPopupDays & requests admin/accounts without altering _adminPeriodDays or calling loadAdminDashboard
+  calls.length = 0;
+  initSandbox.window._adminRegistrationFilterOpen = true;
+  initSandbox.window.selectAdminRegPeriod(7);
+  assert.equal(initSandbox.window._adminRegPopupDays, 7);
+  assert.equal(initSandbox.window._adminPeriodDays, 1, "Popup filter must NOT change main dashboard filter");
+  assert.equal(calls.filter((c) => c[0] === "dash").length, 0, "Popup filter must NOT trigger loadAdminDashboard");
+  assert.ok(requestedPaths.at(-1).startsWith("admin/accounts?page=1&page_size=20&days=7"));
+  assert.ok(!requestedPaths.at(-1).includes("exclude_admins=1"));
+
+  initSandbox.window.selectAdminRegPeriod(0);
+  assert.equal(initSandbox.window._adminRegPopupDays, 0);
+  assert.equal(initSandbox.window._adminPeriodDays, 1);
+  assert.ok(requestedPaths.at(-1).startsWith("admin/accounts?page=1&page_size=20&days=0"));
+
+  // 2) Main dashboard filtering updates _adminPeriodDays & calls loadAdminDashboard without altering _adminRegPopupDays or calling popup fetch
+  initSandbox.window.selectAdminRegPeriod(30);
+  assert.equal(initSandbox.window._adminRegPopupDays, 30);
+  const reqCountBeforeDash = requestedPaths.length;
+  calls.length = 0;
   initSandbox.window.selectAdminPeriod(3);
   assert.equal(initSandbox.window._adminPeriodDays, 3);
   assert.equal(initSandbox.window._adminUsageDays, 3);
   assert.equal(initSandbox.window._adminRegistrationDays, 3);
   assert.equal(initSandbox.window._adminVisitorsDays, 3);
-  assert.deepEqual(calls[0], ["dash", true, 3]);
+  assert.equal(initSandbox.window._adminRegPopupDays, 30, "Dashboard filter must NOT interfere with popup filter");
+  assert.equal(requestedPaths.length, reqCountBeforeDash, "Dashboard filter must NOT reload popup accounts");
+  assert.deepEqual(calls.find((c) => c[0] === "dash"), ["dash", true, 3]);
 
-  // Extract adminView() and render with both 24h and 7d payloads to confirm primary numbers are period numbers (not lifetime totals!)
+  // Extract adminView() and render across dashboard filters & popup filters
   const viewStart = html.indexOf("function adminView(){");
   const viewEnd = html.indexOf("function adminUploadView(){", viewStart);
   assert.ok(viewStart > 0 && viewEnd > viewStart);
@@ -145,12 +175,12 @@ test("public/index.html admin dashboard defaults to Last 24 Hours, has 1/3/7/30d
     timezone: "UTC",
     period_days: days,
     totals: {
-      total_users: 999, // even if present, must NOT be rendered on Registered accounts card
+      total_users: 4, // platform-wide total must always display as 4
       businesses_count: days === 1 ? 2 : 5,
       businesses_selected: days === 1 ? 2 : 5,
       businesses_in_period: days === 1 ? 2 : 5,
-      registered_selected: days === 1 ? 3 : 8,
-      registered_in_visitor_window: days === 1 ? 3 : 8,
+      registered_selected: days === 1 ? 1 : 3,
+      registered_in_visitor_window: days === 1 ? 1 : 3,
       premium_subscribers: 14,
     },
     visitors: days === 1 ? 11 : 44,
@@ -167,11 +197,11 @@ test("public/index.html admin dashboard defaults to Last 24 Hours, has 1/3/7/30d
     },
     conversion: {
       period_days: days,
-      registrations: days === 1 ? 2 : 7,
-      total_registrations: days === 1 ? 3 : 8,
-      unattributed_registrations: 1,
+      registrations: days === 1 ? 1 : 3,
+      total_registrations: days === 1 ? 1 : 3,
+      unattributed_registrations: 0,
       visitors: days === 1 ? 11 : 44,
-      rate_percent: days === 1 ? 18.2 : 15.9,
+      rate_percent: days === 1 ? 9.1 : 6.8,
     },
     activity: {
       period_days: days,
@@ -196,8 +226,8 @@ test("public/index.html admin dashboard defaults to Last 24 Hours, has 1/3/7/30d
       admin_excluded_visits: days === 1 ? 1 : 6,
       admin_excluded_visitors: 1,
       cumulative: {
-        total_accounts: 999,
-        non_admin_accounts: 997,
+        total_accounts: 4,
+        non_admin_accounts: 3,
         total_businesses: 250,
         total_visits: 4200,
         bot_filtered_requests: 310,
@@ -207,56 +237,91 @@ test("public/index.html admin dashboard defaults to Last 24 Hours, has 1/3/7/30d
     },
   });
 
-  const sb24 = {
+  const makeAccountsResp = (days, list) => ({
+    ok: true,
+    total: list.length,
+    page: 1,
+    page_size: 20,
+    days,
+    accounts: list,
+  });
+
+  // Render on default 24h dashboard with popup closed and then open on All Time
+  const sb24All = {
     PX: { u: { id: "adm", is_admin: true }, e: esc },
     window: {
       PX: { u: { id: "adm", is_admin: true }, e: esc },
       _adminPeriodDays: 1,
+      _adminRegPopupDays: 0,
       _adminVisitorsFilterOpen: true,
       _adminRegistrationFilterOpen: true,
       _adminDash: makeDashPayload(1),
+      _adminRegPopupAccounts: makeAccountsResp(0, [
+        { id: "u1", name: "Alice", handle: "alice", auth_methods: ["Password"], posts_count: 1, created_at: Date.now() },
+        { id: "u2", name: "Bob", handle: "bob", auth_methods: ["Password"], posts_count: 0, created_at: Date.now() - 2 * 86400000 },
+        { id: "u3", name: "Cara", handle: "cara", auth_methods: ["Password"], posts_count: 0, created_at: Date.now() - 10 * 86400000 },
+        { id: "adm", name: "Admin", handle: "admin", auth_methods: ["Password"], posts_count: 0, is_admin: true, created_at: Date.now() - 60 * 86400000 },
+      ]),
     },
     setTimeout: () => 0,
   };
-  vm.createContext(sb24);
-  const html24 = vm.runInContext(viewSrc + "; adminView();", sb24);
+  vm.createContext(sb24All);
+  const html24All = vm.runInContext(viewSrc + "; adminView();", sb24All);
 
-  assert.ok(!html24.includes("All time"), "Admin dashboard must NOT offer an All time option");
-  assert.ok(!html24.includes("All Time"), "Admin dashboard must NOT offer an All Time option");
-  assert.ok(html24.includes('<option value="1" selected>24 hours</option>'), "Header filter defaults to 24 hours");
-  assert.ok(html24.includes('<option value="3" >3 days</option>'));
-  assert.ok(html24.includes('<option value="7" >7 days</option>'));
-  assert.ok(html24.includes('<option value="30" >30 days</option>'));
-  assert.ok(html24.includes("Active visitors · 24 hours"));
-  assert.ok(html24.includes("Current premium subscribers"));
-  assert.ok(html24.includes("Current active state"));
-  assert.ok(html24.includes("Selected period (Last 24 hours):"));
-  assert.ok(html24.includes("All-time cumulative: Accounts 999 · Businesses 250"));
-  // Primary Registered accounts card must show 3 (not 999)
-  assert.ok(html24.includes(">3</div><div class=\"mu\" style=\"margin-top:3px\">Last 24 hours · tap to view list</div>"));
-  // Primary Registered businesses card must show 2 (not 250)
-  assert.ok(html24.includes("Registered businesses</div><div style=\"font-size:25px;font-weight:700;margin-top:5px\">2</div>"));
+  // Main header & visitors popup remain 1/3/7/30 only (no All Time on #adminPeriodSelect or #adminVisitorsPopup)
+  const headerSelectMatch = html24All.match(/<select id="adminPeriodSelect"[\s\S]*?<\/select>/);
+  assert.ok(headerSelectMatch && !headerSelectMatch[0].includes("All Time"), "Main dashboard select must not include All Time");
+  const visPopupMatch = html24All.match(/<div id="adminVisitorsPopup"[\s\S]*?<div id="adminRegFilterPopup"/);
+  assert.ok(visPopupMatch && !visPopupMatch[0].includes("All Time"), "Visitors popup must not include All Time");
+  assert.ok(html24All.includes('<option value="1" selected>24 hours</option>'), "Header filter defaults to 24 hours");
 
-  // Switch to 7 days and assert every applicable metric updates dynamically
-  const sb7 = {
+  // Popup has all 5 filter options: 24 hours, 3 days, 7 days, 30 days, All Time
+  for (const [val, label] of [[1, "24 hours"], [3, "3 days"], [7, "7 days"], [30, "30 days"], [0, "All Time"]]) {
+    assert.ok(html24All.includes(`data-reg-days="${val}"`), `Popup must render option for days=${val}`);
+    assert.ok(html24All.includes(`selectAdminRegPeriod(${val},event)`) && html24All.includes(label), `Popup must render ${label}`);
+  }
+  assert.ok(html24All.includes("Registered accounts · All Time"));
+  assert.ok(html24All.includes("Accounts (4)"));
+  assert.ok(html24All.includes("Alice") && html24All.includes("Admin"));
+
+  // Main Registered accounts card displays 4 (lifetime total)
+  assert.ok(html24All.includes(">4</div><div class=\"mu\" style=\"margin-top:3px\">Total accounts · tap to view list</div>"));
+  // Other period cards show 24h values
+  assert.ok(html24All.includes("Registered businesses</div><div style=\"font-size:25px;font-weight:700;margin-top:5px\">2</div>"));
+  assert.ok(html24All.includes("Active visitors · 24 hours"));
+  assert.ok(html24All.includes("Current premium subscribers"));
+
+  // Switch popup filter to 24 hours while main dashboard is switched to 7 days -> main card STILL stays 4, other cards update to 7d, popup shows 24 hours & count 1
+  const sb7Reg24 = {
     PX: { u: { id: "adm", is_admin: true }, e: esc },
     window: {
       PX: { u: { id: "adm", is_admin: true }, e: esc },
       _adminPeriodDays: 7,
+      _adminRegPopupDays: 1,
+      _adminRegistrationFilterOpen: true,
       _adminDash: makeDashPayload(7),
+      _adminRegPopupAccounts: makeAccountsResp(1, [
+        { id: "u1", name: "Alice", handle: "alice", auth_methods: ["Password"], posts_count: 1, created_at: Date.now() },
+      ]),
     },
     setTimeout: () => 0,
   };
-  vm.createContext(sb7);
-  const html7 = vm.runInContext(viewSrc + "; adminView();", sb7);
-  assert.ok(html7.includes("Active visitors · 7 days"));
-  assert.ok(!html7.includes("Active · 24 hours"), "Active card must not remain hardcoded to 24 hours on 7d filter");
-  assert.ok(html7.includes("9 signed-in · Last 7 days"));
-  assert.ok(html7.includes("Selected period (Last 7 days):"));
-  assert.ok(html7.includes(">8</div><div class=\"mu\" style=\"margin-top:3px\">Last 7 days · tap to view list</div>"));
-  assert.ok(html7.includes("Registered businesses</div><div style=\"font-size:25px;font-weight:700;margin-top:5px\">5</div>"));
-  assert.ok(html7.includes("Average session</div><div style=\"font-size:25px;font-weight:700;margin-top:5px\">7 min</div>"));
-  assert.ok(html7.includes("Average daily use</div><div style=\"font-size:25px;font-weight:700;margin-top:5px\">9 min</div>"));
+  vm.createContext(sb7Reg24);
+  const html7Reg24 = vm.runInContext(viewSrc + "; adminView();", sb7Reg24);
+
+  // Main card remains 4 even with dashboard on 7d and popup on 24h!
+  assert.ok(html7Reg24.includes(">4</div><div class=\"mu\" style=\"margin-top:3px\">Total accounts · tap to view list</div>"));
+  // Popup shows 24 hours + Accounts (1) + Alice only (no Bob/Cara/Admin)
+  assert.ok(html7Reg24.includes("Registered accounts · 24 hours"));
+  assert.ok(html7Reg24.includes("Accounts (1)"));
+  assert.ok(html7Reg24.includes("Alice") && !html7Reg24.includes("Bob"));
+  // Period-based dashboard cards use 7d
+  assert.ok(html7Reg24.includes("Active visitors · 7 days"));
+  assert.ok(html7Reg24.includes("9 signed-in · Last 7 days"));
+  assert.ok(html7Reg24.includes("Selected period (Last 7 days):"));
+  assert.ok(html7Reg24.includes("Registered businesses</div><div style=\"font-size:25px;font-weight:700;margin-top:5px\">5</div>"));
+  assert.ok(html7Reg24.includes("Average session</div><div style=\"font-size:25px;font-weight:700;margin-top:5px\">7 min</div>"));
+  assert.ok(html7Reg24.includes("Average daily use</div><div style=\"font-size:25px;font-weight:700;margin-top:5px\">9 min</div>"));
 });
 
 test("GET /api/admin/analytics defaults to 24h and returns exact period-accurate metrics for 1, 3, 7, and 30 days", async () => {
@@ -439,6 +504,7 @@ test("GET /api/admin/analytics defaults to 24h and returns exact period-accurate
     const ex = expected[days];
 
     assert.equal(d.period_days, days, `period_days mismatch for days=${days}`);
+    assert.equal(d.totals.total_users, 8, `total_users must always be platform total (8) for days=${days}`);
     assert.equal(d.visitor_stats.unique_visitors, ex.visitors, `unique_visitors mismatch for days=${days}`);
     assert.equal(d.visitor_stats.returning_visitors, ex.returning, `returning_visitors mismatch for days=${days}`);
     assert.equal(d.totals.registered_selected, ex.accounts, `registered_selected mismatch for days=${days}`);
@@ -465,8 +531,18 @@ test("GET /api/admin/analytics defaults to 24h and returns exact period-accurate
     assert.equal(d.diagnostics.cumulative.bot_filtered_requests, 70, "cumulative bot_filtered_requests sums all days (2+3+5+10+50)");
   }
 
-  // Also verify admin/accounts?exclude_admins=1&days=1 excludes the 6h-old admin account so popup matches card count
-  const accPopupRes = await apiCall(env, "GET", "admin/accounts?page=1&page_size=20&exclude_admins=1&days=1", undefined, adminSignup.cookie);
-  assert.equal(accPopupRes.status, 200);
-  assert.equal(accPopupRes.data.total, 2);
+  // Verify GET /api/admin/accounts across all 5 popup options: days=1, 3, 7, 30 and All Time (days=0)
+  const popupCases = [
+    [1, 3], // u-24h-a, u-24h-b, u-24h-adm
+    [3, 4], // + u-3d
+    [7, 5], // + u-7d
+    [30, 6], // + u-30d
+    [0, 8], // All Time: every currently registered account including adminId & u-old
+  ];
+  for (const [dParam, expTotal] of popupCases) {
+    const accRes = await apiCall(env, "GET", `admin/accounts?page=1&page_size=20&days=${dParam}`, undefined, adminSignup.cookie);
+    assert.equal(accRes.status, 200);
+    assert.equal(accRes.data.total, expTotal, `popup admin/accounts total mismatch for days=${dParam}`);
+    assert.equal(accRes.data.accounts.length, expTotal, `popup admin/accounts list length mismatch for days=${dParam}`);
+  }
 });
