@@ -32386,10 +32386,23 @@ $("cartBtn").onclick=function(){
       return ratios[Math.abs(hash) % ratios.length];
     }
 
+    var seenGridImages = {};
+    var seenGridTitles = {};
+
     var regCards = pubList.filter(function (p) {
-      return p.published &&
-        (S.cond === "All" || p.condition === S.cond) &&
-        match((p.name || "") + " " + (p.category || "") + " " + (p.description || "") + " " + (p.business_name || ""));
+      if (!p || !p.published) return false;
+      if (S.cond !== "All" && p.condition !== S.cond) return false;
+      if (!match((p.name || "") + " " + (p.category || "") + " " + (p.description || "") + " " + (p.business_name || ""))) return false;
+
+      var img0 = Array.isArray(p.images) && p.images.length ? safeImgSrc(p.images[0]) : "";
+      if (img0 && seenGridImages[img0]) return false;
+
+      var tKey = String(p.name || "").trim().toLowerCase();
+      if (tKey && tKey.length > 3 && seenGridTitles[tKey]) return false;
+
+      if (img0) seenGridImages[img0] = 1;
+      if (tKey && tKey.length > 3) seenGridTitles[tKey] = 1;
+      return true;
     }).map(function (p) {
       var img0 = Array.isArray(p.images) && p.images.length ? safeImgSrc(p.images[0]) : "";
       var mktKey = "rp_" + String(p.id);
@@ -32402,8 +32415,8 @@ $("cartBtn").onclick=function(){
           var ar = opts.ar || cardAR;
           var bLeft = opts.borderLeft ? "border-left:1px solid #2b2b2e;" : "";
           var bBot = opts.noBottomBorder ? "border-bottom:0;" : "border-bottom:1px solid #2b2b2e;";
-          return '<div class="card item" data-mkt-key="' + esc(mktKey) + '" data-rp="' + esc(p.id) + '" style="cursor:pointer;break-inside:avoid;margin:0;border:0;' + bLeft + bBot + 'border-radius:0;background:transparent;display:flex;flex-direction:column">' +
-            '<div class="cover" style="height:auto;display:block;padding:0;margin:6px 6px 0;border:0.7px solid #000;border-radius:10px">' +
+          return '<div class="card item" data-mkt-key="' + esc(mktKey) + '" data-rp="' + esc(p.id) + '" style="cursor:pointer;break-inside:avoid;margin:0;border:0;' + bLeft + bBot + 'border-radius:0;background:transparent;display:flex;flex-direction:column;overflow:hidden;max-width:100%;box-sizing:border-box">' +
+            '<div class="cover" style="height:auto;display:block;padding:0;margin:6px 6px 0;border:0.7px solid #000;border-radius:10px;overflow:hidden">' +
               '<div style="position:relative;overflow:hidden;aspect-ratio:' + ar + ';min-height:170px;border-radius:9.3px;background:#141416">' +
                 (img0 ? '<img data-mkt-img-key="' + esc(mktKey) + '" data-mkt-src="' + esc(img0) + '" src="' + esc(img0) + '" loading="lazy" decoding="async" onload="window._mktImgLoad&&window._mktImgLoad(this)" onerror="window._mktImgErr&&window._mktImgErr(this)" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">' : "") +
               "</div>" +
@@ -32452,7 +32465,19 @@ $("cartBtn").onclick=function(){
     };
 
     var itemCards = ITEMS.filter(function (x) {
-      return (S.cond === "All" || x.s === S.cond) && match(x.n + " " + x.k + " " + x.by + (x.search ? " " + x.search : ""));
+      if (S.cond !== "All" && x.s !== S.cond) return false;
+      if (!match(x.n + " " + x.k + " " + x.by + (x.search ? " " + x.search : ""))) return false;
+
+      var gallery = window._itemGallery ? window._itemGallery(x) : (x.img ? [x.img] : (x.im != null && PICS[x.im] ? [PICS[x.im]] : []));
+      var picUrl = gallery[0] || "";
+      if (picUrl && seenGridImages[picUrl]) return false;
+
+      var tKey = String(x.n || "").trim().toLowerCase();
+      if (tKey && tKey.length > 3 && seenGridTitles[tKey]) return false;
+
+      if (picUrl) seenGridImages[picUrl] = 1;
+      if (tKey && tKey.length > 3) seenGridTitles[tKey] = 1;
+      return true;
     }).map(function (x) {
       var k = ITEMS.indexOf(x);
       var mktKey = x._mktId || ("it_" + k);
@@ -32490,8 +32515,8 @@ $("cartBtn").onclick=function(){
           } else {
             mediaHTML = '<div style="position:relative;overflow:hidden;aspect-ratio:' + ar + ';min-height:170px;border-radius:9.3px;display:flex;align-items:center;justify-content:center;font-size:48px;background:' + COLORS[k % 6] + '">' + x.e + "</div>";
           }
-          return '<div class="card item" data-mkt-key="' + esc(mktKey) + '" data-d="' + k + '" style="cursor:pointer;break-inside:avoid;margin:0;border:0;' + bLeft + bBot + 'border-radius:0;background:transparent;display:flex;flex-direction:column">' +
-            '<div class="cover" style="height:auto;display:block;padding:0;margin:6px 6px 0;border:0.7px solid #000;border-radius:10px">' +
+          return '<div class="card item" data-mkt-key="' + esc(mktKey) + '" data-d="' + k + '" style="cursor:pointer;break-inside:avoid;margin:0;border:0;' + bLeft + bBot + 'border-radius:0;background:transparent;display:flex;flex-direction:column;overflow:hidden;max-width:100%;box-sizing:border-box">' +
+            '<div class="cover" style="height:auto;display:block;padding:0;margin:6px 6px 0;border:0.7px solid #000;border-radius:10px;overflow:hidden">' +
               mediaHTML +
             "</div>" +
             '<div class="pad">' +
@@ -32513,26 +32538,35 @@ $("cartBtn").onclick=function(){
       CARDS = window._discShuffleArray(CARDS, S.marketSeed);
     }
 
+    function arBucket(ar) {
+      var parts = String(ar || "1/1").split("/");
+      var w = Number(parts[0]) || 1, h = Number(parts[1]) || 1;
+      var r = h / w;
+      if (r < 0.85) return "land";
+      if (r < 1.12) return "sq";
+      if (r < 1.29) return "p45";
+      if (r < 1.42) return "p34";
+      return "tall";
+    }
     var buckets = {};
     CARDS.forEach(function (c) {
-      var ar = c.ar || "4/5";
-      if (!buckets[ar]) buckets[ar] = [];
-      buckets[ar].push(c);
+      var bk = arBucket(c.ar || "4/5");
+      if (!buckets[bk]) buckets[bk] = [];
+      buckets[bk].push(c);
     });
     var keys = Object.keys(buckets);
     var orderedCARDS = [];
-    var lastAr = "";
+    var lastBk = "";
     while (true) {
-      var availableKeys = keys.filter(function (k) { return buckets[k].length > 0 && k !== lastAr; });
+      var availableKeys = keys.filter(function (k) { return buckets[k].length > 0 && k !== lastBk; });
       if (!availableKeys.length) {
         availableKeys = keys.filter(function (k) { return buckets[k].length > 0; });
         if (!availableKeys.length) break;
       }
       availableKeys.sort(function (a, b) { return buckets[b].length - buckets[a].length; });
       var chosenKey = availableKeys[0];
-      var card = buckets[chosenKey].shift();
-      orderedCARDS.push(card);
-      lastAr = chosenKey;
+      orderedCARDS.push(buckets[chosenKey].shift());
+      lastBk = chosenKey;
     }
     CARDS = orderedCARDS;
 

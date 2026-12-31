@@ -184,7 +184,7 @@ export function getExternalMarketplaceProducts() {
         const tmpl = templates[i];
         const mkt = MARKETPLACES[(counter + i + round) % MARKETPLACES.length];
         const loc = LOCATIONS[(counter + round) % LOCATIONS.length];
-        const cond = (counter + i) % 3 === 0 ? "Used" : "New";
+        const cond = (counter + i) % 3 === 0 ? "Resale" : "New";
         
         // Vary price slightly across rounds
         const priceVariation = Math.round(tmpl.basePrice * (1 + (round * 0.02) - (i * 0.01)));
