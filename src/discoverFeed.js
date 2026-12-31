@@ -29,11 +29,11 @@ export const ADMIN_RANK_WEIGHTS = Object.freeze([
   0.35, // Rank 3
   0.60, // Rank 4
   1.00, // Rank 5 (baseline)
-  1.25, // Rank 6 (slightly increased probability)
-  1.90, // Rank 7 (significantly increased probability)
-  3.00, // Rank 8 (very high probability)
-  4.50, // Rank 9
-  6.50, // Rank 10
+  1.08, // Rank 6 (slightly increased probability)
+  1.45, // Rank 7 (significantly increased probability)
+  2.00, // Rank 8 (very high probability)
+  3.00, // Rank 9
+  4.50, // Rank 10
 ]);
 
 export const DISCOVER_FEED_RULES = Object.freeze({
@@ -135,20 +135,14 @@ function jitter(seed, key) {
   return hash32(seedMix.toString(36) + "|" + key) / 4294967296;
 }
 
-// Strictly bounded gentle freshness nudge in [0.92, 1.12].
-// Returns 1.00 when createdAt is missing/0 so undated older posts are never penalized.
-function freshnessMultiplier(item, nowMs) {
-  const rawTs = Number(item && (item.createdAt || item.created_at) || 0);
-  if (!Number.isFinite(rawTs) || rawTs <= 0) return 1.0;
-  const tsMs = rawTs < 1e12 ? rawTs * 1000 : rawTs;
-  const ageDays = Math.max(0, (nowMs - tsMs) / 86400000);
-  // Smooth log decay from ~1.12 (brand new) down to ~0.92 (1+ year old).
-  const norm = 1 / (1 + Math.log1p(ageDays / 14));
-  return 0.92 + 0.20 * norm;
+// Neutral freshness factor (1.00) so older posts and recently active accounts
+// compete strictly on equal terms with zero automatic recency advantage.
+function freshnessMultiplier() {
+  return 1.0;
 }
 
-// Strictly bounded gentle engagement nudge in [0.98, 1.08].
-// Popularity can gently break ties but can NEVER dominate or override fairness.
+// Strictly bounded gentle engagement nudge in [1.00, 1.04].
+// Popularity never dominates or overrides fairness/account diversity.
 function engagementMultiplier(item) {
   if (!item) return 1.0;
   const likes = Math.max(0, Number(item.likes || item.likeCount || 0) || 0);
@@ -156,8 +150,7 @@ function engagementMultiplier(item) {
   const views = Math.max(0, Number(item.views || item.viewCount || 0) || 0);
   const raw = likes + comments * 1.5 + views * 0.05;
   if (raw <= 0) return 1.0;
-  const boost = Math.min(0.08, Math.log1p(raw) * 0.015);
-  return 1.0 + boost;
+  return 1.0 + Math.min(0.04, Math.log1p(raw) * 0.008);
 }
 
 function exponentialRaceScore(seed, item, effectiveWeight, salt = "discover-item:") {
@@ -364,11 +357,11 @@ export function rankDiscoverFeed({
     let mult = 1.0;
     if (hasExposureCounts) {
       const dItem = Math.max(0, itemExposureOf(item) - minItemCount);
-      mult *= Math.pow(0.55, Math.min(dItem, 6));
+      mult *= Math.pow(0.32, Math.min(dItem, 6));
     }
     if (hasBizCounts) {
       const dBiz = Math.max(0, bizExposureOf(bizKey) - minBizCount);
-      mult *= Math.pow(0.75, Math.min(dBiz, 5));
+      mult *= Math.pow(0.85, Math.min(dBiz, 5));
     }
     if (recentBizRank.has(bizKey)) {
       // Oldest in tail -> ~0.78×, most recent refresh -> ~0.22×.
@@ -381,7 +374,13 @@ export function rankDiscoverFeed({
     } else if (recentItemSet.has(item.id)) {
       mult *= 0.65;
     }
-    return Math.max(0.02, mult);
+    return Math.max(0.004, mult);
+  }
+
+  function exposureOffset(item, minItemCount) {
+    if (!hasExposureCounts) return 0;
+    const dItem = Math.max(0, itemExposureOf(item) - minItemCount);
+    return dItem >= 2 ? Math.min(dItem, 8) * 3.0 : 0;
   }
 
   const unseen = [];
@@ -508,6 +507,7 @@ export function rankDiscoverFeed({
 
         const score =
           exponentialRaceScore(seed, item, effectiveWeight, "discover-item:") +
+          exposureOffset(item, minItemCount) +
           catPen +
           imagePenalty;
 
