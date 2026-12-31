@@ -32410,7 +32410,7 @@ $("cartBtn").onclick=function(){
             "</div>" +
             '<div class="pad">' +
               '<div class="row" style="margin:0;align-items:baseline"><span class="price">' + esc(window._prodFmt(p.price, p.currency)) + '</span><span class="mu" style="font-size:12px">' + esc(p.condition) + "</span></div>" +
-              '<div class="name" style="font-size:14px;margin-top:2px">' + esc(p.name) + "</div>" +
+              '<div class="name" style="font-size:14px;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis">' + esc(p.name) + "</div>" +
               '<div class="mu" style="font-size:12px">' + esc(p.business_name) + "</div>" +
             "</div></div>";
         }
@@ -32496,7 +32496,7 @@ $("cartBtn").onclick=function(){
             "</div>" +
             '<div class="pad">' +
               '<div class="row" style="margin:0;align-items:baseline"><span class="price" style="' + (hasPrice ? '' : 'font-size:13px;font-weight:500;color:var(--mu)') + '">' + esc(priceTxt) + '</span>' + (x.s ? '<span class="mu" style="font-size:12px">' + esc(x.s) + "</span>" : "") + "</div>" +
-              '<div class="name" style="font-size:14px;margin-top:2px">' + esc(x.n) + "</div>" +
+              '<div class="name" style="font-size:14px;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis">' + esc(x.n) + "</div>" +
               '<div class="mu" style="font-size:12px">' + esc(x.by) + "</div>" +
             "</div></div>";
         }
@@ -32512,6 +32512,30 @@ $("cartBtn").onclick=function(){
     if (window._discShuffleArray) {
       CARDS = window._discShuffleArray(CARDS, S.marketSeed);
     }
+
+    var buckets = {};
+    CARDS.forEach(function (c) {
+      var ar = c.ar || "4/5";
+      if (!buckets[ar]) buckets[ar] = [];
+      buckets[ar].push(c);
+    });
+    var keys = Object.keys(buckets);
+    var orderedCARDS = [];
+    var lastAr = "";
+    while (true) {
+      var availableKeys = keys.filter(function (k) { return buckets[k].length > 0 && k !== lastAr; });
+      if (!availableKeys.length) {
+        availableKeys = keys.filter(function (k) { return buckets[k].length > 0; });
+        if (!availableKeys.length) break;
+      }
+      availableKeys.sort(function (a, b) { return buckets[b].length - buckets[a].length; });
+      var chosenKey = availableKeys[0];
+      var card = buckets[chosenKey].shift();
+      orderedCARDS.push(card);
+      lastAr = chosenKey;
+    }
+    CARDS = orderedCARDS;
+
     if (CARDS.length === 1) {
       return '<div style="display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #2b2b2e">' +
         CARDS[0].render({ noBottomBorder: true }) +
