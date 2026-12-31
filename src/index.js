@@ -31,6 +31,7 @@ import {
   SOCIAL_SYNC_INTERVAL_MS,
 } from "./socialSync.js";
 import { getRestaurantMenu, listRestaurantMenusMeta } from "./restaurantMenus.js";
+import { getExternalMarketplaceProducts } from "./externalMarketplaceProducts.js";
 import {
   getLiveHotels,
   getLiveRentals,
@@ -943,6 +944,15 @@ function publicBusiness(b, viewer) {
 }
 function publicProduct(p, viewer) {
   const ownerId = p.user_id || p.business_user_id || "";
+  let imgs = [];
+  if (Array.isArray(p.images)) {
+    imgs = p.images.filter((x) => typeof x === "string" && (x.startsWith("https://") || x.startsWith("/api/images/")));
+  } else {
+    imgs = safeParseImages(p.images);
+    if (!imgs.length && typeof p.images === "string" && p.images.startsWith("https://")) {
+      imgs = [p.images];
+    }
+  }
   return {
     id: p.id,
     business_id: p.business_id,
@@ -955,7 +965,7 @@ function publicProduct(p, viewer) {
     currency: p.currency || "USD",
     category: p.category || "",
     condition: p.condition || "New",
-    images: safeParseImages(p.images),
+    images: imgs,
     published: !!p.published,
     business_name: p.business_name || "",
     business_category: p.business_category || "",
@@ -2365,8 +2375,22 @@ async function handle(request, env, url, ctx = null) {
       where.join(" AND ") +
       " ORDER BY p.created_at DESC LIMIT 200";
     const r = await env.DB.prepare(sql).bind(...binds).all();
+    const dbProducts = (r.results || []).map((p) => publicProduct(p, null));
+
+    const extProds = getExternalMarketplaceProducts().filter((p) => {
+      if (bizId && p.business_id !== bizId) return false;
+      if (cond && cond !== "All" && p.condition !== cond) return false;
+      if (cat && cat !== "All" && p.category !== cat) return false;
+      if (q) {
+        const text = `${p.name} ${p.category} ${p.description} ${p.business_name} ${p.marketplace_name || ""}`.toLowerCase();
+        if (!text.includes(q)) return false;
+      }
+      return true;
+    });
+
     const viewer = await currentUser(env, request);
-    return json({ products: (r.results || []).map((p) => publicProduct(p, viewer)) });
+    const allProds = [...extProds, ...dbProducts];
+    return json({ products: allProds.map((p) => publicProduct(p, viewer)) });
   }
 
   const prodPublicMatch = path.match(/^products\/([^/]+)$/);
