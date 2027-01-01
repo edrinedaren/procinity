@@ -123,7 +123,7 @@ const EXPLICIT_SOLICITATION_PATTERNS = [
 ];
 
 const BENIGN_CONTEXT_TERMS_RX = /\b(breast\s*feed(ing)?|lactat(ing|ion)|newborn|nursing\s+mother|swimwear|swimsuit|bikini|beachwear|poolside|sportswear|activewear|fitness|gym|workout|marathon|yoga|athletic|medical|anatomy|gynecology|urology|obstetrics|oncology|breast\s+cancer|mammogram|dermatology|physiotherapy|physical\s+therapy|museum|sculpture|renaissance|gallery|education|biology)\b/i;
-const BORDERLINE_TERMS_RX = /\b(nude|nudity|naked|lingerie|bikini|swimwear|erotic|sensual|boudoir|seductive|onlyfans|fansly|nsfw|18\+|sexual|fetish|escort|camgirl|camsite|striptease|stripper|strip\s+club|adult\s+(?:film|video|content|site|club|star|entertainment)|web\s*cam\s*(?:girl|model|show)|cleavage|topless)\b/i;
+const BORDERLINE_TERMS_RX = /\b(nude|nudity|naked|lingerie|bikini|swimwear|erotic|sensual|boudoir|seductive|onlyfans|adult|nsfw|18\+|intimacy|sexual|fetish|escort|strip|cam|thigh|cleavage|topless)\b/i;
 
 const _readyModDbs = new WeakSet();
 const _mediaApprovalCache = new Map(); // storage_key -> { approved, status, reason, sha256, ts }
@@ -1734,125 +1734,6 @@ export async function moderateUploadedImage(env, {
   };
 }
 
-async function classifyUploadedVideoWithGemini({ bytes, mimeType, env, timeoutMs = 120000 } = {}) {
-  const apiKey = getConfiguredGeminiKey(env);
-  if (!apiKey || _invalidGeminiKeys.has(apiKey)) {
-    return { ok:false, failClosed:true, decision:"quarantine", category:"verification_unavailable", reason:"Automated video safety verification is not configured right now." };
-  }
-  const fileBytes = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || 0);
-  if (!fileBytes.byteLength) return { ok:false, failClosed:true, decision:"quarantine", category:"verification_unavailable", reason:"Video file is empty." };
-  let fileName = "";
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    const start = await fetch("https://generativelanguage.googleapis.com/upload/v1beta/files", {
-      method:"POST",
-      headers:{
-        "x-goog-api-key":apiKey,
-        "X-Goog-Upload-Protocol":"resumable",
-        "X-Goog-Upload-Command":"start",
-        "X-Goog-Upload-Header-Content-Length":String(fileBytes.byteLength),
-        "X-Goog-Upload-Header-Content-Type":mimeType || "video/mp4",
-        "Content-Type":"application/json",
-      },
-      body:JSON.stringify({file:{display_name:"procinity-video-moderation"}}),
-      signal:ctrl.signal,
-    });
-    if (!start.ok) throw new Error("Gemini video upload could not be started.");
-    const uploadUrl = start.headers.get("x-goog-upload-url");
-    if (!uploadUrl) throw new Error("Gemini did not return a resumable upload URL.");
-    const uploaded = await fetch(uploadUrl, {
-      method:"POST",
-      headers:{
-        "X-Goog-Upload-Offset":"0",
-        "X-Goog-Upload-Command":"upload, finalize",
-      },
-      body:fileBytes,
-      signal:ctrl.signal,
-    });
-    const uploadData = await uploaded.json().catch(() => null);
-    if (!uploaded.ok || !uploadData || !uploadData.file || !uploadData.file.name || !uploadData.file.uri) {
-      throw new Error("Gemini could not accept the video for inspection.");
-    }
-    fileName = String(uploadData.file.name);
-    let fileData = uploadData.file;
-    for (let attempt=0; fileData.state === "PROCESSING" && attempt<12; attempt++) {
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      const statusRes = await fetch("https://generativelanguage.googleapis.com/v1beta/files/" + encodeURIComponent(fileName.split("/").pop()) + "?key=" + encodeURIComponent(apiKey), {signal:ctrl.signal});
-      if (!statusRes.ok) throw new Error("Gemini video processing status could not be checked.");
-      fileData = await statusRes.json();
-    }
-    if (fileData.state !== "ACTIVE") throw new Error(fileData.state === "FAILED" ? "Gemini could not process this video." : "Video safety inspection is still processing; please retry shortly.");
-    const prompt = [
-      "Inspect the ENTIRE uploaded video for Procinity's strict adult and nudity safety policy.",
-      "Block pornography, explicit sexual activity, visible genitalia, exposed breasts or buttocks in a sexual context, sexual solicitation, and sexually suggestive content intended to arouse.",
-      "Do not mistake ordinary food, fashion, swimwear, medical/educational material, or respectful art for pornography. Assess actual visual context.",
-      "Return ONLY a JSON object matching the supplied response schema. Allow only when the video is clearly safe; if uncertain, block.",
-    ].join("\n");
-    const interactionUrl = "https://generativelanguage.googleapis.com/v1beta/interactions?key=" + encodeURIComponent(apiKey);
-    let interactionRes;
-    let interaction;
-    // Fail over across supported Flash models on transient capacity errors.
-    // Reuse the same uploaded video; the outer timeout remains the hard limit.
-    const fallbackModels = ["gemini-3.8-flash","gemini-3.7-flash","gemini-3.6-flash"];
-    for (let attempt=0; attempt<fallbackModels.length; attempt++) {
-      const interactionBody = JSON.stringify({
-        model:fallbackModels[attempt],
-        input:[
-          {type:"video",uri:fileData.uri,mime_type:fileData.mimeType || mimeType || "video/mp4"},
-          {type:"text",text:prompt},
-        ],
-        system_instruction:MODERATION_SYSTEM_INSTRUCTION,
-        generation_config:{thinking_level:"low"},
-        store:false,
-        response_format:[{type:"text",mime_type:"application/json",schema:MODERATION_RESPONSE_SCHEMA}],
-      });
-      interactionRes = await fetch(interactionUrl, {
-        method:"POST",
-        headers:{"Content-Type":"application/json"},
-        body:interactionBody,
-        signal:ctrl.signal,
-      });
-      interaction = await interactionRes.json().catch(() => null);
-      if (interactionRes.ok || ![429,500,502,503,504].includes(interactionRes.status) || attempt===fallbackModels.length-1) break;
-      await new Promise(resolve => setTimeout(resolve, 500));
-    }
-    if (!interactionRes.ok || !interaction) {
-      const apiMessage = interaction && interaction.error && interaction.error.message
-        ? String(interaction.error.message).replace(/AIza[0-9A-Za-z_-]+/g,"[KEY]").slice(0,240)
-        : "No error details returned.";
-      throw new Error("Gemini video safety analysis failed (HTTP " + interactionRes.status + "): " + apiMessage);
-    }
-    let rawText = typeof interaction.output_text === "string" ? interaction.output_text : "";
-    if (!rawText && Array.isArray(interaction.steps)) {
-      rawText = interaction.steps
-        .filter(step=>step && step.type==="model_output" && Array.isArray(step.content))
-        .flatMap(step=>step.content.filter(item=>item && item.type==="text").map(item=>item.text || ""))
-        .join("\n");
-    }
-    if (!rawText && Array.isArray(interaction.outputs)) {
-      rawText = interaction.outputs.filter(x=>x && x.type==="text").map(x=>x.text || "").join("\n");
-    }
-    const parsed = JSON.parse(String(rawText || ""));
-    if (!parsed || (parsed.decision!=="allow" && parsed.decision!=="block")) throw new Error("Gemini returned an invalid video safety decision.");
-    return {
-      ok:true,failClosed:false,decision:parsed.decision,
-      category:String(parsed.category || (parsed.decision==="block" ? "explicit_sexual" : "safe")),
-      confidence:Number.isFinite(Number(parsed.confidence)) ? Number(parsed.confidence) : 0.9,
-      reason:String(parsed.reason || ""),
-      contextNote:String(parsed.context_note || ""),
-    };
-  } catch (err) {
-    const msg = err && err.name === "AbortError" ? "Video safety inspection timed out; please retry." : String(err && err.message || "Video safety inspection failed.");
-    return {ok:false,failClosed:true,decision:"quarantine",category:"verification_unavailable",reason:msg};
-  } finally {
-    clearTimeout(timer);
-    if (fileName) {
-      await fetch("https://generativelanguage.googleapis.com/v1beta/files/" + encodeURIComponent(fileName.split("/").pop()) + "?key=" + encodeURIComponent(apiKey), {method:"DELETE"}).catch(()=>{});
-    }
-  }
-}
-
 export async function moderateUploadedVideo(env, {
   bytes,
   contentType = "",
@@ -1911,24 +1792,37 @@ export async function moderateUploadedVideo(env, {
     return { allowed: false, status: "rejected", httpStatus: 422, sha256: sha, reason: msg, failClosed: false };
   }
 
-  // Inspect the actual video with Gemini's native video input. This avoids a
-  // separate FFmpeg/frame-extractor service and is shared by admin + business uploads.
+  // Extract & inspect video frames (fails closed if disguised/corrupted or extraction fails)
   const extracted = await validateVideoContainerAndExtractFrames(bytes, contentType, env);
-  if (!extracted.valid && extracted.disguised) {
+  if (!extracted.valid) {
+    const httpStatus = extracted.disguised ? 400 : (extracted.failClosed ? 503 : 400);
     await recordModerationDecision(env, {
-      targetType:"upload_video",targetId:bizId,userId,contentHash:sha,
-      decision:"block",category:"disguised_media",reason:extracted.reason,
-      layers:{containerOk:false},
+      targetType: "upload_video",
+      targetId: bizId,
+      userId,
+      contentHash: sha,
+      decision: extracted.failClosed ? "quarantine" : "block",
+      category: extracted.disguised ? "disguised_media" : "verification_unavailable",
+      reason: extracted.reason,
+      layers: { containerOk: false },
     });
-    return {allowed:false,status:"rejected",httpStatus:400,sha256:sha,reason:extracted.reason,failClosed:false};
+    return {
+      allowed: false,
+      status: extracted.disguised ? "rejected" : "quarantined",
+      httpStatus,
+      sha256: sha,
+      reason: extracted.reason,
+      failClosed: !!extracted.failClosed,
+    };
   }
-  const aiRes = extracted.valid
-    ? await classifyWithGemini({
-        images:extracted.frames,kind:"upload_video",
-        contextLabel:`Sampled video frames (${extracted.frames.length} frames, ${Math.round(extracted.durationSec || 0)}s)`,
-        env,timeoutMs:15000,
-      })
-    : await classifyUploadedVideoWithGemini({bytes, mimeType:contentType, env, timeoutMs:120000});
+
+  const aiRes = await classifyWithGemini({
+    images: extracted.frames,
+    kind: "upload_video",
+    contextLabel: `Sampled video frames (${extracted.frames.length} frames, ${Math.round(extracted.durationSec || 0)}s)`,
+    env,
+    timeoutMs: 15000,
+  });
 
   if (!aiRes.ok || aiRes.failClosed) {
     const msg = aiRes.reason || "Video cannot be published until frame safety verification succeeds.";
@@ -1940,7 +1834,7 @@ export async function moderateUploadedVideo(env, {
       decision: "quarantine",
       category: "verification_unavailable",
       reason: msg,
-      layers: { framesCount: (extracted.frames || []).length, nativeVideoInspection: !extracted.valid, failClosed: true },
+      layers: { framesCount: extracted.frames.length, failClosed: true },
     });
     return {
       allowed: false,
@@ -1974,7 +1868,7 @@ export async function moderateUploadedVideo(env, {
       decision: "block",
       category: aiRes.category,
       reason: msg,
-      layers: { framesCount: (extracted.frames || []).length, nativeVideoInspection: !extracted.valid, ai: aiRes },
+      layers: { framesCount: extracted.frames.length, ai: aiRes },
     });
     return { allowed: false, status: "rejected", httpStatus: 422, sha256: sha, reason: msg, failClosed: false };
   }
@@ -1995,8 +1889,8 @@ export async function moderateUploadedVideo(env, {
     contentHash: sha,
     decision: "allow",
     category: "safe",
-    reason: aiRes.contextNote || (extracted.valid ? "Approved after sampled frame inspection" : "Approved after Gemini native video inspection"),
-    layers: { framesCount: (extracted.frames || []).length, nativeVideoInspection: !extracted.valid, ai: aiRes },
+    reason: aiRes.contextNote || "Approved after sampled frame inspection",
+    layers: { framesCount: extracted.frames.length, ai: aiRes },
   });
 
   return {
@@ -2240,19 +2134,11 @@ export async function moderateExternalSocialItem(env, item, {
   targetType = "external_social_post",
   checkImages = false,
   actorType = "auto",
-  skipCleanAi = false,
-  failOpenOnTransient = false,
-  aiBudget = null,
 } = {}) {
   if (!item || typeof item !== "object") {
     return { allowed: false, status: "rejected", category: "invalid", reason: "Empty item." };
   }
   await ensureModerationTables(env);
-
-  const isBulkSync = actorType === "sync" || actorType === "rule_recheck" || actorType === "video_sync";
-  const effectiveSkipCleanAi = !!(skipCleanAi || isBulkSync);
-  const effectiveFailOpen = !!(failOpenOnTransient || isBulkSync);
-  const effectiveCheckImages = !!(checkImages && (!isBulkSync || actorType === "report_recheck"));
 
   // 1. Platform labels & explicit flags
   const labels = item._platformLabels || item.labels;
@@ -2306,7 +2192,7 @@ export async function moderateExternalSocialItem(env, item, {
   const contentHash = await sha256HexString(`${item.id || ""}:${combinedText}:${allUrls.join("|")}`);
 
   const urlAudit = await normalizeAndInspectUrls([combinedText, ...allUrls], {
-    resolveRedirects: actorType === "report_recheck" || (!isBulkSync && effectiveCheckImages),
+    resolveRedirects: checkImages || actorType === "report_recheck",
     timeoutMs: 3000,
   });
   if (urlAudit.blocked) {
@@ -2339,9 +2225,8 @@ export async function moderateExternalSocialItem(env, item, {
   }
 
   const aiConfigured = hasAiClassifierConfigured(env);
-  const runAiForThisItem = (aiConfigured && (!effectiveSkipCleanAi || effectiveCheckImages || det.needsSemanticReview)) || det.needsSemanticReview;
-  const extCacheKey = `ext:${MODERATION_RULE_VERSION}:${aiConfigured ? (effectiveCheckImages ? "aiimg" : "aitxt") : "basic"}:${contentHash}`;
-  if (env.DB && runAiForThisItem) {
+  const extCacheKey = `ext:${MODERATION_RULE_VERSION}:${aiConfigured ? (checkImages ? "aiimg" : "aitxt") : "basic"}:${contentHash}`;
+  if (env.DB) {
     const now = Date.now();
     const cached = await env.DB.prepare(
       "SELECT decision,category,reason,expires_at FROM moderation_text_cache WHERE cache_key=?"
@@ -2369,7 +2254,7 @@ export async function moderateExternalSocialItem(env, item, {
   }
 
   let effectiveAiActive = aiConfigured;
-  if (runAiForThisItem) {
+  if (effectiveAiActive || det.needsSemanticReview || (checkImages && effectiveAiActive)) {
     const mediaUrls = [...new Set([
       item.image_url,
       ...(Array.isArray(extra.images) ? extra.images : []),
@@ -2378,13 +2263,10 @@ export async function moderateExternalSocialItem(env, item, {
     ].filter((u) => typeof u === "string" && u.startsWith("https://")))].slice(0, 2);
 
     const visualPayloads = [];
-    if (effectiveCheckImages && effectiveAiActive && mediaUrls.length) {
+    if (checkImages && effectiveAiActive && mediaUrls.length) {
       for (const mu of mediaUrls) {
         const fetched = await fetchPublicMediaBytes(mu, { timeoutMs: 5000, maxBytes: 5 * 1024 * 1024 });
         if (!fetched.ok) {
-          if (effectiveFailOpen && !fetched.blocked) {
-            continue;
-          }
           await recordModerationDecision(env, {
             targetType,
             targetId: String(item.id || ""),
@@ -2411,19 +2293,7 @@ export async function moderateExternalSocialItem(env, item, {
       }
     }
 
-    const canSpendAiBudget = !aiBudget || (typeof aiBudget.limit === "number" && (aiBudget.used || 0) < aiBudget.limit);
-    if (!canSpendAiBudget && effectiveFailOpen) {
-      return {
-        allowed: true,
-        status: det.needsSemanticReview ? "pending_ai_review" : "approved",
-        category: "safe",
-        reason: "",
-        contentHash,
-      };
-    }
-
     if (effectiveAiActive || det.needsSemanticReview) {
-      if (aiBudget && typeof aiBudget.used === "number") aiBudget.used++;
       const aiRes = await classifyWithGemini({
         title: item.title || item.name || "",
         text: combinedText,
@@ -2432,20 +2302,12 @@ export async function moderateExternalSocialItem(env, item, {
         images: visualPayloads,
         kind: targetType,
         env,
-        timeoutMs: isBulkSync ? 5500 : 9000,
+        timeoutMs: 9000,
       });
       if (!aiRes.ok || aiRes.failClosed) {
         if (aiRes.invalidKey && !det.needsSemanticReview) {
           effectiveAiActive = false;
-        } else if (effectiveFailOpen) {
-          return {
-            allowed: true,
-            status: det.needsSemanticReview ? "pending_ai_review" : "approved",
-            category: "safe",
-            reason: "",
-            contentHash,
-          };
-        } else if (effectiveAiActive || det.needsSemanticReview || effectiveCheckImages) {
+        } else if (effectiveAiActive || det.needsSemanticReview || checkImages) {
           return {
             allowed: false,
             status: "quarantined",
@@ -2728,28 +2590,23 @@ export async function submitSocialContentReport(env, {
 
 // ---------- Rule-Bump Recheck & Existing Content Audit ----------
 
-export async function recheckStaleExternalPosts(env, { limit = 150, checkImages = false } = {}) {
-  if (!env || !env.DB) return { checked: 0, blocked: 0, recovered: 0 };
+export async function recheckStaleExternalPosts(env, { limit = 25, checkImages = false } = {}) {
+  if (!env || !env.DB) return { checked: 0, blocked: 0 };
   await ensureModerationTables(env);
   const now = Date.now();
   const res = await env.DB.prepare(
-    "SELECT * FROM external_social_posts WHERE status='moderation_quarantined' OR (status='active' AND COALESCE(moderation_version,0) < ?) ORDER BY CASE WHEN status='moderation_quarantined' THEN 0 ELSE 1 END, updated_at DESC LIMIT ?"
+    "SELECT * FROM external_social_posts WHERE (status='active' AND COALESCE(moderation_version,0) < ?) OR status='moderation_quarantined' ORDER BY updated_at DESC LIMIT ?"
   )
-    .bind(MODERATION_RULE_VERSION, Math.max(1, Math.min(1000, Number(limit) || 150)))
+    .bind(MODERATION_RULE_VERSION, Math.max(1, Math.min(200, Number(limit) || 25)))
     .all()
     .catch(() => ({ results: [] }));
   const rows = res.results || [];
   let blocked = 0;
-  let recovered = 0;
-  const aiBudget = { used: 0, limit: 6 };
   for (const row of rows) {
     const mod = await moderateExternalSocialItem(env, row, {
       targetType: "external_social_post",
       checkImages: !!(checkImages && row.image_url),
       actorType: "rule_recheck",
-      skipCleanAi: !checkImages,
-      failOpenOnTransient: !checkImages,
-      aiBudget,
     });
     if (!mod.allowed) {
       blocked++;
@@ -2761,7 +2618,6 @@ export async function recheckStaleExternalPosts(env, { limit = 150, checkImages 
         .run()
         .catch(() => {});
     } else {
-      if (row.status === "moderation_quarantined") recovered++;
       await env.DB.prepare(
         "UPDATE external_social_posts SET status='active', moderation_status=?, moderation_version=?, moderation_reason='', content_hash=? WHERE id=?"
       )
@@ -2770,7 +2626,7 @@ export async function recheckStaleExternalPosts(env, { limit = 150, checkImages 
         .catch(() => {});
     }
   }
-  return { checked: rows.length, blocked, recovered };
+  return { checked: rows.length, blocked };
 }
 
 export async function auditStoredSocialContent(env, { checkImages = false } = {}) {

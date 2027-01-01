@@ -7,9 +7,9 @@ import { TIKTOK_CREATOR_SEEDS } from "./tiktokCreatorsData.js";
 export const DEFAULT_RECENT_WINDOW = 120;
 export const RECENT_HISTORY_TTL_MS = 6 * 60 * 60 * 1000;
 export const DISCOVER_VIDEO_MIN_NON_VIDEO_ITEMS = 3;
-export const DISCOVER_VIDEO_MIN_RATIO = 0.10;
-export const DISCOVER_VIDEO_TARGET_RATIO = 0.15;
-export const DISCOVER_VIDEO_MAX_RATIO = 0.20;
+export const DISCOVER_VIDEO_MIN_RATIO = 0.20;
+export const DISCOVER_VIDEO_TARGET_RATIO = 0.25;
+export const DISCOVER_VIDEO_MAX_RATIO = 0.30;
 export const DISCOVER_VIDEO_TIKTOK_SHARE = 0.60;
 export const MIN_DISCOVER_VIDEO_SHORT_EDGE = 720;
 
@@ -285,6 +285,34 @@ export const APPROVED_DISCOVER_VIDEOS = [
     "verificationStatus": "verified",
     "verificationSource": "wikimedia_commons_commercial_entity",
     "rightsBasis": "CC BY 3.0 — commercial display and streaming permitted with creator attribution.",
+    "permittedUsage": "display_and_stream_with_attribution",
+    "status": "active"
+  },
+  {
+    "id": "wm_116702771",
+    "sourceProvider": "wikimedia_commons",
+    "pageId": 116702771,
+    "sourceTitle": "File:Video de la Boutique Original, Mazatlán, 10 de agosto de 2018.webm",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Video_de_la_Boutique_Original,_Mazatl%C3%A1n,_10_de_agosto_de_2018.webm",
+    "caption": "Contemporary womenswear, dresses, and footwear boutique showcase at Boutique Original.",
+    "category": "Boutiques",
+    "location": "Mazatlán, Mexico",
+    "thumbnailUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/Video_de_la_Boutique_Original%2C_Mazatl%C3%A1n%2C_10_de_agosto_de_2018.webm/1920px-Video_de_la_Boutique_Original%2C_Mazatl%C3%A1n%2C_10_de_agosto_de_2018.webm.jpg",
+    "videoUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/e/e7/Video_de_la_Boutique_Original%2C_Mazatl%C3%A1n%2C_10_de_agosto_de_2018.webm/Video_de_la_Boutique_Original%2C_Mazatl%C3%A1n%2C_10_de_agosto_de_2018.webm.1080p.vp9.webm",
+    "videoUrlLow": "https://upload.wikimedia.org/wikipedia/commons/transcoded/e/e7/Video_de_la_Boutique_Original%2C_Mazatl%C3%A1n%2C_10_de_agosto_de_2018.webm/Video_de_la_Boutique_Original%2C_Mazatl%C3%A1n%2C_10_de_agosto_de_2018.webm.1080p.vp9.webm",
+    "mimeType": "video/webm",
+    "width": 1920,
+    "height": 1080,
+    "durationSec": 4,
+    "author": "DogeGamer2015MZT2",
+    "licenseName": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "businessName": "Boutique Original",
+    "businessCategory": "Boutiques",
+    "businessUrl": "https://boutiqueoriginal.com/",
+    "verificationStatus": "verified",
+    "verificationSource": "wikimedia_commons_commercial_entity",
+    "rightsBasis": "CC0 — commercial display and streaming permitted with creator attribution.",
     "permittedUsage": "display_and_stream_with_attribution",
     "status": "active"
   },
@@ -1496,27 +1524,27 @@ export const APPROVED_DISCOVER_VIDEOS = [
     "id": "pt_cAhR7mzYhiYLVAgg",
     "sourceProvider": "peertube",
     "pageId": null,
-    "sourceTitle": "Cape Town Uncovered: The Top 7 Experiences You Can’t Miss!",
-    "sourceUrl": "https://diler.tube/videos/watch/387d048e-8125-40da-b79d-542aa651eb00",
-    "caption": "Cape Town waterfront, scenic lookouts, and coastal landmarks across the Mother City.",
+    "sourceTitle": "Cape Town Train",
+    "sourceUrl": "https://peertube.wtf/videos/watch/5dde3212-b47f-4913-9676-385b5a5cf202",
+    "caption": "Oceanfront False Bay coastal corridor linking Cape Town boutiques and seaside bistros.",
     "category": "Resorts",
     "location": "Cape Town, South Africa",
-    "thumbnailUrl": "https://sepiasearch.org/images-proxy/ubhsooe0wHZ5bPdVyTonmQ/ZGlsZXIudHViZQ/aHR0cHM6Ly9kaWxlci50dWJlL2xhenktc3RhdGljL3RodW1ibmFpbHMvMzMzNzRlYmItZGU0ZC00Y2FjLWFhOTMtOWEzYmUxNDgwODc2LmpwZw",
-    "videoUrl": "https://diler.tube/static/web-videos/6a2b7d65-cd45-43d6-bcb8-387d4aff76ba-720.mp4",
-    "videoUrlLow": "https://diler.tube/static/web-videos/6a2b7d65-cd45-43d6-bcb8-387d4aff76ba-720.mp4",
+    "thumbnailUrl": "https://sepiasearch.org/images-proxy/Co-uxAI9XfTdHWXJj1Qb5w/cGVlcnR1YmUud3Rm/aHR0cHM6Ly9wZWVydHViZS53dGYvbGF6eS1zdGF0aWMvdGh1bWJuYWlscy9lMWZhNDAzNi00YmIzLTQ0YjYtYmU3OS1hODM3MDE4MzM4NGQuanBn",
+    "videoUrl": "https://peertube.wtf/static/streaming-playlists/hls/5dde3212-b47f-4913-9676-385b5a5cf202/cdeb3aa6-b9ef-480d-b9a5-98e16fe4a25b-1080-fragmented.mp4",
+    "videoUrlLow": "https://peertube.wtf/static/streaming-playlists/hls/5dde3212-b47f-4913-9676-385b5a5cf202/cdeb3aa6-b9ef-480d-b9a5-98e16fe4a25b-1080-fragmented.mp4",
     "mimeType": "video/mp4",
-    "width": 1280,
-    "height": 720,
-    "durationSec": 662,
-    "author": "jpan",
-    "licenseName": "CC BY 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-    "businessName": "Cape Peninsula Coastal Experiences",
+    "width": 1920,
+    "height": 1080,
+    "durationSec": 24,
+    "author": "AnonomousWolf",
+    "licenseName": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "businessName": "Cape Peninsula Coastal Rail",
     "businessCategory": "Resorts",
     "businessUrl": "https://www.capetown.travel/",
     "verificationStatus": "verified",
     "verificationSource": "peertube_cc_commercial_entity",
-    "rightsBasis": "CC BY 4.0 — commercial display and streaming permitted with creator & license attribution.",
+    "rightsBasis": "CC BY-SA 4.0 — commercial display and streaming permitted with creator & license attribution.",
     "permittedUsage": "display_and_stream_with_attribution",
     "status": "active"
   },
@@ -3271,6 +3299,17 @@ const BASE_PERSONAL_CREATOR_SEEDS = [
   },
   {
     platform: "tiktok",
+    postRef: "https://www.tiktok.com/@malik_lusaniya/video/7552243359906057528",
+    category: "Restaurants",
+    location: "Kampala, Uganda",
+    fallbackAuthor: "Malik Lusaniya",
+    fallbackCaption: "Kampala chicken lusaniya loaded with spiced rice, fries, and grilled chicken.",
+    knownWidth: 1080,
+    knownHeight: 1920,
+    knownDurationSec: 19,
+  },
+  {
+    platform: "tiktok",
     postRef: "https://www.tiktok.com/@miss.goat.and.chi/video/7538783179839212806",
     category: "Restaurants",
     location: "Kampala, Uganda",
@@ -3654,313 +3693,6 @@ const BASE_PERSONAL_CREATOR_SEEDS = [
     knownHeight: 1920,
     knownDurationSec: 37,
   },
-  // Verified Ugandan business TikTok video advertisements (products/services clearly advertised).
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@tapncake/video/7721050316401069313",
-    category: "Bakeries",
-    location: "Bukoto, Kampala, Uganda",
-    fallbackAuthor: "TapnCake",
-    fallbackCaption: "Fresh custom cakes in Kampala: Ekirooto from UGX 50,000 and Mukonzi from UGX 109,000 with free Kampala delivery.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 39, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@santocakes0707422871/video/7688281956429139218",
-    category: "Bakeries",
-    location: "Nateete, Kampala, Uganda",
-    fallbackAuthor: "Santo Cakes",
-    fallbackCaption: "Freshly baked cake at UGX 25,000 with same-day delivery in Kampala. Call/WhatsApp 0707 422 871.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 17, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@elevateloungekololo.ug/video/7719144892429012276",
-    category: "Restaurants",
-    location: "Kololo, Kampala, Uganda",
-    fallbackAuthor: "Elevate Lounge Kololo",
-    fallbackCaption: "T-Bone and Ribeye steak seasoned with signature spices, now serving at Elevate Lounge in Kololo.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 82, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@nawabsgroup1/video/7722983818734357791",
-    category: "Restaurants",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Nawab's Group",
-    fallbackCaption: "Smoky grilled feast platters prepared fresh for sharing at Nawab's Group Kampala.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 30, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@kayeinteriors1/video/7721821686139555073",
-    category: "Shops",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Kaye Interiors",
-    fallbackCaption: "Single seater UGX 198,000 and full sofa set UGX 750,000 from Kaye Interiors Kampala.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 15, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@farukuandsons/video/7719976668365999366",
-    category: "Shops",
-    location: "Kibuye, Entebbe Road, Kampala, Uganda",
-    fallbackAuthor: "Faruku & Sons Enterprises",
-    fallbackCaption: "Tufted brown bed frame and matching side table available at Faruku & Sons, Kibuye, Entebbe Road.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 39, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@trinityinteriors256/video/7718449629171420424",
-    category: "Shops",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Trinity Interiors",
-    fallbackCaption: "Marble dining table with steel stands and leather-cushioned chairs from Trinity Interiors Kampala.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 27, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@nzurifurnitureug/video/7719997911693528359",
-    category: "Shops",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Nzuri Furniture",
-    fallbackCaption: "Handcrafted six-seater ivory sofa with dark wood trim from Nzuri Furniture Uganda.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 31, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@unclepinkysfurniture/video/7675037457125100821",
-    category: "Shops",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Uncle Pinky's Furniture",
-    fallbackCaption: "Plush recliner chair for living rooms and offices available at Uncle Pinky's Furniture Kampala.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 107, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@ashimshoestore/video/7702718511474363700",
-    category: "Boutiques",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Ashim Shoe Store",
-    fallbackCaption: "Men's shoes wholesale and retail in Kampala from Ashim Shoe Store. Call/WhatsApp 0769 679 457.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 31, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@look.nice.sandals/video/7577707764630261048",
-    category: "Boutiques",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Look Nice Sandals",
-    fallbackCaption: "Women's sandals in all sizes at UGX 30,000. WhatsApp 0704 947 912 to order in Kampala.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 27, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@faizo3832/video/7660100474472910088",
-    category: "Boutiques",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Faizo Ladies Shoes",
-    fallbackCaption: "Ladies shoes available for delivery across Kampala. WhatsApp 0778 106 635 or call 0755 899 270.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 12, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@martinezwayug2/video/7703620582650252596",
-    category: "Boutiques",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Martinez Way UG",
-    fallbackCaption: "Adizero Evo SL running sneakers available in sizes 40–45 in Kampala.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 48, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@remmysound/video/7630861785293131015",
-    category: "Technology",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Remmy Sound Solutions",
-    fallbackCaption: "Soundking professional speaker on sale at UGX 450,000 from Remmy Sound Solutions Kampala.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 29, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@techhive.ug/video/7605579546707971346",
-    category: "Technology",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "TechHive UG",
-    fallbackCaption: "UK used Tecno Spark 20 (128GB/8GB RAM, 5000mAh) at UGX 250,000 in Kampala. Call 0708 909 611.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 28, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@sitechgadget/video/7545034289876864261",
-    category: "Technology",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "SiTech Gadget",
-    fallbackCaption: "Original iPhone 13 Pro Max with delivery available. Call/WhatsApp 0703 881 355.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 33, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@samsungusedug/video/7508068161724370182",
-    category: "Technology",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Samsung Shop UG",
-    fallbackCaption: "Samsung Galaxy S24 Ultra 5G in Natural Titanium available at Samsung Shop UG.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 16, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@vansaappleservices/video/7511291778637597958",
-    category: "Technology",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Vansa Apple Services",
-    fallbackCaption: "JBL speaker repairs and fresh battery replacements in Kampala by Vansa Apple Services.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 30, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@tangazastudio/video/7680102580533382420",
-    category: "Salons",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Tangaza Studio",
-    fallbackCaption: "Wash and medium shoulder-length or mid-back braids offer at UGX 100,000. Call 0765 375 237.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 61, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@homeimpressions/video/7680218709587201301",
-    category: "Shops",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Home Impressions",
-    fallbackCaption: "King-size tufted cotton duvet cover (7×7) at UGX 100,000 from Home Impressions Kampala.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 29, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@edemastores/video/7529178975348788536",
-    category: "Shops",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Edema Stores",
-    fallbackCaption: "Decorative ceramic vases for homes and offices available in Kampala from Edema Stores.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 13, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@klikandframes/video/7676527866917555476",
-    category: "Shops",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Klik & Frame",
-    fallbackCaption: "Custom framed wall art and installations crafted in Kampala. Contact +256 700 466 248.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 15, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@allwell857/video/7672816698147310855",
-    category: "Shops",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "All Well Enterprises",
-    fallbackCaption: "4-stand royal mosquito nets (4×6, 5×6, 6×6) in white, purple and pink from All Well Enterprises.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 38, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@numerounouganda/video/7686435087973485845",
-    category: "Boutiques",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Numero Uno Uganda",
-    fallbackCaption: "Men's wear clearance: T-shirts, shorts and pants at UGX 25,000 each at Numero Uno Uganda.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 24, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@sandycollectionuganda/video/7721828280323706118",
-    category: "Boutiques",
-    location: "Rubaga Road & Ham Shopping Ground, Kampala, Uganda",
-    fallbackAuthor: "Sandy Collection Uganda",
-    fallbackCaption: "Women's outfits at UGX 65,000 at Rubaga Road (0785 735 580) and Ham Shopping Ground (0707 480 404).",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 12, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@sleekwearug/video/7617382225893526805",
-    category: "Boutiques",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Sleek Wear UG",
-    fallbackCaption: "Men's soft casual jackets at UGX 40,000 from Sleek Wear Uganda.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 64, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@house_of_trendy_men/video/7704594996183321876",
-    category: "Boutiques",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "House Of Trendy Men",
-    fallbackCaption: "Quality men's linen pants in stock. Call/WhatsApp 0740 135 900 to place your order.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 15, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@oils_perfumes_butters/video/7692032779608935687",
-    category: "Shops",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Denric Personal Care Supplies",
-    fallbackCaption: "Original black seed oil (500ml) available at UGX 35,000 from Denric Personal Care Supplies.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 43, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@wawinabeautylipcare/video/7722196759019015431",
-    category: "Shops",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Wawina Beauty Lip Care",
-    fallbackCaption: "10g cosmetic packaging jars available from UGX 3,000 each at Wawina Beauty Lip Care.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 46, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@washpop8/video/7722322223188413714",
-    category: "Shops",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "WashPop Laundry",
-    fallbackCaption: "Fresh laundry and garment care services from WashPop Uganda.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 23, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@sk.ronald.general1/video/7671662542682459412",
-    category: "Shops",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Sk Ronald General Store",
-    fallbackCaption: "Monthly family grocery package (25kg rice, sugar and maize flour) delivered in one order.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 28, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@almascentsug1/video/7560980576870796551",
-    category: "Shops",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Alma Scents UG",
-    fallbackCaption: "Undiluted oil perfumes and spray fragrances crafted in Uganda by Alma Scents.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 78, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@beadbliss1107/video/7721432369814654216",
-    category: "Shops",
-    location: "Kampala, Uganda",
-    fallbackAuthor: "Bead Bliss Kampala",
-    fallbackCaption: "Handmade necklace, anklet and bracelet gift sets made to order. Call 0751 424 786.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 36, allowBusinessAd: true,
-  },
-  {
-    platform: "tiktok",
-    postRef: "https://www.tiktok.com/@brownhavenkla/video/7687486263602973960",
-    category: "Shops",
-    location: "Naalya, Kampala, Uganda",
-    fallbackAuthor: "Brown Haven",
-    fallbackCaption: "Home decor accents — wall clocks, layered pillows and moody lamps — at Brown Haven, Naalya.",
-    knownWidth: 1080, knownHeight: 1920, knownDurationSec: 14, allowBusinessAd: true,
-  },
 ];
 
 export const PERSONAL_CREATOR_SEEDS = BASE_PERSONAL_CREATOR_SEEDS.concat(TIKTOK_CREATOR_SEEDS);
@@ -4158,7 +3890,7 @@ export function sanitizeVideoRecord(raw) {
   ).trim();
   let rawThumb = String(raw.thumbnailUrl || raw.thumbnail_url || "").trim();
   if (/thumb\.wikimedia\.org/i.test(rawThumb)) {
-    rawThumb = rawThumb.replace(/\/[0-9]+px-/i, "/1280px-");
+    rawThumb = rawThumb.replace(/\/[0-9]+px-/i, "/1920px-");
   } else if (/static\.wixstatic\.com/i.test(rawThumb)) {
     rawThumb = rawThumb.replace(/\/w_\d+,h_\d+/g, "/w_1920,h_1080").replace(/\/q_\d+/g, "/q_100");
   }
@@ -4208,13 +3940,7 @@ export function sanitizeVideoRecord(raw) {
   const catalogRef = curatedById.get(id);
   const sourceUrl = isPersonalCreator ? (origPostUrl || rawSourceUrl || "https://procinity.app/discover") : (rawSourceUrl || videoUrl);
   const businessUrl = isPersonalCreator ? (origPostUrl || rawBusinessUrl || sourceUrl) : rawBusinessUrl;
-  const validLowCand =
-    videoUrlLow &&
-    (isPersonalCreator
-      ? ((isValidHttpsUrl(videoUrlLow) || isValidDiscoverProxyMediaUrl(videoUrlLow)) && !isPlatformLeakText(videoUrlLow))
-      : isValidHttpsUrl(videoUrlLow)) &&
-    !isLowResWikimediaTranscode(videoUrlLow);
-  const safeVideoLow = validLowCand ? videoUrlLow : videoUrl;
+  const safeVideoLow = videoUrl;
   const licenseName = String(
     raw.licenseName || raw.license_name || (isPersonalCreator ? "Creator Feed" : (isBizVideo ? "Business Video" : "CC BY-SA"))
   ).trim();
@@ -4337,7 +4063,7 @@ export function computeDiscoverVideoQuota(nonVideoCount, opts = {}) {
   if (target < minAllowed) target = minAllowed;
   if (target < 1 && maxAllowed >= 1) target = 1;
   target = Math.min(target, maxAllowed);
-  while (target > 0 && ((target / (n + target)) > maxRatio || target * (1 - maxRatio) > n * maxRatio + 1e-12)) {
+  while (target > 0 && ((target / (n + target)) > maxRatio || (maxRatio <= 0.30 && target * 7 > 3 * n))) {
     target--;
   }
   return Math.max(0, target);
@@ -4605,29 +4331,13 @@ export async function ensureDiscoverVideosSeeded(env) {
       }
     }
 
-    await env.DB.prepare(
-      `CREATE TABLE IF NOT EXISTS discover_video_thumb_cache (
-        video_id TEXT PRIMARY KEY,
-        content_type TEXT NOT NULL,
-        data_b64 TEXT NOT NULL,
-        size_bytes INTEGER NOT NULL,
-        source_url TEXT NOT NULL DEFAULT '',
-        is_frame INTEGER NOT NULL DEFAULT 0,
-        fetched_at INTEGER NOT NULL,
-        expires_at INTEGER NOT NULL
-      )`
-    ).run();
-    await env.DB.prepare(
-      "CREATE INDEX IF NOT EXISTS idx_disc_thumb_cache_fetched ON discover_video_thumb_cache(fetched_at DESC)"
-    ).run();
-
     const activeIds = APPROVED_DISCOVER_VIDEOS.map((v) => v.id);
     if (activeIds.length > 0) {
       const placeholders = activeIds.map((_, i) => `?${i + 2}`).join(",");
       await env.DB.prepare(
         `UPDATE discover_videos
          SET status = 'archived', updated_at = ?1
-         WHERE source_provider NOT IN ('procinity_business', 'creator_personal', 'admin_upload') AND id NOT IN (${placeholders})`
+         WHERE source_provider NOT IN ('procinity_business', 'creator_personal') AND id NOT IN (${placeholders})`
       )
         .bind(now, ...activeIds)
         .run();
@@ -4702,12 +4412,6 @@ export async function ensureDiscoverVideosSeeded(env) {
         )
         .run();
     }
-    // Restore any valid video posts that were previously deactivated by client thumbnail/media errors
-    try {
-      await env.DB.prepare(
-        "UPDATE discover_videos SET status = 'active' WHERE status = 'unavailable' AND (upstream_post_ref IS NOT NULL OR source_title IS NOT NULL)"
-      ).run();
-    } catch {}
     seededDbs.add(env.DB);
     return true;
   } catch (err) {
@@ -4735,66 +4439,23 @@ export async function getActiveDiscoverVideoPool(env, { origin = "" } = {}) {
   }
   await ensureDiscoverVideosSeeded(env);
   try {
-    let cachedThumbIds = new Set();
-    try {
-      const cRes = await env.DB.prepare("SELECT video_id FROM discover_video_thumb_cache").all();
-      const cRows = Array.isArray(cRes && cRes.results) ? cRes.results : [];
-      for (const cr of cRows) {
-        if (cr && cr.video_id) cachedThumbIds.add(String(cr.video_id));
-      }
-    } catch {}
-
     const res = await env.DB.prepare(
       `SELECT id, source_provider, page_id, source_title, source_url, caption, category, location,
               thumbnail_url, video_url, video_url_low, mime_type, width, height, duration_sec,
               author, license_name, license_url, status,
               business_name, business_category, business_url, procinity_business_id,
               verification_status, verification_source, owner_user_id,
-              upstream_post_ref AS _raw_post_ref,
-              upstream_thumb_url AS _raw_up_thumb,
-              upstream_video_url AS _raw_up_video
+              upstream_post_ref AS _raw_post_ref
        FROM discover_videos
        WHERE status = 'active'
+         AND (source_provider != 'creator_personal' OR (upstream_video_url IS NOT NULL AND upstream_video_url != '' AND upstream_thumb_url IS NOT NULL AND upstream_thumb_url != ''))
        ORDER BY created_at DESC, id ASC`
     ).all();
-    const rawRows = Array.isArray(res && res.results) ? res.results : [];
-    // Malik Lusaniya's TikTok source persistently fails playback; keep it out
-    // even if an older copy remains in the database.
-    const blockedPostRefs = new Set([
-      "https://www.tiktok.com/@malik_lusaniya/video/7552243359906057528",
-    ]);
-    const playableCandidates = rawRows.filter((r) =>
-      !blockedPostRefs.has(String((r && r._raw_post_ref) || "")) &&
-      String((r && r.author) || "").trim().toLowerCase() !== "malik lusaniya"
-    );
-    const annotated = playableCandidates.map((r) => {
-      const hasRealMedia =
-        isValidHttpsUrl(r && r._raw_up_thumb) ||
-        isValidHttpsUrl(r && r._raw_up_video) ||
-        isValidHttpsUrl(r && r.thumbnail_url) ||
-        isValidHttpsUrl(r && r.video_url) ||
-        cachedThumbIds.has(String((r && r.id) || ""));
-      return { row: r, hasRealMedia };
-    });
-
-    // Only serve videos that actually have a genuine thumbnail, real video URL, or cached frame
-    // once resolved creator_personal media exists in the DB (preserves cold-DB seeding tests).
-    const hasResolvedPersonal = annotated.some(
-      (x) => x.row && x.row.source_provider === "creator_personal" && x.hasRealMedia
-    );
-    const eligible = hasResolvedPersonal
-      ? annotated.filter((x) => x.hasRealMedia).map((x) => x.row)
-      : annotated.map((x) => x.row);
-
-    const rows = eligible.map((r) => {
-      const out = { ...r };
-      if (out._raw_post_ref) {
-        const hm = String(out._raw_post_ref).match(/@([a-zA-Z0-9._-]+)/);
-        out.handle = hm ? `@${hm[1]}` : "";
-      }
+    const rows = (Array.isArray(res && res.results) ? res.results : []).map((r) => {
+      if (!r || !r._raw_post_ref) return r;
+      const hm = String(r._raw_post_ref).match(/@([a-zA-Z0-9._-]+)/);
+      const out = { ...r, handle: hm ? `@${hm[1]}` : "" };
       delete out._raw_post_ref;
-      delete out._raw_up_thumb;
-      delete out._raw_up_video;
       return out;
     });
     return deduplicateVideoPool(rows).map((item) => applyClientMediaOrigin(item, origin));
@@ -4923,11 +4584,10 @@ export async function reportUnavailableDiscoverVideo(env, { id = "", reason = ""
     }
     const now = Date.now();
     const nextFails = Number(row.failure_count || 0) + 1;
-    // A single media failure can be transient. Deactivate only after repeated
-    // final playback failures; explicit moderation/author takedowns remain immediate.
-    const isExplicitRemoval = /moderation_removed|deleted_by_author|dmca_takedown|unauthorized_content|admin_purge/i.test(String(reason));
-    const isPersistentPlaybackFailure = String(reason) === "media_error" && nextFails >= 2;
-    const shouldDeactivate = isExplicitRemoval || isPersistentPlaybackFailure;
+    const shouldDeactivate =
+      !thumbOk ||
+      !videoOk ||
+      (!isLocalVideo && !isProxiedPersonal && (nextFails >= 2 || /media_error|404|410|broken/i.test(String(reason))));
 
     if (shouldDeactivate) {
       await env.DB.prepare(
@@ -4943,7 +4603,7 @@ export async function reportUnavailableDiscoverVideo(env, { id = "", reason = ""
     )
       .bind(vid, nextFails, now)
       .run();
-    return { ok: true, id: vid, status: row.status, deactivated: false, failureCount: nextFails, thumbOk, videoOk };
+    return { ok: true, id: vid, status: row.status, deactivated: false, failureCount: nextFails };
   } catch (err) {
     return { ok: false, updated: false, error: err && err.message ? err.message : "Failed" };
   }
@@ -5155,7 +4815,14 @@ export async function ensurePersonalCreatorSeeds(env) {
   await ensureDiscoverVideosSeeded(env);
   const now = Date.now();
   try {
-    // Preserve existing cached creator rows; avoid unnecessary D1 deletes.
+    await env.DB.prepare(
+      `DELETE FROM discover_videos
+       WHERE id IN (
+         'creator_soc_ig_C8RahmahChickenLusaniya1',
+         'creator_soc_ig_C8KampalaGrandPilaoLusaniya2',
+         'creator_soc_ig_C8EntebbeFriedChickenLusaniya3'
+       )`
+    ).run().catch(() => {});
 
     const extraUrls = String((env && env.CREATOR_TIKTOK_VIDEO_URLS) || "")
       .split(/[\s,]+/)
@@ -5265,10 +4932,7 @@ async function resolveTikTokDirectFallback(postRef, seedMeta = {}) {
     if (isHowToOrTutorialVideo(rawCaption)) return null;
     const authorNick = (item.author && item.author.nickname) || seedMeta.fallbackAuthor || "";
     const authorHandle = (item.author && item.author.uniqueId) || "";
-    if (
-      !seedMeta.allowBusinessAd &&
-      isCorporateOrAdVideo({ isAd: !!item.isAd, caption: rawCaption, authorName: authorNick, handle: authorHandle })
-    ) {
+    if (isCorporateOrAdVideo({ isAd: !!item.isAd, caption: rawCaption, authorName: authorNick, handle: authorHandle })) {
       return null;
     }
 
@@ -5279,8 +4943,6 @@ async function resolveTikTokDirectFallback(postRef, seedMeta = {}) {
     let hdH = Number(item.video.height) || Number(seedMeta.knownHeight) || 0;
     let hdSize = 0;
     let lowUrl = "";
-    let lowIsH264 = false;
-    let lowMinEdge = 0;
 
     for (const bi of infos) {
       const urlList = bi && bi.PlayAddr && Array.isArray(bi.PlayAddr.UrlList) ? bi.PlayAddr.UrlList : [];
@@ -5289,19 +4951,15 @@ async function resolveTikTokDirectFallback(postRef, seedMeta = {}) {
       const bh = Number(bi && bi.PlayAddr && bi.PlayAddr.Height) || hdH;
       const bSize = Number(bi && bi.PlayAddr && bi.PlayAddr.DataSize) || 0;
       const codec = String((bi && bi.CodecType) || "").toLowerCase();
-      const shortEdge = Math.min(bw, bh);
-      if (!candUrl || shortEdge < MIN_DISCOVER_VIDEO_SHORT_EDGE) continue;
-      if (!hdUrl || shortEdge > Math.min(hdW, hdH) || bSize > hdSize) {
+      if (!candUrl || Math.min(bw, bh) < MIN_DISCOVER_VIDEO_SHORT_EDGE) continue;
+      if (!hdUrl || Math.min(bw, bh) > Math.min(hdW, hdH) || bSize > hdSize) {
         hdUrl = candUrl;
         hdW = bw;
         hdH = bh;
         hdSize = bSize;
       }
-      const isH264 = codec.includes("h264") || codec.includes("avc");
-      if (!lowUrl || (isH264 && (!lowIsH264 || shortEdge >= lowMinEdge))) {
+      if (!lowUrl || codec.includes("h264")) {
         lowUrl = candUrl;
-        lowIsH264 = isH264;
-        lowMinEdge = shortEdge;
       }
     }
 
@@ -5417,7 +5075,6 @@ export async function resolveTikTokPersonalVideo(postRef, seedMeta = {}) {
     if (isHowToOrTutorialVideo(rawCaption)) return null;
 
     if (
-      !seedMeta.allowBusinessAd &&
       isCorporateOrAdVideo({
         isAd: !!d.is_ad,
         commercialInfo: d.commercial_video_info,
@@ -5439,10 +5096,8 @@ export async function resolveTikTokPersonalVideo(postRef, seedMeta = {}) {
     const coverUrl = isValidHttpsUrl(d.origin_cover) ? d.origin_cover.trim() : (isValidHttpsUrl(d.cover) ? d.cover.trim() : "");
     if ((!hdPlayUrl && !stdPlayUrl) || !coverUrl) return await resolveTikTokDirectFallback(postRef, seedMeta);
 
-    const MIN_PERSONAL_H264_FALLBACK_BYTES_PER_SEC = 65000;
     const hdBitrateOk = hdPlayUrl && (hdSizeBytes <= 0 || hdSizeBytes >= durationSec * MIN_PERSONAL_VIDEO_BYTES_PER_SEC);
     const playBitrateOk = stdPlayUrl && (sizeBytes <= 0 || sizeBytes >= durationSec * MIN_PERSONAL_VIDEO_BYTES_PER_SEC);
-    const playFallbackOk = stdPlayUrl && (sizeBytes <= 0 || sizeBytes >= durationSec * MIN_PERSONAL_H264_FALLBACK_BYTES_PER_SEC);
     if (!hdBitrateOk && !playBitrateOk) return null;
 
     const hdW = Number(seedMeta.knownWidth) || (dim && dim.hdWidth) || 1080;
@@ -5450,9 +5105,9 @@ export async function resolveTikTokPersonalVideo(postRef, seedMeta = {}) {
     const playW = (dim && dim.playWidth) || 720;
     const playH = (dim && dim.playHeight) || 1280;
 
-    // Require >=720p short-edge on primary stream AND preserve H.264 play stream as compatible fallback
+    // Require >=720p short-edge on primary stream AND skip low-res play streams
     const useHdAsPrimary = hdBitrateOk && Math.min(hdW, hdH) >= MIN_DISCOVER_VIDEO_SHORT_EDGE;
-    const usePlayAsLow = playFallbackOk && (useHdAsPrimary || Math.min(playW, playH) >= MIN_DISCOVER_VIDEO_SHORT_EDGE);
+    const usePlayAsLow = playBitrateOk && Math.min(playW, playH) >= MIN_DISCOVER_VIDEO_SHORT_EDGE;
 
     const primaryUrl = useHdAsPrimary ? hdPlayUrl : (usePlayAsLow ? stdPlayUrl : "");
     const lowUrl = usePlayAsLow ? stdPlayUrl : primaryUrl;
@@ -5891,159 +5546,17 @@ function capRangeHeader(rawRange) {
   return `bytes=${start}-${end}`;
 }
 
-const thumbNegCache = new Map();
-const THUMB_NEG_CACHE_TTL_MS = 20000; // Short 20s backoff so transient upstream errors recover promptly
-const THUMB_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6h fresh; stale retained indefinitely as outage fallback
-const THUMB_CACHE_MAX_BYTES = 768 * 1024; // 768 KB cap per genuine thumbnail
-const THUMB_CACHE_MAX_ROWS = 400;
-const WIKIMEDIA_UA = "ProcinityMedia/1.0 (https://procinity.app; support@procinity.app)";
-let wmActiveFetches = 0;
-let wmCooldownUntil = 0;
-const wmWaitQueue = [];
-async function runWithWikimediaGate(fn) {
-  if (wmActiveFetches >= 2) {
-    await new Promise((resolve) => wmWaitQueue.push(resolve));
-  }
-  wmActiveFetches++;
-  try {
-    const waitMs = wmCooldownUntil - Date.now();
-    if (waitMs > 0) {
-      await new Promise((r) => setTimeout(r, Math.min(waitMs, 12500)));
-    }
-    return await fn();
-  } finally {
-    wmActiveFetches--;
-    const next = wmWaitQueue.shift();
-    if (next) next();
-  }
-}
-function isWikimediaUrl(u) {
-  try {
-    const h = new URL(u).hostname.toLowerCase();
-    return h === "wikimedia.org" || h.endsWith(".wikimedia.org") || h.endsWith(".wikipedia.org");
-  } catch {
-    return false;
-  }
-}
-
-function bytesToBase64(bytes) {
-  let bin = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-  }
-  return btoa(bin);
-}
-
-function base64ToBytes(b64) {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-async function readCachedThumb(env, videoId) {
-  if (!env || !env.DB || !videoId) return null;
-  try {
-    const r = await env.DB.prepare(
-      "SELECT video_id, content_type, data_b64, size_bytes, source_url, is_frame, fetched_at, expires_at FROM discover_video_thumb_cache WHERE video_id = ?1"
-    )
-      .bind(videoId)
-      .first();
-    if (!r || !r.data_b64 || !r.content_type) return null;
-    const ct = String(r.content_type).toLowerCase();
-    if (!ct.startsWith("image/") || ct.includes("image/svg")) return null;
-    const bytes = base64ToBytes(String(r.data_b64));
-    if (!bytes.length) return null;
-    return {
-      bytes,
-      contentType: r.content_type,
-      sizeBytes: bytes.length,
-      sourceUrl: String(r.source_url || ""),
-      isFrame: !!r.is_frame,
-      fetchedAt: Number(r.fetched_at || 0),
-      expiresAt: Number(r.expires_at || 0),
-    };
-  } catch {
-    return null;
-  }
-}
-
-async function writeCachedThumb(env, videoId, { bytes, contentType, sourceUrl = "", isFrame = false, ttlMs = THUMB_CACHE_TTL_MS, fetchedAt = 0 }) {
-  if (!env || !env.DB || !videoId || !bytes || !bytes.length || bytes.length > THUMB_CACHE_MAX_BYTES) return false;
-  const ct = String(contentType || "").toLowerCase();
-  if (!ct.startsWith("image/") || ct.includes("image/svg")) return false;
-  try {
-    const now = Number(fetchedAt) > 0 ? Number(fetchedAt) : Date.now();
-    const b64 = bytesToBase64(bytes);
-    await env.DB.prepare(
-      `INSERT INTO discover_video_thumb_cache (video_id, content_type, data_b64, size_bytes, source_url, is_frame, fetched_at, expires_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
-       ON CONFLICT(video_id) DO UPDATE SET
-         content_type = excluded.content_type,
-         data_b64 = excluded.data_b64,
-         size_bytes = excluded.size_bytes,
-         source_url = excluded.source_url,
-         is_frame = excluded.is_frame,
-         fetched_at = excluded.fetched_at,
-         expires_at = excluded.expires_at`
-    )
-      .bind(videoId, contentType, b64, bytes.length, String(sourceUrl || "").slice(0, 1024), isFrame ? 1 : 0, now, now + ttlMs)
-      .run();
-    // Lightweight bounded pruning to keep DB lean
-    await env.DB.prepare(
-      `DELETE FROM discover_video_thumb_cache
-       WHERE video_id NOT IN (
-         SELECT video_id FROM discover_video_thumb_cache ORDER BY fetched_at DESC LIMIT ${THUMB_CACHE_MAX_ROWS}
-       )`
-    ).run().catch(() => {});
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function buildCachedThumbResponse(request, reqMethod, cached, cacheState = "hit") {
-  const etag = `"dvt-${cached.sizeBytes}-${cached.fetchedAt}"`;
-  const inm = request.headers.get("if-none-match");
-  const isStale = cacheState === "stale";
-  const hdrs = {
-    "content-type": cached.contentType,
-    "content-length": String(cached.sizeBytes),
-    "cache-control": isStale
-      ? "public, max-age=300, stale-while-revalidate=604800"
-      : "public, max-age=21600, stale-while-revalidate=604800",
-    "etag": etag,
-    "x-procinity-thumb-cache": cacheState,
-  };
-  if (inm && inm === etag) {
-    return new Response(null, { status: 304, headers: hdrs });
-  }
-  return new Response(reqMethod === "HEAD" ? null : cached.bytes, { status: 200, headers: hdrs });
-}
-
 export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "video" } = {}) {
   const vid = String(videoId || "").trim();
   if (!vid || !/^[a-zA-Z0-9_-]+$/.test(vid) || !env || !env.DB) {
-    return new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
+    return new Response("Not found", { status: 404 });
   }
-  const reqMethod = request.method === "HEAD" ? "HEAD" : "GET";
-  const unavailableResponse = (status = 502, msg = "Upstream media unavailable") =>
-    new Response(reqMethod === "HEAD" ? null : msg, {
-      status,
-      headers: {
-        "content-type": "text/plain; charset=utf-8",
-        "cache-control": "no-store",
-        "x-procinity-media-unavailable": "1",
-      },
-    });
-
   await ensureDiscoverVideosSeeded(env);
   if (vid.startsWith("creator_soc_")) {
     await ensurePersonalCreatorSeeds(env);
   }
   const row = await env.DB.prepare(
-    `SELECT id, category, location, author, caption, status, thumbnail_url, video_url, video_url_low, business_name,
+    `SELECT id, category, location, author, caption, status,
             upstream_platform, upstream_post_ref, upstream_video_url, upstream_video_url_low, upstream_thumb_url, upstream_headers
      FROM discover_videos
      WHERE id = ?1`
@@ -6052,29 +5565,13 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
     .first();
 
   if (!row || row.status !== "active") {
-    return unavailableResponse(404, "Not found");
+    return new Response("Not found", { status: 404 });
   }
 
-  let forceFresh = false;
   let qParam = "";
   try {
-    const reqUrl = new URL(request.url);
-    qParam = reqUrl.searchParams.get("q") || "";
-    forceFresh = reqUrl.searchParams.has("_r") || reqUrl.searchParams.get("retry") === "1";
+    qParam = new URL(request.url).searchParams.get("q") || "";
   } catch {}
-
-  const cachedThumb = kind === "thumb" ? await readCachedThumb(env, vid) : null;
-  if (kind === "thumb" && cachedThumb && !forceFresh && Date.now() < cachedThumb.expiresAt) {
-    return buildCachedThumbResponse(request, reqMethod, cachedThumb, "hit");
-  }
-
-  if (kind === "thumb" && !forceFresh) {
-    const negExp = thumbNegCache.get(vid);
-    if (negExp && Date.now() < negExp) {
-      if (cachedThumb) return buildCachedThumbResponse(request, reqMethod, cachedThumb, "stale");
-      return unavailableResponse(502, "Thumbnail temporarily unavailable");
-    }
-  }
 
   const pickTargetUrl = (urls) => {
     if (kind === "thumb") return urls.thumbUrl;
@@ -6082,97 +5579,48 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
     return urls.videoUrl || urls.videoUrlLow;
   };
 
-  // Only treat absolute HTTPS URLs as upstream targets (never loop relative proxy paths).
-  const rawVideoUrl = isValidHttpsUrl(row.upstream_video_url)
-    ? row.upstream_video_url
-    : (isValidHttpsUrl(row.video_url) ? row.video_url : "");
-  const rawVideoUrlLow = isValidHttpsUrl(row.upstream_video_url_low)
-    ? row.upstream_video_url_low
-    : (isValidHttpsUrl(row.video_url_low) ? row.video_url_low : rawVideoUrl);
-  const rawThumbUrl = isValidHttpsUrl(row.upstream_thumb_url)
-    ? row.upstream_thumb_url
-    : (isValidHttpsUrl(row.thumbnail_url) ? row.thumbnail_url : "");
-
   let currentUrls = {
-    videoUrl: rawVideoUrl,
-    videoUrlLow: rawVideoUrlLow || rawVideoUrl,
-    thumbUrl: rawThumbUrl,
+    videoUrl: row.upstream_video_url || "",
+    videoUrlLow: row.upstream_video_url_low || row.upstream_video_url || "",
+    thumbUrl: row.upstream_thumb_url || "",
     headers: parseUpstreamHeadersJson(row.upstream_headers),
-  };
-
-  const boundedRefresh = () => {
-    const p = refreshUpstreamUrlsForRow(env, row);
-    if (kind !== "thumb") return p;
-    return Promise.race([p, new Promise((resolve) => setTimeout(() => resolve(null), 4000))]);
   };
 
   let targetUrl = pickTargetUrl(currentUrls);
   if (!isValidHttpsUrl(targetUrl)) {
-    const refreshed = await boundedRefresh();
+    const refreshed = await refreshUpstreamUrlsForRow(env, row);
     if (refreshed) {
       currentUrls = refreshed;
       targetUrl = pickTargetUrl(currentUrls);
-      if (isValidHttpsUrl(refreshed.thumbUrl)) thumbNegCache.delete(vid);
     }
   }
   if (!isValidHttpsUrl(targetUrl)) {
-    if (kind === "thumb") {
-      if (cachedThumb) return buildCachedThumbResponse(request, reqMethod, cachedThumb, "stale");
-      thumbNegCache.set(vid, Date.now() + THUMB_NEG_CACHE_TTL_MS);
-    }
-    return unavailableResponse(404, "Media unavailable");
+    return new Response("Media unavailable", { status: 404 });
   }
 
+  const reqMethod = request.method === "HEAD" ? "HEAD" : "GET";
   const incomingRange = request.headers.get("range");
 
-  const doFetchOnce = async (u, extraHeaders = {}, timeoutMs = kind === "thumb" ? 9000 : 15000) => {
-    const isWm = isWikimediaUrl(u);
-    const execFetch = async () => {
-      const ctrl = typeof AbortController === "function" ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
-      const baseHeaders = { "User-Agent": isWm ? WIKIMEDIA_UA : BROWSER_UA, ...extraHeaders };
-      const hdrs =
-        kind === "video"
-          ? (reqMethod === "HEAD"
-              ? { ...baseHeaders, Range: "bytes=0-1" }
-              : { ...baseHeaders, Range: incomingRange ? capRangeHeader(incomingRange) : `bytes=0-${2 * 1024 * 1024 - 1}` })
-          : baseHeaders;
-      try {
-        return await fetch(u, {
-          method: reqMethod === "HEAD" && kind === "video" ? "GET" : reqMethod,
-          headers: hdrs,
-          signal: ctrl ? ctrl.signal : undefined,
-        });
-      } finally {
-        if (timer) clearTimeout(timer);
-      }
-    };
-    return isWm ? await runWithWikimediaGate(execFetch) : await execFetch();
-  };
-
   const doFetch = async (u, extraHeaders = {}) => {
-    const isWm = isWikimediaUrl(u);
-    let r = await doFetchOnce(u, extraHeaders);
-    if (isWm && r && (r.status === 429 || r.status === 503)) {
-      const ra = parseInt(r.headers.get("retry-after") || "0", 10);
-      const waitMs = ra > 0 ? Math.min(12000, Math.max(800, ra * 1000 + 200)) : 1200;
-      wmCooldownUntil = Math.max(wmCooldownUntil, Date.now() + waitMs);
-      await new Promise((res) => setTimeout(res, waitMs));
-      r = await doFetchOnce(u, extraHeaders);
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 10000) : null;
+    const baseHeaders = { "User-Agent": BROWSER_UA, ...extraHeaders };
+    const hdrs =
+      kind === "video"
+        ? (reqMethod === "HEAD"
+            ? { ...baseHeaders, Range: "bytes=0-1" }
+            : { ...baseHeaders, Range: incomingRange ? capRangeHeader(incomingRange) : `bytes=0-${2 * 1024 * 1024 - 1}` })
+        : baseHeaders;
+    try {
+      const r = await fetch(u, {
+        method: reqMethod === "HEAD" && kind === "video" ? "GET" : reqMethod,
+        headers: hdrs,
+        signal: ctrl ? ctrl.signal : undefined,
+      });
+      return r;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
-    if (kind === "thumb" && isWm && /\/thumb\.wikimedia\.org\/.+\/\d+px-/i.test(u) && (!r || r.status >= 400)) {
-      for (const altW of ["1280px-", "960px-"]) {
-        const altUrl = u.replace(/\/\d+px-/i, `/${altW}`);
-        if (altUrl !== u) {
-          const rAlt = await doFetchOnce(altUrl, extraHeaders);
-          if (rAlt && rAlt.ok) {
-            targetUrl = altUrl;
-            return rAlt;
-          }
-        }
-      }
-    }
-    return r;
   };
 
   let upRes = null;
@@ -6184,12 +5632,10 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
 
   // If signed upstream CDN URL expired, refresh transparently from upstream_post_ref
   if (!upRes || (!upRes.ok && upRes.status !== 206)) {
-    const refreshed = await boundedRefresh();
+    const refreshed = await refreshUpstreamUrlsForRow(env, row);
     if (refreshed) {
-      if (isValidHttpsUrl(refreshed.thumbUrl)) thumbNegCache.delete(vid);
       const retryUrl = pickTargetUrl(refreshed);
       if (isValidHttpsUrl(retryUrl)) {
-        targetUrl = retryUrl;
         try {
           upRes = await doFetch(retryUrl, refreshed.headers);
         } catch {
@@ -6200,56 +5646,13 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
   }
 
   if (!upRes || (!upRes.ok && upRes.status !== 206)) {
-    if (kind === "thumb") {
-      if (cachedThumb) return buildCachedThumbResponse(request, reqMethod, cachedThumb, "stale");
-      thumbNegCache.set(vid, Date.now() + THUMB_NEG_CACHE_TTL_MS);
-    }
-    return unavailableResponse(502, "Upstream media unavailable");
-  }
-
-  const upstreamCt = String(upRes.headers.get("content-type") || "").toLowerCase();
-  if (kind === "thumb") {
-    // Reject HTML error pages or SVG placeholders masquerading as genuine thumbnails
-    if (upstreamCt && (!upstreamCt.startsWith("image/") || upstreamCt.includes("image/svg"))) {
-      if (cachedThumb) return buildCachedThumbResponse(request, reqMethod, cachedThumb, "stale");
-      thumbNegCache.set(vid, Date.now() + THUMB_NEG_CACHE_TTL_MS);
-      return unavailableResponse(502, "Invalid thumbnail content type");
-    }
-    thumbNegCache.delete(vid);
-
-    if (reqMethod === "GET") {
-      try {
-        const ab = await upRes.arrayBuffer();
-        const bytes = new Uint8Array(ab);
-        if (!bytes.length) {
-          if (cachedThumb) return buildCachedThumbResponse(request, reqMethod, cachedThumb, "stale");
-          thumbNegCache.set(vid, Date.now() + THUMB_NEG_CACHE_TTL_MS);
-          return unavailableResponse(502, "Empty thumbnail response");
-        }
-        const finalCt = upRes.headers.get("content-type") || "image/jpeg";
-        const nowTs = Date.now();
-        await writeCachedThumb(env, vid, { bytes, contentType: finalCt, sourceUrl: targetUrl, isFrame: false, fetchedAt: nowTs });
-        return new Response(bytes, {
-          status: 200,
-          headers: {
-            "content-type": finalCt,
-            "content-length": String(bytes.length),
-            "cache-control": "public, max-age=21600, stale-while-revalidate=604800",
-            "etag": `"dvt-${bytes.length}-${nowTs}"`,
-            "x-procinity-thumb-cache": "miss",
-          },
-        });
-      } catch {
-        if (cachedThumb) return buildCachedThumbResponse(request, reqMethod, cachedThumb, "stale");
-        return unavailableResponse(502, "Upstream media unavailable");
-      }
-    }
+    return new Response("Upstream media unavailable", { status: 502 });
   }
 
   const cleanHeaders = new Headers();
   const defaultCt = kind === "thumb" ? "image/jpeg" : "video/mp4";
   cleanHeaders.set("content-type", upRes.headers.get("content-type") || defaultCt);
-  cleanHeaders.set("cache-control", kind === "thumb" ? "public, max-age=21600, stale-while-revalidate=604800" : "public, max-age=1800");
+  cleanHeaders.set("cache-control", kind === "thumb" ? "public, max-age=3600" : "public, max-age=1800");
   if (kind === "video") {
     cleanHeaders.set("accept-ranges", "bytes");
     for (const hk of ["content-length", "content-range"]) {
@@ -6259,7 +5662,6 @@ export async function proxyDiscoverVideoMedia(env, request, videoId, { kind = "v
   } else {
     const cl = upRes.headers.get("content-length");
     if (cl) cleanHeaders.set("content-length", cl);
-    cleanHeaders.set("x-procinity-thumb-cache", "miss");
   }
 
   return new Response(reqMethod === "HEAD" ? null : upRes.body, {
