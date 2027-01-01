@@ -3019,6 +3019,8 @@ async function handle(request, env, url, ctx = null) {
     const community = String(url.searchParams.get("community") || "").trim();
     const seed = String(url.searchParams.get("seed") || "").trim().slice(0, 64);
     const seen = String(url.searchParams.get("seen") || "").trim().slice(0, 3000);
+    const excludeIds = String(url.searchParams.get("exclude") || "").trim().slice(0, 3000);
+    const joinedCommunities = String(url.searchParams.get("joined") || "").trim().slice(0, 1500);
     const defaultLimit = section === "personnel" ? 15 : 20;
     const limitParam = Number(url.searchParams.get("limit") || defaultLimit);
     const offsetParam = Number(url.searchParams.get("offset") || 0);
@@ -3045,7 +3047,7 @@ async function handle(request, env, url, ctx = null) {
       } catch {}
     };
 
-    let data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed, seen, excludeVideos, recentVideos });
+    let data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed, seen, excludeIds, joinedCommunities, excludeVideos, recentVideos });
     const isStale = !data.last_sync_at || Date.now() - data.last_sync_at >= SOCIAL_SYNC_INTERVAL_MS;
     const missingOrigEngagement =
       (section === "all" || section === "explore" || section === "community") &&
@@ -3057,7 +3059,7 @@ async function handle(request, env, url, ctx = null) {
           const isEmptyPers = (data.profiles || []).length === 0 && !q && !profession;
           if (isEmptyPers) {
             await syncSocialProfiles(env);
-            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed: data.seed || seed, seen, excludeVideos, recentVideos });
+            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed: data.seed || seed, seen, excludeIds, joinedCommunities, excludeVideos, recentVideos });
           } else if (isStale || (data.total || 0) < 25) {
             scheduleBg(() => syncSocialProfiles(env));
           }
@@ -3069,7 +3071,7 @@ async function handle(request, env, url, ctx = null) {
           if (hasNoComms || hasTooFewPosts) {
             if (hasNoComms) await syncSocialCommunities(env);
             if (hasTooFewPosts) await syncSocialFeed(env, { force: true, maxSources: 6, maxSubrequests: 8 });
-            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed, seen, excludeVideos, recentVideos });
+            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed, seen, excludeIds, joinedCommunities, excludeVideos, recentVideos });
             if ((data.total || 0) < 120 && !isSocialSyncInProgress()) {
               scheduleBg(() => syncSocialFeed(env, { force: true, maxSources: 6, maxSubrequests: 8 }));
             }
@@ -3084,7 +3086,7 @@ async function handle(request, env, url, ctx = null) {
           const needsMoreDepth = !q && (data.total || 0) < 250;
           if (isSparseExplore) {
             await syncSocialFeed(env, { force: true, maxSources: 6, maxSubrequests: 8 });
-            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed, seen, excludeVideos, recentVideos });
+            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed, seen, excludeIds, joinedCommunities, excludeVideos, recentVideos });
             if ((data.total || 0) < 250 && !isSocialSyncInProgress()) {
               scheduleBg(() => syncSocialFeed(env, { force: true, maxSources: 6, maxSubrequests: 8 }));
             }
@@ -3139,6 +3141,8 @@ async function handle(request, env, url, ctx = null) {
     const community = String(url.searchParams.get("community") || "").trim();
     const seed = String(url.searchParams.get("seed") || "").trim().slice(0, 64);
     const seen = String(url.searchParams.get("seen") || "").trim().slice(0, 3000);
+    const excludeIds = String(url.searchParams.get("exclude") || "").trim().slice(0, 3000);
+    const joinedCommunities = String(url.searchParams.get("joined") || "").trim().slice(0, 1500);
     const defaultLimit = section === "personnel" ? 15 : 20;
     const limitParam = Number(url.searchParams.get("limit") || defaultLimit);
     const excludeVideos = String(url.searchParams.get("excludeVideos") || "").trim().slice(0, 1200);
@@ -3178,7 +3182,7 @@ async function handle(request, env, url, ctx = null) {
     const viewerId = viewer ? viewer.id : "";
     const rawClientKey = String(url.searchParams.get("viewerKey") || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
     const viewerKey = viewer ? "u_" + viewer.id : (rawClientKey ? (rawClientKey.startsWith("g_") ? rawClientKey : "g_" + rawClientKey) : "");
-    const data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: 0, viewerId, viewerKey, seed, seen, excludeVideos, recentVideos });
+    const data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: 0, viewerId, viewerKey, seed, seen, excludeIds, joinedCommunities, excludeVideos, recentVideos });
     const cookieMode = cookies(request)["pc_social_mode"] || "";
     const mode = await getSocialFeedMode(env, viewer, cookieMode);
     const fallbackPlaceholder = mode === "placeholder";
