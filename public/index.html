@@ -17123,6 +17123,12 @@ window.loadAdminPosts = function(force){
     if(r&&r.ok&&r.d&&r.d.ok){
       if(req)req.finish(true);
       window._adminPosts=r.d;
+      fetch("/assets/discover-open-food/manifest.json",{cache:"no-store"}).then(function(mr){return mr.ok?mr.json():null;}).then(function(m){
+        var map={};
+        ((m&&m.assets)||[]).forEach(function(a){if(a&&a.id)map[String(a.id)]=a;});
+        window._adminOpenLicenseMap=map;
+        if(window._adminPostsOpen)render();
+      }).catch(function(){});
       render();
       return true;
     }else{
@@ -17159,6 +17165,17 @@ window.deleteAdminPhoto = function(id){
     if(!r||!r.ok){toast((r&&r.d&&r.d.error)||"Could not delete photo.");return;}
     toast("Photo deleted.");window.loadAdminPosts(true);
   }).catch(function(){toast("Network error deleting photo.");});
+};
+window.adminReviewQueuedItem = function(kind,id,action){
+  var endpoint=kind==="video"
+    ?"admin/videos/"+encodeURIComponent(id)+"/"+action
+    :"admin/posts/photos/"+encodeURIComponent(id)+"/"+action;
+  _premRequest("POST",endpoint,{}).then(function(r){
+    if(!r||!r.ok){toast((r&&r.d&&r.d.error)||"Could not update queued item.");return;}
+    toast(action==="approve"?"Approved and published to Discover.":"Item rejected and kept off Discover.");
+    window.loadAdminPosts(true);
+    if(window.loadAdminAlgorithm)window.loadAdminAlgorithm(true);
+  }).catch(function(){toast("Network error updating queued item.");});
 };
 window._adminPostEditId = "";
 window.openAdminPhotoEdit = function(id){window._adminPostEditId=String(id||"");render();};
@@ -17393,13 +17410,27 @@ window.adminSelectBusiness = function(){
   p.innerHTML='<option value="">Business post (no product)</option>'+items.map(function(x){return '<option value="'+PX.e(x.id)+'">'+PX.e(x.name)+'</option>';}).join("");
 };
 function adminPostsView(){
- var photos=window._adminPosts&&window._adminPosts.photos||[],apiVideos=window._adminPosts&&window._adminPosts.videos||[],cachedVideos=window._adminVideos||[],videoById={};
+ var photos=window._adminPosts&&window._adminPosts.photos||[],apiVideos=window._adminPosts&&window._adminPosts.videos||[],pendingPhotos=window._adminPosts&&window._adminPosts.pendingPhotos||[],pendingVideos=window._adminPosts&&window._adminPosts.pendingVideos||[],cachedVideos=(window._adminVideos||[]).filter(function(v){return !v||!v.status||v.status==="active";}),videoById={},licMap=window._adminOpenLicenseMap||{};
  apiVideos.concat(cachedVideos).forEach(function(v){if(v&&v.id)videoById[String(v.id)]=v;});
  var videos=Object.keys(videoById).map(function(k){return videoById[k];}),algoById={};
  (window._adminAlgorithmItems||[]).forEach(function(p){if(p&&p.id)algoById[String(p.id)]=p;});
  if(!window._adminPosts&&!window._adminPostsLoading&&!window._adminPostsErr)setTimeout(loadAdminPosts,0);
  if(!window._adminVideos&&!window._adminVideosLoading&&!window._adminVideosErr)setTimeout(loadAdminVideos,0);
  if(!window._adminAlgorithmItems&&!window._adminAlgorithmLoading&&!window._adminAlgorithmErr)setTimeout(loadAdminAlgorithm,0);
+ var pendingItems=pendingPhotos.map(function(p){return Object.assign({},p,{type:"Photo",photo:true,url:p.image_url,lic:licMap[String(p.id)]||null});}).concat(pendingVideos.map(function(v){return Object.assign({},v,{type:"Video",photo:false,url:v.video_url,lic:licMap[String(v.id)]||null});}));
+ var queueHtml=pendingItems.length?'<div class="card pad" style="display:grid;gap:10px;border-color:#5b5b2a"><div class="row"><div><b style="font-size:16px">Approval queue</b><div class="mu" style="font-size:12px">'+pendingItems.length+' awaiting review · '+pendingPhotos.length+' photos · '+pendingVideos.length+' videos (hidden from Discover until approved)</div></div></div>'+pendingItems.map(function(p){
+  var lic=p.lic||{};
+  var licName=lic.licenseShort||p.license_name||"Verify licence";
+  var licUrl=lic.licenseUrl||p.license_url||"";
+  var srcUrl=lic.sourceUrl||p.original_url||p.source_url||"";
+  var creator=lic.artist||p.creator_name||p.author||"Unknown creator";
+  var dims=(lic.width&&lic.height)?(lic.width+"×"+lic.height+" px"):"";
+  var sizeMb=lic.sizeBytes?((Number(lic.sizeBytes)/1048576).toFixed(2)+" MB"):"";
+  var media=p.photo?'<img src="'+PX.e(p.url||"")+'" loading="lazy" alt="" style="width:100%;max-height:240px;object-fit:cover;border-radius:9px">':'<video src="'+PX.e(p.url||"")+'" controls preload="metadata" style="width:100%;max-height:260px;border-radius:9px;background:#000"></video>';
+  var metaLine=[p.type,p.category||"",p.location||"",dims,sizeMb].filter(Boolean).join(" · ");
+  var links=(srcUrl?'<a href="'+PX.e(srcUrl)+'" target="_blank" rel="noopener noreferrer" style="color:var(--act);font-size:12px;text-decoration:underline">Source page</a>':"")+(licUrl?'<a href="'+PX.e(licUrl)+'" target="_blank" rel="noopener noreferrer" style="color:var(--act);font-size:12px;text-decoration:underline">Licence terms</a>':"");
+  return '<div class="card pad" style="display:grid;gap:8px;background:rgba(255,255,255,.02)">'+media+'<div style="display:grid;gap:3px"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><b style="font-size:13.5px">'+PX.e(creator)+'</b><span style="font-size:11.5px;padding:2px 8px;border-radius:6px;border:1px solid var(--ac);color:var(--act);white-space:nowrap">'+PX.e(licName)+'</span></div><div style="font-size:13px;line-height:1.4;overflow-wrap:anywhere">'+PX.e(p.caption||"")+'</div><div class="mu" style="font-size:11.5px">'+PX.e(metaLine)+'</div>'+(links?'<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:2px">'+links+'</div>':"")+'</div><div class="row" style="gap:8px"><button type="button" class="pri" style="flex:1" onclick="adminReviewQueuedItem(\''+(p.photo?'photo':'video')+'\',\''+PX.e(p.id)+'\',\'approve\')">Approve &amp; publish</button><button type="button" class="sec" style="color:#ff8585" onclick="adminReviewQueuedItem(\''+(p.photo?'photo':'video')+'\',\''+PX.e(p.id)+'\',\'reject\')">Reject</button></div></div>';
+ }).join("")+'</div>':"";
  var items=photos.map(function(p){return Object.assign({},p,{type:"Photo",caption:p.caption||"Untitled photo",url:p.image_url,photo:true});}).concat(videos.map(function(v){return Object.assign({},v,{type:"Video",caption:v.caption||"Untitled video",photo:false});})).sort(function(a,b){return Number(b.created_at||0)-Number(a.created_at||0);});
  var list=items.map(function(p){
   var meta=algoById[String(p.id)]||{},rank=Number(meta.rank||5),frozen=!!meta.frozen;
@@ -17412,7 +17443,7 @@ function adminPostsView(){
   var menu='<details style="position:static;flex:none"><summary aria-label="Post options" title="Post options" style="list-style:none;cursor:pointer;font-size:25px;line-height:28px;width:34px;text-align:center">⋯</summary><div class="card pad" style="position:fixed;z-index:99999;right:12px;top:50%;transform:translateY(-50%);width:min(270px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow-y:auto;display:grid;gap:8px;box-shadow:0 8px 26px #000b"><b style="font-size:13px">Rank · 1–10</b><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px">'+ranks+'</div><button class="sec" onclick="'+editAction+'">Edit details</button><button class="sec" onclick="adminPostEditorialAction(\''+PX.e(p.id)+'\',\'freeze\',{frozen:'+(frozen?'false':'true')+'})">'+(frozen?'Unfreeze post':'Freeze post')+'</button><button class="sec" style="color:#ff8585" onclick="'+(p.photo?'deleteAdminPhoto':'deleteAdminPostVideo')+'(\''+PX.e(p.id)+'\')">Delete permanently</button></div></details>';
   return '<div class="card pad" style="display:grid;gap:8px">'+media+'<div class="row" style="align-items:flex-start"><div style="min-width:0;flex:1"><b>'+PX.e(p.type)+'</b><div class="mu" style="overflow-wrap:anywhere">'+PX.e(p.caption)+'</div><div class="mu" style="font-size:11px;margin-top:3px">Rank '+rank+(frozen?' · Frozen':'')+'</div></div>'+menu+'</div><div class="mu">'+(p.created_at?new Date(Number(p.created_at)).toLocaleString():"")+'</div>'+editor+'</div>';
  }).join("");
- return '<div style="display:grid;gap:12px"><div class="row"><div><div class="name" style="font-size:22px">Admin posts</div><div class="mu">'+(window._adminPostsLoading?"Loading…":items.length+" uploaded posts · "+photos.length+" photos · "+videos.length+" videos")+'</div></div><div class="row"><button class="sec" onclick="loadAdminPosts()">Refresh</button><button class="sec" onclick="closeAdminPosts()">Back</button></div></div>'+(window._adminPostsErr?'<div class="card pad" style="color:#ffaaaa">'+PX.e(window._adminPostsErr)+'</div>':"")+(list||(!window._adminPostsLoading?'<div class="card pad mu">No admin-uploaded posts found.</div>':""))+'</div>';
+ return '<div style="display:grid;gap:12px"><div class="row"><div><div class="name" style="font-size:22px">Admin posts</div><div class="mu">'+(window._adminPostsLoading?"Loading…":items.length+" published · "+pendingItems.length+" pending review")+'</div></div><div class="row"><button class="sec" onclick="loadAdminPosts()">Refresh</button><button class="sec" onclick="closeAdminPosts()">Back</button></div></div>'+(window._adminPostsErr?'<div class="card pad" style="color:#ffaaaa">'+PX.e(window._adminPostsErr)+'</div>':"")+queueHtml+(list||(!window._adminPostsLoading&&!pendingItems.length?'<div class="card pad mu">No admin-uploaded posts found.</div>':""))+'</div>';
 }
 function adminAlgorithmView(){
   var items=window._adminAlgorithmItems||[],filter=window._adminAlgorithmFilter||"All",search=String(window._adminAlgorithmSearch||"").trim().toLowerCase();

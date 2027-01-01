@@ -4627,7 +4627,7 @@ export async function ensureDiscoverVideosSeeded(env) {
       await env.DB.prepare(
         `UPDATE discover_videos
          SET status = 'archived', updated_at = ?1
-         WHERE source_provider NOT IN ('procinity_business', 'creator_personal') AND id NOT IN (${placeholders})`
+         WHERE source_provider NOT IN ('procinity_business', 'creator_personal', 'admin_upload') AND id NOT IN (${placeholders})`
       )
         .bind(now, ...activeIds)
         .run();

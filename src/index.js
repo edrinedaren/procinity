@@ -5204,9 +5204,37 @@ async function handle(request, env, url, ctx = null) {
     if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
     await ensureAdminDiscoverPostsTable(env);
     await ensureDiscoverVideoBusinessSchema(env);
-    const photos = await env.DB.prepare("SELECT id,caption,image_url,creator_name,creator_url,original_url,business_name,business_id,category,location,created_at FROM admin_discover_posts WHERE status='active' ORDER BY created_at DESC LIMIT 500").all();
-    const videos = await env.DB.prepare("SELECT id,caption,video_url,thumbnail_url,author,creator_url,source_url,business_name,procinity_business_id,category,location,created_at FROM discover_videos WHERE source_provider='admin_upload' ORDER BY created_at DESC LIMIT 500").all();
-    return json({ok:true,photos:photos.results||[],videos:videos.results||[]});
+    const photos = await env.DB.prepare("SELECT id,caption,image_url,creator_name,creator_url,original_url,business_name,business_id,category,location,created_at,status FROM admin_discover_posts WHERE status='active' ORDER BY created_at DESC LIMIT 500").all();
+    const videos = await env.DB.prepare("SELECT id,caption,video_url,thumbnail_url,mime_type,author,creator_url,source_url,business_name,procinity_business_id,category,location,license_name,license_url,created_at,status FROM discover_videos WHERE source_provider='admin_upload' AND status='active' ORDER BY created_at DESC LIMIT 500").all();
+    const pendingPhotos = await env.DB.prepare("SELECT id,caption,image_url,creator_name,creator_url,original_url,business_name,business_id,category,location,created_at,status FROM admin_discover_posts WHERE status='pending_approval' ORDER BY created_at DESC LIMIT 500").all();
+    const pendingVideos = await env.DB.prepare("SELECT id,caption,video_url,thumbnail_url,mime_type,width,height,author,creator_url,source_url,business_name,procinity_business_id,category,location,license_name,license_url,created_at,status FROM discover_videos WHERE source_provider='admin_upload' AND status='pending_approval' ORDER BY created_at DESC LIMIT 500").all();
+    return json({ok:true,photos:photos.results||[],videos:videos.results||[],pendingPhotos:pendingPhotos.results||[],pendingVideos:pendingVideos.results||[]});
+  }
+  if (path.match(/^admin\/posts\/photos\/[^/]+\/(approve|reject)$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureAdminDiscoverPostsTable(env);
+    const m = path.match(/^admin\/posts\/photos\/([^/]+)\/(approve|reject)$/);
+    const id = decodeURIComponent(m[1]);
+    const nextStatus = m[2] === "approve" ? "active" : "rejected";
+    const row = await env.DB.prepare("SELECT id FROM admin_discover_posts WHERE id=?").bind(id).first();
+    if (!row) throw bad("Admin photo not found.", 404);
+    await env.DB.prepare("UPDATE admin_discover_posts SET status=? WHERE id=?").bind(nextStatus, id).run();
+    invalidateDiscoverGroupsCache();
+    return json({ok:true,id,status:nextStatus});
+  }
+  if (path.match(/^admin\/videos\/[^/]+\/(approve|reject)$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureDiscoverVideoBusinessSchema(env);
+    const m = path.match(/^admin\/videos\/([^/]+)\/(approve|reject)$/);
+    const id = decodeURIComponent(m[1]);
+    const nextStatus = m[2] === "approve" ? "active" : "rejected";
+    const row = await env.DB.prepare("SELECT id FROM discover_videos WHERE id=? AND source_provider='admin_upload'").bind(id).first();
+    if (!row) throw bad("Admin video not found.", 404);
+    await env.DB.prepare("UPDATE discover_videos SET status=?,updated_at=? WHERE id=? AND source_provider='admin_upload'").bind(nextStatus, Date.now(), id).run();
+    invalidateDiscoverGroupsCache();
+    return json({ok:true,id,status:nextStatus});
   }
   if (path.match(/^admin\/posts\/photos\/[^/]+\/delete$/) && method === "POST") {
     const u = await requireUser(env, request);

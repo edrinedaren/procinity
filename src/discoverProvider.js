@@ -2096,7 +2096,7 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
     let adminVideos = { results: [] };
     try {
       adminVideos = await env.DB.prepare(
-        "SELECT id,caption,video_url,thumbnail_url,author,creator_url,source_url,business_name,procinity_business_id,category,location,created_at " +
+        "SELECT id,caption,video_url,thumbnail_url,mime_type,author,creator_url,source_url,business_name,procinity_business_id,category,location,created_at " +
         "FROM discover_videos WHERE source_provider='admin_upload' AND status='active' ORDER BY created_at DESC LIMIT 3000"
       ).all();
     } catch {
@@ -2130,7 +2130,7 @@ async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
           videoUrl: String(v.video_url),
           sourceUrl: String(v.source_url || ""),
           thumbnailUrl: String(v.thumbnail_url || ""),
-          mimeType: "video/mp4",
+          mimeType: String(v.mime_type || (String(v.video_url).toLowerCase().endsWith(".webm") ? "video/webm" : "video/mp4")),
           caption: String(v.caption || "").trim(),
           businessName,
           author: String(v.author || businessName),
