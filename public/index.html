@@ -17106,6 +17106,75 @@ window.adminSetPostRank = function(id,rank){window.adminAlgorithmAction(id,"rank
 window.adminTogglePostFreeze = function(id,frozen){window.adminAlgorithmAction(id,"freeze",{frozen:!frozen});};
 window.adminDeleteDiscoverPost = function(id){if(!confirm("Permanently delete this post from Procinity?"))return;window.adminAlgorithmAction(id,"delete",{});};
 window.adminDeleteBusinessCard = function(id){if(!confirm("Permanently delete this business card from Procinity?"))return;window.adminAlgorithmAction(id,"delete",{});};
+window._adminShoppingItems = null;
+window._adminShoppingLoading = false;
+window._adminShoppingErr = "";
+window.loadAdminShopping = function(force){
+  var isForce=force===true||!!window._pxRefreshing;
+  var coord=window._feedRequestCoordinator;
+  if(!isForce&&((coord&&coord.isActive&&coord.isActive("admin:shopping"))||window._adminShoppingLoading))return false;
+  window._adminShoppingLoading=true;window._adminShoppingErr="";
+  var req=(coord&&coord.begin)?coord.begin("admin:shopping",20000,{
+    manualRefresh:isForce,
+    onCancel:function(){window._adminShoppingLoading=false;}
+  }):null;
+  var p=_premRequest("GET","admin/shopping",null,req?{signal:req.signal}:undefined).then(function(r){
+    if(req&&!req.isCurrent())return false;
+    window._adminShoppingLoading=false;
+    if(window._pxSetStatusIndicator&&!window._pxRefreshing)window._pxSetStatusIndicator(false);
+    if(r&&r.ok&&r.d&&r.d.ok){
+      if(req)req.finish(true);
+      window._adminShoppingItems=Array.isArray(r.d.items)?r.d.items:[];
+      render();
+      return true;
+    }else{
+      var msg=(r&&r.d&&r.d.error)||"Could not load shopping items.";
+      if(req)req.finish(false,msg);
+      window._adminShoppingErr=msg;
+      render();
+      return false;
+    }
+  }).catch(function(err){
+    if(req&&!req.isCurrent())return false;
+    var timedOut=!!(req&&req.isTimedOut&&req.isTimedOut());
+    var msg=timedOut?"Request timed out loading shopping items.":((err&&err.message)||"Network error loading shopping items.");
+    if(req)req.finish(false,msg);
+    window._adminShoppingLoading=false;
+    if(window._pxSetStatusIndicator&&!window._pxRefreshing)window._pxSetStatusIndicator(false);
+    window._adminShoppingErr=msg;render();
+    return false;
+  });
+  if(coord&&coord.track)p=coord.track("admin:shopping",p);
+  p._pxStarted=true;
+  return p;
+};
+window.adminShoppingAction = function(id,action,data){
+  var payload=Object.assign({action:action},data||{});
+  _premRequest("POST","admin/shopping/"+encodeURIComponent(id)+"/update",payload).then(function(r){
+    if(!r||!r.ok){toast((r&&r.d&&r.d.error)||"Could not update shopping item.");return;}
+    if(action==="delete")toast("Shopping item permanently removed from Procinity.");
+    else if(action==="freeze")toast(payload.frozen===false?"Shopping item unfrozen and visible again.":"Shopping item frozen and hidden from Shopping.");
+    else if(action==="rank")toast("Shopping item rank updated.");
+    window.loadAdminShopping(true);
+  }).catch(function(){toast("Network error updating shopping item.");});
+};
+window.adminSetShoppingRank = function(id,rank){window.adminShoppingAction(id,"rank",{rank:Number(rank)});};
+window.adminToggleShoppingFreeze = function(id,frozen){window.adminShoppingAction(id,"freeze",{frozen:!frozen});};
+window.adminDeleteShoppingItem = function(id){if(!confirm("Permanently remove this shopping item from Procinity?"))return;window.adminShoppingAction(id,"delete",{});};
+window.adminPreviewShoppingItem = function(id){
+  var item=(window._adminShoppingItems||[]).find(function(p){return String(p.id)===String(id);});
+  if(!item)return;
+  var priceStr=(item.price>0?(PX.e(item.currency||"UGX")+" "+Number(item.price).toLocaleString()):"");
+  var meta=[item.business_name||"",item.category||"",priceStr].filter(Boolean).join(" · ");
+  var media=item.image_url?'<img src="'+PX.e(item.image_url)+'" alt="" onerror="this.outerHTML=\'<div style=&quot;padding:36px;text-align:center;color:#fff&quot;>Media unavailable</div>\'" style="display:block;max-width:100%;max-height:78vh;object-fit:contain;margin:auto;border-radius:10px">':'<div style="padding:36px;text-align:center;color:#fff">Media unavailable</div>';
+  var overlay=document.createElement("div");
+  overlay.id="adminDiscoverPreview";
+  overlay.style.cssText="position:fixed;inset:0;z-index:1000000;background:rgba(0,0,0,.94);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box";
+  overlay.innerHTML='<div style="width:100%;max-width:980px;max-height:100%;display:grid;grid-template-rows:auto 1fr auto;gap:12px"><div style="display:flex;justify-content:flex-end"><button type="button" aria-label="Close preview" style="font-size:28px;line-height:1;padding:6px 13px;border:0;border-radius:8px;background:#292929;color:#fff" onclick="document.getElementById(\'adminDiscoverPreview\').remove()">×</button></div><div style="min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto">'+media+'</div><div style="color:#fff;text-align:center;overflow-wrap:anywhere"><b>'+PX.e(item.name||"Untitled product")+'</b>'+(meta?'<div style="color:#bbb;font-size:13px;margin-top:4px">'+meta+'</div>':'')+'</div></div>';
+  overlay.addEventListener("click",function(e){if(e.target===overlay)overlay.remove();});
+  document.addEventListener("keydown",function closePreview(e){if(e.key==="Escape"){overlay.remove();document.removeEventListener("keydown",closePreview);}});
+  document.body.appendChild(overlay);
+};
 
 window.loadAdminPosts = function(force){
   var isForce=force===true||!!window._pxRefreshing;
@@ -17447,19 +17516,47 @@ function adminPostsView(){
 }
 function adminAlgorithmView(){
   var items=window._adminAlgorithmItems||[],filter=window._adminAlgorithmFilter||"All",search=String(window._adminAlgorithmSearch||"").trim().toLowerCase();
-  if(!window._adminAlgorithmItems&&!window._adminAlgorithmLoading&&!window._adminAlgorithmErr)setTimeout(function(){loadAdminAlgorithm();},0);
-  var tabs=["All","Photos","Videos","Listings"];
-  var visible=items.filter(function(p){if(search){return [p.caption,p.business_name,p.category,p.source,p.original_url,p.id,p.kind].join(" ").toLowerCase().indexOf(search)!==-1;}return filter==="All"||(filter==="Photos"&&p.kind!=="video"&&p.kind!=="listing")||(filter==="Videos"&&p.kind==="video")||(filter==="Listings"&&p.kind==="listing");});
+  var isShopping=filter==="Shopping";
+  if(isShopping){
+    if(!window._adminShoppingItems&&!window._adminShoppingLoading&&!window._adminShoppingErr)setTimeout(function(){loadAdminShopping();},0);
+  }else if(!window._adminAlgorithmItems&&!window._adminAlgorithmLoading&&!window._adminAlgorithmErr){
+    setTimeout(function(){loadAdminAlgorithm();},0);
+  }
+  var tabs=["All","Photos","Videos","Listings","Shopping"];
   var tabHtml=tabs.map(function(t){return '<button type="button" class="'+(filter===t&&!search?'pri':'sec')+'" style="padding:7px 12px;font-size:13px;white-space:nowrap" onclick="window._adminAlgorithmFilter=\''+t+'\';window._adminAlgorithmSearch=\'\';render()">'+t+'</button>';}).join("");
   tabHtml+='<button type="button" class="'+(search?'pri':'sec')+'" aria-label="Search all posts" title="Search all posts" style="padding:7px 11px;font-size:17px;line-height:18px;flex:none" onclick="window._adminAlgorithmSearchOpen=!window._adminAlgorithmSearchOpen;if(!window._adminAlgorithmSearchOpen)window._adminAlgorithmSearch=\'\';render();if(window._adminAlgorithmSearchOpen){var el=document.getElementById(\'adminAlgorithmSearch\');if(el)el.focus()}">⌕</button>';
-  var list=visible.map(function(p){
-    var media=p.kind==="video"?"Video":p.kind==="listing"?"Business":"Photo";
-    var hasMedia=!!(p.video_url||p.image_url);
-    var image=p.image_url?'<button type="button" aria-label="View post media" onclick="adminPreviewDiscoverPost(\''+PX.e(p.id)+'\')" style="border:0;background:transparent;padding:0;cursor:zoom-in;flex:none"><img src="'+PX.e(p.image_url)+'" alt="" loading="lazy" onerror="this.parentNode.innerHTML=\'<span style=&quot;display:grid;place-items:center;width:66px;height:66px;border-radius:8px;background:var(--sf);font-size:11px;color:var(--mu)&quot;>Unavailable</span>\'" style="width:66px;height:66px;object-fit:cover;border-radius:8px"></button>':(p.video_url?'<button type="button" aria-label="Play video" onclick="adminPreviewDiscoverPost(\''+PX.e(p.id)+'\')" style="width:66px;height:66px;border:0;border-radius:8px;background:var(--sf);display:grid;place-items:center;flex:none;cursor:pointer;font-size:23px">▶</button>':'<div style="width:66px;height:66px;border-radius:8px;background:var(--sf);display:grid;place-items:center;flex:none;font-size:10px;color:var(--mu)">Unavailable</div>');
-    var rankButtons=Array.from({length:10},function(_,i){var n=i+1;return '<button type="button" class="'+(Number(p.rank||5)===n?'pri':'sec')+'" style="min-width:27px;padding:5px 0;font-size:12px" onclick="adminSetPostRank(\''+PX.e(p.id)+'\','+n+')">'+n+'</button>';}).join("");
-    return '<div class="card pad" style="display:flex;align-items:center;gap:9px;padding:9px 10px">'+image+'<div role="button" tabindex="0" onclick="adminPreviewDiscoverPost(\''+PX.e(p.id)+'\')" onkeydown="if(event.key===&quot;Enter&quot;||event.key===&quot; &quot;){event.preventDefault();adminPreviewDiscoverPost(\''+PX.e(p.id)+'\')}" style="flex:1;min-width:0;cursor:'+(hasMedia?'zoom-in':'default')+'"><div style="font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(p.caption||"Untitled post")+'</div><div class="mu" style="font-size:11.5px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(p.business_name||p.category||"Discover")+' · '+media+(p.frozen?' · Frozen':'')+'</div><div class="mu" style="font-size:11.5px;margin-top:2px">Rank '+Number(p.rank||5)+(hasMedia?' · Tap to preview':' · Media unavailable')+'</div></div><details style="position:static;flex:none"><summary aria-label="Post options" style="list-style:none;cursor:pointer;font-size:23px;line-height:28px;width:30px;text-align:center">⋮</summary><div class="card pad" style="position:fixed;z-index:99999;right:12px;top:50%;transform:translateY(-50%);width:min(260px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow-y:auto;display:grid;gap:8px;box-shadow:0 8px 26px #000b;border:1px solid var(--bd,rgba(255,255,255,.16))"><b style="font-size:13px">Rank · 1–10</b><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px">'+rankButtons+'</div><button type="button" class="sec" style="font-size:13px" onclick="adminTogglePostFreeze(\''+PX.e(p.id)+'\','+(p.frozen?'true':'false')+')">'+(p.frozen?'Unfreeze post':'Freeze post')+'</button><button type="button" class="sec" style="font-size:13px;color:#ff8585" onclick="adminDeleteDiscoverPost(\''+PX.e(p.id)+'\')">Delete permanently</button></div></details></div>';
-  }).join("");
-  return '<div style="display:grid;gap:10px"><div class="row"><div><div class="name" style="font-size:21px">Algorithm</div><div class="mu">'+(window._adminAlgorithmLoading?"Loading…":items.length+" posts available in Procinity")+'</div></div><div class="row" style="gap:6px"><button class="sec" onclick="loadAdminAlgorithm()">Refresh</button><button class="sec" onclick="closeAdminAlgorithm()">Back</button></div></div><div style="display:flex;gap:6px;overflow-x:auto;padding:1px 0 5px">'+tabHtml+'</div>'+(window._adminAlgorithmSearchOpen?'<div style="display:flex;gap:7px"><input id="adminAlgorithmSearch" type="search" value="'+PX.e(window._adminAlgorithmSearch||"")+'" placeholder="Search all Procinity posts…" autocomplete="off" style="flex:1;min-width:0" onkeydown="if(event.key===\'Enter\'){window._adminAlgorithmSearch=this.value;render()}else if(event.key===\'Escape\'){window._adminAlgorithmSearch=\'\';window._adminAlgorithmSearchOpen=false;render()}"><button type="button" class="sec" onclick="window._adminAlgorithmSearch=document.getElementById(\'adminAlgorithmSearch\').value;render()">Search</button></div>':"")+(window._adminAlgorithmSearch?'<div class="mu" style="font-size:12px">Search results across all posts · '+visible.length+' found <button type="button" class="sec" style="padding:3px 7px;margin-left:5px" onclick="window._adminAlgorithmSearch=\'\';window._adminAlgorithmSearchOpen=false;render()">Clear</button></div>':"")+(window._adminAlgorithmErr?'<div class="card pad" style="color:#ffaaaa">'+PX.e(window._adminAlgorithmErr)+'</div>':"")+(list||(!window._adminAlgorithmLoading?'<div class="card pad mu">No posts in this category.</div>':""))+'</div>';
+  var activeLoading=isShopping?window._adminShoppingLoading:window._adminAlgorithmLoading;
+  var activeErr=isShopping?window._adminShoppingErr:window._adminAlgorithmErr;
+  var visible,list,subtitle;
+  if(isShopping){
+    var shopItems=window._adminShoppingItems||[];
+    visible=shopItems.filter(function(p){if(search){return [p.name,p.business_name,p.category,p.source,p.original_url,p.id,p.price].join(" ").toLowerCase().indexOf(search)!==-1;}return true;});
+    subtitle=activeLoading?"Loading…":shopItems.length+" shopping items available in Procinity";
+    list=visible.map(function(p){
+      var hasMedia=!!p.image_url;
+      var priceStr=p.price>0?(PX.e(p.currency||"UGX")+" "+Number(p.price).toLocaleString()):"";
+      var sourceLabel=p.source==="merchant"?"Merchant":"Marketplace";
+      var subMeta=[p.business_name||p.category||"Shopping",sourceLabel,priceStr,p.frozen?"Frozen":""].filter(Boolean).join(" · ");
+      var image=p.image_url?'<button type="button" aria-label="View product image" onclick="adminPreviewShoppingItem(\''+PX.e(p.id)+'\')" style="border:0;background:transparent;padding:0;cursor:zoom-in;flex:none"><img src="'+PX.e(p.image_url)+'" alt="" loading="lazy" onerror="this.parentNode.innerHTML=\'<span style=&quot;display:grid;place-items:center;width:66px;height:66px;border-radius:8px;background:var(--sf);font-size:11px;color:var(--mu)&quot;>Unavailable</span>\'" style="width:66px;height:66px;object-fit:cover;border-radius:8px"></button>':'<div style="width:66px;height:66px;border-radius:8px;background:var(--sf);display:grid;place-items:center;flex:none;font-size:10px;color:var(--mu)">Unavailable</div>';
+      var rankButtons=Array.from({length:10},function(_,i){var n=i+1;return '<button type="button" class="'+(Number(p.rank||5)===n?'pri':'sec')+'" style="min-width:27px;padding:5px 0;font-size:12px" onclick="adminSetShoppingRank(\''+PX.e(p.id)+'\','+n+')">'+n+'</button>';}).join("");
+      return '<div class="card pad" style="display:flex;align-items:center;gap:9px;padding:9px 10px'+(p.frozen?';opacity:.62':'')+'">'+image+'<div role="button" tabindex="0" onclick="adminPreviewShoppingItem(\''+PX.e(p.id)+'\')" onkeydown="if(event.key===&quot;Enter&quot;||event.key===&quot; &quot;){event.preventDefault();adminPreviewShoppingItem(\''+PX.e(p.id)+'\')}" style="flex:1;min-width:0;cursor:'+(hasMedia?'zoom-in':'default')+'"><div style="font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(p.name||"Untitled product")+'</div><div class="mu" style="font-size:11.5px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+subMeta+'</div><div class="mu" style="font-size:11.5px;margin-top:2px">Rank '+Number(p.rank||5)+(p.frozen?' · Hidden from Shopping':(hasMedia?' · Tap to preview':' · Media unavailable'))+'</div></div><details style="position:static;flex:none"><summary aria-label="Product options" style="list-style:none;cursor:pointer;font-size:23px;line-height:28px;width:30px;text-align:center">⋮</summary><div class="card pad" style="position:fixed;z-index:99999;right:12px;top:50%;transform:translateY(-50%);width:min(260px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow-y:auto;display:grid;gap:8px;box-shadow:0 8px 26px #000b;border:1px solid var(--bd,rgba(255,255,255,.16))"><b style="font-size:13px">Rank · 1–10</b><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px">'+rankButtons+'</div><button type="button" class="sec" style="font-size:13px" onclick="adminToggleShoppingFreeze(\''+PX.e(p.id)+'\','+(p.frozen?'true':'false')+')">'+(p.frozen?'Unfreeze product':'Freeze product')+'</button><button type="button" class="sec" style="font-size:13px;color:#ff8585" onclick="adminDeleteShoppingItem(\''+PX.e(p.id)+'\')">Delete permanently</button></div></details></div>';
+    }).join("");
+  }else{
+    visible=items.filter(function(p){if(search){return [p.caption,p.business_name,p.category,p.source,p.original_url,p.id,p.kind].join(" ").toLowerCase().indexOf(search)!==-1;}return filter==="All"||(filter==="Photos"&&p.kind!=="video"&&p.kind!=="listing")||(filter==="Videos"&&p.kind==="video")||(filter==="Listings"&&p.kind==="listing");});
+    subtitle=activeLoading?"Loading…":items.length+" posts available in Procinity";
+    list=visible.map(function(p){
+      var media=p.kind==="video"?"Video":p.kind==="listing"?"Business":"Photo";
+      var hasMedia=!!(p.video_url||p.image_url);
+      var image=p.image_url?'<button type="button" aria-label="View post media" onclick="adminPreviewDiscoverPost(\''+PX.e(p.id)+'\')" style="border:0;background:transparent;padding:0;cursor:zoom-in;flex:none"><img src="'+PX.e(p.image_url)+'" alt="" loading="lazy" onerror="this.parentNode.innerHTML=\'<span style=&quot;display:grid;place-items:center;width:66px;height:66px;border-radius:8px;background:var(--sf);font-size:11px;color:var(--mu)&quot;>Unavailable</span>\'" style="width:66px;height:66px;object-fit:cover;border-radius:8px"></button>':(p.video_url?'<button type="button" aria-label="Play video" onclick="adminPreviewDiscoverPost(\''+PX.e(p.id)+'\')" style="width:66px;height:66px;border:0;border-radius:8px;background:var(--sf);display:grid;place-items:center;flex:none;cursor:pointer;font-size:23px">▶</button>':'<div style="width:66px;height:66px;border-radius:8px;background:var(--sf);display:grid;place-items:center;flex:none;font-size:10px;color:var(--mu)">Unavailable</div>');
+      var rankButtons=Array.from({length:10},function(_,i){var n=i+1;return '<button type="button" class="'+(Number(p.rank||5)===n?'pri':'sec')+'" style="min-width:27px;padding:5px 0;font-size:12px" onclick="adminSetPostRank(\''+PX.e(p.id)+'\','+n+')">'+n+'</button>';}).join("");
+      return '<div class="card pad" style="display:flex;align-items:center;gap:9px;padding:9px 10px">'+image+'<div role="button" tabindex="0" onclick="adminPreviewDiscoverPost(\''+PX.e(p.id)+'\')" onkeydown="if(event.key===&quot;Enter&quot;||event.key===&quot; &quot;){event.preventDefault();adminPreviewDiscoverPost(\''+PX.e(p.id)+'\')}" style="flex:1;min-width:0;cursor:'+(hasMedia?'zoom-in':'default')+'"><div style="font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(p.caption||"Untitled post")+'</div><div class="mu" style="font-size:11.5px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PX.e(p.business_name||p.category||"Discover")+' · '+media+(p.frozen?' · Frozen':'')+'</div><div class="mu" style="font-size:11.5px;margin-top:2px">Rank '+Number(p.rank||5)+(hasMedia?' · Tap to preview':' · Media unavailable')+'</div></div><details style="position:static;flex:none"><summary aria-label="Post options" style="list-style:none;cursor:pointer;font-size:23px;line-height:28px;width:30px;text-align:center">⋮</summary><div class="card pad" style="position:fixed;z-index:99999;right:12px;top:50%;transform:translateY(-50%);width:min(260px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow-y:auto;display:grid;gap:8px;box-shadow:0 8px 26px #000b;border:1px solid var(--bd,rgba(255,255,255,.16))"><b style="font-size:13px">Rank · 1–10</b><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px">'+rankButtons+'</div><button type="button" class="sec" style="font-size:13px" onclick="adminTogglePostFreeze(\''+PX.e(p.id)+'\','+(p.frozen?'true':'false')+')">'+(p.frozen?'Unfreeze post':'Freeze post')+'</button><button type="button" class="sec" style="font-size:13px;color:#ff8585" onclick="adminDeleteDiscoverPost(\''+PX.e(p.id)+'\')">Delete permanently</button></div></details></div>';
+    }).join("");
+  }
+  var refreshAction=isShopping?"loadAdminShopping(true)":"loadAdminAlgorithm()";
+  var searchPlaceholder=isShopping?"Search shopping items…":"Search all Procinity posts…";
+  var searchResultLabel=isShopping?"Search results in shopping · ":"Search results across all posts · ";
+  var emptyLabel=isShopping?"No shopping items found.":"No posts in this category.";
+  return '<div style="display:grid;gap:10px"><div class="row"><div><div class="name" style="font-size:21px">Algorithm</div><div class="mu">'+subtitle+'</div></div><div class="row" style="gap:6px"><button class="sec" onclick="'+refreshAction+'">Refresh</button><button class="sec" onclick="closeAdminAlgorithm()">Back</button></div></div><div style="display:flex;gap:6px;overflow-x:auto;padding:1px 0 5px">'+tabHtml+'</div>'+(window._adminAlgorithmSearchOpen?'<div style="display:flex;gap:7px"><input id="adminAlgorithmSearch" type="search" value="'+PX.e(window._adminAlgorithmSearch||"")+'" placeholder="'+searchPlaceholder+'" autocomplete="off" style="flex:1;min-width:0" onkeydown="if(event.key===\'Enter\'){window._adminAlgorithmSearch=this.value;render()}else if(event.key===\'Escape\'){window._adminAlgorithmSearch=\'\';window._adminAlgorithmSearchOpen=false;render()}"><button type="button" class="sec" onclick="window._adminAlgorithmSearch=document.getElementById(\'adminAlgorithmSearch\').value;render()">Search</button></div>':"")+(window._adminAlgorithmSearch?'<div class="mu" style="font-size:12px">'+searchResultLabel+visible.length+' found <button type="button" class="sec" style="padding:3px 7px;margin-left:5px" onclick="window._adminAlgorithmSearch=\'\';window._adminAlgorithmSearchOpen=false;render()">Clear</button></div>':"")+(activeErr?'<div class="card pad" style="color:#ffaaaa">'+PX.e(activeErr)+'</div>':"")+(list||(!activeLoading?'<div class="card pad mu">'+emptyLabel+'</div>':""))+'</div>';
 }
 function adminBusinessCardsView(){
   var items=window._adminAlgorithmItems||[];
@@ -18048,7 +18145,7 @@ function payView(){
       +'<li>Get exclusive coupons</li>'
       +'<li>Access to exclusive shopping deals and promotions</li>'
       +'<li>Get 2x business boost in the algorithm</li>'
-      +'<li>Register up to 10 businesses on the same account</li>'
+      +'<li>Register more than one business on the same account</li>'
       +'<li>Global visibility; Make your business visible to users outside your country</li>'
       +'<li>Access to discounted booking offers for flight tickets, hotel and restaurant reservations.</li>'
       +'<li>Filter feed or search results by pricing</li>'
@@ -28579,7 +28676,7 @@ window.openShopPage=function(name){
               +'<li>Get exclusive coupons</li>'
               +'<li>Access to exclusive shopping deals and promotions</li>'
               +'<li>Get 2x business boost in the algorithm</li>'
-              +'<li>Register up to 10 businesses on the same account</li>'
+              +'<li>Register more than one business on the same account</li>'
               +'<li>Global visibility; Make your business visible to users outside your country</li>'
               +'<li>Access to discounted booking offers for flight tickets, hotel and restaurant reservations.</li>'
               +'<li>Filter feed or search results by pricing</li>'

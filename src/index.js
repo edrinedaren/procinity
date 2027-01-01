@@ -32,6 +32,7 @@ import {
 } from "./socialSync.js";
 import { getRestaurantMenu, listRestaurantMenusMeta } from "./restaurantMenus.js";
 import { getExternalMarketplaceProducts } from "./externalMarketplaceProducts.js";
+import { ADMIN_RANK_WEIGHTS } from "./discoverFeed.js";
 import {
   getLiveHotels,
   getLiveRentals,
@@ -2368,12 +2369,52 @@ async function handle(request, env, url, ctx = null) {
     return json({ business: publicBusiness(row, viewer) });
   }
 
+  const loadShoppingAdminOverrides = async () => {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS discover_admin_overrides (item_id TEXT PRIMARY KEY, rank INTEGER NOT NULL DEFAULT 5, frozen INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)").run();
+    const rows = await env.DB.prepare("SELECT item_id,rank,frozen,deleted FROM discover_admin_overrides WHERE item_id LIKE 'shop:%'").all();
+    return new Map((rows.results || []).map((row) => {
+      const id = String(row.item_id || "").slice(5);
+      const parsedRank = Number(row.rank);
+      return [id, {
+        rank: Number.isFinite(parsedRank) ? Math.min(10, Math.max(1, Math.round(parsedRank))) : 5,
+        frozen: Number(row.frozen) === 1,
+        deleted: Number(row.deleted) === 1,
+      }];
+    }));
+  };
+  const rankShoppingProducts = (list, overrides, seedRaw = "") => {
+    const seedStr = String(seedRaw || "").trim();
+    const hash32 = (str) => {
+      let h = 0x811c9dc5;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+      }
+      h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b);
+      h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35);
+      h ^= h >>> 16;
+      return (h >>> 0) / 4294967296;
+    };
+    return list
+      .map((p) => {
+        const ov = overrides.get(String(p.id));
+        const rank = ov ? ov.rank : 5;
+        const weight = Math.max(0.0005, ADMIN_RANK_WEIGHTS[rank] || 1.0);
+        const uRaw = seedStr ? hash32(seedStr + "|shop:" + String(p.id)) : Math.random();
+        const u = Math.max(1e-9, Math.min(1 - 1e-9, uRaw));
+        return { p, score: -Math.log(u) / weight };
+      })
+      .sort((a, b) => a.score - b.score)
+      .map((x) => x.p);
+  };
+
   // --- public product listings (published only unless viewer is owner; no session needed) ---
   if (path === "products" && method === "GET") {
     const q = String(url.searchParams.get("q") || "").trim().toLowerCase().slice(0, 80);
     const cond = String(url.searchParams.get("condition") || "").trim();
     const cat = String(url.searchParams.get("category") || "").trim();
     const bizId = String(url.searchParams.get("business_id") || "").trim();
+    const seed = String(url.searchParams.get("seed") || "").trim().slice(0, 120);
     const where = ["p.published=1"];
     const binds = [];
     if (cond && cond !== "All") {
@@ -2400,10 +2441,18 @@ async function handle(request, env, url, ctx = null) {
       "LEFT JOIN users u ON u.id=COALESCE(NULLIF(p.user_id,''), b.user_id) WHERE " +
       where.join(" AND ") +
       " ORDER BY p.created_at DESC LIMIT 200";
-    const r = await env.DB.prepare(sql).bind(...binds).all();
-    const dbProducts = (r.results || []).map((p) => publicProduct(p, null));
+    const [r, shopOverrides] = await Promise.all([
+      env.DB.prepare(sql).bind(...binds).all(),
+      loadShoppingAdminOverrides(),
+    ]);
+    const isVisibleProduct = (p) => {
+      const ov = shopOverrides.get(String(p && p.id));
+      return !(ov && (ov.deleted || ov.frozen));
+    };
+    const dbProducts = (r.results || []).map((p) => publicProduct(p, null)).filter(isVisibleProduct);
 
     const extProds = getExternalMarketplaceProducts().filter((p) => {
+      if (!isVisibleProduct(p)) return false;
       if (bizId && p.business_id !== bizId) return false;
       if (cond && cond !== "All" && p.condition !== cond) return false;
       if (cat && cat !== "All" && p.category !== cat) return false;
@@ -2415,23 +2464,32 @@ async function handle(request, env, url, ctx = null) {
     });
 
     const viewer = await currentUser(env, request);
-    const allProds = [...extProds, ...dbProducts];
-    return json({ products: allProds.map((p) => publicProduct(p, viewer)) });
+    const ranked = rankShoppingProducts([...extProds, ...dbProducts], shopOverrides, seed);
+    return json({ products: ranked.map((p) => publicProduct(p, viewer)) });
   }
 
   const prodPublicMatch = path.match(/^products\/([^/]+)$/);
   if (prodPublicMatch && prodPublicMatch[1] !== "my" && method === "GET") {
     const id = decodeURIComponent(prodPublicMatch[1]);
-    const row = await env.DB.prepare(
-      "SELECT p.*, b.user_id AS business_user_id, b.name AS business_name, b.category AS business_category, b.location AS business_location, " +
-      "u.name AS owner_name, u.handle AS owner_handle " +
-      "FROM products p INNER JOIN businesses b ON b.id=p.business_id " +
-      "LEFT JOIN users u ON u.id=COALESCE(NULLIF(p.user_id,''), b.user_id) WHERE p.id=?"
-    ).bind(id).first();
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS discover_admin_overrides (item_id TEXT PRIMARY KEY, rank INTEGER NOT NULL DEFAULT 5, frozen INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)").run();
+    const [row, ovRow] = await Promise.all([
+      env.DB.prepare(
+        "SELECT p.*, b.user_id AS business_user_id, b.name AS business_name, b.category AS business_category, b.location AS business_location, " +
+        "u.name AS owner_name, u.handle AS owner_handle " +
+        "FROM products p INNER JOIN businesses b ON b.id=p.business_id " +
+        "LEFT JOIN users u ON u.id=COALESCE(NULLIF(p.user_id,''), b.user_id) WHERE p.id=?"
+      ).bind(id).first(),
+      env.DB.prepare("SELECT frozen,deleted FROM discover_admin_overrides WHERE item_id=?").bind("shop:" + id).first(),
+    ]);
+    if (ovRow && Number(ovRow.deleted) === 1) {
+      throw bad("Product not found.", 404);
+    }
+    const isFrozen = !!(ovRow && Number(ovRow.frozen) === 1);
     const viewer = await currentUser(env, request);
     if (row) {
       const ownerId = (row.user_id || row.business_user_id);
-      if (!row.published && (!viewer || viewer.id !== ownerId)) {
+      const isPrivileged = !!(viewer && (viewer.is_admin || viewer.id === ownerId));
+      if ((!row.published || isFrozen) && !isPrivileged) {
         throw bad("Product not found.", 404);
       }
       return json({ product: publicProduct(row, viewer) });
@@ -2439,6 +2497,9 @@ async function handle(request, env, url, ctx = null) {
 
     const extMatch = getExternalMarketplaceProducts().find((p) => p.id === id);
     if (extMatch) {
+      if (isFrozen && !(viewer && viewer.is_admin)) {
+        throw bad("Product not found.", 404);
+      }
       return json({ product: publicProduct(extMatch, viewer) });
     }
 
@@ -5197,6 +5258,99 @@ async function handle(request, env, url, ctx = null) {
       return json({ ok:true, rank });
     }
     throw bad("Unknown algorithm action.", 400);
+  }
+
+  if (path === "admin/shopping" && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    const [dbRes, shopOverrides] = await Promise.all([
+      env.DB.prepare(
+        "SELECT p.*, b.user_id AS business_user_id, b.name AS business_name, b.category AS business_category, b.location AS business_location " +
+        "FROM products p INNER JOIN businesses b ON b.id=p.business_id " +
+        "WHERE p.published=1 ORDER BY p.created_at DESC LIMIT 500"
+      ).all(),
+      loadShoppingAdminOverrides(),
+    ]);
+    const dbItems = (dbRes.results || []).map((p) => {
+      const pub = publicProduct(p, u);
+      return {
+        id: String(pub.id),
+        name: String(pub.name || "Untitled product"),
+        business_name: String(pub.business_name || "Merchant"),
+        category: String(pub.category || "Others"),
+        price: Number(pub.price) || 0,
+        currency: String(pub.currency || "UGX"),
+        condition: String(pub.condition || "New"),
+        image_url: String((pub.images && pub.images[0]) || ""),
+        source: "merchant",
+        original_url: "",
+        created_at: Number(p.created_at || 0),
+      };
+    });
+    const extItems = getExternalMarketplaceProducts().map((p) => {
+      const pub = publicProduct(p, u);
+      return {
+        id: String(pub.id),
+        name: String(pub.name || "Untitled product"),
+        business_name: String(pub.marketplace_name || pub.business_name || "Marketplace"),
+        category: String(pub.category || "Others"),
+        price: Number(pub.price) || 0,
+        currency: String(pub.currency || "UGX"),
+        condition: String(pub.condition || "New"),
+        image_url: String((pub.images && pub.images[0]) || ""),
+        source: "external",
+        original_url: String(p.original_url || ""),
+        created_at: Number(p.created_at || 0),
+      };
+    });
+    const seen = new Set();
+    const items = [];
+    for (const raw of [...dbItems, ...extItems]) {
+      if (!raw.id || seen.has(raw.id)) continue;
+      seen.add(raw.id);
+      const ov = shopOverrides.get(raw.id);
+      if (ov && ov.deleted) continue;
+      items.push({
+        ...raw,
+        rank: ov ? ov.rank : 5,
+        frozen: !!(ov && ov.frozen),
+      });
+    }
+    return json({ ok: true, items });
+  }
+  if (path.match(/^admin\/shopping\/[^/]+\/update$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    const id = decodeURIComponent(path.match(/^admin\/shopping\/([^/]+)\/update$/)[1]);
+    if (!id || id.length > 240) throw bad("Invalid product identifier.", 400);
+    const key = "shop:" + id;
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS discover_admin_overrides (item_id TEXT PRIMARY KEY, rank INTEGER NOT NULL DEFAULT 5, frozen INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)").run();
+    const b = await body();
+    const action = String(b.action || "rank");
+    const nowTs = Date.now();
+    if (action === "delete") {
+      await env.DB.prepare("INSERT INTO discover_admin_overrides(item_id,rank,frozen,deleted,updated_at) VALUES(?,5,0,1,?) ON CONFLICT(item_id) DO UPDATE SET deleted=1,frozen=0,updated_at=excluded.updated_at").bind(key, nowTs).run();
+      try {
+        await env.DB.prepare("DELETE FROM products WHERE id=?").bind(id).run();
+      } catch {}
+      return json({ ok: true, deleted: true });
+    }
+    const existingOverride = await env.DB.prepare("SELECT deleted FROM discover_admin_overrides WHERE item_id=?").bind(key).first();
+    if (existingOverride && Number(existingOverride.deleted) === 1) {
+      throw bad("This product has been permanently deleted.", 404);
+    }
+    if (action === "freeze") {
+      const frozen = b.frozen === false ? 0 : 1;
+      await env.DB.prepare("INSERT INTO discover_admin_overrides(item_id,rank,frozen,deleted,updated_at) VALUES(?,5,?,0,?) ON CONFLICT(item_id) DO UPDATE SET frozen=excluded.frozen,updated_at=excluded.updated_at").bind(key, frozen, nowTs).run();
+      return json({ ok: true, frozen: !!frozen });
+    }
+    if (action === "rank") {
+      const rank = Number(b.rank);
+      if (!Number.isInteger(rank) || rank < 1 || rank > 10) throw bad("Rank must be a number from 1 to 10.", 400);
+      await env.DB.prepare("INSERT INTO discover_admin_overrides(item_id,rank,frozen,deleted,updated_at) VALUES(?,?,0,0,?) ON CONFLICT(item_id) DO UPDATE SET rank=excluded.rank,updated_at=excluded.updated_at").bind(key, rank, nowTs).run();
+      return json({ ok: true, rank });
+    }
+    throw bad("Unknown shopping action.", 400);
   }
 
   if (path === "admin/posts" && method === "GET") {
