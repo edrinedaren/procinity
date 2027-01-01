@@ -2534,8 +2534,9 @@ async function handle(request, env, url, ctx = null) {
     let data = await getPublicJobs(env, { region, q, limit: limitParam, type });
     const isStale = !data.last_sync_at || Date.now() - data.last_sync_at >= SYNC_INTERVAL_MS;
     if (allowAutoRefresh && (data.jobs.length === 0 || isStale || isSyncInProgress())) {
-      await syncJobs(env, { force: data.jobs.length === 0, verify: true });
-      data = await getPublicJobs(env, { region, q, limit: limitParam, type });
+      syncJobs(env, { force: data.jobs.length === 0, verify: true }).catch((err) => {
+        console.error("Background job sync error:", err);
+      });
     }
     return json({
       jobs: data.jobs,
