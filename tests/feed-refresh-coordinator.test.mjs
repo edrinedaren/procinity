@@ -86,7 +86,7 @@ test("Discover first-page and pagination requests share coordinator ownership", 
   const end = html.indexOf("// Next page of the current session.", start);
   const refresh = html.slice(start, end);
   assert.match(refresh, /coord\.cancel\("discover:first","superseded"\)/);
-  assert.match(refresh, /_feedRequestCoordinator\.cancel\("discover:page"\)/);
+  assert.match(refresh, /(?:window\.)?(?:_feedRequestCoordinator|coord)\.cancel\("discover:page"(?:,"superseded")?\)/);
 });
 
 test("Social GET fallback returns the same video fields as manual refresh", () => {

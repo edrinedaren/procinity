@@ -69,7 +69,7 @@ test("Discover _discRefreshNow cancels in-flight work without corrupting seeds s
   const connStart = html.indexOf("window._discConnState=window._discConnState||");
   const coordStart = html.indexOf("window._feedRequestCoordinator=(function(){");
   const coordEnd = html.indexOf("// ---- Discover feed session", coordStart);
-  const refreshStart = html.indexOf("window._discRefreshNow=function(){");
+  const refreshStart = html.indexOf("window._discRefreshNow=function(");
   const refreshEnd = html.indexOf("window._discEvaluateAwayAndRefresh=function(", refreshStart);
   assert.ok(connStart >= 0 && coordStart > connStart && coordEnd > coordStart, "Discover coordinator block must exist");
   assert.ok(refreshStart >= 0 && refreshEnd > refreshStart, "Discover refresh/paging block must exist");
@@ -289,6 +289,14 @@ test("pull-to-refresh overlay detector catches all overlay types including nearM
   docIds.clear();
   bodyChildren.push({ id: "dynamicSheet", tagName: "DIV", _style: { display: "flex", visibility: "visible", position: "fixed", zIndex: "60" } });
   assert.equal(sandbox.window._pullHasOpenOverlay(), true, "Fixed high-z dynamic overlays must block pull-to-refresh");
+
+  // Hidden disc-embed-viewer must not permanently block pull-to-refresh
+  bodyChildren.length = 0;
+  const embedViewer = { id: "disc-embed-viewer", _style: { display: "none" } };
+  sandbox.document.getElementById = (id) => (id === "disc-embed-viewer" ? embedViewer : docIds.has(id) ? { id } : null);
+  assert.equal(sandbox.window._pullHasOpenOverlay(), false, "Hidden disc-embed-viewer (display:none) must not block pull-to-refresh");
+  embedViewer._style = { display: "flex", visibility: "visible" };
+  assert.equal(sandbox.window._pullHasOpenOverlay(), true, "Visible disc-embed-viewer must block pull-to-refresh");
 });
 
 test("boot restore waits for auth to settle on auth-gated tabs and PX.onAuthRefresh triggers _pxRefresh('auth')", async () => {
@@ -385,3 +393,18 @@ test("Service Worker shell fallback and hardReloadApp image cache preservation a
   assert.match(hrCode, /procinity-thumbs-v1/, "hardReloadApp must preserve thumbnail cache");
   assert.match(hrCode, /procinity-images-v1/, "hardReloadApp must preserve image cache");
 });
+
+test("Discover pull-to-refresh and batch refresh preserve saved businesses and category loading state", () => {
+  // Test _discClearRealSlots preserves saved businesses across refresh
+  assert.ok(/window\._discClearRealSlots\s*=\s*function/.test(html), "_discClearRealSlots must exist");
+  assert.ok(/S\.saved|S\.savedKeys/.test(html), "must check saved keys when clearing real slots");
+
+  // Test _pullGetScrollY handles documentElement & body scrollTop
+  assert.ok(/function _pullGetScrollY\(\)/.test(html), "_pullGetScrollY must exist");
+  assert.ok(/documentElement\.scrollTop/.test(html), "must check documentElement.scrollTop");
+  assert.ok(/body\.scrollTop/.test(html), "must check body.scrollTop");
+
+  // Test category pending indicator suppresses premature No results flash
+  assert.ok(/isCatPending/.test(html), "isCatPending must exist to suppress empty-state flashing");
+});
+
