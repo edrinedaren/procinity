@@ -1795,9 +1795,10 @@ async function handle(request, env, url, ctx = null) {
   const path = url.pathname.replace(/^\/api\/?/, "").replace(/\/+$/, "");
   const ip = request.headers.get("cf-connecting-ip") || "0";
 
-  if (method !== "GET" && method !== "HEAD") {
-    const origin = request.headers.get("origin");
-    if (origin ? origin !== url.origin : request.headers.get("sec-fetch-site") === "cross-site") throw bad("Blocked request.", 403);
+  const reqOrigin = request.headers.get("origin");
+  const isSameOrigin = reqOrigin ? reqOrigin === url.origin : request.headers.get("sec-fetch-site") !== "cross-site";
+  if (method !== "GET" && method !== "HEAD" && path !== "discover/feed") {
+    if (!isSameOrigin) throw bad("Blocked request.", 403);
   }
   const body = async () => {
     try {
@@ -2858,7 +2859,7 @@ async function handle(request, env, url, ctx = null) {
     await ensureDiscoverOEmbedSeeded(env); // instant, no network
     try {
       const b = await body();
-      const viewer = await currentUser(env, request);
+      const viewer = isSameOrigin ? await currentUser(env, request) : null;
       const rawClientKey = String((b && b.viewerKey) || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
       const viewerKey = viewer ? "u_" + viewer.id : (rawClientKey ? (rawClientKey.startsWith("g_") ? rawClientKey : "g_" + rawClientKey) : "");
       return json(await getDiscoverFeed(env, {
@@ -2871,10 +2872,10 @@ async function handle(request, env, url, ctx = null) {
         recentItems: b.recentItems,
         prevTopItems: b.prevTopItems,
         prevTopBiz: b.prevTopBiz,
-        viewerKey,
+        viewerKey: isSameOrigin ? viewerKey : "",
         itemCounts: b.itemCounts,
         bizCounts: b.bizCounts,
-        record: b.record,
+        record: isSameOrigin ? b.record : false,
         origin: url.origin,
         ctx: typeof ctx !== "undefined" ? ctx : null,
       }), 200, { "Cache-Control": "no-store" });
