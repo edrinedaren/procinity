@@ -210,13 +210,13 @@
       ".pxw-withdraw-btn svg{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;color:var(--tx)}",
       ".pxw-withdraw-btn.on{background:var(--ac);border-color:var(--ac);color:#0b0f0d}",
       ".pxw-withdraw-btn.on svg{color:#0b0f0d}",
-      ".pxw-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%;max-width:100%;min-width:0;padding:16px 0 12px}",
-      ".pxw-act{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;width:100%;min-width:0;min-height:44px;padding:2px 2px 2px;border:0;background:transparent;color:var(--tx);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}",
-      ".pxw-act-circle{width:clamp(42px,11.8vw,48px);height:clamp(42px,11.8vw,48px);border-radius:999px;background:var(--pxw-surf);color:var(--tx);display:grid;place-items:center;flex:none;transition:transform .12s ease,background .15s ease,color .15s ease}",
-      ".pxw-act-circle svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}",
+      ".pxw-actions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;width:100%;max-width:100%;min-width:0;padding:16px 0 12px}",
+      ".pxw-act{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;width:100%;min-width:0;min-height:44px;padding:2px 1px;border:0;background:transparent;color:var(--tx);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}",
+      ".pxw-act-circle{width:clamp(38px,11vw,46px);height:clamp(38px,11vw,46px);border-radius:999px;background:var(--pxw-surf);color:var(--tx);display:grid;place-items:center;flex:none;transition:transform .12s ease,background .15s ease,color .15s ease}",
+      ".pxw-act-circle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}",
       ".pxw-act:hover .pxw-act-circle,.pxw-act:active .pxw-act-circle{background:var(--pxw-surf-h);transform:scale(.97)}",
       ".pxw-act.on .pxw-act-circle{background:var(--ac);color:#0b0f0d}",
-      ".pxw-act-label{font-size:clamp(11px,3vw,12px);font-weight:600;line-height:1.22;text-align:center;color:var(--tx);white-space:normal;overflow:visible;overflow-wrap:break-word;max-width:100%}",
+      ".pxw-act-label{font-size:clamp(10.5px,2.9vw,12px);font-weight:600;line-height:1.22;text-align:center;color:var(--tx);white-space:normal;overflow:visible;overflow-wrap:break-word;max-width:100%}",
       ".pxw-act.on .pxw-act-label{color:var(--act)}",
       ".pxw-section{display:grid;grid-template-columns:minmax(0,1fr);width:100%;max-width:100%;min-width:0;padding:16px 0 4px;gap:4px}",
       ".pxw-section-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;width:100%;min-width:0;padding-bottom:2px}",
@@ -978,10 +978,6 @@
             '<span class="pxw-id-val" data-wallet-id="1">' + escHtml(wal.wallet_id || "—") + '</span>' +
             '<button type="button" class="pxw-icon-btn" aria-label="Copy Wallet ID" title="Copy Wallet ID" onclick="walletCopyMyId()">' + pxwIcon("copy") + '</button>' +
           '</div>' +
-          '<button type="button" class="pxw-withdraw-btn' + (W.sub === "withdraw" ? ' on' : '') + '" data-wallet-action="withdraw" onclick="walletSwitchSub(\'withdraw\')">' +
-            pxwIcon("withdraw") +
-            '<span>Withdraw</span>' +
-          '</button>' +
         '</div>' +
       '</header>';
 
@@ -989,6 +985,7 @@
       ["send", "Send"],
       ["receive", "Receive"],
       ["add", "Deposit"],
+      ["withdraw", "Withdraw"],
       ["request", "Request"],
     ];
     var actionStrip =
@@ -1035,26 +1032,14 @@
           : '') +
         '<section class="pxw-section" data-wallet-section="transactions">' +
           '<button type="button" class="pxw-section-head-tap" onclick="walletSwitchSub(\'history\')" aria-label="Open Transaction History">' +
-            '<div class="pxw-head-main">' +
-              '<span class="pxw-head-num">1</span>' +
-              '<div style="min-width:0;flex:1 1 auto">' +
-                '<div class="pxw-section-title">Transactions</div>' +
-                '<div class="pxw-head-sub">Recent activity & history</div>' +
-              '</div>' +
-            '</div>' +
+            '<div class="pxw-section-title">Transactions</div>' +
             '<span class="pxw-head-action">History <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span>' +
           '</button>' +
           renderTransactionList(recent, "No wallet transactions yet.") +
         '</section>' +
         '<section class="pxw-section" data-wallet-section="methods" style="margin-top:4px">' +
           '<button type="button" class="pxw-section-head-tap" onclick="walletSwitchSub(\'security\')" aria-label="Open Methods & Security">' +
-            '<div class="pxw-head-main">' +
-              '<span class="pxw-head-num">2</span>' +
-              '<div style="min-width:0;flex:1 1 auto">' +
-                '<div class="pxw-section-title">Methods & Security</div>' +
-                '<div class="pxw-head-sub">Payment rails, cards & PIN</div>' +
-              '</div>' +
-            '</div>' +
+            '<div class="pxw-section-title">Methods & Security</div>' +
             '<span class="pxw-head-action">Manage <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span>' +
           '</button>' +
           '<div class="pxw-list">' +
@@ -1234,13 +1219,7 @@
             '<svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>' +
             '<span>Back to Overview</span>' +
           '</button>' +
-          '<div class="pxw-head-main" style="padding:2px 0 6px">' +
-            '<span class="pxw-head-num">1</span>' +
-            '<div>' +
-              '<div class="pxw-section-title" style="font-size:19px">Transaction history</div>' +
-              '<div class="pxw-head-sub">All incoming, outgoing, and pending transactions</div>' +
-            '</div>' +
-          '</div>' +
+          '<div class="pxw-section-title" style="font-size:19px;padding:2px 0 6px">Transaction history</div>' +
           '<input type="search" placeholder="Filter by reference, counterparty, or note" value="' + escHtml(W.historyQuery) + '" oninput="_wallet.historyQuery=this.value;render()">' +
           '<div class="pxw-filters">' +
             ["all", "pending", "successful", "failed", "reversed"].map(function (st) {
@@ -1257,13 +1236,7 @@
             '<svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>' +
             '<span>Back to Overview</span>' +
           '</button>' +
-          '<div class="pxw-head-main" style="padding:2px 0 6px">' +
-            '<span class="pxw-head-num">2</span>' +
-            '<div>' +
-              '<div class="pxw-section-title" style="font-size:19px">Methods & Security</div>' +
-              '<div class="pxw-head-sub">Wallet PIN authorization and connected payment methods</div>' +
-            '</div>' +
-          '</div>' +
+          '<div class="pxw-section-title" style="font-size:19px;padding:2px 0 6px">Methods & Security</div>' +
           '<div style="font-size:16px;font-weight:650;margin-top:6px">' + (hasPin ? "Change Wallet PIN" : "Create Wallet PIN") + '</div>' +
           '<div class="pxw-section-sub">Your 4–6 digit Wallet PIN authorizes transfers and withdrawals on the server.</div>' +
           '<div class="pxw-form">' +
