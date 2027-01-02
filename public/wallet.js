@@ -167,7 +167,7 @@
   function txTypeLabel(t) {
     if (t === "p2p_send") return "Wallet Transfer";
     if (t === "p2p_receive") return "Money Received";
-    if (t === "deposit") return "Add Money";
+    if (t === "deposit") return "Deposit";
     if (t === "withdrawal") return "Withdrawal";
     if (t === "payment_request") return "Payment Request";
     if (t === "reversal") return "Reversal";
@@ -731,7 +731,7 @@
         (W.actionErr ? '<div class="pxw-err">' + escHtml(W.actionErr) + '</div>' : '') +
         (W.actionMsg ? '<div class="pxw-ok">' + escHtml(W.actionMsg) + '</div>' : '') +
         '<button type="button" class="pxw-btn-pri" ' + (W.submitting ? 'disabled ' : '') + 'onclick="walletExecuteConfirmed(\'' + action + '\')">' +
-          (W.submitting ? "Processing…" : "Confirm & " + (action === "deposit" ? "Add Money" : (action === "withdrawal" ? "Withdraw" : "Send Money"))) +
+          (W.submitting ? "Processing…" : "Confirm & " + (action === "deposit" ? "Deposit" : (action === "withdrawal" ? "Withdraw" : "Send Money"))) +
         '</button>' +
       '</section>'
     );
@@ -945,7 +945,7 @@
     var actions = [
       ["send", "Send"],
       ["receive", "Receive"],
-      ["add", "Add money"],
+      ["add", "Deposit"],
       ["withdraw", "Withdraw"],
       ["request", "Request"],
     ];
@@ -964,9 +964,9 @@
 
     var navRow =
       '<div class="pxw-tabs" role="tablist" aria-label="Wallet sections">' +
-        [["overview", "Dashboard"], ["history", "History"], ["security", "Methods & Security"]].map(function (t) {
+        [["history", "History"], ["security", "Methods & Security"]].map(function (t) {
           var active = W.sub === t[0];
-          return '<button type="button" role="tab" aria-selected="' + (active ? 'true' : 'false') + '" onclick="walletSwitchSub(\'' + t[0] + '\')" class="pxw-tab' + (active ? ' on' : '') + '">' + t[1] + '</button>';
+          return '<button type="button" role="tab" aria-selected="' + (active ? 'true' : 'false') + '" onclick="walletSwitchSub(\'' + (active ? 'overview' : t[0]) + '\')" class="pxw-tab' + (active ? ' on' : '') + '">' + t[1] + '</button>';
         }).join("") +
       '</div>';
 
@@ -1087,7 +1087,7 @@
       bodyHtml = W.quote
         ? renderConfirmationPanel(W.quote, isWithdraw ? "withdrawal" : "deposit")
         : '<section class="pxw-section">' +
-            '<div class="pxw-section-title" style="font-size:19px">' + (isWithdraw ? "Withdraw money" : "Add money") + '</div>' +
+            '<div class="pxw-section-title" style="font-size:19px">' + (isWithdraw ? "Withdraw money" : "Deposit") + '</div>' +
             '<div class="pxw-form">' +
               '<div class="pxw-field"><label>Payment method</label>' +
                 '<select onchange="_wallet.method=this.value;render()">' +
