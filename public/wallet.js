@@ -207,9 +207,9 @@
       ".pxw-icon-btn:hover,.pxw-icon-btn:active{background:var(--pxw-surf);color:var(--tx)}",
       ".pxw-icon-btn svg{width:15px;height:15px}",
       ".pxw-menu-wrap{position:relative;display:inline-block}",
-      ".pxw-more-btn{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:999px;border:1px solid var(--pxw-div);background:var(--pxw-soft);color:var(--tx);cursor:pointer;transition:background .15s ease}",
-      ".pxw-more-btn:hover{background:var(--pxw-surf-h)}",
-      ".pxw-more-btn svg{width:16px;height:16px}",
+      ".pxw-more-btn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:999px;border:0;background:transparent;color:var(--tx);cursor:pointer;transition:background .15s ease}",
+      ".pxw-more-btn:hover{background:var(--pxw-surf)}",
+      ".pxw-more-btn svg{width:18px;height:18px}",
       ".pxw-menu-dropdown{position:absolute;right:0;top:44px;z-index:50;width:200px;background:var(--bg, #121816);border:1px solid var(--pxw-div);border-radius:14px;box-shadow:0 10px 25px rgba(0,0,0,.5);padding:6px;display:grid;gap:2px}",
       "html[data-theme='light'] .pxw-menu-dropdown{background:#ffffff;box-shadow:0 10px 25px rgba(0,0,0,.12)}",
       ".pxw-menu-item{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;border:0;background:transparent;color:var(--tx);font:inherit;font-size:13px;font-weight:600;text-align:left;border-radius:10px;cursor:pointer;transition:background .15s ease}",
@@ -979,8 +979,8 @@
               : '') +
           '</div>' +
           '<div class="pxw-menu-wrap">' +
-            '<button type="button" class="pxw-more-btn" aria-label="Wallet menu" title="Wallet menu" onclick="_wallet.menuOpen=!_wallet.menuOpen;reRender()">' +
-              pxwIcon("dots") +
+            '<button type="button" class="pxw-more-btn" aria-label="Wallet menu" title="Wallet menu" onclick="event.stopPropagation();_wallet.menuOpen=!_wallet.menuOpen;reRender()">' +
+              '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>' +
             '</button>' +
             (W.menuOpen
               ? '<div class="pxw-menu-dropdown">' +
@@ -988,25 +988,29 @@
                     pxwIcon("lock") +
                     '<span>' + (wal.has_pin ? "PIN & Security" : "Set Wallet PIN") + '</span>' +
                   '</button>' +
-                  '<button type="button" class="pxw-menu-item" onclick="_wallet.menuOpen=false;walletSwitchSub(\'security\')">' +
-                    pxwIcon("card") +
-                    '<span>Payment Methods</span>' +
-                  '</button>' +
+                  '<div style="padding:8px 12px;border-top:1px solid var(--pxw-div);display:grid;gap:6px">' +
+                    '<div style="font-size:11.5px;font-weight:600;color:var(--mu)">Wallet Currency</div>' +
+                    '<select onchange="_wallet.currency=this.value;reRender()" style="width:100%;padding:6px 8px;border-radius:8px;background:var(--pxw-surf);color:var(--tx);border:1px solid var(--pxw-div);font-size:12.5px">' +
+                      ['UGX', 'USD', 'EUR', 'GBP', 'JPY', 'AUD'].map(function(c) {
+                        return '<option value="' + c + '"' + ((W.currency || "UGX") === c ? ' selected' : '') + '>' + c + '</option>';
+                      }).join('') +
+                    '</select>' +
+                  '</div>' +
                 '</div>'
               : '') +
           '</div>' +
         '</div>' +
-        '<div class="pxw-id-row">' +
+        '<div class="pxw-id-row" style="align-items:center">' +
           '<div class="pxw-id-inline">' +
             '<span>Wallet ID</span>' +
             '<span class="pxw-id-val" data-wallet-id="1">' + escHtml(wal.wallet_id || "—") + '</span>' +
             '<button type="button" class="pxw-icon-btn" aria-label="Copy Wallet ID" title="Copy Wallet ID" onclick="walletCopyMyId()">' + pxwIcon("copy") + '</button>' +
           '</div>' +
-          '<div style="display:flex;flex-direction:column;align-items:center;gap:4px;margin-right:12px">' +
-            '<button type="button" class="pxw-withdraw-btn' + (W.sub === "withdraw" ? ' on' : '') + '" data-wallet-action="withdraw" aria-label="Withdraw" title="Withdraw" onclick="walletSwitchSub(\'withdraw\')">' +
+          '<div style="display:flex;align-items:center;gap:6px;margin-right:12px">' +
+            '<button type="button" class="pxw-withdraw-btn' + (W.sub === "withdraw" ? ' on' : '') + '" data-wallet-action="withdraw" aria-label="Withdraw" title="Withdraw" onclick="walletSwitchSub(\'withdraw\')" style="width:32px;height:32px;min-height:32px">' +
               pxwIcon("withdraw") +
             '</button>' +
-            '<span class="pxw-act-label"' + (W.sub === "withdraw" ? ' style="color:var(--act)"' : '') + '>Withdraw</span>' +
+            '<span style="font-size:12.5px;font-weight:600;color:' + (W.sub === "withdraw" ? 'var(--act)' : 'var(--tx)') + '">Withdraw</span>' +
           '</div>' +
         '</div>' +
       '</header>';
