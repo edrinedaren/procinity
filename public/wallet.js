@@ -174,6 +174,156 @@
     return String(t || "Transaction");
   }
 
+  function ensureWalletStyles() {
+    if (typeof document === "undefined" || document.getElementById("pxWalletStyles")) return;
+    var s = document.createElement("style");
+    s.id = "pxWalletStyles";
+    s.textContent = [
+      ".pxw-root{--pxw-div:rgba(255,255,255,.09);--pxw-surf:rgba(255,255,255,.075);--pxw-surf-h:rgba(255,255,255,.12);--pxw-soft:rgba(255,255,255,.045);--pxw-warn:#eab308;--pxw-warn-bg:rgba(234,179,8,.08);--pxw-err:#ef4444;display:grid;gap:0;padding:2px 0 36px;color:var(--tx)}",
+      "html[data-theme='light'] .pxw-root{--pxw-div:rgba(0,0,0,.09);--pxw-surf:rgba(0,0,0,.055);--pxw-surf-h:rgba(0,0,0,.09);--pxw-soft:rgba(0,0,0,.035);--pxw-warn:#a16207;--pxw-warn-bg:rgba(234,179,8,.10);--pxw-err:#dc2626}",
+      ".pxw-notice{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:4px 0 14px;border-radius:10px;background:var(--pxw-warn-bg);font-size:12.5px;line-height:1.45;color:var(--tx)}",
+      ".pxw-notice-err{background:rgba(239,68,68,.10)}",
+      ".pxw-notice svg{flex:none;width:16px;height:16px;margin-top:2px}",
+      ".pxw-notice-title{font-weight:650;color:var(--pxw-warn);margin-bottom:2px}",
+      ".pxw-notice-err .pxw-notice-title{color:var(--pxw-err)}",
+      ".pxw-notice-body{color:var(--mu);font-size:12px;line-height:1.4}",
+      ".pxw-hero{padding:6px 0 18px;border-bottom:1px solid var(--pxw-div);display:grid;gap:14px}",
+      ".pxw-hero-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}",
+      ".pxw-hero-label{font-size:13px;font-weight:500;color:var(--mu);letter-spacing:.005em}",
+      ".pxw-balance{font-size:clamp(32px,8.5vw,40px);font-weight:700;letter-spacing:-.03em;line-height:1.12;margin-top:4px;font-variant-numeric:tabular-nums;color:var(--tx);word-break:break-word}",
+      ".pxw-pending-line{font-size:12px;color:var(--mu);margin-top:6px;font-variant-numeric:tabular-nums}",
+      ".pxw-pin-btn{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:38px;padding:0 13px;border-radius:999px;border:1px solid var(--pxw-div);background:var(--pxw-soft);color:var(--tx);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background .15s ease,border-color .15s ease}",
+      ".pxw-pin-btn:hover,.pxw-pin-btn:active{background:var(--pxw-surf-h)}",
+      ".pxw-pin-btn svg{width:14px;height:14px;color:var(--act)}",
+      ".pxw-id-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:2px}",
+      ".pxw-id-inline{display:inline-flex;align-items:center;gap:7px;min-width:0;font-size:13px;color:var(--mu)}",
+      ".pxw-id-val{color:var(--tx);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.02em}",
+      ".pxw-icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:36px;min-height:36px;padding:0 8px;border:0;border-radius:999px;background:transparent;color:var(--mu);font:inherit;font-size:12.5px;font-weight:550;cursor:pointer;transition:background .15s ease,color .15s ease}",
+      ".pxw-icon-btn:hover,.pxw-icon-btn:active{background:var(--pxw-surf);color:var(--tx)}",
+      ".pxw-icon-btn svg{width:16px;height:16px}",
+      ".pxw-actions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:20px 0 18px}",
+      ".pxw-act{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:7px;min-height:44px;padding:2px 2px 4px;border:0;background:transparent;color:var(--tx);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}",
+      ".pxw-act-circle{width:46px;height:46px;border-radius:999px;background:var(--pxw-surf);color:var(--tx);display:grid;place-items:center;transition:transform .12s ease,background .15s ease,color .15s ease}",
+      ".pxw-act-circle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}",
+      ".pxw-act:hover .pxw-act-circle,.pxw-act:active .pxw-act-circle{background:var(--pxw-surf-h);transform:scale(.97)}",
+      ".pxw-act.on .pxw-act-circle{background:var(--ac);color:#0b0f0d}",
+      ".pxw-act-label{font-size:11.5px;font-weight:600;line-height:1.22;text-align:center;color:var(--tx);white-space:normal;overflow:visible;word-break:normal}",
+      ".pxw-act.on .pxw-act-label{color:var(--act)}",
+      ".pxw-tabs{display:flex;align-items:stretch;gap:22px;border-bottom:1px solid var(--pxw-div);overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}",
+      ".pxw-tabs::-webkit-scrollbar{display:none}",
+      ".pxw-tab{position:relative;flex:none;min-height:44px;padding:10px 2px 12px;border:0;background:transparent;color:var(--mu);font:inherit;font-size:14px;font-weight:550;cursor:pointer;white-space:nowrap;transition:color .15s ease}",
+      ".pxw-tab:hover{color:var(--tx)}",
+      ".pxw-tab.on{color:var(--tx);font-weight:650}",
+      ".pxw-tab.on::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px 2px 0 0;background:var(--act)}",
+      ".pxw-section{padding:22px 0 4px;display:grid;gap:6px}",
+      ".pxw-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-bottom:6px}",
+      ".pxw-section-title{font-size:16.5px;font-weight:680;letter-spacing:-.01em;color:var(--tx)}",
+      ".pxw-section-sub{font-size:13px;color:var(--mu);line-height:1.45;margin-bottom:4px}",
+      ".pxw-link{border:0;background:transparent;color:var(--act);font:inherit;font-size:13px;font-weight:600;padding:6px 0;min-height:36px;cursor:pointer;white-space:nowrap}",
+      ".pxw-link:hover{opacity:.82}",
+      ".pxw-link-mu{color:var(--mu)}",
+      ".pxw-list{display:grid}",
+      ".pxw-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:13px 0;border:0;border-bottom:1px solid var(--pxw-div);background:transparent;color:inherit;text-align:left;font:inherit}",
+      ".pxw-row:last-child{border-bottom:0}",
+      "button.pxw-row{cursor:pointer;transition:opacity .12s ease}",
+      "button.pxw-row:active{opacity:.72}",
+      ".pxw-row-lead{display:flex;align-items:center;gap:12px;min-width:0;flex:1}",
+      ".pxw-tx-ico{width:38px;height:38px;border-radius:999px;background:var(--pxw-surf);color:var(--tx);display:grid;place-items:center;flex:none}",
+      ".pxw-tx-ico.in{background:rgba(46,255,185,.12);color:var(--act)}",
+      "html[data-theme='light'] .pxw-tx-ico.in{background:rgba(0,163,122,.12)}",
+      ".pxw-tx-ico svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}",
+      ".pxw-row-main{min-width:0;flex:1}",
+      ".pxw-row-title{font-size:14.5px;font-weight:600;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".pxw-row-meta{font-size:12.5px;color:var(--mu);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".pxw-row-right{text-align:right;flex:none;font-variant-numeric:tabular-nums}",
+      ".pxw-row-amt{font-size:14.5px;font-weight:650;color:var(--tx)}",
+      ".pxw-row-amt.in{color:var(--act)}",
+      ".pxw-row-date{font-size:11.5px;color:var(--mu);margin-top:2px}",
+      ".pxw-rail-ico{width:36px;height:36px;border-radius:10px;background:var(--pxw-soft);color:var(--mu);display:grid;place-items:center;flex:none}",
+      ".pxw-rail-ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}",
+      ".pxw-rail-curr{font-size:12px;font-weight:500;color:var(--mu);text-align:right;flex:none;white-space:nowrap}",
+      ".pxw-empty{padding:18px 0;font-size:13.5px;color:var(--mu)}",
+      ".pxw-divider{height:1px;background:var(--pxw-div);margin:14px 0}",
+      ".pxw-form{display:grid;gap:14px;padding-top:4px}",
+      ".pxw-field{display:grid;gap:6px}",
+      ".pxw-field label{font-size:12.5px;font-weight:550;color:var(--mu)}",
+      ".pxw-kv{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--pxw-div);font-size:14px;font-variant-numeric:tabular-nums}",
+      ".pxw-kv:last-child{border-bottom:0}",
+      ".pxw-kv-k{color:var(--mu);font-size:13px}",
+      ".pxw-kv-v{font-weight:600;text-align:right;color:var(--tx)}",
+      ".pxw-btn-pri{width:100%;min-height:48px;border:0;border-radius:12px;background:var(--ac);color:#0b0f0d;font:inherit;font-size:15px;font-weight:680;cursor:pointer}",
+      ".pxw-btn-pri:disabled{opacity:.6;cursor:default}",
+      ".pxw-btn-sec{min-height:44px;padding:0 14px;border:1px solid var(--pxw-div);border-radius:12px;background:var(--pxw-soft);color:var(--tx);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}",
+      ".pxw-filters{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}",
+      ".pxw-filters::-webkit-scrollbar{display:none}",
+      ".pxw-filter{flex:none;min-height:34px;padding:0 13px;border:0;border-radius:999px;background:var(--pxw-surf);color:var(--mu);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}",
+      ".pxw-filter.on{background:var(--ac);color:#0b0f0d}",
+      ".pxw-match{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:11px 0;border:0;border-bottom:1px solid var(--pxw-div);background:transparent;color:inherit;font:inherit;cursor:pointer}",
+      ".pxw-match:last-child{border-bottom:0}",
+      ".pxw-match.on .pxw-row-title{color:var(--act)}",
+      ".pxw-sm-btn{min-height:34px;padding:0 12px;border:0;border-radius:999px;background:var(--pxw-surf);color:var(--tx);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}",
+      ".pxw-sm-btn.pri{background:var(--ac);color:#0b0f0d}",
+      ".pxw-recv-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--pxw-div)}",
+      ".pxw-recv-row:last-child{border-bottom:0}",
+      ".pxw-err{color:var(--pxw-err);font-size:13px;font-weight:500}",
+      ".pxw-ok{color:var(--act);font-size:13px;font-weight:500}",
+      ".pxw-guest{padding:28px 0;display:grid;gap:14px}",
+    ].join("\n");
+    document.head.appendChild(s);
+  }
+
+  function fmtShortDate(ts) {
+    if (!ts) return "—";
+    try {
+      return new Date(Number(ts)).toLocaleDateString([], {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      });
+    } catch (e) {
+      return "—";
+    }
+  }
+
+  function pxwIcon(name) {
+    var icons = {
+      send: '<svg viewBox="0 0 24 24"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>',
+      receive: '<svg viewBox="0 0 24 24"><path d="M17 7 7 17"/><path d="M16 17H7V8"/></svg>',
+      add: '<svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>',
+      withdraw: '<svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>',
+      request: '<svg viewBox="0 0 24 24"><path d="M7 10h12l-3-3"/><path d="M17 14H5l3 3"/></svg>',
+      copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+      lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+      info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>',
+      phone: '<svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/></svg>',
+      card: '<svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19"/></svg>',
+      bank: '<svg viewBox="0 0 24 24"><path d="M3 10h18"/><path d="M12 3 3 8h18l-9-5Z"/><path d="M6 10v7"/><path d="M12 10v7"/><path d="M18 10v7"/><path d="M4 20h16"/></svg>',
+      globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a13.5 13.5 0 0 1 0 18"/><path d="M12 3a13.5 13.5 0 0 0 0 18"/></svg>',
+      reversal: '<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+    };
+    return icons[name] || icons.info;
+  }
+
+  function railIconName(m) {
+    var id = String((m && m.id) || "").toLowerCase();
+    var lbl = String((m && m.label) || "").toLowerCase();
+    if (id.indexOf("momo") !== -1 || id.indexOf("airtel") !== -1 || id.indexOf("mtn") !== -1 || lbl.indexOf("mobile") !== -1) return "phone";
+    if (id.indexOf("card") !== -1 || lbl.indexOf("visa") !== -1 || lbl.indexOf("mastercard") !== -1 || lbl.indexOf("card") !== -1) return "card";
+    if (id.indexOf("bank") !== -1 || lbl.indexOf("bank") !== -1) return "bank";
+    return "globe";
+  }
+
+  function txIconName(tx) {
+    var t = tx && tx.type;
+    if (t === "p2p_receive") return "receive";
+    if (t === "p2p_send") return "send";
+    if (t === "deposit") return "add";
+    if (t === "withdrawal") return "withdraw";
+    if (t === "reversal") return "reversal";
+    if (t === "payment_request") return "request";
+    return tx && tx.direction === "in" ? "receive" : "send";
+  }
+
   function resetTransferFlow(sub) {
     W.sub = sub || "overview";
     W.quote = null;
@@ -530,76 +680,83 @@
     var custody = (W.data && W.data.custody) || q.custody || {};
     var otpAction = action === "withdrawal" ? "withdrawal" : "p2p_send";
     var lockedNotice = !custody.live_custody_enabled
-      ? '<div style="padding:11px 12px;border:1px solid rgba(234,179,8,.4);border-radius:10px;background:rgba(234,179,8,.08);font-size:13px;line-height:1.45">' +
-          '<b style="color:#eab308">Live custody paused:</b> ' + escHtml(custody.notice || "Licensed partner approval is pending.") +
+      ? '<div class="pxw-notice">' +
+          '<span style="color:var(--pxw-warn)">' + pxwIcon("info") + '</span>' +
+          '<div><div class="pxw-notice-title">Live custody paused</div>' +
+          '<div class="pxw-notice-body">' + escHtml(custody.notice || "Licensed partner approval is pending.") + '</div></div>' +
         '</div>'
       : "";
 
     return (
-      '<div class="card pad" data-wallet-confirm="1" style="display:grid;gap:12px">' +
-        '<div class="row">' +
-          '<div class="name" style="font-size:18px">Confirm ' + (action === "deposit" ? "Deposit" : (action === "withdrawal" ? "Withdrawal" : "Transfer")) + '</div>' +
-          '<button type="button" class="sec" style="padding:6px 10px;font-size:12.5px" onclick="_wallet.quote=null;render()">Edit</button>' +
+      '<section class="pxw-section" data-wallet-confirm="1" style="gap:14px">' +
+        '<div class="pxw-section-head">' +
+          '<div class="pxw-section-title" style="font-size:19px">Confirm ' + (action === "deposit" ? "Deposit" : (action === "withdrawal" ? "Withdrawal" : "Transfer")) + '</div>' +
+          '<button type="button" class="pxw-link" onclick="_wallet.quote=null;render()">Edit</button>' +
         '</div>' +
-        '<div style="display:grid;gap:8px;padding:12px;border:1px solid var(--bd);border-radius:10px;font-variant-numeric:tabular-nums">' +
+        '<div class="pxw-list">' +
           (q.recipient
-            ? '<div class="row"><span class="mu">Recipient</span><span style="font-weight:600">' + escHtml(q.recipient.name) + (q.recipient.handle ? ' (@' + escHtml(q.recipient.handle) + ')' : '') + ' · ' + escHtml(q.recipient.wallet_id) + '</span></div>'
-            : '<div class="row"><span class="mu">Payment method</span><span style="font-weight:600">' + escHtml((q.method && q.method.label) || W.method) + '</span></div>') +
+            ? '<div class="pxw-kv"><span class="pxw-kv-k">Recipient</span><span class="pxw-kv-v">' + escHtml(q.recipient.name) + (q.recipient.handle ? ' (@' + escHtml(q.recipient.handle) + ')' : '') + ' · ' + escHtml(q.recipient.wallet_id) + '</span></div>'
+            : '<div class="pxw-kv"><span class="pxw-kv-k">Payment method</span><span class="pxw-kv-v">' + escHtml((q.method && q.method.label) || W.method) + '</span></div>') +
           (W.accountNumber && action !== "p2p_send"
-            ? '<div class="row"><span class="mu">Account</span><span style="font-weight:600">' + escHtml(W.accountNumber) + '</span></div>'
+            ? '<div class="pxw-kv"><span class="pxw-kv-k">Account</span><span class="pxw-kv-v">' + escHtml(W.accountNumber) + '</span></div>'
             : '') +
-          '<div class="row"><span class="mu">Amount</span><span style="font-weight:600">' + escHtml(q.amount_formatted) + '</span></div>' +
-          '<div class="row"><span class="mu">Fees</span><span style="font-weight:600">' + escHtml(q.fee_formatted) + '</span></div>' +
-          '<div class="row" style="padding-top:8px;border-top:1px solid var(--bd)"><span style="font-weight:650">Total</span><span style="font-size:18px;font-weight:700;color:var(--act)">' + escHtml(q.total_formatted) + '</span></div>' +
-          (W.note ? '<div class="row"><span class="mu">Note</span><span>' + escHtml(W.note) + '</span></div>' : '') +
+          '<div class="pxw-kv"><span class="pxw-kv-k">Amount</span><span class="pxw-kv-v">' + escHtml(q.amount_formatted) + '</span></div>' +
+          '<div class="pxw-kv"><span class="pxw-kv-k">Fees</span><span class="pxw-kv-v">' + escHtml(q.fee_formatted) + '</span></div>' +
+          '<div class="pxw-kv" style="padding-top:13px"><span style="font-weight:650">Total</span><span style="font-size:20px;font-weight:700;color:var(--act)">' + escHtml(q.total_formatted) + '</span></div>' +
+          (W.note ? '<div class="pxw-kv"><span class="pxw-kv-k">Note</span><span class="pxw-kv-v" style="font-weight:500">' + escHtml(W.note) + '</span></div>' : '') +
         '</div>' +
         (!q.sufficient_balance
-          ? '<div style="color:#ef4444;font-size:13.5px;font-weight:500">Insufficient balance (Available: ' + escHtml(q.available_formatted) + ').</div>'
+          ? '<div class="pxw-err">Insufficient balance (Available: ' + escHtml(q.available_formatted) + ').</div>'
           : '') +
         (q.requires_pin
-          ? '<div><label class="mu" style="display:block;margin-bottom:5px;font-size:13px">Wallet PIN (4–6 digits)</label>' +
+          ? '<div class="pxw-field"><label>Wallet PIN (4–6 digits)</label>' +
             '<input type="password" inputmode="numeric" maxlength="6" placeholder="Enter Wallet PIN" value="' + escHtml(W.pinInput) + '" oninput="_wallet.pinInput=this.value" autocomplete="off"></div>'
           : '') +
         (q.requires_otp
-          ? '<div style="display:grid;gap:6px"><label class="mu" style="font-size:13px">OTP Verification Code</label>' +
+          ? '<div class="pxw-field"><label>OTP Verification Code</label>' +
               '<div style="display:flex;gap:8px">' +
                 '<input type="text" inputmode="numeric" maxlength="6" placeholder="6-digit OTP" value="' + escHtml(W.otpCode) + '" oninput="_wallet.otpCode=this.value" style="flex:1;min-width:0">' +
-                '<button type="button" class="sec" style="white-space:nowrap;flex:none" onclick="walletSendOtp(\'' + otpAction + '\',\'tx\')">' + (W.otpSending ? "Sending…" : "Send OTP") + '</button>' +
+                '<button type="button" class="pxw-btn-sec" style="white-space:nowrap;flex:none" onclick="walletSendOtp(\'' + otpAction + '\',\'tx\')">' + (W.otpSending ? "Sending…" : "Send OTP") + '</button>' +
               '</div>' +
             '</div>'
           : '') +
         lockedNotice +
-        (W.actionErr ? '<div style="color:#ef4444;font-size:13.5px">' + escHtml(W.actionErr) + '</div>' : '') +
-        (W.actionMsg ? '<div style="color:var(--act);font-size:13.5px">' + escHtml(W.actionMsg) + '</div>' : '') +
-        '<button type="button" class="pri" ' + (W.submitting ? 'disabled ' : '') + 'onclick="walletExecuteConfirmed(\'' + action + '\')" style="width:100%;padding:12px">' +
+        (W.actionErr ? '<div class="pxw-err">' + escHtml(W.actionErr) + '</div>' : '') +
+        (W.actionMsg ? '<div class="pxw-ok">' + escHtml(W.actionMsg) + '</div>' : '') +
+        '<button type="button" class="pxw-btn-pri" ' + (W.submitting ? 'disabled ' : '') + 'onclick="walletExecuteConfirmed(\'' + action + '\')">' +
           (W.submitting ? "Processing…" : "Confirm & " + (action === "deposit" ? "Add Money" : (action === "withdrawal" ? "Withdraw" : "Send Money"))) +
         '</button>' +
-      '</div>'
+      '</section>'
     );
   }
 
   function renderTransactionList(txs, emptyMsg) {
     if (!txs || !txs.length) {
-      return '<div class="mu" style="padding:14px 0;font-size:13.5px">' + escHtml(emptyMsg || "No transactions recorded yet.") + '</div>';
+      return '<div class="pxw-empty">' + escHtml(emptyMsg || "No transactions recorded yet.") + '</div>';
     }
-    return txs.map(function (tx) {
-      var sign = tx.direction === "in" ? "+" : "-";
+    return '<div class="pxw-list">' + txs.map(function (tx) {
+      var isIn = tx.direction === "in";
+      var sign = isIn ? "+" : "-";
       var stCol = statusLabelColor(tx.status);
+      var statusSuffix = tx.status && tx.status !== "successful"
+        ? ' · <span style="color:' + stCol + ';font-weight:600;text-transform:capitalize">' + escHtml(tx.status) + '</span>'
+        : '';
       return (
-        '<button type="button" onclick="walletOpenReceipt(\'' + escHtml(tx.id) + '\')" style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--bd);background:transparent;color:inherit;padding:12px 2px;font:inherit;cursor:pointer">' +
-          '<div style="min-width:0;flex:1">' +
-            '<div style="font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escHtml(tx.counterparty_name || txTypeLabel(tx.type)) + '</div>' +
-            '<div class="mu" style="font-size:12.5px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' +
-              escHtml(txTypeLabel(tx.type)) + ' · ' + escHtml(tx.reference) + ' · <span style="color:' + stCol + ';font-weight:600">' + escHtml(tx.status) + '</span>' +
+        '<button type="button" class="pxw-row" onclick="walletOpenReceipt(\'' + escHtml(tx.id) + '\')">' +
+          '<div class="pxw-row-lead">' +
+            '<span class="pxw-tx-ico' + (isIn ? ' in' : '') + '" aria-hidden="true">' + pxwIcon(txIconName(tx)) + '</span>' +
+            '<div class="pxw-row-main">' +
+              '<div class="pxw-row-title">' + escHtml(tx.counterparty_name || txTypeLabel(tx.type)) + '</div>' +
+              '<div class="pxw-row-meta">' + escHtml(txTypeLabel(tx.type)) + statusSuffix + '</div>' +
             '</div>' +
           '</div>' +
-          '<div style="text-align:right;flex:none;font-variant-numeric:tabular-nums">' +
-            '<div style="font-size:15px;font-weight:650;color:' + (tx.direction === "in" ? "var(--act)" : "var(--tx)") + '">' + sign + escHtml(tx.amount_formatted) + '</div>' +
-            '<div class="mu" style="font-size:11.5px;margin-top:2px">' + escHtml(fmtDate(tx.created_at)) + '</div>' +
+          '<div class="pxw-row-right">' +
+            '<div class="pxw-row-amt' + (isIn ? ' in' : '') + '">' + sign + escHtml(tx.amount_formatted) + '</div>' +
+            '<div class="pxw-row-date">' + escHtml(fmtShortDate(tx.created_at)) + '</div>' +
           '</div>' +
         '</button>'
       );
-    }).join("");
+    }).join("") + '</div>';
   }
 
   function renderReceiptCard(tx) {
@@ -607,30 +764,30 @@
     var r = tx.receipt || {};
     var stCol = statusLabelColor(tx.status);
     return (
-      '<div class="card pad" data-wallet-receipt="1" style="display:grid;gap:12px">' +
-        '<div class="row">' +
-          '<div><div class="name" style="font-size:19px">Transaction Receipt</div><div class="mu" style="font-variant-numeric:tabular-nums">' + escHtml(tx.reference) + '</div></div>' +
-          '<button type="button" class="sec" onclick="_wallet.receiptTx=null;render()">Close</button>' +
+      '<section class="pxw-section" data-wallet-receipt="1" style="gap:14px;padding-top:6px">' +
+        '<div class="pxw-section-head">' +
+          '<div><div class="pxw-section-title" style="font-size:20px">Transaction Receipt</div><div class="mu" style="font-size:12.5px;margin-top:2px;font-variant-numeric:tabular-nums">' + escHtml(tx.reference) + '</div></div>' +
+          '<button type="button" class="pxw-link pxw-link-mu" onclick="_wallet.receiptTx=null;render()">Close</button>' +
         '</div>' +
-        '<div style="text-align:center;padding:12px 0;border-top:1px solid var(--bd);border-bottom:1px solid var(--bd);font-variant-numeric:tabular-nums">' +
+        '<div style="text-align:center;padding:22px 0;border-top:1px solid var(--pxw-div);border-bottom:1px solid var(--pxw-div);font-variant-numeric:tabular-nums">' +
           '<div class="mu" style="font-size:13px">' + escHtml(txTypeLabel(tx.type)) + '</div>' +
-          '<div style="font-size:28px;font-weight:700;margin:4px 0">' + escHtml(tx.amount_formatted) + '</div>' +
-          '<div style="font-size:13.5px;font-weight:650;color:' + stCol + ';text-transform:capitalize">' + escHtml(tx.status) + '</div>' +
+          '<div style="font-size:34px;font-weight:700;letter-spacing:-.025em;margin:6px 0">' + escHtml(tx.amount_formatted) + '</div>' +
+          '<div style="font-size:13px;font-weight:650;color:' + stCol + ';text-transform:capitalize">' + escHtml(tx.status) + '</div>' +
         '</div>' +
-        '<div style="display:grid;gap:8px;font-size:13.5px;font-variant-numeric:tabular-nums">' +
-          '<div class="row"><span class="mu">Reference</span><span>' + escHtml(tx.reference) + '</span></div>' +
-          '<div class="row"><span class="mu">Date</span><span>' + escHtml(fmtDate(tx.created_at)) + '</span></div>' +
-          '<div class="row"><span class="mu">Counterparty</span><span>' + escHtml(tx.counterparty_name || "Wallet") + '</span></div>' +
-          '<div class="row"><span class="mu">Amount</span><span>' + escHtml(tx.amount_formatted) + '</span></div>' +
-          '<div class="row"><span class="mu">Fee</span><span>' + escHtml(tx.fee_formatted) + '</span></div>' +
-          '<div class="row"><span class="mu">Total</span><span style="font-weight:650">' + escHtml(tx.total_formatted) + '</span></div>' +
-          (tx.provider_method ? '<div class="row"><span class="mu">Method</span><span>' + escHtml(tx.provider_method) + '</span></div>' : '') +
-          (tx.provider_ref ? '<div class="row"><span class="mu">Provider ref</span><span>' + escHtml(tx.provider_ref) + '</span></div>' : '') +
-          (tx.note ? '<div class="row"><span class="mu">Note</span><span>' + escHtml(tx.note) + '</span></div>' : '') +
-          (r.failure_reason || tx.failure_reason ? '<div class="row"><span class="mu">Reason</span><span style="color:#ef4444">' + escHtml(r.failure_reason || tx.failure_reason) + '</span></div>' : '') +
+        '<div class="pxw-list">' +
+          '<div class="pxw-kv"><span class="pxw-kv-k">Reference</span><span class="pxw-kv-v">' + escHtml(tx.reference) + '</span></div>' +
+          '<div class="pxw-kv"><span class="pxw-kv-k">Date</span><span class="pxw-kv-v">' + escHtml(fmtDate(tx.created_at)) + '</span></div>' +
+          '<div class="pxw-kv"><span class="pxw-kv-k">Counterparty</span><span class="pxw-kv-v">' + escHtml(tx.counterparty_name || "Wallet") + '</span></div>' +
+          '<div class="pxw-kv"><span class="pxw-kv-k">Amount</span><span class="pxw-kv-v">' + escHtml(tx.amount_formatted) + '</span></div>' +
+          '<div class="pxw-kv"><span class="pxw-kv-k">Fee</span><span class="pxw-kv-v">' + escHtml(tx.fee_formatted) + '</span></div>' +
+          '<div class="pxw-kv"><span class="pxw-kv-k">Total</span><span class="pxw-kv-v" style="font-weight:700">' + escHtml(tx.total_formatted) + '</span></div>' +
+          (tx.provider_method ? '<div class="pxw-kv"><span class="pxw-kv-k">Method</span><span class="pxw-kv-v">' + escHtml(tx.provider_method) + '</span></div>' : '') +
+          (tx.provider_ref ? '<div class="pxw-kv"><span class="pxw-kv-k">Provider ref</span><span class="pxw-kv-v">' + escHtml(tx.provider_ref) + '</span></div>' : '') +
+          (tx.note ? '<div class="pxw-kv"><span class="pxw-kv-k">Note</span><span class="pxw-kv-v" style="font-weight:500">' + escHtml(tx.note) + '</span></div>' : '') +
+          (r.failure_reason || tx.failure_reason ? '<div class="pxw-kv"><span class="pxw-kv-k">Reason</span><span class="pxw-kv-v" style="color:var(--pxw-err)">' + escHtml(r.failure_reason || tx.failure_reason) + '</span></div>' : '') +
         '</div>' +
-        '<button type="button" class="sec" onclick="walletCopyCurrentReceiptRef()" style="width:100%">Copy receipt reference</button>' +
-      '</div>'
+        '<button type="button" class="pxw-btn-sec" onclick="walletCopyCurrentReceiptRef()" style="width:100%">Copy receipt reference</button>' +
+      '</section>'
     );
   }
 
@@ -652,10 +809,10 @@
     var list = (W.recipientMatches || []).map(function (m) {
       var sel = W.selectedRecipient && W.selectedRecipient.user_id === m.user_id;
       return (
-        '<button type="button" onclick="walletSelectRecipient(\'' + escHtml(m.user_id) + '\')" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:9px 10px;border:1px solid ' + (sel ? 'var(--act)' : 'var(--bd)') + ';border-radius:10px;background:' + (sel ? 'rgba(46,255,185,.08)' : 'transparent') + ';color:inherit;cursor:pointer">' +
-          '<div style="min-width:0">' +
-            '<div style="font-weight:600;font-size:14.5px">' + escHtml(m.name) + (m.handle ? ' <span class="mu">@' + escHtml(m.handle) + '</span>' : '') + '</div>' +
-            '<div class="mu" style="font-size:12px;font-variant-numeric:tabular-nums">' + escHtml(m.wallet_id) + (m.masked_phone ? ' · ' + escHtml(m.masked_phone) : '') + (m.is_self ? ' · Your account' : '') + '</div>' +
+        '<button type="button" class="pxw-match' + (sel ? ' on' : '') + '" onclick="walletSelectRecipient(\'' + escHtml(m.user_id) + '\')">' +
+          '<div class="pxw-row-main">' +
+            '<div class="pxw-row-title">' + escHtml(m.name) + (m.handle ? ' <span class="mu" style="font-weight:400">@' + escHtml(m.handle) + '</span>' : '') + '</div>' +
+            '<div class="pxw-row-meta" style="font-variant-numeric:tabular-nums">' + escHtml(m.wallet_id) + (m.masked_phone ? ' · ' + escHtml(m.masked_phone) : '') + (m.is_self ? ' · Your account' : '') + '</div>' +
           '</div>' +
           '<span style="font-size:12.5px;font-weight:600;color:' + (sel ? 'var(--act)' : 'var(--mu)') + '">' + (sel ? 'Selected' : 'Select') + '</span>' +
         '</button>'
@@ -666,21 +823,26 @@
       '<div style="display:grid;gap:8px">' +
         '<div style="display:flex;gap:8px">' +
           '<input id="walletRecipientInput" placeholder="' + escHtml(placeholder || "@username, phone number, or PXW Wallet ID") + '" value="' + escHtml(W.recipientQuery) + '" oninput="_wallet.recipientQuery=this.value" onkeydown="if(event.key===\'Enter\')walletLookupRecipient(this.value)" style="flex:1;min-width:0">' +
-          '<button type="button" class="sec" onclick="walletLookupRecipient()" style="white-space:nowrap;flex:none">' + (W.lookupLoading ? "Finding…" : "Find") + '</button>' +
+          '<button type="button" class="pxw-btn-sec" onclick="walletLookupRecipient()" style="white-space:nowrap;flex:none">' + (W.lookupLoading ? "Finding…" : "Find") + '</button>' +
         '</div>' +
-        (W.lookupErr ? '<div class="mu" style="color:#ef4444;font-size:13px">' + escHtml(W.lookupErr) + '</div>' : '') +
-        (list ? '<div style="display:grid;gap:6px">' + list + '</div>' : '') +
+        (W.lookupErr ? '<div class="pxw-err">' + escHtml(W.lookupErr) + '</div>' : '') +
+        (list ? '<div class="pxw-list">' + list + '</div>' : '') +
       '</div>'
     );
   }
 
   window.walletView = function () {
+    ensureWalletStyles();
     if (!window.PX || !PX.u) {
       return (
-        '<div class="card pad" style="margin-top:8px;padding:16px">' +
-          '<div class="name" style="font-size:20px">Sign in to access Procinity Wallet</div>' +
-          '<p class="mu" style="margin:8px 0 18px;font-size:15px;line-height:1.45">Manage your Wallet ID, person-to-person transfers, payment methods, and transaction receipts securely.</p>' +
-          '<button type="button" class="pri" onclick="authRun(\'Sign in to open Procinity Wallet.\',function(){loadWalletDashboard(true);render()},\'in\')" style="width:100%;padding:12px">Sign in</button>' +
+        '<div class="pxw-root" data-procinity-wallet="1">' +
+          '<div class="pxw-guest">' +
+            '<div>' +
+              '<div style="font-size:24px;font-weight:700;letter-spacing:-.02em">Procinity Wallet</div>' +
+              '<p class="mu" style="margin:8px 0 0;font-size:15px;line-height:1.5">Sign in to manage your Wallet ID, person-to-person transfers, payment methods, and transaction receipts securely.</p>' +
+            '</div>' +
+            '<button type="button" class="pxw-btn-pri" onclick="authRun(\'Sign in to open Procinity Wallet.\',function(){loadWalletDashboard(true);render()},\'in\')">Sign in</button>' +
+          '</div>' +
         '</div>'
       );
     }
@@ -691,14 +853,25 @@
     }
 
     if (W.loading && !W.data) {
-      return '<div class="card pad"><div class="name">Loading Procinity Wallet…</div><div class="mu" style="margin-top:4px">Retrieving ledger balance and security status.</div></div>';
+      return (
+        '<div class="pxw-root" data-procinity-wallet="1">' +
+          '<div class="pxw-guest" style="gap:6px">' +
+            '<div style="font-size:17px;font-weight:650">Loading Procinity Wallet…</div>' +
+            '<div class="mu" style="font-size:13.5px">Retrieving balance and security status.</div>' +
+          '</div>' +
+        '</div>'
+      );
     }
     if (W.err && !W.data) {
       return (
-        '<div class="card pad" style="display:grid;gap:10px">' +
-          '<div class="name" style="color:#ef4444">Wallet unavailable</div>' +
-          '<div class="mu">' + escHtml(W.err) + '</div>' +
-          '<button type="button" class="pri" onclick="loadWalletDashboard(true)">Retry</button>' +
+        '<div class="pxw-root" data-procinity-wallet="1">' +
+          '<div class="pxw-guest">' +
+            '<div>' +
+              '<div style="font-size:19px;font-weight:680;color:var(--pxw-err)">Wallet unavailable</div>' +
+              '<div class="mu" style="margin-top:4px;font-size:14px">' + escHtml(W.err) + '</div>' +
+            '</div>' +
+            '<button type="button" class="pxw-btn-pri" onclick="loadWalletDashboard(true)">Retry</button>' +
+          '</div>' +
         '</div>'
       );
     }
@@ -715,40 +888,52 @@
     var outgoingReqs = Array.isArray(d.outgoing_requests) ? d.outgoing_requests : [];
 
     if (W.receiptTx) {
-      return '<div style="display:grid;gap:12px;padding-bottom:24px">' + renderReceiptCard(W.receiptTx) + '</div>';
+      return '<div class="pxw-root" data-procinity-wallet="1">' + renderReceiptCard(W.receiptTx) + '</div>';
     }
 
     var custodyBanner = !custody.live_custody_enabled
-      ? '<div class="card pad" data-wallet-custody-banner="locked" style="border-color:rgba(234,179,8,.35);display:grid;gap:4px">' +
-          '<div style="font-size:13.5px;font-weight:650;color:#eab308">Wallet Custody & Live Transfers Pending Activation</div>' +
-          '<div class="mu" style="font-size:12.5px;line-height:1.45">' + escHtml(custody.notice || "Live deposits, withdrawals, and P2P transfers remain disabled until licensed payment partner and regulatory approval are confirmed.") + '</div>' +
+      ? '<div class="pxw-notice" data-wallet-custody-banner="locked">' +
+          '<span style="color:var(--pxw-warn)">' + pxwIcon("info") + '</span>' +
+          '<div>' +
+            '<div class="pxw-notice-title">Live Transfers Pending Activation</div>' +
+            '<div class="pxw-notice-body">' + escHtml(custody.notice || "Live deposits, withdrawals, and P2P transfers remain disabled until licensed payment partner and regulatory approval are confirmed.") + '</div>' +
+          '</div>' +
         '</div>'
       : '';
 
     var frozenBanner = wal.status !== "active"
-      ? '<div class="card pad" style="border-color:#ef4444;display:grid;gap:4px">' +
-          '<div style="font-size:14px;font-weight:650;color:#ef4444">Wallet ' + escHtml(wal.status) + '</div>' +
-          '<div class="mu" style="font-size:13px">' + escHtml(wal.freeze_reason || "Contact Procinity support for review.") + '</div>' +
+      ? '<div class="pxw-notice pxw-notice-err">' +
+          '<span style="color:var(--pxw-err)">' + pxwIcon("info") + '</span>' +
+          '<div>' +
+            '<div class="pxw-notice-title">Wallet ' + escHtml(wal.status) + '</div>' +
+            '<div class="pxw-notice-body">' + escHtml(wal.freeze_reason || "Contact Procinity support for review.") + '</div>' +
+          '</div>' +
         '</div>'
       : '';
 
-    var heroCard =
-      '<div class="card pad" style="display:grid;gap:12px;padding:16px">' +
-        '<div class="row" style="align-items:flex-start">' +
+    var heroSection =
+      '<header class="pxw-hero">' +
+        '<div class="pxw-hero-top">' +
           '<div style="min-width:0">' +
-            '<div class="mu" style="font-size:13px">Available balance</div>' +
-            '<div data-wallet-balance="1" style="font-size:30px;font-weight:700;letter-spacing:-0.02em;margin-top:2px;font-variant-numeric:tabular-nums">' + escHtml(bal.available_formatted || "UGX 0") + '</div>' +
+            '<div class="pxw-hero-label">Available balance</div>' +
+            '<div class="pxw-balance" data-wallet-balance="1">' + escHtml(bal.available_formatted || "UGX 0") + '</div>' +
             (Number(bal.pending_inbound_minor || 0) > 0 || Number(bal.pending_withdrawal_minor || 0) > 0
-              ? '<div class="mu" style="font-size:12px;margin-top:4px;font-variant-numeric:tabular-nums">Pending in: UGX ' + Number(bal.pending_inbound_minor || 0).toLocaleString() + ' · Held withdrawals: UGX ' + Number(bal.pending_withdrawal_minor || 0).toLocaleString() + '</div>'
+              ? '<div class="pxw-pending-line">Pending in: UGX ' + Number(bal.pending_inbound_minor || 0).toLocaleString() + ' · Held withdrawals: UGX ' + Number(bal.pending_withdrawal_minor || 0).toLocaleString() + '</div>'
               : '') +
           '</div>' +
-          '<button type="button" class="sec" onclick="walletSwitchSub(\'security\')" style="padding:7px 11px;font-size:12.5px;white-space:nowrap">' + (wal.has_pin ? "PIN & Security" : "Set Wallet PIN") + '</button>' +
+          '<button type="button" class="pxw-pin-btn" onclick="walletSwitchSub(\'security\')">' +
+            pxwIcon("lock") +
+            '<span>' + (wal.has_pin ? "PIN & Security" : "Set Wallet PIN") + '</span>' +
+          '</button>' +
         '</div>' +
-        '<div class="row" style="padding-top:10px;border-top:1px solid var(--bd);font-size:13px">' +
-          '<div style="min-width:0"><span class="mu">Wallet ID: </span><b data-wallet-id="1" style="font-variant-numeric:tabular-nums">' + escHtml(wal.wallet_id || "—") + '</b></div>' +
-          '<button type="button" class="sec" onclick="walletCopyMyId()" style="padding:5px 10px;font-size:12px">Copy ID</button>' +
+        '<div class="pxw-id-row">' +
+          '<div class="pxw-id-inline">' +
+            '<span>Wallet ID</span>' +
+            '<span class="pxw-id-val" data-wallet-id="1">' + escHtml(wal.wallet_id || "—") + '</span>' +
+            '<button type="button" class="pxw-icon-btn" aria-label="Copy Wallet ID" title="Copy Wallet ID" onclick="walletCopyMyId()">' + pxwIcon("copy") + '</button>' +
+          '</div>' +
         '</div>' +
-      '</div>';
+      '</header>';
 
     var actions = [
       ["send", "Send"],
@@ -758,79 +943,133 @@
       ["request", "Request"],
     ];
     var actionStrip =
-      '<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px">' +
+      '<div class="pxw-actions">' +
         actions.map(function (a) {
           var active = W.sub === a[0];
-          return '<button type="button" data-wallet-action="' + a[0] + '" onclick="walletSwitchSub(\'' + a[0] + '\')" style="min-height:44px;padding:8px 4px;border-radius:10px;border:1px solid ' + (active ? 'var(--act)' : 'var(--bd)') + ';background:' + (active ? 'var(--ac)' : 'var(--card)') + ';color:' + (active ? '#111' : 'var(--tx)') + ';font:inherit;font-size:12px;font-weight:650;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + a[1] + '</button>';
+          return (
+            '<button type="button" class="pxw-act' + (active ? ' on' : '') + '" data-wallet-action="' + a[0] + '" onclick="walletSwitchSub(\'' + a[0] + '\')">' +
+              '<span class="pxw-act-circle" aria-hidden="true">' + pxwIcon(a[0]) + '</span>' +
+              '<span class="pxw-act-label">' + a[1] + '</span>' +
+            '</button>'
+          );
         }).join("") +
       '</div>';
 
     var navRow =
-      '<div style="display:flex;gap:6px;overflow-x:auto">' +
+      '<div class="pxw-tabs" role="tablist" aria-label="Wallet sections">' +
         [["overview", "Dashboard"], ["history", "History"], ["security", "Methods & Security"]].map(function (t) {
           var active = W.sub === t[0];
-          return '<button type="button" onclick="walletSwitchSub(\'' + t[0] + '\')" class="chip ' + (active ? 'on' : '') + '" style="white-space:nowrap">' + t[1] + '</button>';
+          return '<button type="button" role="tab" aria-selected="' + (active ? 'true' : 'false') + '" onclick="walletSwitchSub(\'' + t[0] + '\')" class="pxw-tab' + (active ? ' on' : '') + '">' + t[1] + '</button>';
         }).join("") +
       '</div>';
 
     var bodyHtml = "";
 
     if (W.sub === "overview") {
+      var pendingIn = incomingReqs.filter(function (x) { return x.status === "pending"; });
       bodyHtml =
-        (incomingReqs.filter(function (x) { return x.status === "pending"; }).length
-          ? '<div class="card pad" style="display:grid;gap:8px"><div class="row"><div class="name" style="font-size:16px">Incoming money requests</div><button type="button" class="sec" style="padding:4px 9px;font-size:12px" onclick="walletSwitchSub(\'receive\')">Open</button></div>' +
-            incomingReqs.filter(function (x) { return x.status === "pending"; }).slice(0, 3).map(function (rq) {
-              return '<div class="row" style="padding-top:8px;border-top:1px solid var(--bd)"><div><div style="font-weight:600">' + escHtml(rq.requester_name) + ' requests ' + escHtml(rq.amount_formatted) + '</div><div class="mu" style="font-size:12px">' + escHtml(rq.note || rq.reference) + '</div></div><button type="button" class="pri" style="padding:6px 11px;font-size:12.5px" onclick="walletPayIncomingRequest(\'' + escHtml(rq.id) + '\')">Pay</button></div>';
-            }).join("") + '</div>'
+        (pendingIn.length
+          ? '<section class="pxw-section">' +
+              '<div class="pxw-section-head">' +
+                '<div class="pxw-section-title">Incoming requests</div>' +
+                '<button type="button" class="pxw-link" onclick="walletSwitchSub(\'receive\')">View all</button>' +
+              '</div>' +
+              '<div class="pxw-list">' +
+                pendingIn.slice(0, 3).map(function (rq) {
+                  return (
+                    '<div class="pxw-row">' +
+                      '<div class="pxw-row-lead">' +
+                        '<span class="pxw-tx-ico in" aria-hidden="true">' + pxwIcon("request") + '</span>' +
+                        '<div class="pxw-row-main">' +
+                          '<div class="pxw-row-title">' + escHtml(rq.requester_name) + '</div>' +
+                          '<div class="pxw-row-meta">' + escHtml(rq.amount_formatted) + (rq.note ? ' · ' + escHtml(rq.note) : '') + '</div>' +
+                        '</div>' +
+                      '</div>' +
+                      '<button type="button" class="pxw-sm-btn pri" onclick="walletPayIncomingRequest(\'' + escHtml(rq.id) + '\')">Pay</button>' +
+                    '</div>'
+                  );
+                }).join("") +
+              '</div>' +
+            '</section>'
           : '') +
-        '<div class="card pad" style="display:grid;gap:8px">' +
-          '<div class="row"><div class="name" style="font-size:17px">Recent transactions</div><button type="button" class="sec" style="padding:5px 10px;font-size:12.5px" onclick="walletSwitchSub(\'history\')">Transaction history</button></div>' +
+        '<section class="pxw-section">' +
+          '<div class="pxw-section-head">' +
+            '<div class="pxw-section-title">Recent transactions</div>' +
+            '<button type="button" class="pxw-link" onclick="walletSwitchSub(\'history\')">Transaction history</button>' +
+          '</div>' +
           renderTransactionList(recent, "No wallet transactions yet.") +
-        '</div>' +
-        '<div class="card pad" style="display:grid;gap:8px">' +
-          '<div class="row"><div class="name" style="font-size:16px">Supported payment rails</div><button type="button" class="sec" style="padding:5px 10px;font-size:12.5px" onclick="walletSwitchSub(\'security\')">Manage</button></div>' +
-          '<div style="display:grid;gap:6px">' +
+        '</section>' +
+        '<section class="pxw-section">' +
+          '<div class="pxw-section-head">' +
+            '<div class="pxw-section-title">Supported payment methods</div>' +
+            '<button type="button" class="pxw-link" onclick="walletSwitchSub(\'security\')">Manage</button>' +
+          '</div>' +
+          '<div class="pxw-list">' +
             catalog.map(function (m) {
-              return '<div class="row" style="padding-top:6px;border-top:1px solid var(--bd);font-size:13.5px"><span>' + escHtml(m.label) + '</span><span class="mu" style="font-size:12px">' + escHtml(m.currencies.join(" / ")) + '</span></div>';
+              return (
+                '<div class="pxw-row">' +
+                  '<div class="pxw-row-lead">' +
+                    '<span class="pxw-rail-ico" aria-hidden="true">' + pxwIcon(railIconName(m)) + '</span>' +
+                    '<div class="pxw-row-main">' +
+                      '<div class="pxw-row-title" style="font-weight:550">' + escHtml(m.label) + '</div>' +
+                    '</div>' +
+                  '</div>' +
+                  '<span class="pxw-rail-curr">' + escHtml(m.currencies.join(" · ")) + '</span>' +
+                '</div>'
+              );
             }).join("") +
           '</div>' +
-        '</div>';
+        '</section>';
     } else if (W.sub === "send") {
       bodyHtml = W.quote
         ? renderConfirmationPanel(W.quote, "p2p_send")
-        : '<div class="card pad" style="display:grid;gap:12px">' +
-            '<div class="name" style="font-size:18px">Send money</div>' +
-            '<div class="mu" style="font-size:13px">Find any registered Procinity user by @username, phone number, or Wallet ID.</div>' +
-            renderRecipientLookupBlock("@username, phone number, or PXW Wallet ID") +
-            '<div><label class="mu" style="display:block;margin-bottom:5px;font-size:13px">Amount (' + escHtml(W.currency || "UGX") + ')</label><input type="number" min="1" placeholder="e.g. 25000" value="' + escHtml(W.amount) + '" oninput="_wallet.amount=this.value"></div>' +
-            '<div><label class="mu" style="display:block;margin-bottom:5px;font-size:13px">Note (optional)</label><input placeholder="What is this for?" value="' + escHtml(W.note) + '" oninput="_wallet.note=this.value"></div>' +
-            (W.quoteErr ? '<div style="color:#ef4444;font-size:13.5px">' + escHtml(W.quoteErr) + '</div>' : '') +
-            '<button type="button" class="pri" onclick="walletRequestQuote(\'p2p_send\')" style="width:100%;padding:12px">Review transfer</button>' +
-          '</div>';
+        : '<section class="pxw-section">' +
+            '<div class="pxw-section-title" style="font-size:19px">Send money</div>' +
+            '<div class="pxw-section-sub">Find any registered Procinity user by @username, phone number, or Wallet ID.</div>' +
+            '<div class="pxw-form">' +
+              renderRecipientLookupBlock("@username, phone number, or PXW Wallet ID") +
+              '<div class="pxw-field"><label>Amount (' + escHtml(W.currency || "UGX") + ')</label><input type="number" min="1" placeholder="e.g. 25000" value="' + escHtml(W.amount) + '" oninput="_wallet.amount=this.value"></div>' +
+              '<div class="pxw-field"><label>Note (optional)</label><input placeholder="What is this for?" value="' + escHtml(W.note) + '" oninput="_wallet.note=this.value"></div>' +
+              (W.quoteErr ? '<div class="pxw-err">' + escHtml(W.quoteErr) + '</div>' : '') +
+              '<button type="button" class="pxw-btn-pri" onclick="walletRequestQuote(\'p2p_send\')">Review transfer</button>' +
+            '</div>' +
+          '</section>';
     } else if (W.sub === "receive") {
       renderReceiveQr(wal.wallet_id);
       bodyHtml =
-        '<div class="card pad" style="display:grid;gap:12px">' +
-          '<div class="name" style="font-size:18px">Receive money</div>' +
-          '<div class="mu" style="font-size:13px">Share your Wallet ID or @username so other Procinity members can pay you directly.</div>' +
-          '<div id="walletQrTarget" style="display:flex;justify-content:center;padding:8px 0"></div>' +
-          '<div class="row" style="padding:10px 12px;border:1px solid var(--bd);border-radius:10px"><div><div class="mu" style="font-size:12px">Your Wallet ID</div><div style="font-weight:700;font-variant-numeric:tabular-nums">' + escHtml(wal.wallet_id) + '</div></div><button type="button" class="sec" onclick="walletCopyMyId()">Copy</button></div>' +
-          (PX.u.handle ? '<div class="row" style="padding:10px 12px;border:1px solid var(--bd);border-radius:10px"><div><div class="mu" style="font-size:12px">Your @username</div><div style="font-weight:600">@' + escHtml(PX.u.handle) + '</div></div><button type="button" class="sec" onclick="walletCopySelfHandle()">Copy</button></div>' : '') +
-        '</div>' +
-        '<div class="card pad" style="display:grid;gap:8px">' +
-          '<div class="name" style="font-size:16px">Incoming payment requests</div>' +
+        '<section class="pxw-section">' +
+          '<div class="pxw-section-title" style="font-size:19px">Receive money</div>' +
+          '<div class="pxw-section-sub">Share your Wallet ID or @username so other Procinity members can pay you directly.</div>' +
+          '<div id="walletQrTarget" style="display:flex;justify-content:center;padding:12px 0 8px"></div>' +
+          '<div class="pxw-list">' +
+            '<div class="pxw-recv-row">' +
+              '<div><div class="mu" style="font-size:12px">Your Wallet ID</div><div style="font-weight:700;font-size:15px;font-variant-numeric:tabular-nums">' + escHtml(wal.wallet_id) + '</div></div>' +
+              '<button type="button" class="pxw-sm-btn" onclick="walletCopyMyId()">Copy</button>' +
+            '</div>' +
+            (PX.u.handle
+              ? '<div class="pxw-recv-row">' +
+                  '<div><div class="mu" style="font-size:12px">Your @username</div><div style="font-weight:600;font-size:15px">@' + escHtml(PX.u.handle) + '</div></div>' +
+                  '<button type="button" class="pxw-sm-btn" onclick="walletCopySelfHandle()">Copy</button>' +
+                '</div>'
+              : '') +
+          '</div>' +
+        '</section>' +
+        '<section class="pxw-section">' +
+          '<div class="pxw-section-head"><div class="pxw-section-title">Incoming payment requests</div></div>' +
           (incomingReqs.length
-            ? incomingReqs.map(function (rq) {
-                return '<div style="padding-top:10px;border-top:1px solid var(--bd);display:grid;gap:6px">' +
-                  '<div class="row"><div><b>' + escHtml(rq.requester_name) + '</b> <span class="mu">@' + escHtml(rq.requester_handle || "") + '</span></div><span style="font-weight:700;font-variant-numeric:tabular-nums">' + escHtml(rq.amount_formatted) + '</span></div>' +
-                  '<div class="mu" style="font-size:12.5px">' + escHtml(rq.reference) + (rq.note ? ' · ' + escHtml(rq.note) : '') + ' · <span style="color:' + statusLabelColor(rq.status) + '">' + escHtml(rq.status) + '</span></div>' +
-                  (rq.status === "pending"
-                    ? '<div style="display:flex;gap:8px"><button type="button" class="pri" style="flex:1" onclick="walletPayIncomingRequest(\'' + escHtml(rq.id) + '\')">Pay request</button><button type="button" class="sec" style="flex:1" onclick="walletRespondRequest(\'' + escHtml(rq.id) + '\',\'decline\')">Decline</button></div>'
-                    : '') +
-                '</div>';
-              }).join("")
-            : '<div class="mu" style="font-size:13px">No incoming payment requests yet.</div>') +
-        '</div>';
+            ? '<div class="pxw-list">' + incomingReqs.map(function (rq) {
+                return (
+                  '<div style="padding:13px 0;border-bottom:1px solid var(--pxw-div);display:grid;gap:8px">' +
+                    '<div class="row"><div><b>' + escHtml(rq.requester_name) + '</b> <span class="mu">@' + escHtml(rq.requester_handle || "") + '</span></div><span style="font-weight:700;font-variant-numeric:tabular-nums">' + escHtml(rq.amount_formatted) + '</span></div>' +
+                    '<div class="mu" style="font-size:12.5px">' + escHtml(rq.reference) + (rq.note ? ' · ' + escHtml(rq.note) : '') + ' · <span style="color:' + statusLabelColor(rq.status) + ';font-weight:600">' + escHtml(rq.status) + '</span></div>' +
+                    (rq.status === "pending"
+                      ? '<div style="display:flex;gap:8px"><button type="button" class="pxw-btn-pri" style="flex:1;min-height:40px;font-size:13.5px" onclick="walletPayIncomingRequest(\'' + escHtml(rq.id) + '\')">Pay request</button><button type="button" class="pxw-btn-sec" style="flex:1;min-height:40px" onclick="walletRespondRequest(\'' + escHtml(rq.id) + '\',\'decline\')">Decline</button></div>'
+                      : '') +
+                  '</div>'
+                );
+              }).join("") + '</div>'
+            : '<div class="pxw-empty">No incoming payment requests yet.</div>') +
+        '</section>';
     } else if (W.sub === "add" || W.sub === "withdraw") {
       var isWithdraw = W.sub === "withdraw";
       var eligibleMethods = catalog.filter(function (m) { return isWithdraw ? m.supportsWithdrawal : m.supportsDeposit; });
@@ -840,53 +1079,63 @@
       var activeSpec = eligibleMethods.find(function (m) { return m.id === W.method; }) || eligibleMethods[0] || {};
       bodyHtml = W.quote
         ? renderConfirmationPanel(W.quote, isWithdraw ? "withdrawal" : "deposit")
-        : '<div class="card pad" style="display:grid;gap:12px">' +
-            '<div class="name" style="font-size:18px">' + (isWithdraw ? "Withdraw money" : "Add money") + '</div>' +
-            '<div><label class="mu" style="display:block;margin-bottom:5px;font-size:13px">Payment method</label>' +
-              '<select onchange="_wallet.method=this.value;render()">' +
-                eligibleMethods.map(function (m) {
-                  return '<option value="' + escHtml(m.id) + '"' + (W.method === m.id ? ' selected' : '') + '>' + escHtml(m.label) + '</option>';
-                }).join("") +
-              '</select>' +
-            '</div>' +
-            (savedPMs.length
-              ? '<div><div class="mu" style="font-size:12.5px;margin-bottom:4px">Saved methods (tap to use)</div><div style="display:flex;gap:6px;flex-wrap:wrap">' +
-                  savedPMs.filter(function (pm) { return pm.method_type === W.method; }).map(function (pm) {
-                    return '<button type="button" class="sec" style="font-size:12px;padding:6px 10px" onclick="walletUseSavedMethod(\'' + escHtml(pm.id) + '\')">' + escHtml(pm.label) + ' · ' + escHtml(pm.masked_account) + '</button>';
+        : '<section class="pxw-section">' +
+            '<div class="pxw-section-title" style="font-size:19px">' + (isWithdraw ? "Withdraw money" : "Add money") + '</div>' +
+            '<div class="pxw-form">' +
+              '<div class="pxw-field"><label>Payment method</label>' +
+                '<select onchange="_wallet.method=this.value;render()">' +
+                  eligibleMethods.map(function (m) {
+                    return '<option value="' + escHtml(m.id) + '"' + (W.method === m.id ? ' selected' : '') + '>' + escHtml(m.label) + '</option>';
                   }).join("") +
-                '</div></div>'
-              : '') +
-            '<div><label class="mu" style="display:block;margin-bottom:5px;font-size:13px">' + (isWithdraw ? "Destination account / phone" : "Source account / phone / card") + '</label>' +
-              '<input placeholder="' + escHtml(activeSpec.accountHint || "Account or mobile number") + '" value="' + escHtml(W.accountNumber) + '" oninput="_wallet.accountNumber=this.value">' +
+                '</select>' +
+              '</div>' +
+              (savedPMs.filter(function (pm) { return pm.method_type === W.method; }).length
+                ? '<div class="pxw-field"><label>Saved methods (tap to use)</label><div style="display:flex;gap:6px;flex-wrap:wrap">' +
+                    savedPMs.filter(function (pm) { return pm.method_type === W.method; }).map(function (pm) {
+                      return '<button type="button" class="pxw-sm-btn" onclick="walletUseSavedMethod(\'' + escHtml(pm.id) + '\')">' + escHtml(pm.label) + ' · ' + escHtml(pm.masked_account) + '</button>';
+                    }).join("") +
+                  '</div></div>'
+                : '') +
+              '<div class="pxw-field"><label>' + (isWithdraw ? "Destination account / phone" : "Source account / phone / card") + '</label>' +
+                '<input placeholder="' + escHtml(activeSpec.accountHint || "Account or mobile number") + '" value="' + escHtml(W.accountNumber) + '" oninput="_wallet.accountNumber=this.value">' +
+              '</div>' +
+              '<div class="pxw-field"><label>Amount (' + escHtml(W.currency || "UGX") + ')</label>' +
+                '<input type="number" min="1" placeholder="e.g. 50000" value="' + escHtml(W.amount) + '" oninput="_wallet.amount=this.value">' +
+              '</div>' +
+              (W.quoteErr ? '<div class="pxw-err">' + escHtml(W.quoteErr) + '</div>' : '') +
+              '<button type="button" class="pxw-btn-pri" onclick="walletRequestQuote(\'' + (isWithdraw ? "withdrawal" : "deposit") + '\')">' + (isWithdraw ? "Review withdrawal" : "Review deposit") + '</button>' +
             '</div>' +
-            '<div><label class="mu" style="display:block;margin-bottom:5px;font-size:13px">Amount (' + escHtml(W.currency || "UGX") + ')</label>' +
-              '<input type="number" min="1" placeholder="e.g. 50000" value="' + escHtml(W.amount) + '" oninput="_wallet.amount=this.value">' +
-            '</div>' +
-            (W.quoteErr ? '<div style="color:#ef4444;font-size:13.5px">' + escHtml(W.quoteErr) + '</div>' : '') +
-            '<button type="button" class="pri" onclick="walletRequestQuote(\'' + (isWithdraw ? "withdrawal" : "deposit") + '\')" style="width:100%;padding:12px">' + (isWithdraw ? "Review withdrawal" : "Review deposit") + '</button>' +
-          '</div>';
+          '</section>';
     } else if (W.sub === "request") {
       bodyHtml =
-        '<div class="card pad" style="display:grid;gap:12px">' +
-          '<div class="name" style="font-size:18px">Request money</div>' +
-          '<div class="mu" style="font-size:13px">Request a direct payment from any registered Procinity user.</div>' +
-          renderRecipientLookupBlock("Payer @username, phone number, or PXW Wallet ID") +
-          '<div><label class="mu" style="display:block;margin-bottom:5px;font-size:13px">Amount (' + escHtml(W.currency || "UGX") + ')</label><input type="number" min="1" placeholder="e.g. 20000" value="' + escHtml(W.amount) + '" oninput="_wallet.amount=this.value"></div>' +
-          '<div><label class="mu" style="display:block;margin-bottom:5px;font-size:13px">Reason / Note</label><input placeholder="e.g. Order settlement or split bill" value="' + escHtml(W.note) + '" oninput="_wallet.note=this.value"></div>' +
-          (W.actionErr ? '<div style="color:#ef4444;font-size:13.5px">' + escHtml(W.actionErr) + '</div>' : '') +
-          (W.actionMsg ? '<div style="color:var(--act);font-size:13.5px">' + escHtml(W.actionMsg) + '</div>' : '') +
-          '<button type="button" class="pri" ' + (W.submitting ? 'disabled ' : '') + 'onclick="walletSendRequest()" style="width:100%;padding:12px">' + (W.submitting ? "Sending…" : "Send money request") + '</button>' +
-        '</div>' +
-        '<div class="card pad" style="display:grid;gap:8px">' +
-          '<div class="name" style="font-size:16px">Outgoing requests</div>' +
+        '<section class="pxw-section">' +
+          '<div class="pxw-section-title" style="font-size:19px">Request money</div>' +
+          '<div class="pxw-section-sub">Request a direct payment from any registered Procinity user.</div>' +
+          '<div class="pxw-form">' +
+            renderRecipientLookupBlock("Payer @username, phone number, or PXW Wallet ID") +
+            '<div class="pxw-field"><label>Amount (' + escHtml(W.currency || "UGX") + ')</label><input type="number" min="1" placeholder="e.g. 20000" value="' + escHtml(W.amount) + '" oninput="_wallet.amount=this.value"></div>' +
+            '<div class="pxw-field"><label>Reason / Note</label><input placeholder="e.g. Order settlement or split bill" value="' + escHtml(W.note) + '" oninput="_wallet.note=this.value"></div>' +
+            (W.actionErr ? '<div class="pxw-err">' + escHtml(W.actionErr) + '</div>' : '') +
+            (W.actionMsg ? '<div class="pxw-ok">' + escHtml(W.actionMsg) + '</div>' : '') +
+            '<button type="button" class="pxw-btn-pri" ' + (W.submitting ? 'disabled ' : '') + 'onclick="walletSendRequest()">' + (W.submitting ? "Sending…" : "Send money request") + '</button>' +
+          '</div>' +
+        '</section>' +
+        '<section class="pxw-section">' +
+          '<div class="pxw-section-head"><div class="pxw-section-title">Outgoing requests</div></div>' +
           (outgoingReqs.length
-            ? outgoingReqs.map(function (rq) {
-                return '<div class="row" style="padding-top:8px;border-top:1px solid var(--bd)"><div><div style="font-weight:600">' + escHtml(rq.payer_name || "Member") + ' · ' + escHtml(rq.amount_formatted) + '</div><div class="mu" style="font-size:12px">' + escHtml(rq.reference) + ' · <span style="color:' + statusLabelColor(rq.status) + '">' + escHtml(rq.status) + '</span></div></div>' +
-                  (rq.status === "pending" ? '<button type="button" class="sec" style="padding:5px 10px;font-size:12px" onclick="walletRespondRequest(\'' + escHtml(rq.id) + '\',\'cancel\')">Cancel</button>' : '') +
-                '</div>';
-              }).join("")
-            : '<div class="mu" style="font-size:13px">No outgoing payment requests yet.</div>') +
-        '</div>';
+            ? '<div class="pxw-list">' + outgoingReqs.map(function (rq) {
+                return (
+                  '<div class="pxw-row">' +
+                    '<div class="pxw-row-main">' +
+                      '<div class="pxw-row-title">' + escHtml(rq.payer_name || "Member") + ' · ' + escHtml(rq.amount_formatted) + '</div>' +
+                      '<div class="pxw-row-meta">' + escHtml(rq.reference) + ' · <span style="color:' + statusLabelColor(rq.status) + ';font-weight:600">' + escHtml(rq.status) + '</span></div>' +
+                    '</div>' +
+                    (rq.status === "pending" ? '<button type="button" class="pxw-sm-btn" onclick="walletRespondRequest(\'' + escHtml(rq.id) + '\',\'cancel\')">Cancel</button>' : '') +
+                  '</div>'
+                );
+              }).join("") + '</div>'
+            : '<div class="pxw-empty">No outgoing payment requests yet.</div>') +
+        '</section>';
     } else if (W.sub === "history") {
       var qLower = String(W.historyQuery || "").trim().toLowerCase();
       var filtered = allTx.filter(function (tx) {
@@ -898,45 +1147,56 @@
         return true;
       });
       bodyHtml =
-        '<div class="card pad" style="display:grid;gap:10px">' +
-          '<div class="name" style="font-size:18px">Transaction history</div>' +
+        '<section class="pxw-section" style="gap:10px">' +
+          '<div class="pxw-section-title" style="font-size:19px">Transaction history</div>' +
           '<input type="search" placeholder="Filter by reference, counterparty, or note" value="' + escHtml(W.historyQuery) + '" oninput="_wallet.historyQuery=this.value;render()">' +
-          '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+          '<div class="pxw-filters">' +
             ["all", "pending", "successful", "failed", "reversed"].map(function (st) {
-              return '<button type="button" class="chip ' + (W.historyFilter === st ? 'on' : '') + '" onclick="_wallet.historyFilter=\'' + st + '\';render()">' + st.charAt(0).toUpperCase() + st.slice(1) + '</button>';
+              return '<button type="button" class="pxw-filter' + (W.historyFilter === st ? ' on' : '') + '" onclick="_wallet.historyFilter=\'' + st + '\';render()">' + st.charAt(0).toUpperCase() + st.slice(1) + '</button>';
             }).join("") +
           '</div>' +
           renderTransactionList(filtered, "No transactions match the selected filter.") +
-        '</div>';
+        '</section>';
     } else if (W.sub === "security") {
       var hasPin = !!wal.has_pin;
       bodyHtml =
-        '<div class="card pad" style="display:grid;gap:10px">' +
-          '<div class="name" style="font-size:18px">' + (hasPin ? "Change Wallet PIN" : "Create Wallet PIN") + '</div>' +
-          '<div class="mu" style="font-size:13px">Your 4–6 digit Wallet PIN authorizes transfers and withdrawals on the server.</div>' +
-          (hasPin
-            ? '<input type="password" inputmode="numeric" maxlength="6" placeholder="Current Wallet PIN" value="' + escHtml(W.pinFormCurrent) + '" oninput="_wallet.pinFormCurrent=this.value">'
-            : (!d.otp_email_configured && PX.u.hasPassword
-                ? '<input type="password" placeholder="Account password (identity check)" value="' + escHtml(W.pinFormPassword) + '" oninput="_wallet.pinFormPassword=this.value">'
-                : '')) +
-          '<input type="password" inputmode="numeric" maxlength="6" placeholder="New Wallet PIN (4–6 digits)" value="' + escHtml(W.pinFormNext) + '" oninput="_wallet.pinFormNext=this.value">' +
-          '<div style="display:flex;gap:8px">' +
-            '<input type="text" inputmode="numeric" maxlength="6" placeholder="OTP code (email)" value="' + escHtml(W.otpCode) + '" oninput="_wallet.otpCode=this.value" style="flex:1;min-width:0">' +
-            '<button type="button" class="sec" style="white-space:nowrap;flex:none" onclick="walletSendOtp(\'' + (hasPin ? "pin_change" : "pin_set") + '\',\'pin\')">' + (W.otpSending ? "Sending…" : "Send OTP") + '</button>' +
+        '<section class="pxw-section">' +
+          '<div class="pxw-section-title" style="font-size:19px">' + (hasPin ? "Change Wallet PIN" : "Create Wallet PIN") + '</div>' +
+          '<div class="pxw-section-sub">Your 4–6 digit Wallet PIN authorizes transfers and withdrawals on the server.</div>' +
+          '<div class="pxw-form">' +
+            (hasPin
+              ? '<input type="password" inputmode="numeric" maxlength="6" placeholder="Current Wallet PIN" value="' + escHtml(W.pinFormCurrent) + '" oninput="_wallet.pinFormCurrent=this.value">'
+              : (!d.otp_email_configured && PX.u.hasPassword
+                  ? '<input type="password" placeholder="Account password (identity check)" value="' + escHtml(W.pinFormPassword) + '" oninput="_wallet.pinFormPassword=this.value">'
+                  : '')) +
+            '<input type="password" inputmode="numeric" maxlength="6" placeholder="New Wallet PIN (4–6 digits)" value="' + escHtml(W.pinFormNext) + '" oninput="_wallet.pinFormNext=this.value">' +
+            '<div style="display:flex;gap:8px">' +
+              '<input type="text" inputmode="numeric" maxlength="6" placeholder="OTP code (email)" value="' + escHtml(W.otpCode) + '" oninput="_wallet.otpCode=this.value" style="flex:1;min-width:0">' +
+              '<button type="button" class="pxw-btn-sec" style="white-space:nowrap;flex:none" onclick="walletSendOtp(\'' + (hasPin ? "pin_change" : "pin_set") + '\',\'pin\')">' + (W.otpSending ? "Sending…" : "Send OTP") + '</button>' +
+            '</div>' +
+            (W.pinFormErr ? '<div class="pxw-err">' + escHtml(W.pinFormErr) + '</div>' : '') +
+            (W.pinFormMsg ? '<div class="pxw-ok">' + escHtml(W.pinFormMsg) + '</div>' : '') +
+            '<button type="button" class="pxw-btn-pri" onclick="walletSubmitPinForm()">' + (hasPin ? "Update Wallet PIN" : "Save Wallet PIN") + '</button>' +
           '</div>' +
-          (W.pinFormErr ? '<div style="color:#ef4444;font-size:13px">' + escHtml(W.pinFormErr) + '</div>' : '') +
-          (W.pinFormMsg ? '<div style="color:var(--act);font-size:13px">' + escHtml(W.pinFormMsg) + '</div>' : '') +
-          '<button type="button" class="pri" onclick="walletSubmitPinForm()" style="width:100%">' + (hasPin ? "Update Wallet PIN" : "Save Wallet PIN") + '</button>' +
-        '</div>' +
-        '<div class="card pad" style="display:grid;gap:10px">' +
-          '<div class="name" style="font-size:17px">Linked payment methods</div>' +
+        '</section>' +
+        '<div class="pxw-divider"></div>' +
+        '<section class="pxw-section" style="padding-top:8px;gap:12px">' +
+          '<div class="pxw-section-title" style="font-size:17px">Linked payment methods</div>' +
           (savedPMs.length
-            ? savedPMs.map(function (pm) {
-                return '<div class="row" style="padding-top:8px;border-top:1px solid var(--bd)"><div><div style="font-weight:600">' + escHtml(pm.label) + '</div><div class="mu" style="font-size:12.5px">' + escHtml(pm.masked_account) + ' · ' + escHtml(pm.currency) + '</div></div><button type="button" class="sec" style="padding:5px 9px;font-size:12px" onclick="walletRemovePaymentMethod(\'' + escHtml(pm.id) + '\')">Remove</button></div>';
-              }).join("")
-            : '<div class="mu" style="font-size:13px">No linked payment methods yet.</div>') +
-          '<div style="padding-top:10px;border-top:1px solid var(--bd);display:grid;gap:8px">' +
-            '<div style="font-weight:600;font-size:14px">Link a new payment method</div>' +
+            ? '<div class="pxw-list">' + savedPMs.map(function (pm) {
+                return (
+                  '<div class="pxw-row">' +
+                    '<div class="pxw-row-main">' +
+                      '<div class="pxw-row-title">' + escHtml(pm.label) + '</div>' +
+                      '<div class="pxw-row-meta">' + escHtml(pm.masked_account) + ' · ' + escHtml(pm.currency) + '</div>' +
+                    '</div>' +
+                    '<button type="button" class="pxw-sm-btn" onclick="walletRemovePaymentMethod(\'' + escHtml(pm.id) + '\')">Remove</button>' +
+                  '</div>'
+                );
+              }).join("") + '</div>'
+            : '<div class="pxw-empty" style="padding:6px 0">No linked payment methods yet.</div>') +
+          '<div class="pxw-form" style="padding-top:6px">' +
+            '<div style="font-weight:600;font-size:14px;color:var(--tx)">Link a new payment method</div>' +
             '<select onchange="_wallet.pmMethodType=this.value">' +
               catalog.map(function (m) {
                 return '<option value="' + escHtml(m.id) + '"' + (W.pmMethodType === m.id ? ' selected' : '') + '>' + escHtml(m.label) + '</option>';
@@ -944,18 +1204,18 @@
             '</select>' +
             '<input placeholder="Label (e.g. Personal MTN MoMo)" value="' + escHtml(W.pmLabel) + '" oninput="_wallet.pmLabel=this.value">' +
             '<input placeholder="Mobile number, account, or card last 4" value="' + escHtml(W.pmAccount) + '" oninput="_wallet.pmAccount=this.value">' +
-            (W.pmErr ? '<div style="color:#ef4444;font-size:13px">' + escHtml(W.pmErr) + '</div>' : '') +
-            (W.pmMsg ? '<div style="color:var(--act);font-size:13px">' + escHtml(W.pmMsg) + '</div>' : '') +
-            '<button type="button" class="sec" onclick="walletAddPaymentMethod()">Link payment method</button>' +
+            (W.pmErr ? '<div class="pxw-err">' + escHtml(W.pmErr) + '</div>' : '') +
+            (W.pmMsg ? '<div class="pxw-ok">' + escHtml(W.pmMsg) + '</div>' : '') +
+            '<button type="button" class="pxw-btn-sec" onclick="walletAddPaymentMethod()" style="width:100%">Link payment method</button>' +
           '</div>' +
-        '</div>';
+        '</section>';
     }
 
     return (
-      '<div data-procinity-wallet="1" style="display:grid;gap:12px;padding-bottom:28px">' +
+      '<div class="pxw-root" data-procinity-wallet="1">' +
         custodyBanner +
         frozenBanner +
-        heroCard +
+        heroSection +
         actionStrip +
         navRow +
         bodyHtml +
