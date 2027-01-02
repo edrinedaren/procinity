@@ -6404,10 +6404,10 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
       return [1, 3, 7, 30].includes(n) ? n : null;
     };
     const sharedDays = parsePeriodParam("days") ?? parsePeriodParam("period_days");
-    const visitorDays = parsePeriodParam("visitor_days") ?? sharedDays ?? 1;
-    const registrationDays = parsePeriodParam("registration_days") ?? sharedDays ?? visitorDays ?? 1;
-    const usageDays = parsePeriodParam("usage_days") ?? sharedDays ?? visitorDays ?? 1;
-    const periodDays = sharedDays ?? visitorDays ?? 1;
+    const visitorDays = parsePeriodParam("visitor_days") ?? sharedDays ?? 7;
+    const registrationDays = parsePeriodParam("registration_days") ?? sharedDays ?? 1;
+    const usageDays = parsePeriodParam("usage_days") ?? sharedDays ?? 1;
+    const periodDays = sharedDays ?? 1;
 
     const userColumns = await read("user_columns", async () => {
       const info = await env.DB.prepare("PRAGMA table_info(users)").all();
