@@ -6486,6 +6486,11 @@ window.addEventListener("scroll", function() {
   }
   var cachedVisitorId="";
   var cachedVisitRec=null;
+  var memQueue=[];
+  try{
+    var storedQ=JSON.parse(localStorage.getItem(QUEUE_KEY)||"[]");
+    if(Array.isArray(storedQ))memQueue=storedQ.slice(-25);
+  }catch(e){}
   function readCookieVid(){
     try{
       var m=String(document.cookie||"").match(/(?:^|;\s*)pc_vid=([A-Za-z0-9_-]{16,100})/);
@@ -6511,6 +6516,12 @@ window.addEventListener("scroll", function() {
   }
   window.__pxGetVisitorId=getVisitorId;
   window.__pxAnalyticsHealth={ok:null,lastStatus:0,lastError:"",lastSentAt:0,pending:0};
+  function peekExistingVisit(){
+    var now=Date.now(),rec=null;
+    try{rec=JSON.parse(sessionStorage.getItem(VISIT_KEY)||"null");}catch(e){}
+    if(!rec&&cachedVisitRec)rec=cachedVisitRec;
+    return !!(rec&&rec.id&&/^[A-Za-z0-9_-]{12,100}$/.test(rec.id)&&(now-Number(rec.ts||0))<=INACTIVITY_MS);
+  }
   function getOrCreateVisitId(){
     var now=Date.now(),rec=null;
     try{rec=JSON.parse(sessionStorage.getItem(VISIT_KEY)||"null");}catch(e){}
@@ -6531,11 +6542,12 @@ window.addEventListener("scroll", function() {
     return ep||"app/presence";
   }
   function readQueue(){
-    try{var q=JSON.parse(localStorage.getItem(QUEUE_KEY)||"[]");return Array.isArray(q)?q.slice(-25):[];}catch(e){return [];}
+    return memQueue.slice(-25);
   }
   function writeQueue(q){
-    try{localStorage.setItem(QUEUE_KEY,JSON.stringify(q.slice(-25)));}catch(e){}
-    try{window.__pxAnalyticsHealth.pending=Math.min(25,q.length);}catch(e){}
+    memQueue=Array.isArray(q)?q.slice(-25):[];
+    try{localStorage.setItem(QUEUE_KEY,JSON.stringify(memQueue));}catch(e){}
+    try{window.__pxAnalyticsHealth.pending=Math.min(25,memQueue.length);}catch(e){}
   }
   function enqueue(item){
     var q=readQueue();
@@ -6613,6 +6625,7 @@ window.addEventListener("scroll", function() {
       scheduleRetry();
     });
   }
+  var hadExistingVisitSession=peekExistingVisit();
   getVisitorId();
   getOrCreateVisitId();
   var lastTrackedTab="";
@@ -6654,10 +6667,12 @@ window.addEventListener("scroll", function() {
   };
   var last=Date.now();
   function heartbeat(useBeacon){
+    if(typeof document!=="undefined"&&document.prerendering)return;
     var now=Date.now(),elapsed=Math.max(0,Math.min(30,Math.round((now-last)/1000)));
+    var minSec=useBeacon?1:5;
+    if(!useBeacon&&typeof document!=="undefined"&&document.visibilityState!=="visible")return;
+    if(elapsed<minSec)return;
     last=now;
-    if(!useBeacon&&document.visibilityState!=="visible")return;
-    if(elapsed<10)return;
     var payload={visitor_id:getVisitorId(),seconds:elapsed,visit_id:getOrCreateVisitId()};
     sendEvent("app/activity",payload,!!useBeacon).then(function(res){
       if(!(res&&res.ok)&&!(res&&res.drop)&&!useBeacon){
@@ -6667,8 +6682,23 @@ window.addEventListener("scroll", function() {
     });
   }
   var initPath=(typeof location!=="undefined"?(location.pathname+(location.search||"")+(location.hash||"")):"/")||"/";
-  window.__pxTrackVisit({pageView:false,path:initPath});
-  setInterval(function(){heartbeat(false);},15000);
+  var initialStarted=false;
+  function startInitialTracking(){
+    if(initialStarted)return;
+    initialStarted=true;
+    last=Date.now();
+    window.__pxTrackVisit({
+      pageView:hadExistingVisitSession,
+      path:initPath,
+      viewKey:hadExistingVisitSession?("reload:"+makeId().slice(0,8)):undefined
+    });
+  }
+  if(typeof document!=="undefined"&&document.prerendering){
+    document.addEventListener("prerenderingchange",startInitialTracking,{once:true});
+  } else {
+    startInitialTracking();
+  }
+  setInterval(function(){heartbeat(false);},10000);
   document.addEventListener("visibilitychange",function(){
     if(document.visibilityState==="visible"){last=Date.now();flushQueue(false);}
     else{heartbeat(true);}
@@ -18053,7 +18083,13 @@ function adminView(){
   if(!window._adminDash&&!window._adminDashLoading&&!window._adminDashErr)setTimeout(function(){loadAdminDashboard();},0);
   var d=window._adminDash||{},t=d.totals||{},a=d.activity||{},du=d.daily_usage||{},vs=d.visitor_stats||{},recentV=Array.isArray(d.recent_visitors)?d.recent_visitors:[];
   var fmt=function(n){return n===null||n===undefined?"Unavailable":Number(n).toLocaleString();};
-  var mins=function(sec){return sec===null||sec===undefined?"Unavailable":Math.round(Number(sec)/60)+" min";};
+  var mins=function(sec){
+    if(sec===null||sec===undefined)return "Unavailable";
+    var n=Number(sec);
+    if(!isFinite(n)||n<=0)return "0 min";
+    if(n<60)return Math.round(n)+" sec";
+    return Math.round(n/60)+" min";
+  };
   var when=function(v){return v?new Date(Number(v)).toLocaleString([], {month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"—";};
   var fmtShortDate=function(v){return v?new Date(Number(v)).toLocaleDateString([], {month:"short",day:"numeric",year:"numeric"}):"—";};
   var card=function(label,value,sub){return '<div class="card pad" style="min-width:0"><div class="mu">'+label+'</div><div style="font-size:25px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums">'+value+'</div><div class="mu" style="margin-top:3px">'+(sub||"")+'</div></div>';};
@@ -18071,14 +18107,16 @@ function adminView(){
   var regFilterOpen=!!window._adminRegistrationFilterOpen;
   var visFilterOpen=!!window._adminVisitorsFilterOpen;
   var checkSvg='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><polyline points="20 6 9 17 4 12"/></svg>';
+  var newVisVal=(vs.new_visitors!==undefined&&vs.new_visitors!==null)?Number(vs.new_visitors):Math.max(0,Number(vs.unique_visitors===undefined?(d.visitors||0):vs.unique_visitors)-Number(vs.returning_visitors||0));
 
   // Visitors anchored contextual popup (independent period filter incl. All Time + breakdown + recent visit timestamps)
   var visStatsHtml='<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0;font-variant-numeric:tabular-nums">'+
-    '<div style="background:#1c1c20;border:1px solid #2a2a30;border-radius:8px;padding:7px 9px"><div class="mu" style="font-size:11px">Total visits</div><div style="font-size:16px;font-weight:700;margin-top:2px">'+fmt(vs.total_visits===undefined?0:vs.total_visits)+'</div></div>'+
     '<div style="background:#1c1c20;border:1px solid #2a2a30;border-radius:8px;padding:7px 9px"><div class="mu" style="font-size:11px">Unique visitors</div><div style="font-size:16px;font-weight:700;margin-top:2px">'+fmt(vs.unique_visitors===undefined?d.visitors:vs.unique_visitors)+'</div></div>'+
+    '<div style="background:#1c1c20;border:1px solid #2a2a30;border-radius:8px;padding:7px 9px"><div class="mu" style="font-size:11px">Total page views</div><div style="font-size:16px;font-weight:700;margin-top:2px">'+fmt(vs.page_views===undefined?0:vs.page_views)+'</div></div>'+
+    '<div style="background:#1c1c20;border:1px solid #2a2a30;border-radius:8px;padding:7px 9px"><div class="mu" style="font-size:11px">New visitors</div><div style="font-size:16px;font-weight:700;margin-top:2px">'+fmt(newVisVal)+'</div></div>'+
     '<div style="background:#1c1c20;border:1px solid #2a2a30;border-radius:8px;padding:7px 9px"><div class="mu" style="font-size:11px">Returning</div><div style="font-size:16px;font-weight:700;margin-top:2px">'+fmt(vs.returning_visitors===undefined?0:vs.returning_visitors)+'</div></div>'+
+    '<div style="background:#1c1c20;border:1px solid #2a2a30;border-radius:8px;padding:7px 9px"><div class="mu" style="font-size:11px">Total visits</div><div style="font-size:16px;font-weight:700;margin-top:2px">'+fmt(vs.total_visits===undefined?0:vs.total_visits)+'</div></div>'+
     '<div style="background:#1c1c20;border:1px solid #2a2a30;border-radius:8px;padding:7px 9px"><div class="mu" style="font-size:11px">Active sessions</div><div style="font-size:16px;font-weight:700;margin-top:2px">'+fmt(vs.active_sessions===undefined?0:vs.active_sessions)+'</div></div>'+
-    '<div style="grid-column:1 / -1;background:#1c1c20;border:1px solid #2a2a30;border-radius:8px;padding:7px 9px;display:flex;justify-content:space-between;align-items:center"><span class="mu" style="font-size:11px">Page views</span><span style="font-size:15px;font-weight:700">'+fmt(vs.page_views===undefined?0:vs.page_views)+'</span></div>'+
   '</div>';
   var dev=vs.devices||{};
   var devLine='<div class="mu" style="font-size:11px;margin-bottom:7px;font-variant-numeric:tabular-nums">Devices: Mobile '+fmt(dev.mobile||0)+' · Desktop '+fmt(dev.desktop||0)+(Number(dev.tablet||0)>0?' · Tablet '+fmt(dev.tablet):'')+(Number(vs.admin_excluded_visits||0)>0?' · '+fmt(vs.admin_excluded_visits)+' admin excluded':'')+'</div>';
@@ -18178,15 +18216,17 @@ function adminView(){
     '<div class="row"><div><div class="name" style="font-size:22px">Admin dashboard</div><div class="mu">Procinity platform overview</div></div><div class="row" style="gap:7px"><select id="adminPeriodSelect" aria-label="Dashboard period filter" onchange="selectAdminPeriod(this.value,event)" style="width:auto;max-width:130px;padding:7px 24px 7px 9px;font-size:13px"><option value="1" '+(activeDays===1?'selected':"")+'>24 hours</option><option value="3" '+(activeDays===3?'selected':"")+'>3 days</option><option value="7" '+(activeDays===7?'selected':"")+'>7 days</option><option value="30" '+(activeDays===30?'selected':"")+'>30 days</option></select><button class="sec" onclick="loadAdminDashboard(true)">Refresh</button></div></div>'+
     (window._adminDashErr?'<div class="card pad" style="border-color:#8b4545;color:#ffaaaa"><b>Analytics unavailable:</b> '+PX.e(window._adminDashErr)+'</div>':"")+(hasTrackingWarn?'<div class="card pad" style="border-color:#8b7545"><b>Diagnostic warning: some analytics could not be verified</b><div class="mu" style="margin-top:5px">'+(diag.tables_ready===false?'Analytics schema initialization reported an error. ':'')+(d.metric_errors&&Object.keys(d.metric_errors).length?PX.e(Object.keys(d.metric_errors).join(", "))+' could not be loaded from D1. ':'')+'Other figures below come directly from the database.</div></div>':"")+
      '<div class="grid">'+
-    '<div class="card pad" style="min-width:0;position:relative;overflow:visible;'+(visFilterOpen?'z-index:70;':'')+'"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="mu">Visitors</div><button type="button" id="adminVisitorsFilterBtn" aria-label="Filter and inspect visitors" aria-haspopup="dialog" aria-expanded="'+(visFilterOpen?'true':'false')+'" onclick="toggleAdminVisitorsFilter(event)" style="border:0;background:transparent;color:'+(visFilterOpen?'var(--act,#2effb9)':'var(--tx)')+';padding:2px 4px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transition:transform .16s ease;transform:'+(visFilterOpen?'rotate(180deg)':'none')+'"><path d="m6 9 6 6 6-6"/></svg></button></div><button type="button" onclick="toggleAdminVisitorsFilter(event)" style="border:0;background:transparent;color:inherit;padding:0;text-align:left;font:inherit;cursor:pointer;width:100%"><div style="font-size:25px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums">'+fmt(vs.unique_visitors===undefined?d.visitors:vs.unique_visitors)+'</div><div class="mu" style="margin-top:3px">'+visSub+'</div></button>'+visitorsPopup+'</div>'+
+    '<div class="card pad" style="min-width:0;position:relative;overflow:visible;'+(visFilterOpen?'z-index:70;':'')+'"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="mu">Unique visitors</div><button type="button" id="adminVisitorsFilterBtn" aria-label="Filter and inspect visitors" aria-haspopup="dialog" aria-expanded="'+(visFilterOpen?'true':'false')+'" onclick="toggleAdminVisitorsFilter(event)" style="border:0;background:transparent;color:'+(visFilterOpen?'var(--act,#2effb9)':'var(--tx)')+';padding:2px 4px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transition:transform .16s ease;transform:'+(visFilterOpen?'rotate(180deg)':'none')+'"><path d="m6 9 6 6 6-6"/></svg></button></div><button type="button" onclick="toggleAdminVisitorsFilter(event)" style="border:0;background:transparent;color:inherit;padding:0;text-align:left;font:inherit;cursor:pointer;width:100%"><div style="font-size:25px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums">'+fmt(vs.unique_visitors===undefined?d.visitors:vs.unique_visitors)+'</div><div class="mu" style="margin-top:3px">'+visSub+'</div></button>'+visitorsPopup+'</div>'+
+    card("Total page views",fmt(vs.page_views===undefined?0:vs.page_views),visLabel+" · "+fmt(vs.total_visits||0)+" visits")+
+    card("New visitors",fmt(newVisVal),visLabel+" · first-time")+
+    card("Returning visitors",fmt(retVal),visLabel+" · non-admin")+
     '<div class="card pad" style="min-width:0;position:relative;overflow:visible;'+(regFilterOpen?'z-index:70;':'')+'"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="mu">Registered accounts</div><button type="button" id="adminRegFilterBtn" aria-label="Filter and view registered accounts" aria-haspopup="dialog" aria-expanded="'+(regFilterOpen?'true':'false')+'" onclick="toggleAdminRegFilter(event)" style="border:0;background:transparent;color:'+(regFilterOpen?'var(--act,#2effb9)':'var(--tx)')+';padding:2px 4px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transition:transform .16s ease;transform:'+(regFilterOpen?'rotate(180deg)':'none')+'"><path d="m6 9 6 6 6-6"/></svg></button></div><button type="button" onclick="toggleAdminRegFilter(event)" style="border:0;background:transparent;color:inherit;padding:0;text-align:left;font:inherit;cursor:pointer;width:100%"><div style="font-size:25px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums">'+fmt(totalAccountsVal)+'</div><div class="mu" style="margin-top:3px">Total accounts · tap to view list</div></button>'+regFilterPopup+'</div>'+
     card("Registered businesses",fmt(bizPeriodVal),activeLabel+" · new businesses")+
     card("New registrations",fmt(newRegVal),newRegSub)+
-    card("Returning visitors",fmt(retVal),visLabel+" · non-admin")+
     card("Signup conversion",convDisplay,convSub)+
     card("Active visitors · "+activeShort,fmt(activeInPeriodVal),activeSub)+
     card("Current premium subscribers",fmt(t.premium_subscribers),"Current active state")+
-    card("Average session",mins(a.avg_session_seconds),activeLabel+" · foreground time")+
+    card("Average session",mins(a.avg_session_seconds),activeLabel+" · avg duration")+
     '<div class="card pad" style="min-width:0"><div class="mu">Average daily use</div><div style="font-size:25px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums">'+mins(du.avg_daily_seconds)+'</div><div class="row" style="margin-top:5px;gap:6px"><select aria-label="Average daily use period" onchange="selectAdminPeriod(this.value,event)" style="max-width:115px;padding:5px 22px 5px 7px"><option value="1" '+(activeDays===1?'selected':"")+'>24 hours</option><option value="3" '+(activeDays===3?'selected':"")+'>3 days</option><option value="7" '+(activeDays===7?'selected':"")+'>7 days</option><option value="30" '+(activeDays===30?'selected':"")+'>30 days</option></select></div></div></div>'+
     '<div class="card pad" style="display:grid;gap:5px;font-variant-numeric:tabular-nums"><div style="font-size:13px;font-weight:600">Application vs Cloudflare diagnostics ('+PX.e(diag.timezone||"UTC")+')</div>'+
       '<div class="mu" style="font-size:11.5px;line-height:1.5">Visitors period ('+PX.e(visLabel)+'): Verified human visits '+fmt(vs.total_visits||0)+' · Unique '+fmt(vs.unique_visitors===undefined?d.visitors:vs.unique_visitors)+' · Returning '+fmt(retVal)+' · Active sessions '+fmt(vs.active_sessions||0)+' · Page views '+fmt(vs.page_views||0)+'</div>'+

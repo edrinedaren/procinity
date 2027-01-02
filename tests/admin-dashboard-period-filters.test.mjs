@@ -281,7 +281,7 @@ test("public/index.html admin dashboard keeps Registered Accounts on total_users
   // Main header remains 1/3/7/30 only (no All Time on #adminPeriodSelect), while #adminVisitorsPopup includes all 5 options incl. All Time
   const headerSelectMatch = html24All.match(/<select id="adminPeriodSelect"[\s\S]*?<\/select>/);
   assert.ok(headerSelectMatch && !headerSelectMatch[0].includes("All Time"), "Main dashboard select must not include All Time");
-  const visPopupMatch = html24All.match(/<div id="adminVisitorsPopup"[\s\S]*?<div id="adminRegFilterPopup"/);
+  const visPopupMatch = html24All.match(/<div id="adminVisitorsPopup"[\s\S]*?Recent visits & sessions/);
   assert.ok(visPopupMatch && visPopupMatch[0].includes("All Time"), "Visitors popup must include All Time");
   for (const [val, label] of [[1, "Last 24 hours"], [3, "Last 3 days"], [7, "Last 7 days"], [30, "Last 30 days"], [0, "All Time"]]) {
     assert.ok(visPopupMatch[0].includes(`data-visitor-days="${val}"`), `Visitors popup must render option for days=${val}`);
@@ -299,8 +299,13 @@ test("public/index.html admin dashboard keeps Registered Accounts on total_users
   assert.ok(html24All.includes("Accounts (4)"));
   assert.ok(html24All.includes("Alice") && html24All.includes("Admin"));
 
-  // Main Registered accounts card displays 4 (lifetime total)
+  // Required KPI cards: Unique visitors, Total page views, New visitors, Returning visitors, Registered accounts, Average session
+  assert.ok(html24All.includes('<div class="mu">Unique visitors</div>'), "Expected Unique visitors KPI card");
+  assert.ok(html24All.includes("Total page views</div><div style=\"font-size:25px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums\">120</div><div class=\"mu\" style=\"margin-top:3px\">Last 7 days · 62 visits</div>"));
+  assert.ok(html24All.includes("New visitors</div><div style=\"font-size:25px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums\">25</div><div class=\"mu\" style=\"margin-top:3px\">Last 7 days · first-time</div>"));
+  assert.ok(html24All.includes("Returning visitors</div><div style=\"font-size:25px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums\">19</div><div class=\"mu\" style=\"margin-top:3px\">Last 7 days · non-admin</div>"));
   assert.ok(html24All.includes(">4</div><div class=\"mu\" style=\"margin-top:3px\">Total accounts · tap to view list</div>"));
+  assert.ok(html24All.includes("Average session</div><div style=\"font-size:25px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums\">3 min</div>"));
   // Visitors cards show 7d values while non-visitor cards keep 24h values
   assert.ok(html24All.includes("Last 7 days · 62 visits"));
   assert.ok(html24All.includes("Last 7 days · non-admin"));
@@ -365,6 +370,11 @@ test("public/index.html admin dashboard keeps Registered Accounts on total_users
   assert.ok(html7Reg24.includes("Registered businesses</div><div style=\"font-size:25px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums\">5</div>"));
   assert.ok(html7Reg24.includes("Average session</div><div style=\"font-size:25px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums\">7 min</div>"));
   assert.ok(html7Reg24.includes("Average daily use</div><div style=\"font-size:25px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums\">9 min</div>"));
+
+  // Sub-minute avg_session_seconds renders as seconds instead of 0 min
+  sb7Reg24.window._adminDash.activity.avg_session_seconds = 45;
+  const htmlSubMin = vm.runInContext("adminView();", sb7Reg24);
+  assert.ok(htmlSubMin.includes("Average session</div><div style=\"font-size:25px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums\">45 sec</div>"));
 });
 
 test("GET /api/admin/analytics defaults Visitors to 7d while keeping dashboard cards at 24h and supports All Time visitors (visitor_days=0)", async () => {
@@ -549,7 +559,9 @@ test("GET /api/admin/analytics defaults Visitors to 7d while keeping dashboard c
     assert.equal(d.period_days, days, `period_days mismatch for days=${days}`);
     assert.equal(d.totals.total_users, 8, `total_users must always be platform total (8) for days=${days}`);
     assert.equal(d.visitor_stats.unique_visitors, ex.visitors, `unique_visitors mismatch for days=${days}`);
+    assert.equal(d.visitor_stats.new_visitors, ex.visitors - ex.returning, `new_visitors mismatch for days=${days}`);
     assert.equal(d.visitor_stats.returning_visitors, ex.returning, `returning_visitors mismatch for days=${days}`);
+    assert.ok(d.visitor_stats.page_views >= ex.visitors, `page_views should be >= unique_visitors for days=${days}`);
     assert.equal(d.totals.registered_selected, ex.accounts, `registered_selected mismatch for days=${days}`);
     assert.equal(d.totals.registered_in_visitor_window, ex.accounts, `registered_in_visitor_window mismatch for days=${days}`);
     assert.equal(d.totals.businesses_selected, ex.businesses, `businesses_selected mismatch for days=${days}`);

@@ -275,7 +275,7 @@ function isAutomatedRequest(request) {
   const ua = String(request.headers.get("user-agent") || "").trim();
   if (!ua) return true;
   if (/^whatsapp\//i.test(ua) && !/mozilla\//i.test(ua)) return true;
-  if (/\b(googlebot|adsbot-google|mediapartners-google|apis-google|bingbot|bingpreview|msnbot|baiduspider|yandexbot|sogou|exabot|duckduckbot|slurp|yahoo!\s*slurp|facebot|facebookexternalhit|ia_archiver|twitterbot|linkedinbot|telegrambot|discordbot|slackbot|pinterestbot|applebot|semrushbot|ahrefsbot|mj12bot|dotbot|petalbot|bytespider|gptbot|oai-searchbot|chatgpt-user|claudebot|claude-web|anthropic-ai|ccbot|google-extended|perplexitybot|amazonbot|meta-externalagent|headlesschrome|phantomjs|puppeteer|playwright|selenium|uptimerobot|pingdom|statuscake|site24x7|datadog|newrelic|betterstack|checkly|kube-probe|cloudflare-healthcheck|healthcheck|scrapy|httrack|nessus|nikto|nuclei|sqlmap|zgrab|masscan|censys|shodan)\b|(?:^|\s)(curl\/|wget\/|python-requests|python-urllib|go-http-client|java\/|axios\/|node-fetch|undici|libwww-perl|httpunit|postmanruntime)|(?:[a-z0-9._-]bot(?:\/[0-9]|_bot\b|-bot\b|\s*\+https?:\/\/))/i.test(ua)) {
+  if (/\b(googlebot|adsbot-google|mediapartners-google|apis-google|bingbot|bingpreview|msnbot|baiduspider|yandexbot|yandexrenderresourcesbot|sogou|exabot|duckduckbot|slurp|yahoo!\s*slurp|facebot|facebookexternalhit|facebookcatalog|ia_archiver|twitterbot|linkedinbot|telegrambot|discordbot|slackbot|pinterestbot|applebot|redditbot|snapchat|skypeuripreview|vkshare|qwantify|seznambot|semrushbot|ahrefsbot|mj12bot|dotbot|petalbot|bytespider|gptbot|oai-searchbot|chatgpt-user|claudebot|claude-web|anthropic-ai|ccbot|google-extended|perplexitybot|amazonbot|meta-externalagent|headlesschrome|chrome-lighthouse|lighthouse|pagespeed|gtmetrix|ptst|phantomjs|puppeteer|playwright|selenium|uptimerobot|pingdom|pingbot|statuscake|site24x7|datadog|newrelic|betterstack|checkly|kube-probe|cloudflare-healthcheck|healthcheck|amazon-route53|scrapy|httrack|nessus|nikto|nuclei|sqlmap|zgrab|masscan|censys|shodan)\b|(?:^|\s)(curl\/|wget\/|python-requests|python-urllib|go-http-client|java\/|axios\/|node-fetch|undici|libwww-perl|httpunit|postmanruntime)|(?:[a-z0-9._-]bot(?:\/[0-9]|_bot\b|-bot\b|\s*\+https?:\/\/))/i.test(ua)) {
     return true;
   }
   return false;
@@ -1082,6 +1082,42 @@ async function incrementAnalyticsCounter(env, metric, amount = 1) {
     ).bind(dayKey, String(metric).slice(0, 64), Math.max(1, Number(amount) || 1)).run();
   } catch {}
 }
+function isAnalyticsExcludedAdmin(env, user) {
+  if (!user) return false;
+  if (user.is_admin === 1 || user.is_admin === true) return true;
+  const bootstrapEmail = getBootstrapEmail(env);
+  if (bootstrapEmail && typeof user.email === "string" && user.email.trim().toLowerCase() === bootstrapEmail) {
+    return true;
+  }
+  return false;
+}
+async function markAdminAnalyticsExcluded(env, request, user, rawVisitorId = "") {
+  if (!env || !env.DB || !isAnalyticsExcludedAdmin(env, user)) return;
+  try {
+    const userId = String(user.id || "").trim();
+    const cookieVid = request ? (cookies(request).pc_vid || "") : "";
+    const visitorId = sanitizeVisitorId(rawVisitorId || cookieVid);
+    if (!userId && !visitorId) return;
+    await env.DB.prepare(
+      "UPDATE site_visits SET is_admin=1,user_id=CASE WHEN COALESCE(user_id,'')='' THEN ? ELSE user_id END " +
+      "WHERE (?<>'' AND user_id=?) OR (?<>'' AND visitor_id=? AND (COALESCE(user_id,'')='' OR user_id=?))"
+    ).bind(userId, userId, userId, visitorId, visitorId, userId).run().catch(() => {});
+    await env.DB.prepare(
+      "UPDATE site_page_view_events SET is_admin=1,user_id=CASE WHEN COALESCE(user_id,'')='' THEN ? ELSE user_id END " +
+      "WHERE (?<>'' AND user_id=?) OR (?<>'' AND visitor_id=? AND (COALESCE(user_id,'')='' OR user_id=?))"
+    ).bind(userId, userId, userId, visitorId, visitorId, userId).run().catch(() => {});
+    await env.DB.prepare(
+      "UPDATE site_usage_sessions SET is_admin=1,user_id=CASE WHEN COALESCE(user_id,'')='' THEN ? ELSE user_id END " +
+      "WHERE (?<>'' AND user_id=?) OR (?<>'' AND visitor_id=? AND (COALESCE(user_id,'')='' OR user_id=?))"
+    ).bind(userId, userId, userId, visitorId, visitorId, userId).run().catch(() => {});
+    if (visitorId) {
+      await env.DB.prepare("UPDATE site_usage_daily SET is_admin=1 WHERE visitor_id=?").bind(visitorId).run().catch(() => {});
+      await env.DB.prepare(
+        "UPDATE site_visitors SET is_admin_seen=1,last_user_id=CASE WHEN ?<>'' THEN ? ELSE last_user_id END WHERE visitor_id=?"
+      ).bind(userId, userId, visitorId).run().catch(() => {});
+    }
+  } catch {}
+}
 
 // ---------- email (Resend) ----------
 async function sendMail(env, to, subject, text) {
@@ -1856,6 +1892,7 @@ async function handle(request, env, url, ctx = null) {
       if (susp.suspended) throw bad("This account has been suspended. " + susp.reason, 403);
     }
     await clearLimit(env, "login:" + email);
+    await markAdminAnalyticsExcluded(env, request, user, b.visitor_id);
     return json(
       { user: publicUser(user), state: JSON.parse(user.state || "{}"), passkeys: await passkeyList(env, user.id) },
       200,
@@ -2084,6 +2121,7 @@ async function handle(request, env, url, ctx = null) {
       }
 
       authStage = "session_create";
+      await markAdminAnalyticsExcluded(env, request, user, b.visitor_id);
       let parsedState = {};
       try {
         parsedState = JSON.parse(user.state || "{}");
@@ -2175,6 +2213,7 @@ async function handle(request, env, url, ctx = null) {
       const susp = await isAccountSuspended(env, user.id);
       if (susp.suspended) throw bad("This account has been suspended. " + susp.reason, 403);
     }
+    await markAdminAnalyticsExcluded(env, request, user, b.visitor_id);
     return json(
       { user: publicUser(user), state: JSON.parse(user.state || "{}"), passkeys: await passkeyList(env, user.id) },
       200,
@@ -4531,7 +4570,7 @@ async function handle(request, env, url, ctx = null) {
     const authUser = await currentUser(env, request);
     const userId = authUser ? String(authUser.id || "") : "";
     const isAuthenticated = authUser ? 1 : 0;
-    const isAdmin = authUser && (authUser.is_admin === 1 || authUser.is_admin === true) ? 1 : 0;
+    const isAdmin = isAnalyticsExcludedAdmin(env, authUser) ? 1 : 0;
 
     const existingVisit = await env.DB.prepare(
       "SELECT visit_id, visitor_id, is_returning, is_admin, user_id, is_authenticated, page_views FROM site_visits WHERE visit_id=?"
@@ -4651,7 +4690,7 @@ async function handle(request, env, url, ctx = null) {
     const authUser = await currentUser(env, request);
     const userId = authUser ? String(authUser.id || "") : "";
     const isAuthenticated = authUser ? 1 : 0;
-    const isAdmin = authUser && (authUser.is_admin === 1 || authUser.is_admin === true) ? 1 : 0;
+    const isAdmin = isAnalyticsExcludedAdmin(env, authUser) ? 1 : 0;
 
     const existingVisit = await env.DB.prepare("SELECT is_admin, user_id FROM site_visits WHERE visit_id=?").bind(visitId).first();
     const existingVisitor = await env.DB.prepare("SELECT is_admin_seen FROM site_visitors WHERE visitor_id=?").bind(visitorId).first();
@@ -4686,15 +4725,21 @@ async function handle(request, env, url, ctx = null) {
       ).bind(visitId, visitorId, effectiveUserId, isAuthenticated, effectiveAdmin, priorVisitor ? 1 : 0, deviceType, ua, now, now).run();
     }
 
-    await env.DB.prepare(
-      "INSERT INTO site_usage_sessions(session_id,visitor_id,user_id,is_admin,active_seconds,first_seen_at,last_seen_at) VALUES(?,?,?,?,?,?,?) " +
-      "ON CONFLICT(session_id) DO UPDATE SET active_seconds=site_usage_sessions.active_seconds+excluded.active_seconds,last_seen_at=excluded.last_seen_at,is_admin=CASE WHEN ?=1 THEN 1 ELSE site_usage_sessions.is_admin END,user_id=CASE WHEN excluded.user_id<>'' THEN excluded.user_id ELSE site_usage_sessions.user_id END"
-    ).bind(sessionId, visitorId, effectiveUserId, effectiveAdmin, activeSeconds, now, now, effectiveAdmin).run();
+    if (activeSeconds > 0) {
+      await env.DB.prepare(
+        "INSERT INTO site_usage_sessions(session_id,visitor_id,user_id,is_admin,active_seconds,first_seen_at,last_seen_at) VALUES(?,?,?,?,?,?,?) " +
+        "ON CONFLICT(session_id) DO UPDATE SET active_seconds=site_usage_sessions.active_seconds+excluded.active_seconds,last_seen_at=excluded.last_seen_at,is_admin=CASE WHEN ?=1 THEN 1 ELSE site_usage_sessions.is_admin END,user_id=CASE WHEN excluded.user_id<>'' THEN excluded.user_id ELSE site_usage_sessions.user_id END"
+      ).bind(sessionId, visitorId, effectiveUserId, effectiveAdmin, activeSeconds, now, now, effectiveAdmin).run();
 
-    await env.DB.prepare(
-      "INSERT INTO site_usage_daily(visitor_id,day,active_seconds,is_admin) VALUES(?,?,?,?) " +
-      "ON CONFLICT(visitor_id,day) DO UPDATE SET active_seconds=site_usage_daily.active_seconds+excluded.active_seconds,is_admin=CASE WHEN ?=1 THEN 1 ELSE site_usage_daily.is_admin END"
-    ).bind(visitorId, dayKey, activeSeconds, effectiveAdmin, effectiveAdmin).run();
+      await env.DB.prepare(
+        "INSERT INTO site_usage_daily(visitor_id,day,active_seconds,is_admin) VALUES(?,?,?,?) " +
+        "ON CONFLICT(visitor_id,day) DO UPDATE SET active_seconds=site_usage_daily.active_seconds+excluded.active_seconds,is_admin=CASE WHEN ?=1 THEN 1 ELSE site_usage_daily.is_admin END"
+      ).bind(visitorId, dayKey, activeSeconds, effectiveAdmin, effectiveAdmin).run();
+    }
+
+    if (isAdmin === 1) {
+      await markAdminAnalyticsExcluded(env, request, authUser, visitorId);
+    }
 
     return json({ ok: true, excluded_admin: !!effectiveAdmin }, 200, { "set-cookie": visitorCookie(request, visitorId) });
   }
@@ -4818,6 +4863,9 @@ async function handle(request, env, url, ctx = null) {
   }
 
   if (path === "me" && method === "GET") {
+    if (isAnalyticsExcludedAdmin(env, user)) {
+      await markAdminAnalyticsExcluded(env, request, user);
+    }
     return json({ user: publicUser(user), state: JSON.parse(user.state || "{}"), passkeys: await passkeyList(env, user.id) });
   }
 
@@ -6522,11 +6570,16 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
         "SELECT COUNT(*) AS n, COUNT(DISTINCT visitor_id) AS visitors_n FROM site_visits WHERE (COALESCE(is_admin,0)=1 OR EXISTS (SELECT 1 FROM users ua WHERE ua.id=site_visits.user_id AND COALESCE(ua.is_admin,0)=1))" + timeClause
       ).bind(...timeBinds).first();
 
+      const uniqueVisitorsN = Number((row && row.unique_visitors) || 0);
+      const returningVisitorsN = Number((row && row.returning_visitors) || 0);
+      const newVisitorsN = Math.max(0, uniqueVisitorsN - returningVisitorsN);
+
       return {
         period_days: visitorDays,
         total_visits: Number((row && row.total_visits) || 0),
-        unique_visitors: Number((row && row.unique_visitors) || 0),
-        returning_visitors: Number((row && row.returning_visitors) || 0),
+        unique_visitors: uniqueVisitorsN,
+        new_visitors: newVisitorsN,
+        returning_visitors: returningVisitorsN,
         active_sessions: Number((activeRow && activeRow.n) || 0),
         page_views: Number((row && row.page_views) || 0),
         authenticated_visits: Number((row && row.authenticated_visits) || 0),
@@ -6542,6 +6595,7 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
       period_days: visitorDays,
       total_visits: 0,
       unique_visitors: 0,
+      new_visitors: 0,
       returning_visitors: 0,
       active_sessions: 0,
       page_views: 0,
@@ -6645,7 +6699,7 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
         "COUNT(DISTINCT CASE WHEN last_seen_at>=? AND user_id<>'' THEN user_id END) AS active_24h_signed_in," +
         "COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN visitor_id END) AS active_7d," +
         "COUNT(DISTINCT visitor_id) AS tracked_users," +
-        "COALESCE(AVG(CASE WHEN last_seen_at>=? THEN active_seconds END),0) AS avg_session_seconds " +
+        "COALESCE(AVG(CASE WHEN last_seen_at>=? AND COALESCE(active_seconds,0)>0 THEN active_seconds END),0) AS avg_session_seconds " +
         "FROM site_usage_sessions WHERE " + nonAdminUsageFilter
       ).bind(pCut, pCut, now - day, now - day, now - 7 * day, pCut).first();
     }, {

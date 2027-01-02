@@ -103,6 +103,10 @@ test("early analytics bootstrap lives before auth.js and uses blocker-resilient 
   assert.equal(html.indexOf("window.__pxUsageTracker=true", trackerIdx + 10), -1, "Should have no duplicate late tracker block");
   assert.ok(html.includes('endpoint:"app/presence"'), "Frontend should use neutral app/presence endpoint");
   assert.ok(html.includes('sendEvent("app/activity"'), "Frontend should use neutral app/activity endpoint");
+  assert.ok(html.includes('var memQueue=[];'), "Frontend should maintain an in-memory send queue independent of localStorage");
+  assert.ok(html.includes('document.prerendering') && html.includes('prerenderingchange'), "Frontend should track once prerendered tab is actually activated");
+  assert.ok(html.includes('hadExistingVisitSession=peekExistingVisit()') && html.includes('pageView:hadExistingVisitSession'), "Reloading within an active visit session should record a pageview without creating a new unique visitor");
+  assert.ok(html.includes('var minSec=useBeacon?1:5;'), "Heartbeat should record short active sessions (>=5s visible, >=1s on hide/unload)");
   assert.ok(authJs.includes('__pxTrackVisit({ syncAuth: true })'), "auth.js signedIn should immediately sync auth identity");
 
   // Verify every inline script in public/index.html compiles cleanly
@@ -141,6 +145,8 @@ test("bot filter allows genuine mobile/in-app browsers (WhatsApp WebView, CUBOT,
     { ua: "curl/8.4.0" },
     { ua: "HeadlessChrome/121.0.6167.85 Safari/537.36" },
     { ua: "WhatsApp/2.23.20.0 A" },
+    { ua: "Mozilla/5.0 Chrome-Lighthouse PageSpeed" },
+    { ua: "YandexRenderResourcesBot/1.0" },
     { ua: "Mozilla/5.0", headers: { purpose: "prefetch" } },
   ];
 
@@ -157,7 +163,7 @@ test("bot filter allows genuine mobile/in-app browsers (WhatsApp WebView, CUBOT,
   }
 });
 
-test("visitor tracking handles navigation deduplication, returning visitors, shared-browser admin safety, and accurate signup conversion", async () => {
+test("visitor tracking handles navigation deduplication, returning visitors, short sessions, shared-browser admin safety, and accurate signup conversion", async () => {
   const { sqlite, env } = createTestEnv();
 
   // Create 1 admin + 4 historical unattributed accounts (simulating pre-existing DB accounts with empty visitor_id)
@@ -178,7 +184,21 @@ test("visitor tracking handles navigation deduplication, returning visitors, sha
     assert.equal(h.status, 200);
   }
 
-  // Admin visits multiple tabs/sessions -> all excluded from visitor metrics
+  // Admin opens a brand-new browser BEFORE signing in, then signs in via POST /api/auth/login -> pre-login guest hit MUST be retroactively excluded!
+  await apiCall(env, "POST", "app/presence", {
+    visitor_id: "vid_admin_prelogin_01",
+    visit_id: "vs_admin_prelogin_01",
+    event_id: "ev_admin_prelogin_01",
+    path: "/discover",
+  });
+  const adminLoginRes = await apiCall(env, "POST", "auth/login", {
+    email: "admin-analytics@example.com",
+    password: "Password123!",
+    visitor_id: "vid_admin_prelogin_01",
+  });
+  assert.equal(adminLoginRes.status, 200);
+
+  // Admin visits multiple tabs/sessions while authenticated -> all excluded from visitor metrics
   for (let s = 1; s <= 3; s++) {
     const r = await apiCall(env, "POST", "app/presence", {
       visitor_id: "vid_admin_browser_0001",
@@ -190,19 +210,23 @@ test("visitor tracking handles navigation deduplication, returning visitors, sha
     assert.equal(r.data.excluded_admin, true);
   }
 
-  // Visitor A: opens site (Discover) -> Shopping -> Social -> Business profile, plus duplicate retry
+  // Visitor A: opens site (Discover) -> page reload (same visit_id, is_pageview=true) -> Shopping -> Social -> Business profile, plus duplicate retry
   const vidA = "vid_human_visitor_aaaa1";
   const vsA1 = "vs_human_sess_aaaa1";
   await apiCall(env, "POST", "app/presence", { visitor_id: vidA, visit_id: vsA1, event_id: "ev_a_1_open_0001", path: "/discover", is_pageview: false });
+  // Reload in same visit session: unique_visitors & total_visits remain 1, page_views increments cleanly
+  await apiCall(env, "POST", "app/presence", { visitor_id: vidA, visit_id: vsA1, event_id: "ev_a_reload_0001", path: "/discover", is_pageview: true });
   await apiCall(env, "POST", "app/presence", { visitor_id: vidA, visit_id: vsA1, event_id: "ev_a_2_shop_0002", path: "/market", is_pageview: true });
   // Duplicate retry with identical event_id must NOT double-count page view
   await apiCall(env, "POST", "app/presence", { visitor_id: vidA, visit_id: vsA1, event_id: "ev_a_2_shop_0002", path: "/market", is_pageview: true });
   await apiCall(env, "POST", "app/presence", { visitor_id: vidA, visit_id: vsA1, event_id: "ev_a_3_soc_00003", path: "/me", is_pageview: true });
   const aBiz = await apiCall(env, "POST", "app/presence", { visitor_id: vidA, visit_id: vsA1, event_id: "ev_a_4_biz_00004", path: "/business/biz-1", is_pageview: true });
-  assert.equal(aBiz.data.page_views, 4);
+  assert.equal(aBiz.data.page_views, 5);
   await apiCall(env, "POST", "app/activity", { visitor_id: vidA, visit_id: vsA1, seconds: 25 });
+  // Zero-second heartbeat must not pollute site_usage_sessions with a 0s average artifact
+  await apiCall(env, "POST", "app/activity", { visitor_id: vidA, visit_id: vsA1, seconds: 0 });
 
-  // Visitor A returns later in a new session
+  // Visitor A returns later in a new session with a short 6-second visit
   const retA = await apiCall(env, "POST", "app/presence", {
     visitor_id: vidA,
     visit_id: "vs_human_sess_aaaa2",
@@ -211,6 +235,7 @@ test("visitor tracking handles navigation deduplication, returning visitors, sha
     is_pageview: false,
   });
   assert.equal(retA.data.is_returning, true);
+  await apiCall(env, "POST", "app/activity", { visitor_id: vidA, visit_id: "vs_human_sess_aaaa2", seconds: 6 });
 
   // Visitor B opens on same CGNAT IP, never hits /app/presence directly (e.g. instant signup), signs up with visitor_id
   const vidB = "vid_human_visitor_bbbb2";
@@ -223,16 +248,18 @@ test("visitor tracking handles navigation deduplication, returning visitors, sha
   }, { ip: "102.88.10.1" });
   assert.equal(bSignup.status, 200);
 
-  // Fetch admin analytics BEFORE shared-browser sign-in to assert exact 2 visitors & 1 attributed registration (1 / 2 = 50%, NOT 250%!)
+  // Fetch admin analytics BEFORE shared-browser sign-in to assert exact 2 visitors (pre-login admin is excluded!), new=1, returning=1, avg session=15.5s ((25+6)/2)
   const dash1 = await apiCall(env, "GET", "admin/analytics?visitor_days=1", undefined, { cookie: adminRes.cookie });
   assert.equal(dash1.status, 200);
   assert.equal(dash1.data.ok, true);
-  assert.equal(dash1.data.visitor_stats.unique_visitors, 2); // vidA + vidB
-  assert.equal(dash1.data.visitor_stats.total_visits, 3); // vsA1, vsA2, vsB1
+  assert.equal(dash1.data.visitor_stats.unique_visitors, 2); // vidA + vidB (vid_admin_prelogin_01 excluded!)
+  assert.equal(dash1.data.visitor_stats.new_visitors, 1); // vidB (vidA has returned)
   assert.equal(dash1.data.visitor_stats.returning_visitors, 1); // vidA
-  assert.equal(dash1.data.visitor_stats.page_views, 6); // 4 in vsA1 + 1 in vsA2 + 1 in vsB1
-  assert.equal(dash1.data.visitor_stats.admin_excluded_visits, 3);
-  assert.equal(dash1.data.visitor_stats.admin_excluded_visitors, 1);
+  assert.equal(dash1.data.visitor_stats.total_visits, 3); // vsA1, vsA2, vsB1
+  assert.equal(dash1.data.visitor_stats.page_views, 7); // 5 in vsA1 + 1 in vsA2 + 1 in vsB1
+  assert.equal(dash1.data.visitor_stats.admin_excluded_visits, 4); // 3 authenticated admin + 1 retroactive pre-login admin
+  assert.equal(dash1.data.visitor_stats.admin_excluded_visitors, 2);
+  assert.equal(Math.round(dash1.data.activity.avg_session_seconds * 10) / 10, 15.5); // (25 + 6) / 2
   assert.equal(dash1.data.conversion.registrations, 1); // only attributed live signup (vidB)
   assert.equal(dash1.data.conversion.unattributed_registrations, 4); // 4 legacy unattributed accounts
   assert.equal(dash1.data.conversion.rate_percent, 50); // 1 / 2 = 50.0% (never 5 / 2 = 250%)
@@ -280,6 +307,7 @@ test("visitor tracking handles navigation deduplication, returning visitors, sha
     const winRes = await apiCall(env, "GET", `admin/analytics?visitor_days=${days}`, undefined, { cookie: adminRes.cookie });
     assert.equal(winRes.status, 200);
     assert.equal(winRes.data.visitor_stats.unique_visitors, 3);
+    assert.equal(winRes.data.visitor_stats.new_visitors + winRes.data.visitor_stats.returning_visitors, winRes.data.visitor_stats.unique_visitors);
     assert.ok(winRes.data.conversion.rate_percent <= 100, `Conversion rate must never exceed 100% for days=${days}`);
   }
 });
