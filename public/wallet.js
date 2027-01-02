@@ -205,9 +205,9 @@
       ".pxw-icon-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:32px;min-height:32px;padding:0 4px;border:0;border-radius:999px;background:transparent;color:var(--mu);font:inherit;cursor:pointer;transition:background .15s ease,color .15s ease}",
       ".pxw-icon-btn:hover,.pxw-icon-btn:active{background:var(--pxw-surf);color:var(--tx)}",
       ".pxw-icon-btn svg{width:15px;height:15px}",
-      ".pxw-withdraw-btn{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--pxw-div);background:var(--pxw-soft);color:var(--tx);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background .15s ease,border-color .15s ease,color .15s ease}",
-      ".pxw-withdraw-btn:hover,.pxw-withdraw-btn:active{background:var(--pxw-surf-h)}",
-      ".pxw-withdraw-btn svg{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;color:var(--tx)}",
+      ".pxw-withdraw-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:38px;height:38px;border-radius:999px;border:1px solid var(--pxw-div);background:var(--pxw-soft);color:var(--tx);font:inherit;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease,transform .12s ease}",
+      ".pxw-withdraw-btn:hover,.pxw-withdraw-btn:active{background:var(--pxw-surf-h);transform:scale(.97)}",
+      ".pxw-withdraw-btn svg{flex:none;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;color:var(--tx)}",
       ".pxw-withdraw-btn.on{background:var(--ac);border-color:var(--ac);color:#0b0f0d}",
       ".pxw-withdraw-btn.on svg{color:#0b0f0d}",
       ".pxw-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%;max-width:100%;min-width:0;padding:16px 0 12px}",
@@ -979,9 +979,8 @@
             '<span class="pxw-id-val" data-wallet-id="1">' + escHtml(wal.wallet_id || "—") + '</span>' +
             '<button type="button" class="pxw-icon-btn" aria-label="Copy Wallet ID" title="Copy Wallet ID" onclick="walletCopyMyId()">' + pxwIcon("copy") + '</button>' +
           '</div>' +
-          '<button type="button" class="pxw-withdraw-btn' + (W.sub === "withdraw" ? ' on' : '') + '" data-wallet-action="withdraw" onclick="walletSwitchSub(\'withdraw\')">' +
+          '<button type="button" class="pxw-withdraw-btn' + (W.sub === "withdraw" ? ' on' : '') + '" data-wallet-action="withdraw" aria-label="Withdraw" title="Withdraw" onclick="walletSwitchSub(\'withdraw\')">' +
             pxwIcon("withdraw") +
-            '<span>Withdraw</span>' +
           '</button>' +
         '</div>' +
       '</header>';
