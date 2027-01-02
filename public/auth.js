@@ -93,7 +93,7 @@
   document.head.appendChild(css);
 
   /* ---------- sign-in screen ---------- */
-  var gate = null, mode = "in", pendingFn = null, pendingMsg = "";
+  var gate = null, mode = "up", pendingFn = null, pendingMsg = "";
   var fbPromise = null, fbState = null, cachedGoogleAccessToken = null;
   var GOOGLE_SVG =
     '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" style="flex:none;display:block">' +
@@ -232,7 +232,7 @@
     gate = document.createElement("div");
     gate.id = "pxGate";
     gate.setAttribute("role", "dialog");
-    gate.setAttribute("aria-label", "Sign in to Procinity");
+    gate.setAttribute("aria-label", "Sign up or sign in to Procinity");
     (document.body || document.documentElement).appendChild(gate);
     return gate;
   }
@@ -243,7 +243,7 @@
       if (typeof fn === "function") fn();
       return true;
     }
-    showGate(msg || "Sign in or create an account to continue.", which || "in", {
+    showGate(msg || "Sign up or sign in to continue.", which || "up", {
       onAuthed: typeof fn === "function" ? fn : null
     });
     return false;
@@ -265,6 +265,7 @@
   function showGate(msg, which, opts) {
     opts = opts || {};
     if (which) mode = which;
+    else if (!opts.preservePending) mode = "up";
     if (opts.preservePending) {
       if (!msg && pendingMsg) msg = pendingMsg;
     } else {
