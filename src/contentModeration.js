@@ -1778,7 +1778,10 @@ async function classifyUploadedVideoWithGemini({ bytes, mimeType, env, timeoutMs
     let fileData = uploadData.file;
     for (let attempt=0; fileData.state === "PROCESSING" && attempt<12; attempt++) {
       await new Promise(resolve => setTimeout(resolve, 1000));
-      const statusRes = await fetch("https://generativelanguage.googleapis.com/v1beta/files/" + encodeURIComponent(fileName.split("/").pop()) + "?key=" + encodeURIComponent(apiKey), {signal:ctrl.signal});
+      const statusRes = await fetch("https://generativelanguage.googleapis.com/v1beta/files/" + encodeURIComponent(fileName.split("/").pop()), {
+        headers:{ "x-goog-api-key": apiKey },
+        signal:ctrl.signal,
+      });
       if (!statusRes.ok) throw new Error("Gemini video processing status could not be checked.");
       fileData = await statusRes.json();
     }
@@ -1789,39 +1792,52 @@ async function classifyUploadedVideoWithGemini({ bytes, mimeType, env, timeoutMs
       "Do not mistake ordinary food, fashion, swimwear, medical/educational material, or respectful art for pornography. Assess actual visual context.",
       "Return ONLY a JSON object matching the supplied response schema. Allow only when the video is clearly safe; if uncertain, block.",
     ].join("\n");
-    const interactionUrl = "https://generativelanguage.googleapis.com/v1beta/interactions?key=" + encodeURIComponent(apiKey);
-    let interactionRes;
-    let interaction;
-    // Fail over across supported Flash models on transient capacity errors.
-    // Reuse the same uploaded video; the outer timeout remains the hard limit.
-    const fallbackModels = ["gemini-3.8-flash","gemini-3.7-flash","gemini-3.6-flash"];
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: { headers: { "User-Agent": "aistudio-build" } },
+    });
+    const fallbackModels = ["gemini-4-hydrogen", "gemini-helium"];
+    let interaction = null;
     for (let attempt=0; attempt<fallbackModels.length; attempt++) {
-      const interactionBody = JSON.stringify({
-        model:fallbackModels[attempt],
-        input:[
-          {type:"video",uri:fileData.uri,mime_type:fileData.mimeType || mimeType || "video/mp4"},
-          {type:"text",text:prompt},
-        ],
-        system_instruction:MODERATION_SYSTEM_INSTRUCTION,
-        generation_config:{thinking_level:"low"},
-        store:false,
-        response_format:[{type:"text",mime_type:"application/json",schema:MODERATION_RESPONSE_SCHEMA}],
-      });
-      interactionRes = await fetch(interactionUrl, {
-        method:"POST",
-        headers:{"Content-Type":"application/json"},
-        body:interactionBody,
-        signal:ctrl.signal,
-      });
-      interaction = await interactionRes.json().catch(() => null);
-      if (interactionRes.ok || ![429,500,502,503,504].includes(interactionRes.status) || attempt===fallbackModels.length-1) break;
-      await new Promise(resolve => setTimeout(resolve, 500));
+      try {
+        interaction = await Promise.race([
+          ai.interactions.create({
+            model:fallbackModels[attempt],
+            input:[
+              {type:"video",uri:fileData.uri,mime_type:fileData.mimeType || mimeType || "video/mp4"},
+              {type:"text",text:prompt},
+            ],
+            system_instruction:MODERATION_SYSTEM_INSTRUCTION,
+            generation_config:{thinking_level:"low"},
+            store:false,
+            response_format:{type:"text",mime_type:"application/json",schema:MODERATION_RESPONSE_SCHEMA},
+          }),
+          new Promise((_, reject) => {
+            if (ctrl.signal.aborted) {
+              reject(Object.assign(new Error("Video safety inspection timed out; please retry."), { name: "AbortError" }));
+              return;
+            }
+            ctrl.signal.addEventListener("abort", () => {
+              reject(Object.assign(new Error("Video safety inspection timed out; please retry."), { name: "AbortError" }));
+            }, { once: true });
+          }),
+        ]);
+        break;
+      } catch (callErr) {
+        const status = Number(callErr && (callErr.statusCode || callErr.status) || 0);
+        const rawErrDetail = `${status || ""} ${typeof (callErr && callErr.body) === "string" ? callErr.body : ""} ${(callErr && callErr.message) || callErr || ""}`;
+        if (/API_KEY_INVALID|API key not valid/i.test(rawErrDetail)) {
+          _invalidGeminiKeys.add(apiKey);
+          throw new Error("Automated safety verification key is not active.");
+        }
+        if ((status && ![429,500,502,503,504].includes(status)) || attempt===fallbackModels.length-1) {
+          throw callErr;
+        }
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
     }
-    if (!interactionRes.ok || !interaction) {
-      const apiMessage = interaction && interaction.error && interaction.error.message
-        ? String(interaction.error.message).replace(/AIza[0-9A-Za-z_-]+/g,"[KEY]").slice(0,240)
-        : "No error details returned.";
-      throw new Error("Gemini video safety analysis failed (HTTP " + interactionRes.status + "): " + apiMessage);
+    if (!interaction) {
+      throw new Error("Gemini video safety analysis returned an empty response.");
     }
     let rawText = typeof interaction.output_text === "string" ? interaction.output_text : "";
     if (!rawText && Array.isArray(interaction.steps)) {
@@ -1829,9 +1845,6 @@ async function classifyUploadedVideoWithGemini({ bytes, mimeType, env, timeoutMs
         .filter(step=>step && step.type==="model_output" && Array.isArray(step.content))
         .flatMap(step=>step.content.filter(item=>item && item.type==="text").map(item=>item.text || ""))
         .join("\n");
-    }
-    if (!rawText && Array.isArray(interaction.outputs)) {
-      rawText = interaction.outputs.filter(x=>x && x.type==="text").map(x=>x.text || "").join("\n");
     }
     const parsed = JSON.parse(String(rawText || ""));
     if (!parsed || (parsed.decision!=="allow" && parsed.decision!=="block")) throw new Error("Gemini returned an invalid video safety decision.");
@@ -1843,12 +1856,16 @@ async function classifyUploadedVideoWithGemini({ bytes, mimeType, env, timeoutMs
       contextNote:String(parsed.context_note || ""),
     };
   } catch (err) {
-    const msg = err && err.name === "AbortError" ? "Video safety inspection timed out; please retry." : String(err && err.message || "Video safety inspection failed.");
+    const rawMsg = String((err && err.message) || "Video safety inspection failed.").replace(/AIza[0-9A-Za-z_-]+/g, "[KEY]").slice(0, 240);
+    const msg = err && err.name === "AbortError" ? "Video safety inspection timed out; please retry." : rawMsg;
     return {ok:false,failClosed:true,decision:"quarantine",category:"verification_unavailable",reason:msg};
   } finally {
     clearTimeout(timer);
     if (fileName) {
-      await fetch("https://generativelanguage.googleapis.com/v1beta/files/" + encodeURIComponent(fileName.split("/").pop()) + "?key=" + encodeURIComponent(apiKey), {method:"DELETE"}).catch(()=>{});
+      await fetch("https://generativelanguage.googleapis.com/v1beta/files/" + encodeURIComponent(fileName.split("/").pop()), {
+        method:"DELETE",
+        headers:{ "x-goog-api-key": apiKey },
+      }).catch(()=>{});
     }
   }
 }
