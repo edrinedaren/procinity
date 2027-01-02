@@ -210,13 +210,13 @@
       ".pxw-withdraw-btn svg{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;color:var(--tx)}",
       ".pxw-withdraw-btn.on{background:var(--ac);border-color:var(--ac);color:#0b0f0d}",
       ".pxw-withdraw-btn.on svg{color:#0b0f0d}",
-      ".pxw-actions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;width:100%;max-width:100%;min-width:0;padding:16px 0 12px}",
-      ".pxw-act{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;width:100%;min-width:0;min-height:44px;padding:2px 1px;border:0;background:transparent;color:var(--tx);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}",
-      ".pxw-act-circle{width:clamp(38px,11vw,46px);height:clamp(38px,11vw,46px);border-radius:999px;background:var(--pxw-surf);color:var(--tx);display:grid;place-items:center;flex:none;transition:transform .12s ease,background .15s ease,color .15s ease}",
-      ".pxw-act-circle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}",
+      ".pxw-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%;max-width:100%;min-width:0;padding:16px 0 12px}",
+      ".pxw-act{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;width:100%;min-width:0;min-height:44px;padding:2px 2px;border:0;background:transparent;color:var(--tx);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}",
+      ".pxw-act-circle{width:clamp(42px,11.8vw,48px);height:clamp(42px,11.8vw,48px);border-radius:999px;background:var(--pxw-surf);color:var(--tx);display:grid;place-items:center;flex:none;transition:transform .12s ease,background .15s ease,color .15s ease}",
+      ".pxw-act-circle svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}",
       ".pxw-act:hover .pxw-act-circle,.pxw-act:active .pxw-act-circle{background:var(--pxw-surf-h);transform:scale(.97)}",
       ".pxw-act.on .pxw-act-circle{background:var(--ac);color:#0b0f0d}",
-      ".pxw-act-label{font-size:clamp(10.5px,2.9vw,12px);font-weight:600;line-height:1.22;text-align:center;color:var(--tx);white-space:normal;overflow:visible;overflow-wrap:break-word;max-width:100%}",
+      ".pxw-act-label{font-size:clamp(11px,3vw,12px);font-weight:600;line-height:1.22;text-align:center;color:var(--tx);white-space:normal;overflow:visible;overflow-wrap:break-word;max-width:100%}",
       ".pxw-act.on .pxw-act-label{color:var(--act)}",
       ".pxw-section{display:grid;grid-template-columns:minmax(0,1fr);width:100%;max-width:100%;min-width:0;padding:16px 0 4px;gap:4px}",
       ".pxw-section-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;width:100%;min-width:0;padding-bottom:2px}",
@@ -778,7 +778,8 @@
 
   function renderTransactionList(txs, emptyMsg) {
     if (!txs || !txs.length) {
-      return '<div class="pxw-empty">' + escHtml(emptyMsg || "No transactions recorded yet.") + '</div>';
+      if (!emptyMsg) return "";
+      return '<div class="pxw-empty">' + escHtml(emptyMsg) + '</div>';
     }
     return '<div class="pxw-list">' + txs.map(function (tx) {
       var isIn = tx.direction === "in";
@@ -978,6 +979,10 @@
             '<span class="pxw-id-val" data-wallet-id="1">' + escHtml(wal.wallet_id || "—") + '</span>' +
             '<button type="button" class="pxw-icon-btn" aria-label="Copy Wallet ID" title="Copy Wallet ID" onclick="walletCopyMyId()">' + pxwIcon("copy") + '</button>' +
           '</div>' +
+          '<button type="button" class="pxw-withdraw-btn' + (W.sub === "withdraw" ? ' on' : '') + '" data-wallet-action="withdraw" onclick="walletSwitchSub(\'withdraw\')">' +
+            pxwIcon("withdraw") +
+            '<span>Withdraw</span>' +
+          '</button>' +
         '</div>' +
       '</header>';
 
@@ -985,7 +990,6 @@
       ["send", "Send"],
       ["receive", "Receive"],
       ["add", "Deposit"],
-      ["withdraw", "Withdraw"],
       ["request", "Request"],
     ];
     var actionStrip =
