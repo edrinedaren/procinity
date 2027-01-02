@@ -73,6 +73,32 @@ import {
   moderateExternalImageUrl,
   submitSocialContentReport,
 } from "./contentModeration.js";
+import {
+  getWalletDashboardPayload,
+  lookupWalletRecipient,
+  buildWalletQuote,
+  createWalletOtpChallenge,
+  verifyAndConsumeWalletOtp,
+  setOrUpdateWalletPin,
+  linkWalletPaymentMethod,
+  removeWalletPaymentMethod,
+  createPaymentRequest,
+  respondToPaymentRequest,
+  executeP2PTransfer,
+  initiateWalletDeposit,
+  initiateWalletWithdrawal,
+  listUserTransactions,
+  getTransactionReceipt,
+  processProviderWebhook,
+  adminGetWalletOverview,
+  adminListWalletAccounts,
+  adminListWalletTransactions,
+  adminListSecurityAlerts,
+  adminResolveSecurityAlert,
+  adminFreezeOrUnfreezeWallet,
+  adminReviewWithdrawal,
+  adminListAuditLog,
+} from "./wallet.js";
 import staticFirebaseConfig from "../firebase-applet-config.json" with { type: "json" };
 
 function getFirebaseConfig(env) {
@@ -4742,6 +4768,15 @@ async function handle(request, env, url, ctx = null) {
     }
 
     return json({ ok: true, excluded_admin: !!effectiveAdmin }, 200, { "set-cookie": visitorCookie(request, visitorId) });
+  }
+
+  // --- Procinity Wallet payment provider webhooks (verified via HMAC-SHA256 signature, no user session) ---
+  if (path.match(/^wallet\/webhooks\/[^/]+$/) && method === "POST") {
+    await limit(env, "wallet_wh:" + ip, 120, 60);
+    const providerCode = decodeURIComponent(path.slice("wallet/webhooks/".length));
+    const rawBody = await request.text();
+    if (rawBody.length > 256 * 1024) throw bad("Webhook payload too large.", 413);
+    return json(await processProviderWebhook(env, providerCode, request.headers, rawBody, request));
   }
 
   // ===== everything below needs a session =====
@@ -9878,6 +9913,185 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     }, 201);
   }
 
+  // --- Procinity Wallet endpoints ---
+  if (path === "wallet/dashboard" && method === "GET") {
+    const u = await requireUser(env, request);
+    return json(await getWalletDashboardPayload(env, u));
+  }
+
+  if (path === "wallet/recipients/lookup" && method === "GET") {
+    const u = await requireUser(env, request);
+    await limit(env, "wallet_lookup:" + u.id, 60, 600);
+    return json(await lookupWalletRecipient(env, u.id, url.searchParams.get("q") || ""));
+  }
+
+  if (path === "wallet/quote" && method === "POST") {
+    const u = await requireUser(env, request);
+    return json(await buildWalletQuote(env, u, await body()));
+  }
+
+  if (path === "wallet/otp/request" && method === "POST") {
+    const u = await requireUser(env, request);
+    await limit(env, "wallet_otp_req:" + u.id, 10, 900);
+    const b = await body();
+    return json(await createWalletOtpChallenge(env, u, b.action, sendMail));
+  }
+
+  if (path === "wallet/otp/verify" && method === "POST") {
+    const u = await requireUser(env, request);
+    await limit(env, "wallet_otp_ver:" + u.id, 20, 900);
+    const b = await body();
+    return json(await verifyAndConsumeWalletOtp(env, u.id, b.action, b.challenge_id, b.code, false, request));
+  }
+
+  if (path === "wallet/pin" && method === "POST") {
+    const u = await requireUser(env, request);
+    await limit(env, "wallet_pin_set:" + u.id, 10, 900);
+    const b = await body();
+    return json(
+      await setOrUpdateWalletPin(
+        env,
+        u,
+        {
+          currentPin: b.current_pin,
+          newPin: b.new_pin,
+          challengeId: b.challenge_id,
+          otpCode: b.otp_code,
+          password: b.password,
+          checkPasswordFn: checkPw,
+        },
+        request
+      )
+    );
+  }
+
+  if (path === "wallet/payment-methods" && method === "POST") {
+    const u = await requireUser(env, request);
+    await limit(env, "wallet_pm:" + u.id, 20, 3600);
+    return json(await linkWalletPaymentMethod(env, u, await body()), 201);
+  }
+
+  if (path.match(/^wallet\/payment-methods\/[^/]+$/) && method === "DELETE") {
+    const u = await requireUser(env, request);
+    const mid = decodeURIComponent(path.slice("wallet/payment-methods/".length));
+    return json(await removeWalletPaymentMethod(env, u, mid));
+  }
+
+  if (path === "wallet/requests" && method === "POST") {
+    const u = await requireUser(env, request);
+    await limit(env, "wallet_req:" + u.id, 25, 3600);
+    return json(await createPaymentRequest(env, u, await body()), 201);
+  }
+
+  if (path.match(/^wallet\/requests\/[^/]+\/respond$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    const reqId = decodeURIComponent(path.slice("wallet/requests/".length, -"/respond".length));
+    const b = await body();
+    return json(await respondToPaymentRequest(env, u, reqId, b.action));
+  }
+
+  if (path === "wallet/transfer" && method === "POST") {
+    const u = await requireUser(env, request);
+    await limit(env, "wallet_tx:" + u.id, 30, 3600);
+    return json(await executeP2PTransfer(env, u, await body(), request));
+  }
+
+  if (path === "wallet/deposit" && method === "POST") {
+    const u = await requireUser(env, request);
+    await limit(env, "wallet_dep:" + u.id, 20, 3600);
+    return json(await initiateWalletDeposit(env, u, await body(), request));
+  }
+
+  if (path === "wallet/withdraw" && method === "POST") {
+    const u = await requireUser(env, request);
+    await limit(env, "wallet_wdr:" + u.id, 15, 3600);
+    return json(await initiateWalletWithdrawal(env, u, await body(), request));
+  }
+
+  if (path === "wallet/transactions" && method === "GET") {
+    const u = await requireUser(env, request);
+    return json(
+      await listUserTransactions(env, u, {
+        status: url.searchParams.get("status") || "all",
+        limit: Number(url.searchParams.get("limit") || 50),
+      })
+    );
+  }
+
+  if (path.match(/^wallet\/transactions\/[^/]+\/receipt$/) && method === "GET") {
+    const u = await requireUser(env, request);
+    const txId = decodeURIComponent(path.slice("wallet/transactions/".length, -"/receipt".length));
+    return json(await getTransactionReceipt(env, u, txId));
+  }
+
+  // --- Admin Wallet Management endpoints ---
+  if (path === "admin/wallet/overview" && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    return json(await adminGetWalletOverview(env));
+  }
+
+  if (path === "admin/wallet/accounts" && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    return json(
+      await adminListWalletAccounts(env, {
+        q: url.searchParams.get("q") || "",
+        status: url.searchParams.get("status") || "all",
+      })
+    );
+  }
+
+  if (path === "admin/wallet/transactions" && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    return json(
+      await adminListWalletTransactions(env, {
+        status: url.searchParams.get("status") || "all",
+        type: url.searchParams.get("type") || "all",
+        q: url.searchParams.get("q") || "",
+      })
+    );
+  }
+
+  if (path === "admin/wallet/alerts" && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    return json(
+      await adminListSecurityAlerts(env, {
+        resolved: url.searchParams.get("resolved") || "open",
+      })
+    );
+  }
+
+  if (path.match(/^admin\/wallet\/alerts\/[^/]+\/resolve$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    const alertId = decodeURIComponent(path.slice("admin/wallet/alerts/".length, -"/resolve".length));
+    const b = await body();
+    return json(await adminResolveSecurityAlert(env, u, alertId, b.note));
+  }
+
+  if (path.match(/^admin\/wallet\/accounts\/[^/]+\/freeze$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    const targetUserId = decodeURIComponent(path.slice("admin/wallet/accounts/".length, -"/freeze".length));
+    return json(await adminFreezeOrUnfreezeWallet(env, u, targetUserId, await body()));
+  }
+
+  if (path.match(/^admin\/wallet\/withdrawals\/[^/]+\/review$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    const txId = decodeURIComponent(path.slice("admin/wallet/withdrawals/".length, -"/review".length));
+    return json(await adminReviewWithdrawal(env, u, txId, await body()));
+  }
+
+  if (path === "admin/wallet/audit" && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    return json(await adminListAuditLog(env));
+  }
+
   throw bad("Not found.", 404);
 }
 
@@ -9900,6 +10114,16 @@ export default {
         return await handle(request, env, url, ctx);
       } catch (e) {
         if (e instanceof HttpError) return json({ error: e.message }, e.status);
+        if (e && typeof e.status === "number" && e.status >= 400 && e.status < 600) {
+          return json(
+            {
+              error: e.message || "Request could not be completed.",
+              ...(e.code ? { code: e.code } : {}),
+              ...(e.extra && typeof e.extra === "object" ? e.extra : {}),
+            },
+            e.status
+          );
+        }
         console.error(e && e.stack ? e.stack : e);
         return json({ error: "Something went wrong. Please try again." }, 500);
       }

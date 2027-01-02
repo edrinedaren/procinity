@@ -268,6 +268,13 @@ const env = {
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
   ADMIN_BOOTSTRAP_EMAIL: process.env.ADMIN_BOOTSTRAP_EMAIL || '',
   SHOPPING_MESSAGE_PHONE: process.env.SHOPPING_MESSAGE_PHONE || '',
+  WALLET_LIVE_CUSTODY_ENABLED: process.env.WALLET_LIVE_CUSTODY_ENABLED || 'false',
+  WALLET_PROVIDER: process.env.WALLET_PROVIDER || '',
+  WALLET_PROVIDER_PUBLIC_KEY: process.env.WALLET_PROVIDER_PUBLIC_KEY || '',
+  WALLET_PROVIDER_SECRET_KEY: process.env.WALLET_PROVIDER_SECRET_KEY || '',
+  WALLET_WEBHOOK_SECRET: process.env.WALLET_WEBHOOK_SECRET || '',
+  WALLET_PROVIDER_COLLECTION_URL: process.env.WALLET_PROVIDER_COLLECTION_URL || '',
+  WALLET_PROVIDER_PAYOUT_URL: process.env.WALLET_PROVIDER_PAYOUT_URL || '',
   async VIDEO_FRAME_EXTRACTOR({ bytes, mimeType }) {
     const execFile = (cmd, args, timeoutMs = 10000) =>
       new Promise((resolve, reject) => {

@@ -1,8 +1,8 @@
-const V="procinity-v29";
+const V="procinity-v30";
 const THUMB_V="procinity-thumbs-v1";
 const IMG_V="procinity-images-v1";
 const IS_DEV=/^ais-(dev|pre)-/i.test(self.location.hostname)||self.location.hostname==="localhost"||self.location.hostname==="127.0.0.1";
-const SHELL_URLS=["/","/index.html","/auth.js","vendor/jsqr.js","vendor/qrcode.js","vendor/leaflet/leaflet.js","vendor/leaflet/leaflet.css","manifest.webmanifest","icons/icon-512.png"];
+const SHELL_URLS=["/","/index.html","/auth.js","/wallet.js","vendor/jsqr.js","vendor/qrcode.js","vendor/leaflet/leaflet.js","vendor/leaflet/leaflet.css","manifest.webmanifest","icons/icon-512.png"];
 function fetchWithTimeout(req,opts,ms){
   const ctrl=typeof AbortController==="function"?new AbortController():null;
   let timer=null;
@@ -55,5 +55,5 @@ if(u.origin===location.origin&&u.pathname.startsWith("/api/images/")){
 }
 if(u.origin!==location.origin||u.pathname.startsWith("/api/"))return;
 if(u.pathname.includes("/images/")||u.pathname.includes("/assets/")||u.pathname.includes("/vendor/")||u.pathname.includes("/icons/")){e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(n=>{if(n&&n.ok){const cp=n.clone();caches.open(V).then(c=>c.put(e.request,cp));}return n})))}
-else if(e.request.mode==="navigate"||u.pathname==="/"||u.pathname==="/index.html"||u.pathname==="/auth.js"||u.pathname==="/sw.js"){e.respondWith((async()=>{try{const n=await fetchWithTimeout(e.request,{cache:"no-store"},12000);if(n&&n.ok&&u.pathname!=="/sw.js"){const cp=n.clone();caches.open(V).then(c=>c.put(e.request,cp).catch(()=>{})).catch(()=>{});}return n;}catch(err){const cached=(await caches.match(e.request))||(e.request.mode==="navigate"?((await caches.match("/index.html"))||(await caches.match("/"))):null);return cached||new Response("Unable to refresh while offline",{status:503,headers:{"cache-control":"no-store","content-type":"text/plain"}})}})())}
+else if(e.request.mode==="navigate"||u.pathname==="/"||u.pathname==="/index.html"||u.pathname==="/auth.js"||u.pathname==="/wallet.js"||u.pathname==="/sw.js"){e.respondWith((async()=>{try{const n=await fetchWithTimeout(e.request,{cache:"no-store"},12000);if(n&&n.ok&&u.pathname!=="/sw.js"){const cp=n.clone();caches.open(V).then(c=>c.put(e.request,cp).catch(()=>{})).catch(()=>{});}return n;}catch(err){const cached=(await caches.match(e.request))||(e.request.mode==="navigate"?((await caches.match("/index.html"))||(await caches.match("/"))):null);return cached||new Response("Unable to refresh while offline",{status:503,headers:{"cache-control":"no-store","content-type":"text/plain"}})}})())}
 else{e.respondWith(fetch(e.request,{cache:"no-cache"}).then(n=>{if(n&&n.ok){const cp=n.clone();caches.open(V).then(c=>c.put(e.request,cp));}return n}).catch(()=>caches.match(e.request)))}});
