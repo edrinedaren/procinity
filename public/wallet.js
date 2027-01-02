@@ -48,6 +48,7 @@
     pmDefault: true,
     pmMsg: "",
     pmErr: "",
+    menuOpen: false,
   });
 
   var AW = (window._adminWallet = {
@@ -205,6 +206,14 @@
       ".pxw-icon-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:32px;min-height:32px;padding:0 4px;border:0;border-radius:999px;background:transparent;color:var(--mu);font:inherit;cursor:pointer;transition:background .15s ease,color .15s ease}",
       ".pxw-icon-btn:hover,.pxw-icon-btn:active{background:var(--pxw-surf);color:var(--tx)}",
       ".pxw-icon-btn svg{width:15px;height:15px}",
+      ".pxw-menu-wrap{position:relative;display:inline-block}",
+      ".pxw-more-btn{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:999px;border:1px solid var(--pxw-div);background:var(--pxw-soft);color:var(--tx);cursor:pointer;transition:background .15s ease}",
+      ".pxw-more-btn:hover{background:var(--pxw-surf-h)}",
+      ".pxw-more-btn svg{width:16px;height:16px}",
+      ".pxw-menu-dropdown{position:absolute;right:0;top:44px;z-index:50;width:200px;background:var(--bg, #121816);border:1px solid var(--pxw-div);border-radius:14px;box-shadow:0 10px 25px rgba(0,0,0,.5);padding:6px;display:grid;gap:2px}",
+      "html[data-theme='light'] .pxw-menu-dropdown{background:#ffffff;box-shadow:0 10px 25px rgba(0,0,0,.12)}",
+      ".pxw-menu-item{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;border:0;background:transparent;color:var(--tx);font:inherit;font-size:13px;font-weight:600;text-align:left;border-radius:10px;cursor:pointer;transition:background .15s ease}",
+      ".pxw-menu-item:hover{background:var(--pxw-surf)}",
       ".pxw-withdraw-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:38px;height:38px;border-radius:999px;border:1px solid var(--pxw-div);background:var(--pxw-soft);color:var(--tx);font:inherit;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease,transform .12s ease}",
       ".pxw-withdraw-btn:hover,.pxw-withdraw-btn:active{background:var(--pxw-surf-h);transform:scale(.97)}",
       ".pxw-withdraw-btn svg{flex:none;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;color:var(--tx)}",
@@ -326,6 +335,7 @@
       bank: '<svg viewBox="0 0 24 24"><path d="M3 10h18"/><path d="M12 3 3 8h18l-9-5Z"/><path d="M6 10v7"/><path d="M12 10v7"/><path d="M18 10v7"/><path d="M4 20h16"/></svg>',
       globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a13.5 13.5 0 0 1 0 18"/><path d="M12 3a13.5 13.5 0 0 0 0 18"/></svg>',
       reversal: '<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+      dots: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>',
     };
     return icons[name] || icons.info;
   }
@@ -968,10 +978,23 @@
               ? '<div class="pxw-pending-line">Pending in: UGX ' + Number(bal.pending_inbound_minor || 0).toLocaleString() + ' · Held withdrawals: UGX ' + Number(bal.pending_withdrawal_minor || 0).toLocaleString() + '</div>'
               : '') +
           '</div>' +
-          '<button type="button" class="pxw-pin-btn" onclick="walletSwitchSub(\'security\')">' +
-            pxwIcon("lock") +
-            '<span>' + (wal.has_pin ? "PIN & Security" : "Set Wallet PIN") + '</span>' +
-          '</button>' +
+          '<div class="pxw-menu-wrap">' +
+            '<button type="button" class="pxw-more-btn" aria-label="Wallet menu" title="Wallet menu" onclick="_wallet.menuOpen=!_wallet.menuOpen;reRender()">' +
+              pxwIcon("dots") +
+            '</button>' +
+            (W.menuOpen
+              ? '<div class="pxw-menu-dropdown">' +
+                  '<button type="button" class="pxw-menu-item" onclick="_wallet.menuOpen=false;walletSwitchSub(\'security\')">' +
+                    pxwIcon("lock") +
+                    '<span>' + (wal.has_pin ? "PIN & Security" : "Set Wallet PIN") + '</span>' +
+                  '</button>' +
+                  '<button type="button" class="pxw-menu-item" onclick="_wallet.menuOpen=false;walletSwitchSub(\'security\')">' +
+                    pxwIcon("card") +
+                    '<span>Payment Methods</span>' +
+                  '</button>' +
+                '</div>'
+              : '') +
+          '</div>' +
         '</div>' +
         '<div class="pxw-id-row">' +
           '<div class="pxw-id-inline">' +
@@ -979,7 +1002,7 @@
             '<span class="pxw-id-val" data-wallet-id="1">' + escHtml(wal.wallet_id || "—") + '</span>' +
             '<button type="button" class="pxw-icon-btn" aria-label="Copy Wallet ID" title="Copy Wallet ID" onclick="walletCopyMyId()">' + pxwIcon("copy") + '</button>' +
           '</div>' +
-          '<div style="display:flex;flex-direction:column;align-items:center;gap:4px">' +
+          '<div style="display:flex;flex-direction:column;align-items:center;gap:4px;margin-right:12px">' +
             '<button type="button" class="pxw-withdraw-btn' + (W.sub === "withdraw" ? ' on' : '') + '" data-wallet-action="withdraw" aria-label="Withdraw" title="Withdraw" onclick="walletSwitchSub(\'withdraw\')">' +
               pxwIcon("withdraw") +
             '</button>' +
