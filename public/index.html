@@ -404,6 +404,8 @@ body[data-tab="discover"] .card[data-disc-type="post"],body[data-tab="discover"]
 .adm-acc-hero-info{min-width:0;flex:1;display:grid;gap:3px}
 .adm-acc-hero-name{font-weight:700;font-size:18px;line-height:1.25;overflow-wrap:anywhere;word-break:break-word}
 .adm-acc-hero-sub{font-size:12.5px;line-height:1.35;overflow-wrap:anywhere;word-break:break-word}
+.adm-acc-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;width:100%;min-width:0}
+.adm-acc-actions button{flex:1 1 130px;min-height:44px;padding:10px 14px;font-size:14.5px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:7px}
 .adm-kv-row{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 0;min-width:0;max-width:100%}
 .adm-kv-row.bd{border-bottom:1px solid #26262a}
 .adm-kv-k{font-size:12px;line-height:1.25;color:var(--mu)}
@@ -16735,7 +16737,15 @@ window.loadAdminAccountDetail = function(id, opts){
       if(reqId !== window._adminAccountDetailReqSeq) return;
       window._adminAccountDetailLoading = false;
       if(r && r.ok && r.d && r.d.ok && r.d.account){
+        window._adminAccountFollowPending = false;
         window._adminAccountDetail = r.d.account;
+        var accUid = String(r.d.account.id || "").replace(/^usr_/, "");
+        if(accUid && typeof S === "object" && S){
+          S.follow = S.follow || {};
+          var fk = "ep_usr_" + accUid;
+          if(r.d.account.is_following) S.follow[fk] = true;
+          else { delete S.follow[fk]; delete S.follow["usr_" + accUid]; delete S.follow["u_" + accUid]; }
+        }
         window._adminAccountPosts = Array.isArray(r.d.account.posts) ? r.d.account.posts : [];
         window._adminAccountPostsTotal = Number(r.d.account.posts_total || window._adminAccountPosts.length || 0);
         window._adminAccountPostsPage = Number(r.d.account.posts_page || 1);
@@ -16767,6 +16777,7 @@ window.openAdminAccountDetail = function(id, ev){
 window.closeAdminAccountDetail = function(){
   window._adminAccountDetailId = "";
   window._adminAccountDetail = null;
+  window._adminAccountFollowPending = false;
   window._adminAccountPosts = [];
   window._adminAccountPostsTotal = 0;
   window._adminAccountPostsPage = 1;
@@ -16775,6 +16786,100 @@ window.closeAdminAccountDetail = function(){
   window._adminAccountDetailErr = "";
   window._adminAccountDetailLoading = false;
   render();
+};
+
+window.toggleAdminAccountFollow = function(ev){
+  if(ev){ev.preventDefault();ev.stopPropagation();}
+  var a = window._adminAccountDetail;
+  if(!a || window._adminAccountFollowPending) return;
+  var cleanUid = String(a.id || "").replace(/^usr_/, "").trim();
+  if(!cleanUid) return;
+  var myUid = (window.PX && PX.u && PX.u.id) ? String(PX.u.id).replace(/^usr_/, "").trim() : "";
+  if(myUid && cleanUid === myUid){
+    if(typeof toast === "function") toast("You cannot follow your own account.");
+    return;
+  }
+  var fk = "ep_usr_" + cleanUid;
+  var hasLocal = !!(typeof S === "object" && S && S.follow && (S.follow[fk] || S.follow["usr_" + cleanUid] || S.follow["u_" + cleanUid]));
+  var prevState = !!(a.is_following || hasLocal);
+  var nextState = !prevState;
+
+  a.is_following = nextState;
+  if(typeof S === "object" && S){
+    S.follow = S.follow || {};
+    if(nextState) S.follow[fk] = true;
+    else { delete S.follow[fk]; delete S.follow["usr_" + cleanUid]; delete S.follow["u_" + cleanUid]; }
+  }
+  window._adminAccountFollowPending = true;
+  render();
+
+  return _premRequest("POST", "social/follow", {
+    target_key: fk,
+    target_type: "user",
+    target_id: cleanUid,
+    follow: nextState
+  }).then(function(r){
+    window._adminAccountFollowPending = false;
+    if(r && r.ok && r.d && r.d.ok){
+      var confirmed = (typeof r.d.following === "boolean") ? r.d.following : nextState;
+      if(window._adminAccountDetail && String(window._adminAccountDetail.id || "").replace(/^usr_/, "").trim() === cleanUid){
+        window._adminAccountDetail.is_following = confirmed;
+      }
+      if(typeof S === "object" && S){
+        S.follow = S.follow || {};
+        if(confirmed) S.follow[fk] = true;
+        else { delete S.follow[fk]; delete S.follow["usr_" + cleanUid]; delete S.follow["u_" + cleanUid]; }
+      }
+      if(window._soc) window._soc.folLoaded = false;
+      render();
+      if(typeof toast === "function") toast(confirmed ? ("Following " + (a.name || a.handle || "account")) : ("Unfollowed " + (a.name || a.handle || "account")));
+      return true;
+    }
+    if(window._adminAccountDetail && String(window._adminAccountDetail.id || "").replace(/^usr_/, "").trim() === cleanUid){
+      window._adminAccountDetail.is_following = prevState;
+    }
+    if(typeof S === "object" && S){
+      S.follow = S.follow || {};
+      if(prevState) S.follow[fk] = true;
+      else delete S.follow[fk];
+    }
+    render();
+    if(typeof toast === "function") toast((r && r.d && r.d.error) || "Could not update follow status.");
+    return false;
+  }).catch(function(){
+    window._adminAccountFollowPending = false;
+    if(window._adminAccountDetail && String(window._adminAccountDetail.id || "").replace(/^usr_/, "").trim() === cleanUid){
+      window._adminAccountDetail.is_following = prevState;
+    }
+    if(typeof S === "object" && S){
+      S.follow = S.follow || {};
+      if(prevState) S.follow[fk] = true;
+      else delete S.follow[fk];
+    }
+    render();
+    if(typeof toast === "function") toast("Network error updating follow status.");
+    return false;
+  });
+};
+
+window.messageAdminAccount = function(ev){
+  if(ev){ev.preventDefault();ev.stopPropagation();}
+  var a = window._adminAccountDetail;
+  if(!a) return;
+  var cleanUid = String(a.id || "").replace(/^usr_/, "").trim();
+  if(!cleanUid) return;
+  var cleanHandle = String(a.handle || "").replace(/^@/, "").trim();
+  var cleanName = String(a.name || cleanHandle || a.email || "Procinity Member").trim();
+  if(typeof window.openConversation === "function"){
+    window.openConversation(cleanUid, {
+      name: cleanName,
+      handle: cleanHandle,
+      avatar: a.avatar || "",
+      userId: cleanUid
+    });
+  } else if(typeof toast === "function"){
+    toast("Messaging is unavailable right now.");
+  }
 };
 
 window.loadMoreAdminAccountPosts = function(filterOverride){
@@ -17685,6 +17790,24 @@ function adminAccountDetailView(){
       + '</div>';
   };
 
+  var cleanAccUid = String(a.id || "").replace(/^usr_/, "").trim();
+  var myAccUid = (window.PX && PX.u && PX.u.id) ? String(PX.u.id).replace(/^usr_/, "").trim() : "";
+  var isSelfAccount = !!(cleanAccUid && myAccUid && cleanAccUid === myAccUid);
+  var followKey = "ep_usr_" + cleanAccUid;
+  var hasLocalFollow = !!(typeof S === "object" && S && S.follow && (S.follow[followKey] || S.follow["usr_" + cleanAccUid] || S.follow["u_" + cleanAccUid]));
+  var isFollowingAccount = Boolean(a.is_following || hasLocalFollow);
+  var followPending = !!window._adminAccountFollowPending;
+  var followIcon = isFollowingAccount
+    ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><polyline points="20 6 9 17 4 12"/></svg>'
+    : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>';
+  var msgIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+  var heroActionsHtml = isSelfAccount
+    ? '<div class="mu" style="font-size:12.5px;margin-top:10px">Signed in as this account</div>'
+    : ('<div id="adminAccountProfileActions" class="adm-acc-actions">'
+      + '<button type="button" id="adminAccountFollowBtn" class="'+(isFollowingAccount?'sec':'pri')+'" aria-pressed="'+(isFollowingAccount?'true':'false')+'" '+(followPending?'disabled':'')+' style="'+(isFollowingAccount?'border:1px solid var(--ac);color:var(--act)':'')+'" onclick="toggleAdminAccountFollow(event)">'+followIcon+'<span>'+(followPending?(isFollowingAccount?'Following…':'Updating…'):(isFollowingAccount?'Following':'Follow'))+'</span></button>'
+      + '<button type="button" id="adminAccountMessageBtn" class="sec" onclick="messageAdminAccount(event)">'+msgIcon+'<span>Message</span></button>'
+      + '</div>');
+
   var heroCard =
     '<div class="card pad">'
     + '<div class="adm-acc-hero">'
@@ -17699,6 +17822,7 @@ function adminAccountDetailView(){
         + '</div>'
       + '</div>'
     + '</div>'
+    + heroActionsHtml
     + '</div>';
 
   // Profile Information Card

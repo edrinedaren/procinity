@@ -6200,6 +6200,18 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
     const visitRow = await env.DB.prepare("SELECT COUNT(*) AS visits, COALESCE(SUM(page_views),0) AS page_views, MAX(last_seen_at) AS last_seen_at FROM site_visits WHERE user_id=?").bind(id).first().catch(() => null);
     const regRow = await env.DB.prepare("SELECT auth_method, visitor_id FROM registration_events WHERE user_id=?").bind(id).first().catch(() => null);
     const lastUsageRow = await env.DB.prepare("SELECT MAX(last_seen_at) AS last_seen_at FROM site_usage_sessions WHERE user_id=?").bind(id).first().catch(() => null);
+    const adminFollows = u.id !== row.id ? await getUserFollows(env, u.id, u.state).catch(() => null) : null;
+    const isFollowing = Boolean(
+      adminFollows &&
+      (
+        (Array.isArray(adminFollows.followedUserIds) && adminFollows.followedUserIds.includes(row.id)) ||
+        (adminFollows.keys && (
+          adminFollows.keys["ep_usr_" + row.id] ||
+          adminFollows.keys["usr_" + row.id] ||
+          adminFollows.keys["u_" + row.id]
+        ))
+      )
+    );
 
     // Owned businesses (only if user has registered any)
     const bizRows = (await env.DB.prepare(
@@ -6328,6 +6340,7 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
         avatar: safeAccountAvatar(row.avatar),
         is_admin: Number(row.is_admin || 0) === 1,
         is_premium: Number(row.is_premium || 0) === 1,
+        is_following: isFollowing,
         status: accountStatus.status,
         status_label: accountStatus.status_label,
         is_suspended: accountStatus.is_suspended,

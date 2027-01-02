@@ -578,7 +578,197 @@ test("Account details UI is mobile-responsive and preserves full vertical scroll
   assert.ok(rendered.includes('class="adm-kv-row bd"'));
   assert.ok(rendered.includes('id="adminAccountPublishedPosts"'));
   assert.ok(rendered.includes('id="adminAccountBusinessSection"'));
+  assert.ok(rendered.includes('id="adminAccountProfileActions"'));
+  assert.ok(rendered.includes('id="adminAccountFollowBtn"'));
+  assert.ok(rendered.includes('id="adminAccountMessageBtn"'));
+  assert.ok(rendered.includes(">Follow<"));
+  assert.ok(rendered.includes(">Message<"));
   assert.ok(rendered.includes("Load more posts"));
   assert.ok(!rendered.includes("height:100vh"), "Account details markup must never lock container height to 100vh");
+});
+
+test("Admin account detail exposes real follow status, updates follow relationship, and reuses existing direct conversations", async () => {
+  const { sqlite, env } = createTestEnv();
+  const admin = await createAdminUser(sqlite, env);
+
+  const member = await apiCall(env, "POST", "auth/signup", {
+    email: "follow-msg-target@example.com",
+    password: "Password123!",
+    name: "Grace Namono",
+    handle: "gracenamono",
+  });
+  assert.equal(member.status, 200);
+  const targetId = member.data.user.id;
+
+  // Initial admin account detail shows is_following: false
+  const initialDetail = await apiCall(env, "GET", `admin/accounts/${targetId}`, undefined, admin.cookie);
+  assert.equal(initialDetail.status, 200);
+  assert.equal(initialDetail.data.account.is_following, false);
+
+  // Follow user via existing social/follow system
+  const followRes = await apiCall(
+    env,
+    "POST",
+    "social/follow",
+    {
+      target_key: "ep_usr_" + targetId,
+      target_type: "user",
+      target_id: targetId,
+      follow: true,
+    },
+    admin.cookie
+  );
+  assert.equal(followRes.status, 200);
+  assert.equal(followRes.data.ok, true);
+  assert.equal(followRes.data.following, true);
+
+  const afterFollowDetail = await apiCall(env, "GET", `admin/accounts/${targetId}`, undefined, admin.cookie);
+  assert.equal(afterFollowDetail.status, 200);
+  assert.equal(afterFollowDetail.data.account.is_following, true);
+
+  // Unfollow user via existing social/follow system
+  const unfollowRes = await apiCall(
+    env,
+    "POST",
+    "social/follow",
+    {
+      target_key: "ep_usr_" + targetId,
+      target_type: "user",
+      target_id: targetId,
+      follow: false,
+    },
+    admin.cookie
+  );
+  assert.equal(unfollowRes.status, 200);
+  assert.equal(unfollowRes.data.ok, true);
+  assert.equal(unfollowRes.data.following, false);
+
+  const afterUnfollowDetail = await apiCall(env, "GET", `admin/accounts/${targetId}`, undefined, admin.cookie);
+  assert.equal(afterUnfollowDetail.status, 200);
+  assert.equal(afterUnfollowDetail.data.account.is_following, false);
+
+  // Messaging via existing conversations API creates one thread and reuses it without duplicates
+  const conv1 = await apiCall(env, "POST", "conversations", { recipient_id: targetId }, admin.cookie);
+  assert.equal(conv1.status, 201);
+  assert.equal(conv1.data.ok, true);
+  assert.ok(conv1.data.conversation && conv1.data.conversation.id);
+
+  const conv2 = await apiCall(env, "POST", "conversations", { recipient_id: targetId }, admin.cookie);
+  assert.equal(conv2.status, 201);
+  assert.equal(conv2.data.conversation.id, conv1.data.conversation.id);
+
+  const convCount = sqlite.prepare("SELECT COUNT(*) AS c FROM conversations").get().c;
+  assert.equal(convCount, 1, "Existing conversation must be reused without duplicates");
+});
+
+test("Admin account detail UI handlers toggle Follow state (with rollback) and open existing Messaging flow", async () => {
+  const html = fs.readFileSync(path.join(ROOT, "public/index.html"), "utf-8");
+
+  const viewStart = html.indexOf("function adminAccountDetailView(){");
+  const viewEnd = html.indexOf("function adminAccountsView(){");
+  const followStart = html.indexOf("window.toggleAdminAccountFollow = function(ev){");
+  const followEnd = html.indexOf("window.loadMoreAdminAccountPosts = function");
+  assert.ok(viewStart > 0 && viewEnd > viewStart);
+  assert.ok(followStart > 0 && followEnd > followStart);
+
+  const fnSource = html.slice(viewStart, viewEnd) + "\n" + html.slice(followStart, followEnd);
+
+  const calls = [];
+  const openedConversations = [];
+  const toasts = [];
+  let followShouldFail = false;
+
+  const esc = (s) => String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+  const sandbox = {
+    PX: { e: esc, u: { id: "admin-self" } },
+    S: { follow: {} },
+    render() {},
+    toast(msg) { toasts.push(msg); },
+    _premRequest(method, pathArg, body) {
+      calls.push({ method, pathArg, body: JSON.parse(JSON.stringify(body)) });
+      if (followShouldFail) {
+        return Promise.resolve({ ok: false, d: { ok: false, error: "Follow failed" } });
+      }
+      return Promise.resolve({ ok: true, d: { ok: true, following: !!body.follow } });
+    },
+    window: {
+      PX: { e: esc, u: { id: "admin-self" } },
+      _soc: { folLoaded: true },
+      _adminAccountFollowPending: false,
+      _adminAccountDetail: {
+        id: "usr_target42",
+        name: "Grace Namono",
+        handle: "gracenamono",
+        email: "grace@example.com",
+        avatar: "/api/images/users/grace.jpg",
+        is_following: false,
+        status_label: "Active",
+        activity: {},
+        businesses: [],
+        posts: [],
+      },
+      _adminAccountPosts: [],
+      openConversation(uid, opts) {
+        openedConversations.push({ uid, opts: JSON.parse(JSON.stringify(opts)) });
+      },
+    },
+  };
+  sandbox.window.PX = sandbox.PX;
+  vm.createContext(sandbox);
+  vm.runInContext(fnSource, sandbox);
+
+  // Initial state: Follow
+  const htmlInitial = vm.runInContext("adminAccountDetailView()", sandbox);
+  assert.ok(htmlInitial.includes('id="adminAccountFollowBtn" class="pri" aria-pressed="false"'));
+  assert.ok(htmlInitial.includes(">Follow<"));
+  assert.ok(htmlInitial.includes('id="adminAccountMessageBtn" class="sec"'));
+
+  // Toggle follow -> Following
+  await sandbox.window.toggleAdminAccountFollow();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].method, "POST");
+  assert.equal(calls[0].pathArg, "social/follow");
+  assert.deepEqual(calls[0].body, {
+    target_key: "ep_usr_target42",
+    target_type: "user",
+    target_id: "target42",
+    follow: true,
+  });
+  assert.equal(sandbox.window._adminAccountDetail.is_following, true);
+  assert.equal(sandbox.S.follow.ep_usr_target42, true);
+  assert.equal(sandbox.window._soc.folLoaded, false);
+
+  const htmlFollowing = vm.runInContext("adminAccountDetailView()", sandbox);
+  assert.ok(htmlFollowing.includes('id="adminAccountFollowBtn" class="sec" aria-pressed="true"'));
+  assert.ok(htmlFollowing.includes(">Following<"));
+
+  // Failed unfollow rolls back cleanly
+  followShouldFail = true;
+  await sandbox.window.toggleAdminAccountFollow();
+  assert.equal(sandbox.window._adminAccountDetail.is_following, true);
+  assert.equal(sandbox.S.follow.ep_usr_target42, true);
+  assert.equal(toasts[toasts.length - 1], "Follow failed");
+
+  // Message opens existing messaging flow with clean user ID and metadata
+  sandbox.window.messageAdminAccount();
+  assert.equal(openedConversations.length, 1);
+  assert.deepEqual(openedConversations[0], {
+    uid: "target42",
+    opts: {
+      name: "Grace Namono",
+      handle: "gracenamono",
+      avatar: "/api/images/users/grace.jpg",
+      userId: "target42",
+    },
+  });
+
+  // Self account hides Follow/Message buttons
+  sandbox.window._adminAccountDetail.id = "admin-self";
+  const htmlSelf = vm.runInContext("adminAccountDetailView()", sandbox);
+  assert.ok(!htmlSelf.includes('id="adminAccountFollowBtn"'));
+  assert.ok(!htmlSelf.includes('id="adminAccountMessageBtn"'));
+  assert.ok(htmlSelf.includes("Signed in as this account"));
 });
 
