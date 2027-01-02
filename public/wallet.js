@@ -1032,14 +1032,20 @@
           : '') +
         '<section class="pxw-section" data-wallet-section="transactions">' +
           '<button type="button" class="pxw-section-head-tap" onclick="walletSwitchSub(\'history\')" aria-label="Open Transaction History">' +
-            '<div class="pxw-section-title">Transactions</div>' +
+            '<div style="min-width:0;flex:1 1 auto">' +
+              '<div class="pxw-section-title">Transactions</div>' +
+              '<div class="pxw-head-sub">Recent activity & history</div>' +
+            '</div>' +
             '<span class="pxw-head-action">History <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span>' +
           '</button>' +
-          renderTransactionList(recent, "No wallet transactions yet.") +
+          renderTransactionList(recent, "") +
         '</section>' +
         '<section class="pxw-section" data-wallet-section="methods" style="margin-top:4px">' +
           '<button type="button" class="pxw-section-head-tap" onclick="walletSwitchSub(\'security\')" aria-label="Open Methods & Security">' +
-            '<div class="pxw-section-title">Methods & Security</div>' +
+            '<div style="min-width:0;flex:1 1 auto">' +
+              '<div class="pxw-section-title">Methods & Security</div>' +
+              '<div class="pxw-head-sub">Payment rails, cards & PIN</div>' +
+            '</div>' +
             '<span class="pxw-head-action">Manage <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span>' +
           '</button>' +
           '<div class="pxw-list">' +
