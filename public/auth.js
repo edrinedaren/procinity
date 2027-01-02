@@ -2,7 +2,7 @@
    Talks to /api/* (see _worker.js). Loaded before the main app script. */
 (function () {
   "use strict";
-  var PX = (window.PX = { u: null, pk: [], cfg: {}, offline: false, synced: false, guest: false });
+  var PX = (window.PX = { u: null, pk: [], cfg: {}, offline: false, synced: false, guest: false, authSettled: false });
   PX.isGuest = function () { return !PX.u; };
   var KEYS = ["likes", "follow", "liked", "cart", "cur", "priv", "applied", "cj", "pl", "ship", "pay", "wish", "orders", "rev", "notif", "offered", "dloc", "dres", "blocked", "blockedKeys", "saved", "savedKeys", "hidden", "learnSaved", "learnProgress"];
   var $ = function (id) { return document.getElementById(id); };
@@ -26,10 +26,12 @@
     return '<img src="' + PX.e(src) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block">';
   };
 
-  function api(method, path, body) {
+  function api(method, path, body, reqOpts) {
     return fetch("/api/" + path, {
       method: method,
       credentials: "include",
+      cache: "no-store",
+      signal: reqOpts && reqOpts.signal ? reqOpts.signal : undefined,
       headers: body ? { "content-type": "application/json" } : {},
       body: body ? JSON.stringify(body) : undefined
     }).then(function (r) {
@@ -40,8 +42,9 @@
         }
         return { ok: r.ok, status: r.status, d: d };
       });
-    }, function () {
-      return { ok: false, status: 0, d: { error: "No connection. Check your internet and try again." } };
+    }, function (err) {
+      var aborted = !!(err && err.name === "AbortError");
+      return { ok: false, status: 0, aborted: aborted, d: { error: aborted ? "Request cancelled." : "No connection. Check your internet and try again." } };
     });
   }
   PX.api = api;
@@ -102,23 +105,40 @@
   var GOOGLE_BTN_HTML = GOOGLE_SVG + "<span>Sign in with Google</span>";
 
   var cfgPromise = null, gisPromise = null;
+  function fetchWithTimeout(url, init, timeoutMs) {
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = null;
+    var opts = Object.assign({ cache: "no-store" }, init || {});
+    if (ctrl) {
+      opts.signal = ctrl.signal;
+      if (Number(timeoutMs) > 0) {
+        timer = setTimeout(function () {
+          try { ctrl.abort(); } catch (e) {}
+        }, Number(timeoutMs));
+      }
+    }
+    return fetch(url, opts).finally(function () {
+      if (timer) { clearTimeout(timer); timer = null; }
+    });
+  }
   function loadConfig(force) {
     if (!force && PX.cfg && (PX.cfg.firebaseConfig || PX.cfg.googleClientId)) {
       return Promise.resolve(PX.cfg);
     }
     if (!force && cfgPromise) return cfgPromise;
     var fetchOnce = function () {
-      return fetch("/api/config", { cache: "no-store" }).then(function (r) {
+      return fetchWithTimeout("/api/config", { cache: "no-store" }, 3500).then(function (r) {
         if (!r.ok) throw new Error("config " + r.status);
         return r.json();
       });
     };
     cfgPromise = fetchOnce().catch(function () {
-      return new Promise(function (res) { setTimeout(res, 300); }).then(fetchOnce);
+      return new Promise(function (res) { setTimeout(res, 250); }).then(fetchOnce);
     }).then(function (c) {
       PX.cfg = c || {};
+      if (!(PX.cfg.firebaseConfig || PX.cfg.googleClientId)) cfgPromise = null;
       if (PX.cfg.firebaseConfig) preloadFirebase(PX.cfg.firebaseConfig).catch(function () {});
-      if (PX.cfg.googleClientId) preloadGis().catch(function () {});
+      else if (PX.cfg.googleClientId) preloadGis().catch(function () {});
       return PX.cfg;
     }).catch(function () {
       cfgPromise = null;
@@ -294,7 +314,13 @@
       if (!pw) { err.textContent = "Enter your password."; $("pxP").focus(); return; }
       if (up && pw.length < 8) { err.textContent = "Password must be at least 8 characters."; return; }
       busy(btn, true);
-      api("POST", up ? "auth/signup" : "auth/login", up ? { email: email, password: pw, name: $("pxN").value } : { email: email, password: pw }).then(function (r) {
+      var vMeta = (function () {
+        var vid = "", vsid = "";
+        try { if (typeof window.__pxGetVisitorId === "function") vid = window.__pxGetVisitorId(); else vid = localStorage.getItem("_pxVisitorId") || ""; } catch (e) {}
+        try { vsid = window.__pxUsageVisitId || ""; } catch (e) {}
+        return { visitor_id: vid || undefined, visit_id: vsid || undefined };
+      })();
+      api("POST", up ? "auth/signup" : "auth/login", up ? Object.assign({ email: email, password: pw, name: $("pxN").value }, vMeta) : { email: email, password: pw }).then(function (r) {
         if (r.ok) {
           var accounts = ls.get("px_accounts") || [];
           if (up) {
@@ -302,14 +328,14 @@
             accounts.push({ email: email, password: pw, name: $("pxN").value, user: r.d.user });
             ls.set("px_accounts", accounts);
           }
-          return signedIn(r.d, up);
+          return signedIn(r.d, up, "email");
         }
         if (!up && r.status === 401) {
           var accounts = ls.get("px_accounts") || [];
           var found = accounts.find(function(a){ return a.email === email && a.password === pw; });
           if (found) {
-            return api("POST", "auth/signup", { email: email, password: pw, name: found.name || email.split("@")[0] }).then(function (r2) {
-              if (r2.ok) return signedIn(r2.d, false);
+            return api("POST", "auth/signup", Object.assign({ email: email, password: pw, name: found.name || email.split("@")[0] }, vMeta)).then(function (r2) {
+              if (r2.ok) return signedIn(r2.d, false, "email");
               PX.u = found.user;
               PX.synced = true;
               hideGate();
@@ -433,9 +459,12 @@
               return reset("Could not sign in with Google (" + (eStr || "oauth_error") + "). Please try again.");
             }
             cachedGoogleAccessToken = resp.access_token;
-            api("POST", "auth/google", { accessToken: resp.access_token }).then(function (r) {
+            var gvMeta = {};
+            try { gvMeta.visitor_id = (typeof window.__pxGetVisitorId === "function" ? window.__pxGetVisitorId() : (localStorage.getItem("_pxVisitorId") || "")) || undefined; } catch (e) {}
+            try { gvMeta.visit_id = window.__pxUsageVisitId || undefined; } catch (e) {}
+            api("POST", "auth/google", Object.assign({ accessToken: resp.access_token }, gvMeta)).then(function (r) {
               if (myAttempt !== gAttempt) return;
-              if (r.ok && r.d && r.d.user) signedIn(r.d);
+              if (r.ok && r.d && r.d.user) signedIn(r.d, !!(r.d.is_new || r.d.isNew), "google");
               else {
                 var errTxt = (r.d && r.d.error) || ("Google sign-in failed (HTTP " + r.status + ").");
                 console.warn("[PX Google] Backend auth/google failed:", r.status, errTxt);
@@ -476,10 +505,13 @@
         var cred = state.mod.GoogleAuthProvider.credentialFromResult(result);
         if (cred && cred.accessToken) cachedGoogleAccessToken = cred.accessToken;
         return result.user.getIdToken().then(function (idToken) {
-          return api("POST", "auth/google", { firebaseIdToken: idToken }).then(function (r) {
+          var fvMeta = {};
+          try { fvMeta.visitor_id = (typeof window.__pxGetVisitorId === "function" ? window.__pxGetVisitorId() : (localStorage.getItem("_pxVisitorId") || "")) || undefined; } catch (e) {}
+          try { fvMeta.visit_id = window.__pxUsageVisitId || undefined; } catch (e) {}
+          return api("POST", "auth/google", Object.assign({ firebaseIdToken: idToken }, fvMeta)).then(function (r) {
             if (myAttempt !== gAttempt) return;
             if (r.ok && r.d && r.d.user) {
-              signedIn(r.d);
+              signedIn(r.d, !!(r.d.is_new || r.d.isNew), "google");
             } else {
               var errTxt = (r.d && r.d.error) || ("Google sign-in failed (HTTP " + r.status + ").");
               console.warn("[PX Google] Backend auth/google failed:", r.status, errTxt);
@@ -597,12 +629,14 @@
       }
     }
   }
-  function signedIn(d, isNew) {
+  var loggingOut = false;
+  function signedIn(d, isNew, authMethod) {
+    loggingOut = false;
     var fn = pendingFn;
     pendingFn = null;
     pendingMsg = "";
     ls.del("px_guest"); PX.guest = false;
-    PX.u = d.user; PX.pk = d.passkeys || []; PX.offline = false;
+    PX.u = d.user; PX.pk = d.passkeys || []; PX.offline = false; PX.authSettled = true;
     ls.set("px_user", { id: d.user.id, name: d.user.name, email: d.user.email, handle: d.user.handle });
     remember(d.user);
     applyState(d.state);
@@ -626,6 +660,12 @@
     hideGate();
     if (typeof PX.refreshSavedAndBlocked === "function") {
       PX.refreshSavedAndBlocked();
+    }
+    if (typeof window.__pxTrackVisit === "function") {
+      try { window.__pxTrackVisit({ syncAuth: true }); } catch (e) {}
+    }
+    if (window.__pxPH && typeof window.__pxPH.identify === "function") {
+      try { window.__pxPH.identify(d.user, !!isNew, authMethod || ""); } catch (e) {}
     }
     if (window.render) { try { render(); } catch (e) { console.error(e); } }
     if (typeof PX.onAuthRefresh === "function") {
@@ -692,7 +732,7 @@
     });
   };
   setInterval(function () {
-    if (!PX.u || PX.offline || !PX.synced) return;
+    if (loggingOut || !PX.u || PX.offline || !PX.synced) return;
     var s = snap(); if (s === lastSnap) return;
     var prev = lastSnap; lastSnap = s;
     api("PUT", "state", { state: JSON.parse(s) }).then(function (r) {
@@ -704,7 +744,7 @@
     });
   }, 1500);
   function flush() {
-    if (!PX.u || PX.offline || !PX.synced) return;
+    if (loggingOut || !PX.u || PX.offline || !PX.synced) return;
     var s = snap(); if (s === lastSnap) return;
     var prev = lastSnap; lastSnap = s;
     try {
@@ -733,16 +773,81 @@
   window.addEventListener("pagehide", flush);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flush(); });
 
-  PX.logout = function () {
+  function notifyAnalyticsReset(eventName) {
+    try {
+      var ph = window.__pxPH;
+      if (ph && typeof ph.capture === "function" && eventName) {
+        try { ph.capture(eventName); } catch (e) {}
+      }
+      if (ph && typeof ph.reset === "function") {
+        try { ph.reset(); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+
+  function clearLocalAuthState() {
     PX.clearPending();
     cachedGoogleAccessToken = null;
-    var signOutFb = fbState ? fbState.mod.signOut(fbState.auth).catch(function () {}) : Promise.resolve();
-    signOutFb.then(function () {
-      return api("POST", "auth/logout");
-    }).then(function () {
+    PX.u = null;
+    PX.pk = [];
+    PX.synced = false;
+    PX.offline = false;
+    PX.guest = true;
+    PX.authSettled = true;
+    lastSnap = "";
+    ls.del("px_user");
+    ls.del("px_guest");
+    if (window._biz) {
+      window._biz.my = null; window._biz.myUid = null; window._biz.dir = null;
+      window._biz.selId = null; window._biz.isPremium = false; window._biz.limit = 1;
+    }
+    if (window._prod) {
+      window._prod.my = null; window._prod.myUid = null;
+      window._prod.biz = null; window._prod.bizUid = null;
+      window._prod.pubFetchedAt = 0; window._prod.pubRetryAfter = 0;
+    }
+    window._savedItems = [];
+    window._blockedEntities = [];
+    window._userFollows = [];
+    window._premInfo = null;
+    window._adminPayments = [];
+    window._premUid = null;
+    window._premErr = "";
+    window._adminPayErr = "";
+    if (window.S && S.tab === "me" && S.mt === "Admin") S.mt = "";
+    ["pxSheet", "profilePage", "accountPage", "profileSettingsPage"].forEach(function (id) {
+      try { var el = $(id); if (el) el.remove(); } catch (e) {}
+    });
+    if (window.render) { try { render(); } catch (e) {} }
+    if (typeof PX.onAuthRefresh === "function") { try { PX.onAuthRefresh(); } catch (e) {} }
+  }
+
+  PX.logout = function () {
+    if (loggingOut) return Promise.resolve(false);
+    loggingOut = true;
+    // Analytics must never block or throw during sign-out.
+    notifyAnalyticsReset("user_logged_out");
+    // Immediately clear client auth state and flip the UI to logged-out.
+    clearLocalAuthState();
+
+    var fbSignOut = bootFetchWithAbort(function () {
+      if (!fbState || !fbState.mod || typeof fbState.mod.signOut !== "function") return Promise.resolve();
+      return Promise.resolve().then(function () { return fbState.mod.signOut(fbState.auth); }).catch(function () {});
+    }, 2500, null);
+
+    var serverLogout = bootFetchWithAbort(function (opts) {
+      return api("POST", "auth/logout", null, opts);
+    }, 4000, { ok: false, status: 0, d: {} });
+
+    return Promise.all([fbSignOut, serverLogout]).catch(function () {}).then(function () {
       ls.del("px_user");
       ls.del("px_guest");
-      location.reload();
+      try {
+        location.reload();
+      } catch (e) {
+        loggingOut = false;
+      }
+      return true;
     });
   };
 
@@ -826,7 +931,8 @@
       field("pxfB", "Bio", "textarea", u.bio, 'maxlength="300"') +
       field("pxfP", "Phone number", "tel", u.phone, 'autocomplete="tel"') +
       field("pxfL", "Location", "text", u.location, 'maxlength="80" autocomplete="address-level2"') +
-      '<p class="px-err" id="pxErr" role="alert"></p><button class="px-btn" id="pxGo" type="submit">Save</button></form>'
+      '<p class="px-err" id="pxErr" role="alert"></p><button class="px-btn" id="pxGo" type="submit">Save</button></form>' +
+      '<div id="pxShopDestWrap" style="margin-top:16px"></div>'
     );
     var av = o.querySelector("#pxAv");
     function showAv(src) { av.innerHTML = src ? '<img src="' + PX.e(src) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : PX.avatar().replace(/<img[^>]*>/, ""); }
@@ -846,6 +952,45 @@
         done(o, "Profile saved");
       });
     };
+    api("GET", "me/shopping-destination").then(function (r) {
+      if (!r.ok || !r.d || !r.d.eligible || !document.body.contains(o)) return;
+      var wrap = o.querySelector("#pxShopDestWrap");
+      if (!wrap) return;
+      function drawShopDest(st) {
+        wrap.innerHTML =
+          '<div style="border:1px solid var(--bd,#2b2b2e);border-radius:12px;padding:12px 14px;display:grid;gap:8px">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+              '<span style="font-size:14px;font-weight:600">Shopping Inbox Routing</span>' +
+              '<span style="font-size:12px;color:' + (st.active ? 'var(--act,#2effb9)' : 'var(--mu,#a1a1aa)') + '">' + (st.active ? 'Verified & Active' : 'Not verified') + '</span>' +
+            '</div>' +
+            '<p class="px-p" style="margin:0;font-size:13px">Verify that your profile phone number belongs to your account to receive internal Shopping chats privately.</p>' +
+            '<button type="button" class="px-btn px-sec" id="pxShopVerifyBtn" style="padding:10px 12px;font-size:14px">' + (st.active ? 'Re-verify Phone Number' : 'Verify Phone & Activate Routing') + '</button>' +
+          '</div>';
+        var vb = wrap.querySelector("#pxShopVerifyBtn");
+        if (vb) {
+          vb.onclick = function () {
+            var phoneVal = o.querySelector("#pxfP").value.trim();
+            if (!phoneVal) {
+              o.querySelector("#pxErr").textContent = "Enter your phone number above first.";
+              return;
+            }
+            busy(vb, true);
+            api("POST", "me/shopping-destination/verify", { phone: phoneVal }).then(function (vr) {
+              if (!vr.ok) {
+                busy(vb, false, st.active ? "Re-verify Phone Number" : "Verify Phone & Activate Routing");
+                o.querySelector("#pxErr").textContent = vr.d.error || "Verification failed.";
+                return;
+              }
+              o.querySelector("#pxErr").textContent = "";
+              PX.u.phone = phoneVal;
+              drawShopDest({ active: true, verified: true });
+              if (window.toast) toast("Shopping messaging verified");
+            });
+          };
+        }
+      }
+      drawShopDest(r.d);
+    });
   };
   PX.changePhoto = function () {
     pickPhoto(function (d) {
@@ -956,7 +1101,12 @@
       ev.preventDefault(); var btn = o.querySelector("#pxGo"), v = o.querySelector("#pxdP").value; busy(btn, true);
       api("DELETE", "me", has ? { password: v } : { confirm: v }).then(function (r) {
         if (!r.ok) { busy(btn, false, "Delete my account"); o.querySelector("#pxErr").textContent = r.d.error || "Could not delete the account."; return; }
-        ls.del("px_user"); ls.set("px_recent", recent().filter(function (x) { return x.email !== PX.u.email; })); location.reload();
+        var deletedEmail = PX.u && PX.u.email ? PX.u.email : "";
+        notifyAnalyticsReset("account_deleted");
+        loggingOut = true;
+        clearLocalAuthState();
+        if (deletedEmail) ls.set("px_recent", recent().filter(function (x) { return x.email !== deletedEmail; }));
+        try { location.reload(); } catch (e) { loggingOut = false; }
       });
     };
   };
@@ -998,16 +1148,54 @@
   /* ---------- boot ---------- */
   if (document.body) splash(); else document.addEventListener("DOMContentLoaded", splash);
   var domReady = new Promise(function (res) { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", res); else res(); });
-  function bootTimeout(p, ms, fallback) {
-    return Promise.race([
-      p,
-      new Promise(function (res) { setTimeout(function () { res(fallback); }, ms); })
-    ]);
+  function bootFetchWithAbort(fn, ms, fallback) {
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    var settled = false;
+    return new Promise(function (resolve) {
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        if (ctrl) { try { ctrl.abort(); } catch (e) {} }
+        resolve(fallback);
+      }, ms);
+      Promise.resolve().then(function () {
+        return fn(ctrl ? { signal: ctrl.signal } : undefined);
+      }).then(function (val) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(val);
+      }, function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(fallback);
+      });
+    });
   }
+  var revalidatingSession = false;
+  PX.revalidateSession = function () {
+    if (revalidatingSession) return Promise.resolve(false);
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return Promise.resolve(false);
+    revalidatingSession = true;
+    return bootFetchWithAbort(function (opts) { return api("GET", "me", null, opts); }, 6000, { ok: false, status: 408, d: {} })
+      .then(function (r) {
+        revalidatingSession = false;
+        if (r && r.ok && r.d && r.d.user) {
+          signedIn(r.d);
+          return true;
+        }
+        return false;
+      })
+      .catch(function () {
+        revalidatingSession = false;
+        return false;
+      });
+  };
   Promise.all([
     domReady,
-    bootTimeout(loadConfig(false), 3500, {}),
-    bootTimeout(api("GET", "me"), 3500, { ok: false, status: 408, d: {} })
+    bootFetchWithAbort(function () { return loadConfig(false); }, 3500, {}),
+    bootFetchWithAbort(function (opts) { return api("GET", "me", null, opts); }, 3500, { ok: false, status: 408, d: {} })
   ]).then(function (a) {
     if (a[1] && (a[1].firebaseConfig || a[1].googleClientId)) PX.cfg = a[1];
     var scheduleFbPreload = function () {
@@ -1019,32 +1207,50 @@
       scheduleFbPreload();
       return;
     }
-    var savedUser = ls.get("px_user");
-    if (savedUser && savedUser.email) {
-      PX.u = savedUser;
-      PX.synced = true;
+    if (r.status === 401) {
+      ls.del("px_user");
+      PX.u = null;
+      PX.pk = [];
+      PX.synced = false;
+      PX.offline = false;
+      PX.guest = true;
+      PX.authSettled = true;
       hideGate();
-      if (window.render) { try { render(); } catch (e) {} }
+      if (window.render) { try { render(); } catch (e) { console.error(e); } }
+      if (typeof PX.onAuthRefresh === "function") { try { PX.onAuthRefresh(); } catch (e) {} }
       scheduleFbPreload();
       return;
     }
-    if (r.status === 0) {
-      var c = ls.get("px_user");
-      if (c) {
-        PX.u = { id: c.id, name: c.name, email: c.email, handle: c.handle, headline: "", bio: "", phone: "", location: "", avatar: "" };
-        PX.offline = true;
-        hideGate();
-        if (window.toast) toast("You're offline. Changes won't be saved.");
-        return;
+    var savedUser = ls.get("px_user");
+    if (savedUser && savedUser.email && (r.status === 0 || r.status === 408)) {
+      PX.u = savedUser;
+      PX.synced = true;
+      PX.offline = (r.status === 0 || r.status === 408);
+      PX.authSettled = true;
+      hideGate();
+      if (window.render) { try { render(); } catch (e) {} }
+      if (typeof PX.onAuthRefresh === "function") { try { PX.onAuthRefresh(); } catch (e) {} }
+      if (r.status === 0 && window.toast) toast("You're offline. Changes won't be saved.");
+      scheduleFbPreload();
+      if (PX.offline) {
+        window.addEventListener("online", function onRecover() {
+          window.removeEventListener("online", onRecover);
+          PX.revalidateSession();
+        });
       }
+      return;
     }
     PX.guest = true;
+    PX.authSettled = true;
     hideGate();
     if (window.render) { try { render(); } catch (e) { console.error(e); } }
+    if (typeof PX.onAuthRefresh === "function") { try { PX.onAuthRefresh(); } catch (e) {} }
     scheduleFbPreload();
   }).catch(function () {
     PX.guest = true;
+    PX.authSettled = true;
     hideGate();
     if (window.render) { try { render(); } catch (e) { console.error(e); } }
+    if (typeof PX.onAuthRefresh === "function") { try { PX.onAuthRefresh(); } catch (e) {} }
   });
 })();

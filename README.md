@@ -46,3 +46,33 @@ Worker > Settings > Variables and Secrets:
 - Deploy from a computer with: `npm install` then `npx wrangler deploy`.
 - Automatic CI/CD: Connected to Cloudflare Workers Builds via GitHub integration to automatically build and deploy on every push to the `main` branch.
 Deployment trigger: sync latest staging configuration.
+
+## Discover: TikTok / Instagram oEmbed integration
+
+Discover can show real public business posts from TikTok and Instagram next to
+its own content. Posts stay on their platform (nothing is re-hosted): the feed
+stores the official embed markup, the creator attribution and a link to the
+original publication.
+
+- **Acquisition** — `src/discoverOEmbedSeeds.js` lists public post URLs;
+  `src/discoverOEmbed.js` validates each against the official oEmbed endpoints
+  (TikTok needs no credentials; Instagram uses the `INSTAGRAM_OEMBED_TOKEN`
+  Worker variable when the endpoint requires one), then publishes verified
+  posts into the existing Discover social pipeline (`discoverSocialSources.js`),
+  where the usual diversity, dedup and caching rules apply.
+- **Viewing** — social cards carry a Watch / View button that opens the
+  platform's official embed inside Procinity, with a stalled-embed watchdog,
+  retry limits and an "Original post" link (public/index.html).
+- **Recovery** — a rolling re-validation (every 6 h, a few posts per pass)
+  refreshes previews, retires posts whose original is deleted or private
+  (tombstoned so they are never re-checked), and purges cache rows for seeds
+  removed from the catalog. The feed engine automatically promotes other
+  content, so broken embeds do not accumulate.
+- **To add content** — append a post URL line to `DISCOVER_OEMBED_SEEDS`; the
+  sync validates it. To remove, delete the line (the next sync purges its row).
+- **Database** — `migrations/0022_discover_oembed_posts.sql` (tables are also
+  created automatically at runtime).
+- **Tests** — `tests/discover-oembed.test.mjs` (acquisition, monitoring,
+  fallback, purge rules) and `tests/discover-oembed-frontend.test.mjs`
+  (inline script syntax + embed-viewer DOM logic; `npm run lint` does not
+  parse `public/index.html`, these tests do).

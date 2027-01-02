@@ -31,6 +31,8 @@ import {
   SOCIAL_SYNC_INTERVAL_MS,
 } from "./socialSync.js";
 import { getRestaurantMenu, listRestaurantMenusMeta } from "./restaurantMenus.js";
+import { getExternalMarketplaceProducts } from "./externalMarketplaceProducts.js";
+import { ADMIN_RANK_WEIGHTS } from "./discoverFeed.js";
 import {
   getLiveHotels,
   getLiveRentals,
@@ -42,7 +44,10 @@ import {
   findVerifiedRestaurant,
   warmBookingsDirectory,
 } from "./bookingsProvider.js";
-import { getLiveDiscoverReal } from "./discoverProvider.js";
+import { getDiscoverFeed, getLiveDiscoverReal, getAdminDiscoverItems, invalidateDiscoverGroupsCache, VERIFIED_DISCOVER_BIZ } from "./discoverProvider.js";
+import { syncDiscoverSocialSources } from "./discoverSocialSources.js";
+import { getDiscoverOEmbedEmbed, ensureDiscoverOEmbedSeeded, oEmbedPosterSvg, reportDiscoverOEmbedUnavailable, syncDiscoverOEmbedSources } from "./discoverOEmbed.js";
+import { syncWikimediaSources } from "./discoverWikimediaSources.js";
 import {
   getDiscoverVideosPayload,
   proxyDiscoverVideoMedia,
@@ -52,6 +57,7 @@ import {
   verifyAndSyncDiscoverVideos,
 } from "./discoverVideos.js";
 import {
+  ensureSocialVideoTables,
   getSocialVideosFeed,
   recordSeenSocialVideos,
   reportUnavailableSocialVideo,
@@ -59,11 +65,10 @@ import {
 } from "./socialVideos.js";
 import {
   MODERATION_RULE_VERSION,
+  validateImageMagicBytes,
+  hasAiClassifierConfigured,
   ensureModerationTables,
   checkUserModerationStanding,
-  isStorageKeyApproved,
-  moderateUploadedImage,
-  moderateUploadedVideo,
   moderateTextAndLinks,
   moderateExternalImageUrl,
   submitSocialContentReport,
@@ -93,6 +98,30 @@ function getFirebaseConfig(env) {
     ...merged,
     apiKey: envApiKey || cfgApiKey || "",
   };
+}
+
+let _searchBookingsDirCache = { ts: 0, map: null };
+async function getSearchBookingsDirectory(env) {
+  const now = Date.now();
+  if (_searchBookingsDirCache.map && now - _searchBookingsDirCache.ts < 60000) {
+    return _searchBookingsDirCache.map;
+  }
+  const map = {};
+  try {
+    const rows = await env.DB.prepare(
+      "SELECT bucket, items FROM bookings_directory WHERE bucket IN ('v4:services','v4:hotels','v4:rentals_A','v4:rentals_V','v4:restaurants','v4:trips')"
+    ).all();
+    for (const r of rows.results || []) {
+      try {
+        const parsed = JSON.parse(r.items || "[]");
+        if (Array.isArray(parsed)) map[r.bucket] = parsed;
+      } catch {}
+    }
+    _searchBookingsDirCache = { ts: now, map };
+  } catch {
+    return _searchBookingsDirCache.map || {};
+  }
+  return map;
 }
 
 const enc = new TextEncoder();
@@ -229,6 +258,61 @@ async function sha256(data) {
 const sha256hex = async (s) =>
   [...(await sha256(s))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
+const _paymentsReadyDbs = new WeakSet();
+const _adminAnalyticsReadyDbs = new WeakSet();
+
+function detectDeviceType(uaRaw) {
+  const ua = String(uaRaw || "").toLowerCase();
+  if (!ua) return "unknown";
+  if (/ipad|tablet|playbook|silk|(android(?!.*mobi))/i.test(ua)) return "tablet";
+  if (/mobi|iphone|ipod|android|blackberry|iemobile|opera mini|windows phone/i.test(ua)) return "mobile";
+  return "desktop";
+}
+function isAutomatedRequest(request) {
+  if (!request || !request.headers) return false;
+  const purpose = String(request.headers.get("purpose") || request.headers.get("sec-purpose") || request.headers.get("x-purpose") || "").toLowerCase();
+  if (purpose.includes("prefetch") || purpose.includes("prerender") || purpose.includes("preview")) return true;
+  const ua = String(request.headers.get("user-agent") || "").trim();
+  if (!ua) return true;
+  if (/^whatsapp\//i.test(ua) && !/mozilla\//i.test(ua)) return true;
+  if (/\b(googlebot|adsbot-google|mediapartners-google|apis-google|bingbot|bingpreview|msnbot|baiduspider|yandexbot|sogou|exabot|duckduckbot|slurp|yahoo!\s*slurp|facebot|facebookexternalhit|ia_archiver|twitterbot|linkedinbot|telegrambot|discordbot|slackbot|pinterestbot|applebot|semrushbot|ahrefsbot|mj12bot|dotbot|petalbot|bytespider|gptbot|oai-searchbot|chatgpt-user|claudebot|claude-web|anthropic-ai|ccbot|google-extended|perplexitybot|amazonbot|meta-externalagent|headlesschrome|phantomjs|puppeteer|playwright|selenium|uptimerobot|pingdom|statuscake|site24x7|datadog|newrelic|betterstack|checkly|kube-probe|cloudflare-healthcheck|healthcheck|scrapy|httrack|nessus|nikto|nuclei|sqlmap|zgrab|masscan|censys|shodan)\b|(?:^|\s)(curl\/|wget\/|python-requests|python-urllib|go-http-client|java\/|axios\/|node-fetch|undici|libwww-perl|httpunit|postmanruntime)|(?:[a-z0-9._-]bot(?:\/[0-9]|_bot\b|-bot\b|\s*\+https?:\/\/))/i.test(ua)) {
+    return true;
+  }
+  return false;
+}
+function sanitizeVisitorId(raw) {
+  const v = String(raw || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 100);
+  return v.length >= 16 ? v : "";
+}
+function sanitizeVisitId(raw) {
+  const v = String(raw || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 100);
+  return v.length >= 12 ? v : "";
+}
+function visitorCookie(request, visitorId) {
+  let isHttps = false;
+  try { isHttps = new URL(request.url).protocol === "https:"; } catch {}
+  return `pc_vid=${visitorId}; Path=/; SameSite=Lax;${isHttps ? " Secure;" : ""} Max-Age=31536000`;
+}
+function normalizeTsExpr(col) {
+  return `(CASE WHEN ${col} IS NOT NULL AND ${col} > 0 AND ${col} < 100000000000 THEN ${col} * 1000 ELSE ${col} END)`;
+}
+function sanitizeTrackPath(raw) {
+  const s = String(raw || "/").replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  if (!s) return "/";
+  return (s.startsWith("/") ? s : "/" + s).slice(0, 200);
+}
+function sanitizeTrackReferrer(raw) {
+  const s = String(raw || "").replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  if (!s) return "";
+  try {
+    const u = new URL(s);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+    return (u.origin + u.pathname).slice(0, 240);
+  } catch {
+    return "";
+  }
+}
+
 // ---------- Backblaze B2 S3 storage ----------
 const B2_DEFAULT_BUCKET = "procinity-images-2026";
 const B2_DEFAULT_ENDPOINT = "https://s3.eu-central-003.backblazeb2.com";
@@ -281,13 +365,13 @@ async function getSignatureKey(key, dateStamp, regionName, serviceName) {
 function isAllowedB2Key(k) {
   if (typeof k !== "string" || !k) return false;
   if (k.includes("..") || k.includes("//") || k.startsWith("/") || k.endsWith("/")) return false;
-  return /^(users|businesses|products)\/[a-zA-Z0-9_\-\/.]+\.(jpg|jpeg|png|webp|gif)$/.test(k);
+  return /^(users|businesses|products|discover\/admin)\/[a-zA-Z0-9_\-\/.]+\.(jpg|jpeg|png|webp|gif)$/.test(k);
 }
 
 function isAllowedVideoKey(k) {
   if (typeof k !== "string" || !k) return false;
   if (k.includes("..") || k.includes("//") || k.startsWith("/") || k.endsWith("/")) return false;
-  return /^(users|businesses|products)\/[a-zA-Z0-9_\-\/.]+\.(mp4|webm)$/.test(k);
+  return /^(users|businesses|products|discover\/admin)\/[a-zA-Z0-9_\-\/.]+\.(mp4|webm)$/.test(k);
 }
 
 function isAllowedStorageKey(k) {
@@ -458,10 +542,6 @@ function parseImageDataUrl(str) {
 async function verifyApprovedImageReference(env, imageUrl, label = "Image") {
   const k = extractB2Key(imageUrl);
   if (!k) throw bad(`${label} has an invalid storage reference.`);
-  const approval = await isStorageKeyApproved(env, k);
-  if (!approval.approved) {
-    throw bad(approval.reason || `${label} has not cleared content safety verification.`, 403);
-  }
   return `/api/images/${k}`;
 }
 
@@ -475,20 +555,13 @@ async function processImageUpload(env, val, destinationKeyPrefix, label = "Image
   if (!parsed) {
     throw bad(`${label} is invalid. Pick a valid JPEG, PNG, WebP, or GIF image.`);
   }
-  const key = `${destinationKeyPrefix}-${crypto.randomUUID()}.${parsed.ext}`;
-  const mod = await moderateUploadedImage(env, {
-    bytes: parsed.bytes,
-    contentType: parsed.contentType,
-    userId: opts.userId || "",
-    targetType: opts.targetType || "upload_image",
-    targetId: opts.targetId || "",
-    storageKey: key,
-    label,
-  });
-  if (!mod.allowed) {
-    throw bad(mod.reason || `${label} cannot be published under Procinity's content safety policy.`, mod.httpStatus || 422);
+  const validation = validateImageMagicBytes(parsed.bytes, parsed.contentType);
+  if (!validation.valid || validation.disguised) {
+    throw bad(validation.reason || `${label} is not a valid image file.`, 400);
   }
-  return await b2PutObject(env, key, parsed.bytes, mod.mimeType || parsed.contentType);
+  const key = `${destinationKeyPrefix}-${crypto.randomUUID()}.${parsed.ext}`;
+  // Upload directly to storage; AI moderation must not delay or block uploads.
+  return await b2PutObject(env, key, parsed.bytes, validation.detectedMime || parsed.contentType);
 }
 
 // ---------- passwords (PBKDF2-SHA256, 100k iterations is the Workers maximum) ----------
@@ -668,6 +741,21 @@ function sessionCookie(request, token, maxAge) {
   attrs += ` Max-Age=${maxAge}`;
   return `${COOKIE}=${token}; ${attrs}`;
 }
+function clearSessionResponse(request, data = { ok: true }, status = 200) {
+  let isHttps = false;
+  try { isHttps = new URL(request.url).protocol === "https:"; } catch {}
+  const headers = new Headers({
+    "content-type": "application/json",
+    "cache-control": "no-store",
+  });
+  if (isHttps) {
+    headers.append("set-cookie", `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
+    headers.append("set-cookie", `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=None; Partitioned; Max-Age=0`);
+  } else {
+    headers.append("set-cookie", `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+  }
+  return new Response(JSON.stringify(data), { status, headers });
+}
 
 function socialModeCookie(request, mode) {
   let isHttps = false;
@@ -778,6 +866,22 @@ async function ensureAdminBootstrap(env, dbUser, verifiedGoogle) {
   return dbUser;
 }
 
+async function isAccountSuspended(env, userId) {
+  if (!env || !env.DB || !userId) return { suspended: false, reason: "" };
+  try {
+    const row = await env.DB.prepare(
+      "SELECT is_banned, last_reason FROM user_moderation_status WHERE user_id=?"
+    ).bind(userId).first();
+    if (row && Number(row.is_banned || 0) === 1) {
+      return {
+        suspended: true,
+        reason: String(row.last_reason || "").trim() || "This account has been suspended by an administrator.",
+      };
+    }
+  } catch {}
+  return { suspended: false, reason: "" };
+}
+
 async function currentUser(env, request) {
   const token = cookies(request)[COOKIE];
   if (!token) return null;
@@ -785,7 +889,12 @@ async function currentUser(env, request) {
   const row = await env.DB.prepare(
     "SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>?"
   ).bind(id, Date.now()).first();
-  return row || null;
+  if (!row) return null;
+  if (!row.is_admin) {
+    const susp = await isAccountSuspended(env, row.id);
+    if (susp.suspended) return null;
+  }
+  return row;
 }
 async function requireUser(env, request) {
   const u = await currentUser(env, request);
@@ -794,7 +903,7 @@ async function requireUser(env, request) {
 }
 
 function isPremiumUser(u) {
-  return !!(u && (u.is_premium === 1 || u.is_premium === true || u.plan === "premium"));
+  return !!(u && (u.is_admin === 1 || u.is_admin === true || u.is_premium === 1 || u.is_premium === true || u.plan === "premium"));
 }
 function userBizLimit(u) {
   return isPremiumUser(u) ? BIZ_MAX_PER_USER : BIZ_MAX_FREE;
@@ -851,6 +960,15 @@ function publicBusiness(b, viewer) {
 }
 function publicProduct(p, viewer) {
   const ownerId = p.user_id || p.business_user_id || "";
+  let imgs = [];
+  if (Array.isArray(p.images)) {
+    imgs = p.images.filter((x) => typeof x === "string" && (x.startsWith("https://") || x.startsWith("/api/images/")));
+  } else {
+    imgs = safeParseImages(p.images);
+    if (!imgs.length && typeof p.images === "string" && p.images.startsWith("https://")) {
+      imgs = [p.images];
+    }
+  }
   return {
     id: p.id,
     business_id: p.business_id,
@@ -863,11 +981,13 @@ function publicProduct(p, viewer) {
     currency: p.currency || "USD",
     category: p.category || "",
     condition: p.condition || "New",
-    images: safeParseImages(p.images),
+    images: imgs,
     published: !!p.published,
     business_name: p.business_name || "",
     business_category: p.business_category || "",
     business_location: p.business_location || "",
+    original_url: p.original_url || "",
+    marketplace_name: p.marketplace_name || "",
     is_owner: !!(viewer && ownerId && viewer.id === ownerId),
     created_at: p.created_at,
     updated_at: p.updated_at,
@@ -899,6 +1019,68 @@ async function createUser(env, { email, name, pw, googleSub }) {
     "INSERT INTO users(id,email,name,handle,pw_hash,google_sub,state,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)"
   ).bind(id, email, display, handle, pw ? await hashPw(pw) : null, googleSub || null, "{}", now, now).run();
   return id;
+}
+async function ensureAnalyticsAttributionTables(env) {
+  if (!env || !env.DB) return;
+  try {
+    await env.DB.batch([
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS registration_events (user_id TEXT PRIMARY KEY,visitor_id TEXT NOT NULL DEFAULT '',visit_id TEXT NOT NULL DEFAULT '',auth_method TEXT NOT NULL,created_at INTEGER NOT NULL)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_registration_events_created ON registration_events(created_at DESC)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_registration_events_visitor ON registration_events(visitor_id)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS analytics_counters (day TEXT NOT NULL,metric TEXT NOT NULL,count INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(day,metric))"),
+    ]);
+  } catch (err) {
+    console.warn("[Analytics Attribution Init]", String((err && err.message) || err));
+  }
+}
+async function recordRegistrationEvent(env, request, { userId, visitorId, visitId, authMethod, createdAt, isAdmin }) {
+  if (!env || !env.DB || !userId) return;
+  try {
+    await ensureAnalyticsAttributionTables(env);
+    const cookieVid = request ? cookies(request).pc_vid : "";
+    const vid = sanitizeVisitorId(visitorId || cookieVid);
+    let vsid = sanitizeVisitId(visitId);
+    const method = String(authMethod || "Unknown").slice(0, 40);
+    const ts = Number(createdAt) > 0 ? Number(createdAt) : Date.now();
+    const adminFlag = isAdmin ? 1 : 0;
+    const ua = request ? String(request.headers.get("user-agent") || "").slice(0, 240) : "";
+    const deviceType = detectDeviceType(ua);
+    if (vid && !vsid) {
+      const dayBucket = new Date(ts).toISOString().slice(0, 10);
+      vsid = "v_" + (await sha256hex(vid + ":" + dayBucket)).slice(0, 28);
+    }
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO registration_events(user_id,visitor_id,visit_id,auth_method,created_at) VALUES(?,?,?,?,?)"
+    ).bind(String(userId), vid, vsid, method, ts).run();
+    if (vid) {
+      await env.DB.prepare(
+        "INSERT INTO site_visitors(visitor_id,first_seen_at,last_seen_at,visit_count,is_admin_seen,last_user_id,last_device_type) VALUES(?,?,?,1,?,?,?) " +
+        "ON CONFLICT(visitor_id) DO UPDATE SET last_seen_at=excluded.last_seen_at,is_admin_seen=excluded.is_admin_seen,last_user_id=excluded.last_user_id,last_device_type=CASE WHEN excluded.last_device_type<>'unknown' THEN excluded.last_device_type ELSE site_visitors.last_device_type END"
+      ).bind(vid, ts, ts, adminFlag, String(userId), deviceType).run().catch(() => {});
+      if (vsid) {
+        const upVisit = await env.DB.prepare(
+          "UPDATE site_visits SET user_id=CASE WHEN COALESCE(user_id,'')='' THEN ? ELSE user_id END, is_authenticated=1, is_admin=CASE WHEN ?=1 THEN 1 ELSE 0 END, last_seen_at=MAX(last_seen_at,?) WHERE visit_id=? AND visitor_id=?"
+        ).bind(String(userId), adminFlag, ts, vsid, vid).run().catch(() => null);
+        if (!upVisit || !upVisit.meta || Number(upVisit.meta.changes) === 0) {
+          await env.DB.prepare(
+            "INSERT OR IGNORE INTO site_visits(visit_id,visitor_id,user_id,is_authenticated,is_admin,is_returning,device_type,path,referrer,user_agent,page_views,first_seen_at,last_seen_at) VALUES(?,?,?,1,?,0,?,'/','',?,1,?,?)"
+          ).bind(vsid, vid, String(userId), adminFlag, deviceType, ua, ts, ts).run().catch(() => {});
+        }
+      }
+    }
+  } catch (err) {
+    console.warn("[Registration Attribution]", String((err && err.message) || err));
+  }
+}
+async function incrementAnalyticsCounter(env, metric, amount = 1) {
+  if (!env || !env.DB || !metric) return;
+  try {
+    const dayKey = new Date().toISOString().slice(0, 10);
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS analytics_counters (day TEXT NOT NULL,metric TEXT NOT NULL,count INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(day,metric))").run();
+    await env.DB.prepare(
+      "INSERT INTO analytics_counters(day,metric,count) VALUES(?,?,?) ON CONFLICT(day,metric) DO UPDATE SET count=analytics_counters.count+excluded.count"
+    ).bind(dayKey, String(metric).slice(0, 64), Math.max(1, Number(amount) || 1)).run();
+  } catch {}
 }
 
 // ---------- email (Resend) ----------
@@ -967,6 +1149,10 @@ function checkClientData(cdB64, url, type) {
 }
 
 const _bpReadyDbs = new WeakSet();
+async function ensureAdminDiscoverPostsTable(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_discover_posts (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,caption TEXT NOT NULL DEFAULT '',image_url TEXT NOT NULL DEFAULT '',creator_name TEXT NOT NULL DEFAULT '',creator_url TEXT NOT NULL DEFAULT '',original_url TEXT NOT NULL DEFAULT '',business_name TEXT NOT NULL DEFAULT '',business_id TEXT NOT NULL DEFAULT '',category TEXT NOT NULL DEFAULT 'Discover',location TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'active')").run();
+}
+
 async function ensureBusinessPostsTable(env) {
   if (!env || !env.DB || _bpReadyDbs.has(env.DB)) return;
   await env.DB.batch([
@@ -1017,6 +1203,7 @@ async function ensureDiscoverVideoBusinessSchema(env) {
         "business_name TEXT NOT NULL DEFAULT ''," +
         "business_category TEXT NOT NULL DEFAULT ''," +
         "business_url TEXT NOT NULL DEFAULT ''," +
+        "creator_url TEXT NOT NULL DEFAULT ''," +
         "procinity_business_id TEXT NOT NULL DEFAULT ''," +
         "verification_status TEXT NOT NULL DEFAULT 'unverified'," +
         "verification_source TEXT NOT NULL DEFAULT ''," +
@@ -1039,6 +1226,7 @@ async function ensureDiscoverVideoBusinessSchema(env) {
       ["business_name", "TEXT DEFAULT ''"],
       ["business_category", "TEXT DEFAULT ''"],
       ["business_url", "TEXT DEFAULT ''"],
+      ["creator_url", "TEXT DEFAULT ''"],
       ["procinity_business_id", "TEXT DEFAULT ''"],
       ["verification_status", "TEXT DEFAULT 'unverified'"],
       ["verification_source", "TEXT DEFAULT ''"],
@@ -1049,6 +1237,7 @@ async function ensureDiscoverVideoBusinessSchema(env) {
       ["upstream_video_url_low", "TEXT DEFAULT ''"],
       ["upstream_thumb_url", "TEXT DEFAULT ''"],
       ["upstream_headers", "TEXT DEFAULT ''"],
+      ["product_id", "TEXT DEFAULT ''"],
     ];
     for (const [col, def] of missingCols) {
       if (!cols.has(col)) {
@@ -1370,6 +1559,217 @@ async function ensureConversationsTables(env) {
   _conversationsReadyDbs.add(env.DB);
 }
 
+const _shoppingDestReadyDbs = new WeakSet();
+async function ensureShoppingDestinationTables(env) {
+  if (!env || !env.DB || _shoppingDestReadyDbs.has(env.DB)) return;
+  await env.DB.batch([
+    env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS shopping_message_destinations (" +
+        "id TEXT PRIMARY KEY," +
+        "user_id TEXT NOT NULL UNIQUE," +
+        "phone_hash TEXT NOT NULL UNIQUE," +
+        "verified_by_user INTEGER NOT NULL DEFAULT 0," +
+        "verified_at INTEGER," +
+        "active INTEGER NOT NULL DEFAULT 0," +
+        "created_at INTEGER NOT NULL," +
+        "updated_at INTEGER NOT NULL," +
+        "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE" +
+      ")"
+    ),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_shopping_dest_active ON shopping_message_destinations(active, verified_by_user)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_shopping_dest_phone_hash ON shopping_message_destinations(phone_hash)"),
+  ]);
+  _shoppingDestReadyDbs.add(env.DB);
+}
+
+function normalizeShoppingPhone(raw) {
+  if (raw == null) return "";
+  let s = String(raw).trim();
+  if (!s) return "";
+  if (/[a-zA-Z]/.test(s)) return "";
+  if (s.startsWith("+")) {
+    s = s.slice(1).replace(/\D/g, "");
+    if (s.startsWith("0")) return "";
+  } else if (s.startsWith("00")) {
+    s = s.slice(2).replace(/\D/g, "");
+    if (!s || s.startsWith("0")) return "";
+  } else {
+    const digitsOnly = s.replace(/\D/g, "");
+    if (/^07\d{8}$/.test(digitsOnly)) {
+      s = "256" + digitsOnly.slice(1);
+    } else if (/^7\d{8}$/.test(digitsOnly)) {
+      s = "256" + digitsOnly;
+    } else {
+      s = digitsOnly;
+    }
+  }
+  if (!/^\d{7,15}$/.test(s)) return "";
+  return s;
+}
+
+async function hashShoppingPhone(canonicalDigits) {
+  if (!canonicalDigits) return "";
+  return sha256hex("procinity:shopping-dest:v1:" + canonicalDigits);
+}
+
+function getConfiguredShoppingPhone(env) {
+  const fromEnv = env && typeof env.SHOPPING_MESSAGE_PHONE === "string" ? env.SHOPPING_MESSAGE_PHONE : "";
+  const fromProcess =
+    typeof process !== "undefined" && process && process.env && typeof process.env.SHOPPING_MESSAGE_PHONE === "string"
+      ? process.env.SHOPPING_MESSAGE_PHONE
+      : "";
+  return normalizeShoppingPhone(fromEnv || fromProcess);
+}
+
+function getConfiguredShoppingOwnerEmail(env) {
+  const fromEnv = env && typeof env.SHOPPING_MESSAGE_OWNER_EMAIL === "string" ? env.SHOPPING_MESSAGE_OWNER_EMAIL : "";
+  const fromProcess =
+    typeof process !== "undefined" && process && process.env && typeof process.env.SHOPPING_MESSAGE_OWNER_EMAIL === "string"
+      ? process.env.SHOPPING_MESSAGE_OWNER_EMAIL
+      : "";
+  return String(fromEnv || fromProcess || "edrine638@gmail.com").trim().toLowerCase();
+}
+
+function isShoppingDestOwnerEligible(env, user, canonicalPhone) {
+  if (!user || !user.id) return false;
+  if (Number(user.is_admin || 0) === 1 || user.is_admin === true) return true;
+  const bootstrapEmail = getBootstrapEmail(env);
+  const userEmail = String(user.email || "").trim().toLowerCase();
+  if (bootstrapEmail && userEmail && userEmail === bootstrapEmail) return true;
+  const configuredCanonical = getConfiguredShoppingPhone(env);
+  if (!bootstrapEmail && configuredCanonical && canonicalPhone && configuredCanonical === canonicalPhone && !!(user.google_sub || user.pw_hash)) {
+    return true;
+  }
+  return false;
+}
+
+async function verifyAndSyncShoppingDestination(env, user, opts = {}) {
+  await ensureShoppingDestinationTables(env);
+  await ensureModerationTables(env);
+  const standing = await checkUserModerationStanding(env, user.id);
+  if (!standing.allowed) throw bad(standing.reason, 403);
+
+  const rawInput = opts.phone !== undefined ? String(opts.phone || "").trim() : String(user.phone || "").trim();
+  const canonical = normalizeShoppingPhone(rawInput);
+  if (!canonical) throw bad("Enter a valid phone number.", 400);
+
+  const configuredCanonical = getConfiguredShoppingPhone(env);
+  if (configuredCanonical && canonical !== configuredCanonical) {
+    throw bad("Phone number does not match the configured store account.", 403);
+  }
+  if (!isShoppingDestOwnerEligible(env, user, canonical)) {
+    throw bad("Your account is not authorized to activate global Shopping messaging.", 403);
+  }
+
+  const phoneHash = await hashShoppingPhone(canonical);
+
+  // Prevent duplicate account claims on the same normalized phone number
+  const otherUsers = await env.DB.prepare(
+    "SELECT id, phone FROM users WHERE id<>? AND TRIM(COALESCE(phone,''))<>''"
+  ).bind(user.id).all();
+  for (const row of otherUsers.results || []) {
+    if (normalizeShoppingPhone(row.phone) === canonical) {
+      throw bad("This phone number is already associated with another account.", 409);
+    }
+  }
+
+  const existingOtherDest = await env.DB.prepare(
+    "SELECT id, user_id FROM shopping_message_destinations WHERE user_id<>? AND active=1 LIMIT 1"
+  ).bind(user.id).first();
+  if (existingOtherDest) {
+    throw bad("Another verified account is already active for Shopping messaging.", 409);
+  }
+
+  const existingHashRow = await env.DB.prepare(
+    "SELECT id, user_id FROM shopping_message_destinations WHERE phone_hash=? AND user_id<>? LIMIT 1"
+  ).bind(phoneHash, user.id).first();
+  if (existingHashRow) {
+    throw bad("This phone identifier is already linked to another account.", 409);
+  }
+
+  const now = Date.now();
+  const shouldUpdatePhone = opts.updateProfilePhone !== false && (!user.phone || normalizeShoppingPhone(user.phone) !== canonical);
+  if (shouldUpdatePhone && rawInput) {
+    const safePhone = cleanPhone(rawInput);
+    await env.DB.prepare("UPDATE users SET phone=?, updated_at=? WHERE id=?").bind(safePhone, now, user.id).run();
+  }
+
+  const destId = "shdest_" + crypto.randomUUID();
+  await env.DB.prepare(
+    "INSERT INTO shopping_message_destinations(id, user_id, phone_hash, verified_by_user, verified_at, active, created_at, updated_at) " +
+    "VALUES(?,?,?,1,?,1,?,?) " +
+    "ON CONFLICT(user_id) DO UPDATE SET phone_hash=excluded.phone_hash, verified_by_user=1, verified_at=excluded.verified_at, active=1, updated_at=excluded.updated_at"
+  ).bind(destId, user.id, phoneHash, now, now, now).run();
+
+  return { ok: true, verified: true, active: true };
+}
+
+async function resolveVerifiedShoppingDestination(env) {
+  await ensureConversationsTables(env);
+  await ensureModerationTables(env);
+  await ensureShoppingDestinationTables(env);
+
+  const configuredCanonical = getConfiguredShoppingPhone(env);
+  const configuredHash = configuredCanonical ? await hashShoppingPhone(configuredCanonical) : "";
+  const bootstrapEmail = getBootstrapEmail(env);
+  const shoppingOwnerEmail = getConfiguredShoppingOwnerEmail(env);
+
+  // Shopping placeholder listings route to the explicitly configured store owner.
+  // Resolve by email on the server so the address is never exposed in client data.
+  if (shoppingOwnerEmail) {
+    const owner = await env.DB.prepare(
+      "SELECT u.id, u.email, u.name, u.handle, u.avatar, u.headline, u.location, u.phone AS user_phone, u.state, u.google_sub, u.pw_hash, u.is_admin, " +
+      "COALESCE(ums.is_banned,0) AS is_banned " +
+      "FROM users u LEFT JOIN user_moderation_status ums ON ums.user_id=u.id " +
+      "WHERE lower(trim(u.email))=? LIMIT 1"
+    ).bind(shoppingOwnerEmail).first();
+    if (owner) {
+      if (Number(owner.is_banned || 0) === 1) return { ok: false, reason: "account_unavailable" };
+      return { ok: true, user: owner };
+    }
+  }
+
+  const rows = await env.DB.prepare(
+    "SELECT d.id AS dest_id, d.user_id, d.phone_hash, d.verified_by_user, d.active, " +
+    "u.id, u.email, u.name, u.handle, u.avatar, u.headline, u.location, u.phone AS user_phone, u.state, u.google_sub, u.pw_hash, u.is_admin, " +
+    "COALESCE(ums.is_banned,0) AS is_banned " +
+    "FROM shopping_message_destinations d " +
+    "INNER JOIN users u ON u.id=d.user_id " +
+    "LEFT JOIN user_moderation_status ums ON ums.user_id=u.id " +
+    "WHERE d.active=1 AND d.verified_by_user=1 LIMIT 2"
+  ).all();
+
+  const candidates = rows.results || [];
+  if (candidates.length === 1) {
+    const dest = candidates[0];
+    if (Number(dest.is_banned || 0) === 1) {
+      return { ok: false, reason: "account_unavailable" };
+    }
+    if (configuredHash && dest.phone_hash !== configuredHash) {
+      await env.DB.prepare("UPDATE shopping_message_destinations SET active=0, updated_at=? WHERE id=?").bind(Date.now(), dest.dest_id).run();
+      return { ok: false, reason: "verification_required" };
+    }
+    const profileCanon = normalizeShoppingPhone(dest.user_phone);
+    if (profileCanon) {
+      const profileHash = await hashShoppingPhone(profileCanon);
+      if (profileHash !== dest.phone_hash) {
+        await env.DB.prepare("UPDATE shopping_message_destinations SET active=0, updated_at=? WHERE id=?").bind(Date.now(), dest.dest_id).run();
+        return { ok: false, reason: "verification_required" };
+      }
+    }
+    if (bootstrapEmail && String(dest.email || "").trim().toLowerCase() !== bootstrapEmail && Number(dest.is_admin || 0) !== 1) {
+      return { ok: false, reason: "verification_required" };
+    }
+    return { ok: true, user: dest };
+  }
+
+  if (candidates.length > 1) {
+    return { ok: false, reason: "ambiguous_destination" };
+  }
+
+  return { ok: false, reason: "verification_required" };
+}
+
 const _bizCoordsReadyDbs = new WeakSet();
 async function ensureBusinessCoordsColumns(env) {
   if (!env || !env.DB || _bizCoordsReadyDbs.has(env.DB)) return;
@@ -1396,9 +1796,10 @@ async function handle(request, env, url, ctx = null) {
   const path = url.pathname.replace(/^\/api\/?/, "").replace(/\/+$/, "");
   const ip = request.headers.get("cf-connecting-ip") || "0";
 
-  if (method !== "GET" && method !== "HEAD") {
-    const origin = request.headers.get("origin");
-    if (origin ? origin !== url.origin : request.headers.get("sec-fetch-site") === "cross-site") throw bad("Blocked request.", 403);
+  const reqOrigin = request.headers.get("origin");
+  const isSameOrigin = reqOrigin ? reqOrigin === url.origin : request.headers.get("sec-fetch-site") !== "cross-site";
+  if (method !== "GET" && method !== "HEAD" && path !== "discover/feed") {
+    if (!isSameOrigin) throw bad("Blocked request.", 403);
   }
   const body = async () => {
     try {
@@ -1427,6 +1828,14 @@ async function handle(request, env, url, ctx = null) {
       throw bad("An account with this email already exists. Try signing in.", 409);
     const id = await createUser(env, { email, name: b.name, pw });
     const user = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(id).first();
+    await recordRegistrationEvent(env, request, {
+      userId: id,
+      visitorId: b.visitor_id,
+      visitId: b.visit_id,
+      authMethod: "Password",
+      createdAt: user && user.created_at,
+      isAdmin: !!(user && user.is_admin),
+    });
     return json({ user: publicUser(user), state: {}, passkeys: [] }, 200, { "set-cookie": await startSession(env, request, id) });
   }
 
@@ -1442,6 +1851,10 @@ async function handle(request, env, url, ctx = null) {
       if (user && !user.pw_hash) throw bad("This account has no password. Use Google or a passkey, or reset your password.", 401);
       throw bad("Incorrect email or password.", 401);
     }
+    if (!user.is_admin) {
+      const susp = await isAccountSuspended(env, user.id);
+      if (susp.suspended) throw bad("This account has been suspended. " + susp.reason, 403);
+    }
     await clearLimit(env, "login:" + email);
     return json(
       { user: publicUser(user), state: JSON.parse(user.state || "{}"), passkeys: await passkeyList(env, user.id) },
@@ -1452,8 +1865,14 @@ async function handle(request, env, url, ctx = null) {
 
   if (path === "auth/logout" && method === "POST") {
     const token = cookies(request)[COOKIE];
-    if (token) await env.DB.prepare("DELETE FROM sessions WHERE id=?").bind(await sha256hex(token)).run();
-    return json({ ok: true }, 200, { "set-cookie": sessionCookie(request, "", 0) });
+    if (token) {
+      try {
+        await env.DB.prepare("DELETE FROM sessions WHERE id=?").bind(await sha256hex(token)).run();
+      } catch (e) {
+        console.warn("[Auth Logout] Session delete warning:", e && e.message ? e.message : e);
+      }
+    }
+    return clearSessionResponse(request, { ok: true }, 200);
   }
 
   if (path === "auth/google" && method === "POST") {
@@ -1636,10 +2055,20 @@ async function handle(request, env, url, ctx = null) {
         }
         user = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(user.id).first();
       }
+      let isNewGoogleUser = false;
       if (!user) {
         authStage = "user_create";
+        isNewGoogleUser = true;
         const id = await createUser(env, { email, name: safeDisplayName, googleSub: sub });
         user = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(id).first();
+        await recordRegistrationEvent(env, request, {
+          userId: id,
+          visitorId: b.visitor_id,
+          visitId: b.visit_id,
+          authMethod: "Google",
+          createdAt: user && user.created_at,
+          isAdmin: !!(user && user.is_admin),
+        });
       }
       if (!user) throw bad("Could not initialize Google user account.", 500);
 
@@ -1649,6 +2078,10 @@ async function handle(request, env, url, ctx = null) {
         sub,
         email,
       });
+      if (!user.is_admin) {
+        const susp = await isAccountSuspended(env, user.id);
+        if (susp.suspended) throw bad("This account has been suspended. " + susp.reason, 403);
+      }
 
       authStage = "session_create";
       let parsedState = {};
@@ -1659,7 +2092,7 @@ async function handle(request, env, url, ctx = null) {
         parsedState = {};
       }
       return json(
-        { user: publicUser(user), state: parsedState, passkeys: await passkeyList(env, user.id) },
+        { user: publicUser(user), state: parsedState, passkeys: await passkeyList(env, user.id), is_new: isNewGoogleUser },
         200,
         { "set-cookie": await startSession(env, request, user.id) }
       );
@@ -1738,6 +2171,10 @@ async function handle(request, env, url, ctx = null) {
     await env.DB.prepare("UPDATE passkeys SET counter=? WHERE id=?").bind(counter, pk.id).run();
     const user = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(pk.user_id).first();
     if (!user) throw bad("Account not found.", 401);
+    if (!user.is_admin) {
+      const susp = await isAccountSuspended(env, user.id);
+      if (susp.suspended) throw bad("This account has been suspended. " + susp.reason, 403);
+    }
     return json(
       { user: publicUser(user), state: JSON.parse(user.state || "{}"), passkeys: await passkeyList(env, user.id) },
       200,
@@ -1749,20 +2186,29 @@ async function handle(request, env, url, ctx = null) {
   if (path.startsWith("images/") && (method === "GET" || method === "HEAD")) {
     const key = path.slice("images/".length).replace(/^\/+/, "");
     if (!isAllowedB2Key(key)) throw bad("Invalid image key.", 400);
-    const approval = await isStorageKeyApproved(env, key);
-    if (!approval.approved) {
-      throw bad(approval.reason || "This image is unavailable under Procinity's content safety policy.", 403);
-    }
-
     const defaultImgCt = key.endsWith(".png") ? "image/png" : key.endsWith(".webp") ? "image/webp" : key.endsWith(".gif") ? "image/gif" : "image/jpeg";
+    const imgCacheControl = "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=604800";
+    const reqIfNoneMatch = String(request.headers.get("if-none-match") || "").trim();
+    const etagMatches = (etag) => {
+      if (!etag || !reqIfNoneMatch) return false;
+      if (reqIfNoneMatch === "*") return true;
+      const norm = (v) => v.replace(/^W\//, "").trim();
+      const target = norm(etag);
+      return reqIfNoneMatch.split(",").some((part) => norm(part) === target);
+    };
     const conf = getB2Config(env);
     if (!conf.isConfigured) {
       const local = env.IMAGE_STORE ? env.IMAGE_STORE.get(key) : _fallbackImages.get(key);
       if (!local) throw bad("Image not found.", 404);
+      const localEtag = local.etag || `W/"${key}-${local.bytes ? local.bytes.byteLength || local.bytes.length || 0 : 0}"`;
       const headers = {
         "content-type": local.contentType || defaultImgCt,
-        "cache-control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
+        "cache-control": imgCacheControl,
+        "etag": localEtag,
       };
+      if (etagMatches(localEtag)) {
+        return new Response(null, { status: 304, headers });
+      }
       return new Response(method === "HEAD" ? null : local.bytes, {
         status: 200,
         headers,
@@ -1780,12 +2226,18 @@ async function handle(request, env, url, ctx = null) {
     const ct = res.headers.get("content-type") || defaultImgCt;
     const headers = {
       "content-type": ct,
-      "cache-control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
+      "cache-control": imgCacheControl,
     };
     const etag = res.headers.get("etag");
     if (etag) headers["etag"] = etag;
     const cl = res.headers.get("content-length");
     if (cl) headers["content-length"] = cl;
+    if (etag && etagMatches(etag)) {
+      if (res.body && typeof res.body.cancel === "function") {
+        res.body.cancel().catch(() => {});
+      }
+      return new Response(null, { status: 304, headers });
+    }
 
     return new Response(method === "HEAD" ? null : res.body, {
       status: 200,
@@ -1797,10 +2249,6 @@ async function handle(request, env, url, ctx = null) {
   if (path.startsWith("videos/") && (method === "GET" || method === "HEAD")) {
     const key = path.slice("videos/".length).replace(/^\/+/, "");
     if (!isAllowedVideoKey(key)) throw bad("Invalid video key.", 400);
-    const approval = await isStorageKeyApproved(env, key);
-    if (!approval.approved) {
-      throw bad(approval.reason || "This video is unavailable under Procinity's content safety policy.", 403);
-    }
     const defaultCt = key.endsWith(".webm") ? "video/webm" : "video/mp4";
     const rangeHdr = request.headers.get("range") || "";
 
@@ -1921,12 +2369,52 @@ async function handle(request, env, url, ctx = null) {
     return json({ business: publicBusiness(row, viewer) });
   }
 
+  const loadShoppingAdminOverrides = async () => {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS discover_admin_overrides (item_id TEXT PRIMARY KEY, rank INTEGER NOT NULL DEFAULT 5, frozen INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)").run();
+    const rows = await env.DB.prepare("SELECT item_id,rank,frozen,deleted FROM discover_admin_overrides WHERE item_id LIKE 'shop:%'").all();
+    return new Map((rows.results || []).map((row) => {
+      const id = String(row.item_id || "").slice(5);
+      const parsedRank = Number(row.rank);
+      return [id, {
+        rank: Number.isFinite(parsedRank) ? Math.min(10, Math.max(1, Math.round(parsedRank))) : 5,
+        frozen: Number(row.frozen) === 1,
+        deleted: Number(row.deleted) === 1,
+      }];
+    }));
+  };
+  const rankShoppingProducts = (list, overrides, seedRaw = "") => {
+    const seedStr = String(seedRaw || "").trim();
+    const hash32 = (str) => {
+      let h = 0x811c9dc5;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+      }
+      h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b);
+      h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35);
+      h ^= h >>> 16;
+      return (h >>> 0) / 4294967296;
+    };
+    return list
+      .map((p) => {
+        const ov = overrides.get(String(p.id));
+        const rank = ov ? ov.rank : 5;
+        const weight = Math.max(0.0005, ADMIN_RANK_WEIGHTS[rank] || 1.0);
+        const uRaw = seedStr ? hash32(seedStr + "|shop:" + String(p.id)) : Math.random();
+        const u = Math.max(1e-9, Math.min(1 - 1e-9, uRaw));
+        return { p, score: -Math.log(u) / weight };
+      })
+      .sort((a, b) => a.score - b.score)
+      .map((x) => x.p);
+  };
+
   // --- public product listings (published only unless viewer is owner; no session needed) ---
   if (path === "products" && method === "GET") {
     const q = String(url.searchParams.get("q") || "").trim().toLowerCase().slice(0, 80);
     const cond = String(url.searchParams.get("condition") || "").trim();
     const cat = String(url.searchParams.get("category") || "").trim();
     const bizId = String(url.searchParams.get("business_id") || "").trim();
+    const seed = String(url.searchParams.get("seed") || "").trim().slice(0, 120);
     const where = ["p.published=1"];
     const binds = [];
     if (cond && cond !== "All") {
@@ -1953,26 +2441,69 @@ async function handle(request, env, url, ctx = null) {
       "LEFT JOIN users u ON u.id=COALESCE(NULLIF(p.user_id,''), b.user_id) WHERE " +
       where.join(" AND ") +
       " ORDER BY p.created_at DESC LIMIT 200";
-    const r = await env.DB.prepare(sql).bind(...binds).all();
+    const [r, shopOverrides] = await Promise.all([
+      env.DB.prepare(sql).bind(...binds).all(),
+      loadShoppingAdminOverrides(),
+    ]);
+    const isVisibleProduct = (p) => {
+      const ov = shopOverrides.get(String(p && p.id));
+      return !(ov && (ov.deleted || ov.frozen));
+    };
+    const dbProducts = (r.results || []).map((p) => publicProduct(p, null)).filter(isVisibleProduct);
+
+    const extProds = getExternalMarketplaceProducts().filter((p) => {
+      if (!isVisibleProduct(p)) return false;
+      if (bizId && p.business_id !== bizId) return false;
+      if (cond && cond !== "All" && p.condition !== cond) return false;
+      if (cat && cat !== "All" && p.category !== cat) return false;
+      if (q) {
+        const text = `${p.name} ${p.category} ${p.description} ${p.business_name} ${p.marketplace_name || ""}`.toLowerCase();
+        if (!text.includes(q)) return false;
+      }
+      return true;
+    });
+
     const viewer = await currentUser(env, request);
-    return json({ products: (r.results || []).map((p) => publicProduct(p, viewer)) });
+    const ranked = rankShoppingProducts([...extProds, ...dbProducts], shopOverrides, seed);
+    return json({ products: ranked.map((p) => publicProduct(p, viewer)) });
   }
 
   const prodPublicMatch = path.match(/^products\/([^/]+)$/);
   if (prodPublicMatch && prodPublicMatch[1] !== "my" && method === "GET") {
     const id = decodeURIComponent(prodPublicMatch[1]);
-    const row = await env.DB.prepare(
-      "SELECT p.*, b.user_id AS business_user_id, b.name AS business_name, b.category AS business_category, b.location AS business_location, " +
-      "u.name AS owner_name, u.handle AS owner_handle " +
-      "FROM products p INNER JOIN businesses b ON b.id=p.business_id " +
-      "LEFT JOIN users u ON u.id=COALESCE(NULLIF(p.user_id,''), b.user_id) WHERE p.id=?"
-    ).bind(id).first();
-    const viewer = await currentUser(env, request);
-    const ownerId = row && (row.user_id || row.business_user_id);
-    if (!row || (!row.published && (!viewer || viewer.id !== ownerId))) {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS discover_admin_overrides (item_id TEXT PRIMARY KEY, rank INTEGER NOT NULL DEFAULT 5, frozen INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)").run();
+    const [row, ovRow] = await Promise.all([
+      env.DB.prepare(
+        "SELECT p.*, b.user_id AS business_user_id, b.name AS business_name, b.category AS business_category, b.location AS business_location, " +
+        "u.name AS owner_name, u.handle AS owner_handle " +
+        "FROM products p INNER JOIN businesses b ON b.id=p.business_id " +
+        "LEFT JOIN users u ON u.id=COALESCE(NULLIF(p.user_id,''), b.user_id) WHERE p.id=?"
+      ).bind(id).first(),
+      env.DB.prepare("SELECT frozen,deleted FROM discover_admin_overrides WHERE item_id=?").bind("shop:" + id).first(),
+    ]);
+    if (ovRow && Number(ovRow.deleted) === 1) {
       throw bad("Product not found.", 404);
     }
-    return json({ product: publicProduct(row, viewer) });
+    const isFrozen = !!(ovRow && Number(ovRow.frozen) === 1);
+    const viewer = await currentUser(env, request);
+    if (row) {
+      const ownerId = (row.user_id || row.business_user_id);
+      const isPrivileged = !!(viewer && (viewer.is_admin || viewer.id === ownerId));
+      if ((!row.published || isFrozen) && !isPrivileged) {
+        throw bad("Product not found.", 404);
+      }
+      return json({ product: publicProduct(row, viewer) });
+    }
+
+    const extMatch = getExternalMarketplaceProducts().find((p) => p.id === id);
+    if (extMatch) {
+      if (isFrozen && !(viewer && viewer.is_admin)) {
+        throw bad("Product not found.", 404);
+      }
+      return json({ product: publicProduct(extMatch, viewer) });
+    }
+
+    throw bad("Product not found.", 404);
   }
 
   if (path === "business-posts" && method === "GET") {
@@ -2003,8 +2534,9 @@ async function handle(request, env, url, ctx = null) {
     let data = await getPublicJobs(env, { region, q, limit: limitParam, type });
     const isStale = !data.last_sync_at || Date.now() - data.last_sync_at >= SYNC_INTERVAL_MS;
     if (allowAutoRefresh && (data.jobs.length === 0 || isStale || isSyncInProgress())) {
-      await syncJobs(env, { force: data.jobs.length === 0, verify: true });
-      data = await getPublicJobs(env, { region, q, limit: limitParam, type });
+      syncJobs(env, { force: data.jobs.length === 0, verify: true }).catch((err) => {
+        console.error("Background job sync error:", err);
+      });
     }
     return json({
       jobs: data.jobs,
@@ -2352,16 +2884,84 @@ async function handle(request, env, url, ctx = null) {
     return json({ ok: true, id: tbId, status: "Cancelled", updated_at: now });
   }
 
+  // --- Discover: official TikTok / Instagram embed viewing + monitoring ---
+  if (path === "discover/social/embed" && method === "GET") {
+    try {
+      const q = new URL(request.url).searchParams;
+      return json(await getDiscoverOEmbedEmbed(env, { platform: q.get("platform") || "", ref: q.get("ref") || "" }));
+    } catch (err) {
+      console.error("[Discover Social Embed Error]", err && err.message ? err.message : err);
+      return json({ ok: false, error: "temporary" }, 502);
+    }
+  }
+  if (path === "discover/social/unavailable" && method === "POST") {
+    try {
+      const body = await request.json().catch(() => ({}));
+      return json(await reportDiscoverOEmbedUnavailable(env, { id: (body && body.id) || "", reason: (body && body.reason) || "" }));
+    } catch (err) {
+      console.error("[Discover Social Unavailable Error]", err && err.message ? err.message : err);
+      return json({ ok: false }, 500);
+    }
+  }
+  if (path.startsWith("discover/social/poster/") && (method === "GET" || method === "HEAD")) {
+    const parts = path.slice("discover/social/poster/".length).split("/").filter(Boolean);
+    const pid = parts.length >= 2 ? parts[0] + "_" + parts.slice(1).join("/") : "";
+    let svgRow = null;
+    try {
+      if (/^(?:tiktok|instagram)_[\w-]+$/.test(pid) && env.DB) {
+        svgRow = await env.DB.prepare("SELECT id, platform, name, category, location FROM discover_oembed_posts WHERE id=? AND dead=0").bind(pid).first();
+      }
+    } catch {}
+    if (!svgRow) return json({ ok: false, error: "not_found" }, 404);
+    return new Response(oEmbedPosterSvg(svgRow), {
+      headers: { "Content-Type": "image/svg+xml; charset=utf-8", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" },
+    });
+  }
+  if (path === "discover/feed" && method === "POST") {
+    await ensureDiscoverOEmbedSeeded(env); // instant, no network
+    try {
+      const b = await body();
+      const viewer = isSameOrigin ? await currentUser(env, request) : null;
+      const rawClientKey = String((b && b.viewerKey) || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+      const viewerKey = viewer ? "u_" + viewer.id : (rawClientKey ? (rawClientKey.startsWith("g_") ? rawClientKey : "g_" + rawClientKey) : "");
+      return json(await getDiscoverFeed(env, {
+        seed: b.seed,
+        limit: b.limit,
+        category: b.category,
+        seen: b.seen,
+        seenItems: b.seenItems,
+        recent: b.recent,
+        recentItems: b.recentItems,
+        prevTopItems: b.prevTopItems,
+        prevTopBiz: b.prevTopBiz,
+        viewerKey: isSameOrigin ? viewerKey : "",
+        itemCounts: b.itemCounts,
+        bizCounts: b.bizCounts,
+        record: isSameOrigin ? b.record : false,
+        origin: url.origin,
+        ctx: typeof ctx !== "undefined" ? ctx : null,
+      }), 200, { "Cache-Control": "no-store" });
+    } catch (err) {
+      console.error("[Discover Feed Error]", err && err.message ? err.message : err);
+      return json({ ok: false, error: "Could not load Discover right now." }, 502);
+    }
+  }
+
   if (path === "discover/real" && method === "GET") {
     const sp = url.searchParams;
     try {
+      const viewer = await currentUser(env, request);
+      const rawClientKey = String(sp.get("viewerKey") || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+      const viewerKey = viewer ? "u_" + viewer.id : (rawClientKey ? (rawClientKey.startsWith("g_") ? rawClientKey : "g_" + rawClientKey) : "");
       return json(await getLiveDiscoverReal(env, {
         exclude: sp.get("exclude") || "",
+        excludeBusinesses: sp.get("excludeBusinesses") || "",
         seed: sp.get("seed") || "",
         limit: sp.get("limit") || "",
         page: sp.get("page") || "",
         offset: sp.get("offset") || "",
         category: sp.get("category") || "",
+        viewerKey,
       }));
     } catch (err) {
       console.error("[Discover Provider Error]", err && err.message ? err.message : err);
@@ -2480,6 +3080,9 @@ async function handle(request, env, url, ctx = null) {
     const profession = String(url.searchParams.get("profession") || "").trim();
     const community = String(url.searchParams.get("community") || "").trim();
     const seed = String(url.searchParams.get("seed") || "").trim().slice(0, 64);
+    const seen = String(url.searchParams.get("seen") || "").trim().slice(0, 3000);
+    const excludeIds = String(url.searchParams.get("exclude") || "").trim().slice(0, 3000);
+    const joinedCommunities = String(url.searchParams.get("joined") || "").trim().slice(0, 1500);
     const defaultLimit = section === "personnel" ? 15 : 20;
     const limitParam = Number(url.searchParams.get("limit") || defaultLimit);
     const offsetParam = Number(url.searchParams.get("offset") || 0);
@@ -2506,7 +3109,7 @@ async function handle(request, env, url, ctx = null) {
       } catch {}
     };
 
-    let data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed, excludeVideos, recentVideos });
+    let data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed, seen, excludeIds, joinedCommunities, excludeVideos, recentVideos });
     const isStale = !data.last_sync_at || Date.now() - data.last_sync_at >= SOCIAL_SYNC_INTERVAL_MS;
     const missingOrigEngagement =
       (section === "all" || section === "explore" || section === "community") &&
@@ -2518,32 +3121,40 @@ async function handle(request, env, url, ctx = null) {
           const isEmptyPers = (data.profiles || []).length === 0 && !q && !profession;
           if (isEmptyPers) {
             await syncSocialProfiles(env);
-            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed: data.seed || seed, excludeVideos, recentVideos });
+            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed: data.seed || seed, seen, excludeIds, joinedCommunities, excludeVideos, recentVideos });
           } else if (isStale || (data.total || 0) < 25) {
             scheduleBg(() => syncSocialProfiles(env));
           }
         } else if (section === "community") {
           const hasNoComms = (data.communities || []).length === 0 && !q && !community;
-          const hasNoPosts = (data.items || []).length === 0 && !q && !community;
+          const hasTooFewPosts = (data.items || []).length < 10 && offsetParam === 0 && !q && !community;
+          const needsMoreCommDepth = !q && !community && (data.total || 0) < 120;
           const missingCommCounts = (data.communities || []).length > 0 && !(data.communities || []).some((c) => c.members_count != null);
-          if (hasNoComms || hasNoPosts) {
+          if (hasNoComms || hasTooFewPosts) {
             if (hasNoComms) await syncSocialCommunities(env);
-            if (hasNoPosts) await syncSocialFeed(env, { force: true, maxSources: 8, maxSubrequests: 12 });
-            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed, excludeVideos, recentVideos });
-          } else if (isStale || missingCommCounts || missingOrigEngagement || isSocialSyncInProgress()) {
+            if (hasTooFewPosts) await syncSocialFeed(env, { force: true, maxSources: 6, maxSubrequests: 8 });
+            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed, seen, excludeIds, joinedCommunities, excludeVideos, recentVideos });
+            if ((data.total || 0) < 120 && !isSocialSyncInProgress()) {
+              scheduleBg(() => syncSocialFeed(env, { force: true, maxSources: 6, maxSubrequests: 8 }));
+            }
+          } else if (!isSocialSyncInProgress() && (isStale || needsMoreCommDepth || missingCommCounts || missingOrigEngagement)) {
             scheduleBg(async () => {
               if (missingCommCounts) await syncSocialCommunities(env);
-              await syncSocialFeed(env, { force: false, maxSources: 10, maxSubrequests: 14 });
+              await syncSocialFeed(env, { force: needsMoreCommDepth, maxSources: 6, maxSubrequests: 8 });
             });
           }
         } else {
-          const isEmptyExplore = (data.items || []).length === 0 && !q && (data.userPosts || []).length === 0;
-          if (isEmptyExplore) {
-            await syncSocialFeed(env, { force: true, maxSources: 8, maxSubrequests: 14 });
-            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed, excludeVideos, recentVideos });
-          } else if (isStale || missingOrigEngagement || isSocialSyncInProgress()) {
-            scheduleBg(() => syncSocialFeed(env, { force: false, maxSources: 12, maxSubrequests: 18 }));
-          } else {
+          const isSparseExplore = (data.items || []).length < 10 && offsetParam === 0 && !q && (data.userPosts || []).length === 0;
+          const needsMoreDepth = !q && (data.total || 0) < 250;
+          if (isSparseExplore) {
+            await syncSocialFeed(env, { force: true, maxSources: 6, maxSubrequests: 8 });
+            data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: offsetParam, viewerId, viewerKey, seed, seen, excludeIds, joinedCommunities, excludeVideos, recentVideos });
+            if ((data.total || 0) < 250 && !isSocialSyncInProgress()) {
+              scheduleBg(() => syncSocialFeed(env, { force: true, maxSources: 6, maxSubrequests: 8 }));
+            }
+          } else if (!isSocialSyncInProgress() && (isStale || needsMoreDepth || missingOrigEngagement)) {
+            scheduleBg(() => syncSocialFeed(env, { force: needsMoreDepth, maxSources: 6, maxSubrequests: 8 }));
+          } else if (!isSocialSyncInProgress()) {
             scheduleBg(() => syncSocialVideos(env, { force: false }));
           }
         }
@@ -2563,6 +3174,9 @@ async function handle(request, env, url, ctx = null) {
       profiles: data.profiles || [],
       items: data.items || [],
       userPosts: data.userPosts || [],
+      videos: data.videos || [],
+      videoRollout: data.videoRollout || null,
+      videoHasMore: !!data.videoHasMore,
       communities: data.communities || [],
       total: data.total || 0,
       hasMore: !!data.hasMore,
@@ -2582,26 +3196,47 @@ async function handle(request, env, url, ctx = null) {
   }
 
   if (path === "social/refresh" && method === "POST") {
-    await limit(env, "social_refresh:" + ip, 10, 600);
     const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
     const source = String(url.searchParams.get("source") || "all").trim().toLowerCase();
     const section = String(url.searchParams.get("section") || "all").trim().toLowerCase();
     const profession = String(url.searchParams.get("profession") || "").trim();
     const community = String(url.searchParams.get("community") || "").trim();
     const seed = String(url.searchParams.get("seed") || "").trim().slice(0, 64);
+    const seen = String(url.searchParams.get("seen") || "").trim().slice(0, 3000);
+    const excludeIds = String(url.searchParams.get("exclude") || "").trim().slice(0, 3000);
+    const joinedCommunities = String(url.searchParams.get("joined") || "").trim().slice(0, 1500);
     const defaultLimit = section === "personnel" ? 15 : 20;
     const limitParam = Number(url.searchParams.get("limit") || defaultLimit);
+    const excludeVideos = String(url.searchParams.get("excludeVideos") || "").trim().slice(0, 1200);
+    const recentVideos = String(url.searchParams.get("recentVideos") || "").trim().slice(0, 1200);
     let syncRes = null;
     try {
-      if (section === "personnel") {
-        syncRes = { profiles: (await syncSocialProfiles(env)).length };
-      } else if (section === "community") {
-        const comms = await syncSocialCommunities(env);
-        const feedRes = await syncSocialFeed(env, { force: true, maxSources: 10, maxSubrequests: 14 });
-        syncRes = { communities: comms.length, ...feedRes };
-      } else if (section !== "following") {
-        syncRes = await syncSocialFeed(env, { force: true, maxSources: 12, maxSubrequests: 18 });
+      const runSync = async () => {
+        if (section === "personnel") {
+          return { profiles: (await syncSocialProfiles(env)).length };
+        }
+        if (section === "community") {
+          const comms = await syncSocialCommunities(env);
+          const feedRes = await syncSocialFeed(env, { force: true, maxSources: 6, maxSubrequests: 8 });
+          return { communities: comms.length, ...feedRes };
+        }
+        if (section !== "following") {
+          return await syncSocialFeed(env, { force: true, maxSources: 6, maxSubrequests: 8 });
+        }
+        return { skipped: true };
+      };
+      const syncPromise = runSync().catch((err) => ({
+        ok: false,
+        error: err && err.message ? err.message : "Refresh failed",
+      }));
+      if (ctx && typeof ctx.waitUntil === "function") {
+        ctx.waitUntil(syncPromise.catch(() => {}));
       }
+      const timeoutToken = { ok: true, pending: true };
+      syncRes = await Promise.race([
+        syncPromise,
+        new Promise((resolve) => setTimeout(() => resolve(timeoutToken), 2800)),
+      ]);
     } catch (err) {
       syncRes = { ok: false, error: err && err.message ? err.message : "Refresh failed" };
     }
@@ -2609,7 +3244,7 @@ async function handle(request, env, url, ctx = null) {
     const viewerId = viewer ? viewer.id : "";
     const rawClientKey = String(url.searchParams.get("viewerKey") || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
     const viewerKey = viewer ? "u_" + viewer.id : (rawClientKey ? (rawClientKey.startsWith("g_") ? rawClientKey : "g_" + rawClientKey) : "");
-    const data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: 0, viewerId, viewerKey, seed });
+    const data = await getPublicSocialFeed(env, { q, source, section, profession, community, limit: limitParam, offset: 0, viewerId, viewerKey, seed, seen, excludeIds, joinedCommunities, excludeVideos, recentVideos });
     const cookieMode = cookies(request)["pc_social_mode"] || "";
     const mode = await getSocialFeedMode(env, viewer, cookieMode);
     const fallbackPlaceholder = mode === "placeholder";
@@ -2666,6 +3301,954 @@ async function handle(request, env, url, ctx = null) {
   if (path === "social/placeholder-backup" && method === "GET") {
     const backup = await getSocialPlaceholderBackup(env);
     return json({ ok: true, ...backup });
+  }
+
+  if (path === "search" && method === "GET") {
+    const startedAt = Date.now();
+    const q = String(url.searchParams.get("q") || "").trim().slice(0, 100);
+    const category = String(url.searchParams.get("category") || "all").trim().toLowerCase();
+    const limitParam = Math.min(100, Math.max(1, parseInt(url.searchParams.get("limit") || "40", 10) || 40));
+    const offset = Math.max(0, parseInt(url.searchParams.get("offset") || "0", 10) || 0);
+
+    const emptyCounts = {
+      businesses: 0,
+      people: 0,
+      posts: 0,
+      products: 0,
+      services: 0,
+      bookings: 0,
+      communities: 0,
+      total: 0,
+    };
+    const emptyResults = {
+      businesses: [],
+      people: [],
+      posts: [],
+      products: [],
+      services: [],
+      bookings: [],
+      communities: [],
+    };
+
+    if (!q) {
+      return json({
+        ok: true,
+        query: "",
+        category,
+        results: emptyResults,
+        all: [],
+        counts: emptyCounts,
+        meta: { latencyMs: 0, source: "d1", category },
+      });
+    }
+
+    const qLower = q.toLowerCase();
+    const qClean = qLower.replace(/^[@#]+/, "").trim();
+    const qTokens = qClean
+      .split(/[\s,]+/)
+      .map((t) => t.replace(/^[@#]+/, "").trim())
+      .filter(Boolean);
+
+    if (!qClean || qTokens.length === 0) {
+      return json({
+        ok: true,
+        query: q,
+        category,
+        results: emptyResults,
+        all: [],
+        counts: emptyCounts,
+        meta: { latencyMs: Date.now() - startedAt, source: "d1", category },
+      });
+    }
+
+    function levenshteinBounded(a, b, maxDist = 1) {
+      if (Math.abs(a.length - b.length) > maxDist) return maxDist + 1;
+      if (a === b) return 0;
+      const al = a.length;
+      const bl = b.length;
+      let prev = new Array(bl + 1);
+      for (let j = 0; j <= bl; j++) prev[j] = j;
+      for (let i = 1; i <= al; i++) {
+        const cur = [i];
+        let rowMin = cur[0];
+        for (let j = 1; j <= bl; j++) {
+          const cost = a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1;
+          const v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+          cur.push(v);
+          if (v < rowMin) rowMin = v;
+        }
+        if (rowMin > maxDist) return maxDist + 1;
+        prev = cur;
+      }
+      return prev[bl];
+    }
+
+    function extractHashtagsText(...chunks) {
+      const seen = new Set();
+      const out = [];
+      for (const ch of chunks) {
+        if (!ch) continue;
+        const matches = String(ch).match(/#[a-z0-9_]{2,}/gi);
+        if (!matches) continue;
+        for (const m of matches) {
+          const lm = m.toLowerCase();
+          if (!seen.has(lm)) {
+            seen.add(lm);
+            out.push(m);
+          }
+        }
+      }
+      return out.join(" ");
+    }
+
+    function cleanHeadingTitle(rawTitle) {
+      return String(rawTitle || "")
+        .replace(/^File:/i, "")
+        .replace(/\.(webm|mp4|mov|jpg|jpeg|png|webp)$/i, "")
+        .replace(/_/g, " ")
+        .trim();
+    }
+
+    function matchScore(text, weight = 1) {
+      if (!text) return 0;
+      const tLower = String(text).toLowerCase();
+      if (!tLower) return 0;
+
+      const textWords = tLower.split(/[^a-z0-9_]+/i).filter(Boolean);
+
+      // Single-character searches (e.g. "J") match word/handle prefixes rather than random mid-word letters
+      if (qClean.length === 1) {
+        const ch = qClean;
+        if (tLower === ch) return Math.round(100 * weight);
+        if (tLower.startsWith(ch) || tLower.startsWith("@" + ch) || tLower.startsWith("#" + ch)) {
+          return Math.round(92 * weight);
+        }
+        for (let i = 0; i < textWords.length; i++) {
+          if (textWords[i].startsWith(ch)) {
+            return Math.round((i === 0 ? 88 : 74) * weight);
+          }
+        }
+        return 0;
+      }
+
+      if (tLower === qClean || tLower === "@" + qClean || tLower === "#" + qClean) {
+        return Math.round(100 * weight);
+      }
+      if (tLower.startsWith(qClean) || tLower.startsWith("@" + qClean) || tLower.startsWith("#" + qClean)) {
+        const nextIdx = tLower.startsWith(qClean) ? qClean.length : qClean.length + 1;
+        const nextCh = tLower.charAt(nextIdx);
+        const wholeStartWord = !nextCh || /[^a-z0-9_]/i.test(nextCh);
+        return Math.round((wholeStartWord ? 97 : 94) * weight);
+      }
+
+      // Differentiate standalone word / phrase match from substring inside a longer word
+      let hasWholeSingleWord = false;
+      if (qTokens.length === 1) {
+        for (let wi = 0; wi < textWords.length; wi++) {
+          if (textWords[wi] === qClean) {
+            hasWholeSingleWord = true;
+            break;
+          }
+        }
+      }
+      if (hasWholeSingleWord) {
+        return Math.round(93 * weight);
+      }
+      if (tLower.includes(qClean)) {
+        const idx = tLower.indexOf(qClean);
+        const before = idx === 0 ? " " : tLower.charAt(idx - 1);
+        const after = tLower.charAt(idx + qClean.length) || " ";
+        const wholePhrase = /[^a-z0-9_]/i.test(before) && /[^a-z0-9_]/i.test(after);
+        return Math.round((wholePhrase ? 92 : 85) * weight);
+      }
+
+      let matchedTokens = 0;
+      let exactWordHits = 0;
+      let fuzzyHits = 0;
+
+      for (const token of qTokens) {
+        if (!token) continue;
+        let hit = false;
+        let isExact = false;
+        if (token.length === 1) {
+          for (const tw of textWords) {
+            if (tw.startsWith(token)) {
+              hit = true;
+              if (tw === token) isExact = true;
+              break;
+            }
+          }
+        } else {
+          for (const tw of textWords) {
+            if (tw === token) {
+              hit = true;
+              isExact = true;
+              break;
+            }
+            if (tw.startsWith(token) || tw.includes(token)) {
+              hit = true;
+              break;
+            }
+            if (token.length >= 4 && tw.length >= 4 && tw.charCodeAt(0) === token.charCodeAt(0)) {
+              if (levenshteinBounded(tw, token, 1) <= 1) {
+                hit = true;
+                fuzzyHits++;
+                break;
+              }
+            }
+          }
+          if (!hit && tLower.includes(token)) {
+            hit = true;
+          }
+        }
+        if (hit) {
+          matchedTokens++;
+          if (isExact) exactWordHits++;
+        }
+      }
+
+      if (matchedTokens === 0) return 0;
+      if (qTokens.length > 1 && matchedTokens < qTokens.length) {
+        // Require all tokens when <= 2 words; allow partial high-signal match on 3+ words
+        if (qTokens.length <= 2) return 0;
+        const minNeeded = Math.max(2, Math.ceil(qTokens.length * 0.6));
+        if (matchedTokens < minNeeded) return 0;
+        return Math.round((46 + matchedTokens * 10 - fuzzyHits * 8) * weight);
+      }
+      if (qTokens.length > 1 && matchedTokens === qTokens.length) {
+        return Math.round((86 + Math.min(8, exactWordHits * 3) - fuzzyHits * 6) * weight);
+      }
+      return Math.round((76 + (exactWordHits ? 8 : 0) - fuzzyHits * 15) * weight);
+    }
+
+    function escapeSqlLike(s) {
+      return String(s || "").replace(/[!%_]/g, "!$&");
+    }
+
+    // Build pre-filter SQL LIKE predicates across tokens + short typo prefixes so multi-word and minor typo queries pass SQL fast
+    function buildSqlLikeCondition(cols) {
+      const expr = cols.map((c) => `LOWER(COALESCE(${c},''))`).join(" || ' ' || ");
+      const longTokens = qTokens.filter((t) => t.length >= 2);
+      const activeTokens = longTokens.length ? longTokens.slice(0, 4) : [qClean];
+      const parts = [];
+      const binds = [];
+      for (const tok of activeTokens) {
+        parts.push(`(${expr}) LIKE ? ESCAPE '!'`);
+        binds.push(`%${escapeSqlLike(tok)}%`);
+        if (tok.length >= 4) {
+          parts.push(`(${expr}) LIKE ? ESCAPE '!'`);
+          binds.push(`%${escapeSqlLike(tok.slice(0, 3))}%`);
+        }
+        if (activeTokens.length === 1 && tok.length >= 5) {
+          parts.push(`(${expr}) LIKE ? ESCAPE '!'`);
+          binds.push(`%${escapeSqlLike(tok[0])}%${escapeSqlLike(tok.slice(-2))}%`);
+        }
+      }
+      return {
+        sql: parts.length === 1 ? parts[0] : `(${parts.join(" OR ")})`,
+        binds,
+      };
+    }
+
+    function withTaskTimeout(promise, ms = 3000) {
+      return Promise.race([
+        promise,
+        new Promise((resolve) => setTimeout(() => resolve({ timedOut: true }), ms)),
+      ]);
+    }
+
+    const viewer = await currentUser(env, request).catch(() => null);
+    const viewerId = viewer && viewer.id ? String(viewer.id) : "";
+
+    const blockedIds = new Set();
+    const blockedKeys = new Set();
+    const followedUserIds = new Set();
+    const followedBizIds = new Set();
+
+    if (viewerId) {
+      await Promise.allSettled([
+        (async () => {
+          const rows = await env.DB.prepare(
+            "SELECT entity_id, entity_key FROM blocked_entities WHERE user_id=?"
+          ).bind(viewerId).all();
+          for (const r of rows.results || []) {
+            if (r.entity_id) blockedIds.add(String(r.entity_id));
+            if (r.entity_key) blockedKeys.add(String(r.entity_key));
+          }
+        })(),
+        (async () => {
+          const f = await getUserFollows(env, viewerId);
+          for (const u of f.followedUserIds || []) followedUserIds.add(String(u));
+          for (const b of f.followedBusinessIds || []) followedBizIds.add(String(b));
+        })(),
+      ]);
+    }
+
+    function isEntityBlocked(candidates) {
+      if (!blockedIds.size && !blockedKeys.size) return false;
+      for (const c of candidates) {
+        if (!c) continue;
+        const sc = String(c);
+        if (blockedIds.has(sc) || blockedKeys.has(sc)) return true;
+      }
+      return false;
+    }
+
+    function isUserVisibleToViewer(stateStr, targetUserId) {
+      if (viewerId && String(targetUserId) === viewerId) return true;
+      let st = {};
+      try { st = JSON.parse(stateStr || "{}"); } catch {}
+      const priv = (st && typeof st.priv === "object" && st.priv) ? st.priv : {};
+      const vis = Number(priv.vis || 0);
+      if (vis === 2) return false;
+      if (vis === 1 && !followedUserIds.has(String(targetUserId))) return false;
+      return true;
+    }
+
+    const want = (cat) => category === "all" || category === cat;
+
+    let businesses = [];
+    let people = [];
+    let posts = [];
+    let products = [];
+    let services = [];
+    let bookings = [];
+    let communities = [];
+
+    const tasks = [];
+
+    const catBudgetMs = category === "all" ? 2400 : 4000;
+    const postBudgetMs = 4000;
+
+    // 1. Registered Businesses
+    if (want("businesses")) {
+      tasks.push(withTaskTimeout((async () => {
+        const cond = buildSqlLikeCondition(["b.name", "b.description", "b.category", "b.location"]);
+        const res = await env.DB.prepare(
+          "SELECT b.id, b.user_id, b.name, b.description, b.category, b.location, b.logo, b.images " +
+          "FROM businesses b LEFT JOIN user_moderation_status ums ON ums.user_id=b.user_id " +
+          "WHERE COALESCE(ums.is_banned,0)=0 AND " + cond.sql + " ORDER BY b.updated_at DESC LIMIT 100"
+        ).bind(...cond.binds).all();
+        for (const b of res.results || []) {
+          if (isEntityBlocked([b.id, "biz_" + b.id, b.user_id, "usr_" + b.user_id])) continue;
+          let imgs = [];
+          try { imgs = JSON.parse(b.images || "[]"); } catch {}
+          businesses.push({
+            id: String(b.id),
+            name: b.name || "",
+            description: b.description || "",
+            category: b.category || "Business",
+            location: b.location || "",
+            image: b.logo || (Array.isArray(imgs) && imgs[0]) || "",
+            is_registered_business: true,
+            type: "business",
+          });
+        }
+      })().catch(() => {}), catBudgetMs));
+    }
+
+    // 2. Personnel (Registered Procinity users + active external_social_profiles)
+    if (want("people")) {
+      tasks.push(withTaskTimeout((async () => {
+        const cond = buildSqlLikeCondition(["u.name", "u.handle", "u.headline", "u.bio", "u.location"]);
+        const res = await env.DB.prepare(
+          "SELECT u.id, u.name, u.handle, u.headline, u.bio, u.location, u.avatar, u.state " +
+          "FROM users u LEFT JOIN user_moderation_status ums ON ums.user_id=u.id " +
+          "WHERE TRIM(COALESCE(u.name,''))<>'' AND COALESCE(ums.is_banned,0)=0 AND " + cond.sql + " " +
+          "ORDER BY u.updated_at DESC LIMIT 80"
+        ).bind(...cond.binds).all();
+        for (const u of res.results || []) {
+          const uid = String(u.id);
+          if (isEntityBlocked([uid, "usr_" + uid, "ep_usr_" + uid, u.handle ? "h:" + String(u.handle).toLowerCase() : ""])) continue;
+          if (!isUserVisibleToViewer(u.state, uid)) continue;
+          people.push({
+            id: "usr_" + uid,
+            user_id: uid,
+            name: u.name || "Procinity Member",
+            handle: u.handle || "",
+            username: u.handle || "",
+            avatar: (u.avatar && String(u.avatar).startsWith("/api/images/")) ? u.avatar : "",
+            bio: u.bio || u.headline || "",
+            headline: u.headline || "",
+            role: u.headline || u.bio || "Procinity Member",
+            location: u.location || "",
+            is_procinity_user: true,
+            followKey: "ep_usr_" + uid,
+            type: "person",
+          });
+        }
+      })().catch(() => {}), catBudgetMs));
+
+      tasks.push(withTaskTimeout((async () => {
+        const cond = buildSqlLikeCondition(["name", "handle", "profession", "role", "location"]);
+        const res = await env.DB.prepare(
+          "SELECT id, source_id, actor, name, handle, avatar, profession, role, location, profile_url " +
+          "FROM external_social_profiles " +
+          "WHERE status='active' AND COALESCE(moderation_status,'') NOT IN ('rejected','quarantined','blocked') " +
+          "AND " + cond.sql + " ORDER BY rowid ASC LIMIT 100"
+        ).bind(...cond.binds).all();
+        for (const p of res.results || []) {
+          if (isEntityBlocked([p.id, "ep_" + p.id, p.handle ? "h:" + String(p.handle).toLowerCase() : ""])) continue;
+          people.push({
+            id: String(p.id),
+            name: p.name || "",
+            handle: p.handle || p.actor || "",
+            username: p.handle || p.actor || "",
+            avatar: p.avatar || "",
+            bio: p.role || p.profession || "",
+            headline: p.role || "",
+            profession: p.profession || "",
+            role: p.role || "",
+            location: p.location || "",
+            profile_url: p.profile_url || "",
+            is_procinity_user: false,
+            followKey: "ep_" + String(p.id),
+            type: "person",
+          });
+        }
+      })().catch(() => {}), catBudgetMs));
+    }
+
+    // 3. Posts (ALL catalogues: business_posts + external_social_posts + social_videos + discover_videos + social_placeholder_backup + curated Discover posts)
+    if (want("posts")) {
+      tasks.push(withTaskTimeout((async () => {
+        const cond = buildSqlLikeCondition(["bp.content", "b.name", "b.category", "b.location"]);
+        const res = await env.DB.prepare(
+          "SELECT bp.id, bp.business_id, bp.user_id, bp.content, bp.image, bp.created_at, " +
+          "b.name AS business_name, b.category AS business_category, b.location AS business_location, b.logo AS business_logo, u.state AS owner_state " +
+          "FROM business_posts bp INNER JOIN businesses b ON b.id=bp.business_id " +
+          "LEFT JOIN users u ON u.id=bp.user_id " +
+          "LEFT JOIN user_moderation_status ums ON ums.user_id=bp.user_id " +
+          "WHERE COALESCE(bp.moderation_status,'active')='active' AND COALESCE(ums.is_banned,0)=0 AND " + cond.sql + " " +
+          "ORDER BY bp.created_at DESC LIMIT 120"
+        ).bind(...cond.binds).all();
+        for (const p of res.results || []) {
+          if (isEntityBlocked([p.id, "bp_" + p.id, p.business_id, "biz_" + p.business_id, p.user_id, "usr_" + p.user_id])) continue;
+          if (!isUserVisibleToViewer(p.owner_state, p.user_id)) continue;
+          const cap = p.content || "";
+          posts.push({
+            id: "bp_" + String(p.id),
+            raw_id: String(p.id),
+            business_id: p.business_id,
+            user_id: p.user_id,
+            author_name: p.business_name || "Procinity Business",
+            title: String(cap).split("\n")[0].slice(0, 120) || (p.business_name || "Post"),
+            heading: p.business_name || "",
+            caption: cap,
+            content: cap,
+            description: cap,
+            hashtags: extractHashtagsText(cap),
+            image_url: p.image || p.business_logo || "",
+            category: p.business_category || "",
+            location: p.business_location || "",
+            created_at: p.created_at,
+            source_kind: "business_post",
+            type: "post",
+          });
+        }
+      })().catch(() => {}), postBudgetMs));
+
+      tasks.push(withTaskTimeout((async () => {
+        const cond = buildSqlLikeCondition(["caption","creator_name","business_name","category","location"]);
+        const res = await env.DB.prepare("SELECT id,caption,image_url,creator_name,creator_url,original_url,business_name,business_id,category,location,created_at FROM admin_discover_posts WHERE status='active' AND " + cond.sql + " ORDER BY created_at DESC LIMIT 250").bind(...cond.binds).all();
+        for (const p of res.results || []) {
+          if (isEntityBlocked([p.id,p.business_id])) continue;
+          posts.push({id:String(p.id),author_name:p.creator_name || p.business_name || "Procinity Discover",author_handle:"",title:String(p.caption || "").split("\\n")[0].slice(0,110) || "Photo post",heading:p.business_name || "",caption:p.caption || "",content:p.caption || "",description:p.caption || "",image_url:p.image_url || "",original_url:p.original_url || "",creator_url:p.creator_url || "",business_name:p.business_name || "",business_id:p.business_id || "",category:p.category || "Discover",location:p.location || "",created_at:Number(p.created_at) || 0,source_kind:"admin_photo",type:"post"});
+        }
+      })().catch(() => {}), postBudgetMs));
+
+      tasks.push(withTaskTimeout((async () => {
+        const cond = buildSqlLikeCondition(["title", "content", "author_name", "author_handle", "topic", "source_name", "external_link_title", "extra_json"]);
+        const res = await env.DB.prepare(
+          "SELECT id, source_kind, source_name, author_name, author_handle, author_avatar, title, content, image_url, original_url, external_link_title, extra_json, published_ts, topic " +
+          "FROM external_social_posts " +
+          "WHERE status='active' AND COALESCE(moderation_status,'') NOT IN ('rejected','quarantined','blocked') " +
+          "AND " + cond.sql + " ORDER BY published_ts DESC LIMIT 250"
+        ).bind(...cond.binds).all();
+        for (const p of res.results || []) {
+          if (isEntityBlocked([p.id, p.author_handle, p.author_handle ? "h:" + String(p.author_handle).toLowerCase() : ""])) continue;
+          let extra = {};
+          try { if (p.extra_json) extra = JSON.parse(p.extra_json); } catch {}
+          const headingTxt = p.external_link_title || (extra && extra.community_name) || "";
+          const quoteTxt = (extra && (extra.quote_text || extra.alt_text)) || "";
+          const bodyTxt = p.content || p.title || headingTxt || "";
+          const primaryTitle = p.title || p.external_link_title || String(p.content || "").split("\n")[0].slice(0, 110) || (p.author_name || "Post");
+          posts.push({
+            id: String(p.id),
+            author_name: p.author_name || p.source_name || "",
+            author_handle: p.author_handle || "",
+            author_avatar: p.author_avatar || "",
+            title: primaryTitle,
+            heading: headingTxt,
+            caption: bodyTxt,
+            content: bodyTxt,
+            description: quoteTxt || bodyTxt,
+            hashtags: extractHashtagsText(primaryTitle, headingTxt, bodyTxt, quoteTxt),
+            image_url: p.image_url || "",
+            original_url: p.original_url || "",
+            topic: p.topic || (extra && extra.topic) || "",
+            created_at: Number(p.published_ts) || 0,
+            source_kind: p.source_kind || "external_post",
+            type: "post",
+          });
+        }
+      })().catch(() => {}), postBudgetMs));
+
+      tasks.push(withTaskTimeout((async () => {
+        const cond = buildSqlLikeCondition(["title", "caption", "author_name", "author_handle", "topic_category", "location"]);
+        const res = await env.DB.prepare(
+          "SELECT id, source_provider, title, caption, topic_category, location, thumbnail_url, video_url, author_name, author_handle, author_avatar, procinity_business_id, duration_sec, created_at " +
+          "FROM social_videos " +
+          "WHERE status='active' AND COALESCE(moderation_status,'approved')='approved' " +
+          "AND " + cond.sql + " ORDER BY created_at DESC LIMIT 200"
+        ).bind(...cond.binds).all();
+        for (const v of res.results || []) {
+          if (isEntityBlocked([v.id, v.author_handle, v.procinity_business_id])) continue;
+          const cap = v.caption || v.title || "";
+          posts.push({
+            id: String(v.id),
+            author_name: v.author_name || "",
+            author_handle: v.author_handle || "",
+            author_avatar: v.author_avatar || "",
+            title: v.title || String(v.caption || "").slice(0, 110) || "Video Post",
+            heading: v.title || "",
+            caption: cap,
+            content: cap,
+            description: cap,
+            hashtags: extractHashtagsText(v.title, cap),
+            image_url: v.thumbnail_url || "",
+            video_url: v.video_url || "",
+            topic: v.topic_category || "",
+            location: v.location || "",
+            created_at: Number(v.created_at) || 0,
+            source_kind: "social_video",
+            type: "post",
+          });
+        }
+      })().catch(() => {}), postBudgetMs));
+
+      tasks.push(withTaskTimeout((async () => {
+        const cond = buildSqlLikeCondition(["caption", "source_title", "business_name", "business_category", "category", "location", "author"]);
+        const res = await env.DB.prepare(
+          "SELECT id, source_provider, source_title, caption, category, location, thumbnail_url, video_url, author, business_name, business_category, business_url, procinity_business_id, duration_sec, license_name, source_url, created_at " +
+          "FROM discover_videos " +
+          "WHERE status='active' AND " + cond.sql + " ORDER BY created_at DESC LIMIT 250"
+        ).bind(...cond.binds).all();
+        for (const v of res.results || []) {
+          if (isEntityBlocked([v.id, v.procinity_business_id])) continue;
+          const cleanedHeading = cleanHeadingTitle(v.source_title);
+          const cap = v.caption || "";
+          const bizTitle = v.business_name || "";
+          posts.push({
+            id: String(v.id),
+            author_name: bizTitle || v.author || "",
+            business_name: bizTitle,
+            business_id: v.procinity_business_id || "",
+            title: bizTitle || cleanedHeading || String(cap).slice(0, 90) || "Discover Video",
+            heading: cleanedHeading && cleanedHeading !== bizTitle ? cleanedHeading : "",
+            caption: cap,
+            content: cap,
+            description: cap,
+            hashtags: extractHashtagsText(bizTitle, cleanedHeading, cap),
+            image_url: v.thumbnail_url || "",
+            video_url: v.video_url || "",
+            category: v.business_category || v.category || "",
+            location: v.location || "",
+            business_url: v.business_url || "",
+            source_url: v.source_url || "",
+            creator_url: v.creator_url || "",
+            license_name: v.license_name || "",
+            duration_sec: v.duration_sec || 15,
+            created_at: Number(v.created_at) || 0,
+            source_kind: "discover_video",
+            type: "post",
+          });
+        }
+      })().catch(() => {}), postBudgetMs));
+
+      // Social placeholder backup posts (if present in D1 backup)
+      tasks.push(withTaskTimeout((async () => {
+        const bk = await getSocialPlaceholderBackup(env).catch(() => null);
+        if (!bk || !bk.payload) return;
+        const pObj = bk.payload;
+        const peopleList = Array.isArray(pObj.PEOPLE) ? pObj.PEOPLE : [];
+        if (Array.isArray(pObj.POSTS)) {
+          pObj.POSTS.forEach((pt, idx) => {
+            if (!pt || !pt.t) return;
+            const author = (typeof pt.p === "number" && peopleList[pt.p]) ? peopleList[pt.p] : {};
+            posts.push({
+              id: "bk_post_" + idx,
+              author_name: author.n || "Member",
+              title: String(pt.t).slice(0, 100),
+              heading: author.role || "",
+              caption: pt.t,
+              content: pt.t,
+              description: pt.t,
+              hashtags: extractHashtagsText(pt.t),
+              category: author.role || "",
+              location: author.loc || "",
+              source_kind: "placeholder_post",
+              type: "post",
+            });
+          });
+        }
+        if (Array.isArray(pObj.communityPosts)) {
+          pObj.communityPosts.forEach((cp, idx) => {
+            if (!cp || !cp.text) return;
+            posts.push({
+              id: "bk_comm_" + idx,
+              author_name: cp.authorName || cp.community || "Community Member",
+              title: String(cp.text).slice(0, 100),
+              heading: cp.community || "",
+              caption: cp.text,
+              content: cp.text,
+              description: cp.text,
+              hashtags: extractHashtagsText(cp.text),
+              category: cp.community || "",
+              source_kind: "placeholder_post",
+              type: "post",
+            });
+          });
+        }
+        if (Array.isArray(pObj.businessUpdates)) {
+          pObj.businessUpdates.forEach((bu, idx) => {
+            if (!bu || !bu.text) return;
+            posts.push({
+              id: "bk_bizu_" + idx,
+              author_name: bu.bizName || "Business",
+              title: bu.bizName || String(bu.text).slice(0, 100),
+              heading: bu.category || "",
+              caption: bu.text,
+              content: bu.text,
+              description: bu.text,
+              hashtags: extractHashtagsText(bu.text),
+              category: bu.category || "",
+              location: bu.loc || "",
+              source_kind: "placeholder_post",
+              type: "post",
+            });
+          });
+        }
+      })().catch(() => {}), 1500));
+
+      // Curated Discover business photo/showcase posts (rendered in Discover feed as posts)
+      if (Array.isArray(VERIFIED_DISCOVER_BIZ)) {
+        for (const vb of VERIFIED_DISCOVER_BIZ) {
+          if (!vb || !vb.n) continue;
+          const cap = vb.t || "";
+          posts.push({
+            id: "dpost_" + String(vb.id || vb.n),
+            author_name: vb.n,
+            business_name: vb.n,
+            title: vb.n,
+            heading: vb.c ? (vb.n + " · " + vb.c) : vb.n,
+            caption: cap,
+            content: cap,
+            description: cap,
+            hashtags: extractHashtagsText(cap),
+            image_url: vb.img || vb.cardImg || vb.logo || "",
+            category: vb.c || "Discover",
+            location: vb.loc || "",
+            source_kind: "discover_post",
+            raw_disc_post: vb,
+            type: "post",
+          });
+        }
+      }
+    }
+
+    // 4. Products
+    if (want("products")) {
+      tasks.push(withTaskTimeout((async () => {
+        const cond = buildSqlLikeCondition(["p.name", "p.description", "p.category", "p.condition", "b.name"]);
+        const res = await env.DB.prepare(
+          "SELECT p.id, p.business_id, p.user_id, p.name, p.description, p.price, p.currency, p.category, p.condition, p.images, b.name AS business_name " +
+          "FROM products p LEFT JOIN businesses b ON b.id=p.business_id " +
+          "LEFT JOIN user_moderation_status ums ON ums.user_id=p.user_id " +
+          "WHERE COALESCE(p.published,1)=1 AND COALESCE(ums.is_banned,0)=0 AND " + cond.sql + " " +
+          "ORDER BY p.updated_at DESC LIMIT 100"
+        ).bind(...cond.binds).all();
+        for (const prod of res.results || []) {
+          if (isEntityBlocked([prod.id, prod.business_id, "biz_" + prod.business_id, prod.user_id])) continue;
+          let imgs = [];
+          try { imgs = JSON.parse(prod.images || "[]"); } catch {}
+          products.push({
+            id: String(prod.id),
+            business_id: prod.business_id || "",
+            business_name: prod.business_name || "",
+            name: prod.name || "",
+            description: prod.description || "",
+            price: prod.price != null ? Number(prod.price) : 0,
+            currency: prod.currency || "USD",
+            category: prod.category || "General",
+            condition: prod.condition || "New",
+            image: (Array.isArray(imgs) && imgs[0]) || "",
+            images: Array.isArray(imgs) ? imgs : [],
+            is_registered_product: true,
+            type: "product",
+          });
+        }
+      })().catch(() => {}), catBudgetMs));
+    }
+
+    // 5. Communities
+    if (want("communities")) {
+      tasks.push(withTaskTimeout((async () => {
+        const cond = buildSqlLikeCondition(["name", "description", "topic", "source_platform"]);
+        const res = await env.DB.prepare(
+          "SELECT id, name, emoji, avatar, topic, description, members_count, members_label, community_url " +
+          "FROM external_social_communities " +
+          "WHERE status='active' AND COALESCE(moderation_status,'') NOT IN ('rejected','quarantined','blocked') " +
+          "AND " + cond.sql + " ORDER BY COALESCE(members_count,0) DESC LIMIT 60"
+        ).bind(...cond.binds).all();
+        for (const c of res.results || []) {
+          if (isEntityBlocked([c.id])) continue;
+          communities.push({
+            id: String(c.id),
+            name: c.name || "",
+            emoji: c.emoji || "💬",
+            description: c.description || "",
+            topic: c.topic || "",
+            avatar: c.avatar || "",
+            members_count: c.members_count != null ? Number(c.members_count) : null,
+            members_label: c.members_label || "",
+            community_url: c.community_url || "",
+            type: "community",
+          });
+        }
+      })().catch(() => {}), catBudgetMs));
+    }
+
+    // 6. Services & Bookings from cached SQLite bookings_directory (never block Businesses or Posts)
+    if (want("services") || want("bookings")) {
+      tasks.push(withTaskTimeout((async () => {
+        const dirRows = await getSearchBookingsDirectory(env);
+        if (want("services") && Array.isArray(dirRows["v4:services"])) {
+          for (const sv of dirRows["v4:services"]) {
+            if (!sv || !sv.name) continue;
+            services.push({
+              id: String(sv.id || ""),
+              name: sv.name || "",
+              provider: sv.provider || "",
+              type_label: sv.type || "",
+              description: sv.desc || sv.type || "",
+              category: sv.category || "Services",
+              destination: sv.destination || "",
+              location: sv.destination || "",
+              price: sv.price != null ? sv.price : null,
+              rating: sv.rating != null ? sv.rating : null,
+              reviews: sv.reviews != null ? sv.reviews : null,
+              icon: sv.icon || "🛠️",
+              images: Array.isArray(sv.images) ? sv.images : [],
+              image: (Array.isArray(sv.images) && sv.images[0]) || "",
+              amenities: Array.isArray(sv.amenities) ? sv.amenities : [],
+              bookingUrl: sv.bookingUrl || "",
+              source: sv.source || "",
+              verified: !!sv.verified,
+              type: "service",
+            });
+          }
+        }
+        if (want("bookings")) {
+          const bkBuckets = [
+            ["v4:hotels", "hotels", "Stay"],
+            ["v4:rentals_A", "rentals_A", "Apartment"],
+            ["v4:rentals_V", "rentals_V", "Vehicle"],
+            ["v4:restaurants", "restaurants", "Restaurant"],
+            ["v4:trips", "trips", "Trip"],
+          ];
+          for (const [bKey, bucketName, defaultSubtype] of bkBuckets) {
+            const arr = dirRows[bKey];
+            if (!Array.isArray(arr)) continue;
+            for (const item of arr) {
+              if (!item || !item.name) continue;
+              bookings.push({
+                id: String(item.id || ""),
+                name: item.name || item.title || "",
+                subtype: item.type || item.cuisine || item.category || defaultSubtype,
+                destination: item.destination || item.location || "",
+                location: item.destination || item.location || "",
+                description: item.desc || item.cuisine || item.type || "",
+                price: item.price != null ? item.price : null,
+                rating: item.rating != null ? item.rating : null,
+                image: (Array.isArray(item.images) && item.images[0]) || "",
+                images: Array.isArray(item.images) ? item.images : [],
+                booking_bucket: bucketName,
+                raw_item: item,
+                type: "booking",
+              });
+            }
+          }
+        }
+      })().catch(() => {}), catBudgetMs));
+    }
+
+    await Promise.allSettled(tasks);
+
+    function scoreFieldTuple(fieldsWithWeights) {
+      let best = 0;
+      for (const [txt, w] of fieldsWithWeights) {
+        if (!txt) continue;
+        const s = matchScore(txt, w);
+        if (s > best) best = s;
+      }
+      // Also score joined text so multi-word queries spanning title + heading + caption + hashtags match cleanly
+      const joined = fieldsWithWeights.map((x) => x[0]).filter(Boolean).join(" ");
+      if (joined) {
+        const js = matchScore(joined, 0.90);
+        if (js > best) best = js;
+      }
+      return best;
+    }
+
+    function processCategory(list, fieldsFn) {
+      const out = [];
+      for (const item of list) {
+        const s = scoreFieldTuple(fieldsFn(item));
+        if (s > 0) out.push({ ...item, score: s });
+      }
+      out.sort((a, b) => b.score - a.score || (Number(b.created_at || 0) - Number(a.created_at || 0)));
+      return out;
+    }
+
+    function dedupeMatchedPosts(list) {
+      const byCanon = new Map();
+      for (const p of list) {
+        const pid = String(p.id || "");
+        const baseId = pid.startsWith("svid_") ? pid.slice(5) : pid;
+        const textSig = (String(p.title || "").toLowerCase().trim() + "::" + String(p.caption || "").toLowerCase().trim().slice(0, 90));
+        const key = baseId || textSig;
+        const prev = byCanon.get(key);
+        if (!prev) {
+          byCanon.set(key, p);
+        } else {
+          // Prefer discover_video over mirrored svid_ copy and keep highest score
+          const pScore = Number(p.score || 0);
+          const prevScore = Number(prev.score || 0);
+          const preferNew = (p.source_kind === "discover_video" && prev.source_kind === "social_video") ||
+            (pScore > prevScore && !(prev.source_kind === "discover_video" && p.source_kind === "social_video"));
+          if (preferNew) {
+            byCanon.set(key, {
+              ...prev,
+              ...p,
+              score: Math.max(pScore, prevScore),
+            });
+          } else {
+            byCanon.set(key, {
+              ...p,
+              ...prev,
+              score: Math.max(pScore, prevScore),
+            });
+          }
+        }
+      }
+      return Array.from(byCanon.values()).sort(
+        (a, b) => b.score - a.score || (Number(b.created_at || 0) - Number(a.created_at || 0))
+      );
+    }
+
+    const matchedBiz = processCategory(businesses, (b) => [
+      [b.name, 1.1],
+      [b.category, 0.95],
+      [b.description, 0.9],
+      [b.location, 0.85],
+    ]);
+    const matchedPeople = processCategory(people, (p) => [
+      [p.name, 1.15],
+      [p.handle, 1.1],
+      [p.username, 1.1],
+      [p.role, 0.9],
+      [p.profession, 0.9],
+      [p.headline, 0.9],
+      [p.bio, 0.85],
+      [p.location, 0.8],
+    ]);
+    const matchedPosts = dedupeMatchedPosts(processCategory(posts, (p) => [
+      [p.title, 1.28],
+      [p.heading, 1.18],
+      [p.hashtags, 1.12],
+      [p.caption, 1.0],
+      [p.content, 0.98],
+      [p.description, 0.95],
+      [p.author_name, 0.92],
+      [p.author_handle, 0.9],
+      [p.topic, 0.85],
+      [p.category, 0.85],
+      [p.location, 0.8],
+    ]));
+    const matchedProds = processCategory(products, (pr) => [
+      [pr.name, 1.1],
+      [pr.category, 0.95],
+      [pr.description, 0.9],
+      [pr.business_name, 0.85],
+    ]);
+    const matchedSvc = processCategory(services, (s) => [
+      [s.name, 1.1],
+      [s.type_label, 1.05],
+      [s.category, 0.95],
+      [s.provider, 0.95],
+      [s.description, 0.9],
+      [s.destination, 0.85],
+    ]);
+    const matchedBk = processCategory(bookings, (bk) => [
+      [bk.name, 1.1],
+      [bk.subtype, 0.95],
+      [bk.destination, 0.9],
+      [bk.description, 0.85],
+    ]).map(({ raw_item, ...rest }) => ({ ...rest, booking_item: raw_item }));
+    const matchedComm = processCategory(communities, (c) => [
+      [c.name, 1.15],
+      [c.topic, 1.0],
+      [c.description, 0.9],
+    ]);
+
+    const allResults = [
+      ...matchedBiz.slice(0, 10),
+      ...matchedPeople.slice(0, 10),
+      ...matchedPosts.slice(0, 20),
+      ...matchedProds.slice(0, 10),
+      ...matchedSvc.slice(0, 10),
+      ...matchedComm.slice(0, 10),
+      ...matchedBk.slice(0, 10),
+    ].sort((a, b) => b.score - a.score || (Number(b.created_at || 0) - Number(a.created_at || 0)));
+
+    return json({
+      ok: true,
+      query: q,
+      category,
+      results: {
+        businesses: matchedBiz.slice(offset, offset + limitParam),
+        people: matchedPeople.slice(offset, offset + limitParam),
+        posts: matchedPosts.slice(offset, offset + limitParam),
+        products: matchedProds.slice(offset, offset + limitParam),
+        services: matchedSvc.slice(offset, offset + limitParam),
+        bookings: matchedBk.slice(offset, offset + limitParam),
+        communities: matchedComm.slice(offset, offset + limitParam),
+      },
+      all: allResults.slice(offset, offset + Math.max(limitParam, 45)),
+      counts: {
+        businesses: matchedBiz.length,
+        people: matchedPeople.length,
+        posts: matchedPosts.length,
+        products: matchedProds.length,
+        services: matchedSvc.length,
+        bookings: matchedBk.length,
+        communities: matchedComm.length,
+        total:
+          matchedBiz.length +
+          matchedPeople.length +
+          matchedPosts.length +
+          matchedProds.length +
+          matchedSvc.length +
+          matchedBk.length +
+          matchedComm.length,
+      },
+      meta: {
+        latencyMs: Date.now() - startedAt,
+        source: "d1",
+        category,
+      },
+    });
   }
 
   if (path === "social/mode" && method === "POST") {
@@ -2839,6 +4422,283 @@ async function handle(request, env, url, ctx = null) {
     });
   }
 
+  async function ensureAdminAnalyticsTables(env) {
+    if (!env || !env.DB || _adminAnalyticsReadyDbs.has(env.DB)) return;
+    await env.DB.batch([
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_usage_sessions (session_id TEXT PRIMARY KEY,user_id TEXT NOT NULL,country TEXT NOT NULL DEFAULT 'Unknown',active_seconds INTEGER NOT NULL DEFAULT 0,first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_admin_usage_user_last ON admin_usage_sessions(user_id,last_seen_at DESC)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_admin_usage_country_last ON admin_usage_sessions(country,last_seen_at DESC)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_usage_daily (user_id TEXT NOT NULL,day TEXT NOT NULL,active_seconds INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,day))"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS site_visitors (visitor_id TEXT PRIMARY KEY,first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL,visit_count INTEGER NOT NULL DEFAULT 1,is_admin_seen INTEGER NOT NULL DEFAULT 0,last_user_id TEXT NOT NULL DEFAULT '',last_device_type TEXT NOT NULL DEFAULT 'unknown')"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_visitors_last_seen ON site_visitors(last_seen_at DESC)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS site_visits (visit_id TEXT PRIMARY KEY,visitor_id TEXT NOT NULL,user_id TEXT NOT NULL DEFAULT '',is_authenticated INTEGER NOT NULL DEFAULT 0,is_admin INTEGER NOT NULL DEFAULT 0,is_returning INTEGER NOT NULL DEFAULT 0,device_type TEXT NOT NULL DEFAULT 'unknown',path TEXT NOT NULL DEFAULT '/',referrer TEXT NOT NULL DEFAULT '',user_agent TEXT NOT NULL DEFAULT '',page_views INTEGER NOT NULL DEFAULT 1,first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_visits_visitor ON site_visits(visitor_id,last_seen_at DESC)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_visits_last_seen ON site_visits(last_seen_at DESC)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_visits_admin_seen ON site_visits(is_admin,last_seen_at DESC)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS site_usage_sessions (session_id TEXT PRIMARY KEY,visitor_id TEXT NOT NULL,user_id TEXT NOT NULL DEFAULT '',is_admin INTEGER NOT NULL DEFAULT 0,active_seconds INTEGER NOT NULL DEFAULT 0,first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_usage_last_seen ON site_usage_sessions(last_seen_at DESC)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS site_usage_daily (visitor_id TEXT NOT NULL,day TEXT NOT NULL,active_seconds INTEGER NOT NULL DEFAULT 0,is_admin INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(visitor_id,day))"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS site_page_view_events (event_id TEXT PRIMARY KEY,visit_id TEXT NOT NULL,visitor_id TEXT NOT NULL,user_id TEXT NOT NULL DEFAULT '',is_admin INTEGER NOT NULL DEFAULT 0,path TEXT NOT NULL DEFAULT '/',created_at INTEGER NOT NULL)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_pv_visit ON site_page_view_events(visit_id,created_at DESC)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS registration_events (user_id TEXT PRIMARY KEY,visitor_id TEXT NOT NULL DEFAULT '',visit_id TEXT NOT NULL DEFAULT '',auth_method TEXT NOT NULL,created_at INTEGER NOT NULL)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_registration_events_created ON registration_events(created_at DESC)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_registration_events_visitor ON registration_events(visitor_id)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS analytics_counters (day TEXT NOT NULL,metric TEXT NOT NULL,count INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(day,metric))"),
+    ]);
+    // Safely migrate older tables without losing existing records.
+    const migrations = [
+      ["site_visitors", "visit_count", "ALTER TABLE site_visitors ADD COLUMN visit_count INTEGER NOT NULL DEFAULT 1"],
+      ["site_visitors", "is_admin_seen", "ALTER TABLE site_visitors ADD COLUMN is_admin_seen INTEGER NOT NULL DEFAULT 0"],
+      ["site_visitors", "last_user_id", "ALTER TABLE site_visitors ADD COLUMN last_user_id TEXT NOT NULL DEFAULT ''"],
+      ["site_visitors", "last_device_type", "ALTER TABLE site_visitors ADD COLUMN last_device_type TEXT NOT NULL DEFAULT 'unknown'"],
+      ["site_usage_sessions", "user_id", "ALTER TABLE site_usage_sessions ADD COLUMN user_id TEXT NOT NULL DEFAULT ''"],
+      ["site_usage_sessions", "is_admin", "ALTER TABLE site_usage_sessions ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0"],
+      ["site_usage_daily", "is_admin", "ALTER TABLE site_usage_daily ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0"],
+    ];
+    for (const [table, col, sql] of migrations) {
+      try {
+        const info = await env.DB.prepare("PRAGMA table_info(" + table + ")").all();
+        const cols = new Set((info.results || []).map((c) => c.name));
+        if (!cols.has(col)) await env.DB.prepare(sql).run();
+      } catch (err) {
+        const msg = String((err && err.message) || "");
+        if (!msg.includes("duplicate column")) console.warn("[Analytics Migration]", table, col, msg);
+      }
+    }
+    try {
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_usage_admin_seen ON site_usage_sessions(is_admin,last_seen_at DESC)").run();
+    } catch {}
+    // Backfill any pre-migration site_visitors rows into site_visits without overwriting real visits.
+    try {
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO site_visits(visit_id,visitor_id,user_id,is_authenticated,is_admin,is_returning,device_type,path,referrer,user_agent,page_views,first_seen_at,last_seen_at) " +
+        "SELECT 'legacy_' || visitor_id, visitor_id, COALESCE(last_user_id,''), CASE WHEN COALESCE(last_user_id,'')<>'' THEN 1 ELSE 0 END, COALESCE(is_admin_seen,0), 0, COALESCE(NULLIF(last_device_type,''),'unknown'), '/', '', '', 1, COALESCE(first_seen_at,0), COALESCE(last_seen_at,COALESCE(first_seen_at,0)) " +
+        "FROM site_visitors WHERE NOT EXISTS (SELECT 1 FROM site_visits sv WHERE sv.visitor_id = site_visitors.visitor_id)"
+      ).run();
+    } catch (err) {
+      console.warn("[Analytics Backfill]", String((err && err.message) || err));
+    }
+    // Backfill any pre-existing accounts into registration_events without modifying users.
+    try {
+      const uInfo = await env.DB.prepare("PRAGMA table_info(users)").all();
+      const uCols = new Set((uInfo.results || []).map((c) => c.name));
+      if (uCols.has("id")) {
+        const hasG = uCols.has("google_sub");
+        const hasP = uCols.has("pw_hash");
+        const hasC = uCols.has("created_at");
+        const methodExpr = hasG && hasP
+          ? "CASE WHEN u.google_sub IS NOT NULL AND trim(u.google_sub)<>'' AND u.pw_hash IS NOT NULL AND trim(u.pw_hash)<>'' THEN 'Google / Password' WHEN u.google_sub IS NOT NULL AND trim(u.google_sub)<>'' THEN 'Google' WHEN u.pw_hash IS NOT NULL AND trim(u.pw_hash)<>'' THEN 'Password' WHEN EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id=u.id) THEN 'Passkey' ELSE 'Unknown' END"
+          : (hasG ? "CASE WHEN u.google_sub IS NOT NULL AND trim(u.google_sub)<>'' THEN 'Google' ELSE 'Unknown' END" : (hasP ? "CASE WHEN u.pw_hash IS NOT NULL AND trim(u.pw_hash)<>'' THEN 'Password' ELSE 'Unknown' END" : "'Unknown'"));
+        const createdExpr = hasC ? normalizeTsExpr("u.created_at") : "0";
+        await env.DB.prepare(
+          "INSERT OR IGNORE INTO registration_events(user_id,visitor_id,visit_id,auth_method,created_at) " +
+          "SELECT u.id,'',''," + methodExpr + ",COALESCE(" + createdExpr + ",0) FROM users u"
+        ).run();
+      }
+    } catch (err) {
+      console.warn("[Registration Backfill]", String((err && err.message) || err));
+    }
+    _adminAnalyticsReadyDbs.add(env.DB);
+  }
+
+  // Public visitor tracking endpoints (must live ABOVE requireUser so anonymous & pre-auth visitors are recorded).
+  if ((path === "analytics/visit" || path === "app/presence") && method === "POST") {
+    if (isAutomatedRequest(request)) {
+      await incrementAnalyticsCounter(env, "bot_filtered_requests", 1);
+      return json({ ok: true, filtered: true, reason: "automated" });
+    }
+    const payload = await body();
+    const cookieVid = cookies(request).pc_vid || "";
+    const visitorId = sanitizeVisitorId(payload.visitor_id || cookieVid);
+    if (!visitorId) throw bad("Invalid visitor identifier.", 400);
+    try { await limit(env, "avisit:" + ip + ":" + visitorId.slice(0, 16), 240, 60); }
+    catch (err) { if (err instanceof HttpError && err.status === 429) throw err; }
+    await ensureAdminAnalyticsTables(env);
+    const now = Date.now();
+    const dayBucket = new Date(now).toISOString().slice(0, 10);
+    const rawVisitId = sanitizeVisitId(payload.visit_id);
+    const visitId = rawVisitId || ("v_" + (await sha256hex(visitorId + ":" + dayBucket)).slice(0, 28));
+    const rawEventId = String(payload.event_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 100);
+    const eventId = rawEventId.length >= 8 ? rawEventId : "";
+    const isPageView = payload.is_pageview === true || payload.is_pageview === 1;
+    const isAuthSync = payload.is_auth_sync === true || payload.is_auth_sync === 1;
+    const trackPath = sanitizeTrackPath(payload.path);
+    const referrer = sanitizeTrackReferrer(payload.referrer);
+    const ua = String(request.headers.get("user-agent") || "").slice(0, 240);
+    const deviceType = detectDeviceType(ua);
+
+    // Server-side identity resolution only (never trust client is_admin/user_id).
+    const authUser = await currentUser(env, request);
+    const userId = authUser ? String(authUser.id || "") : "";
+    const isAuthenticated = authUser ? 1 : 0;
+    const isAdmin = authUser && (authUser.is_admin === 1 || authUser.is_admin === true) ? 1 : 0;
+
+    const existingVisit = await env.DB.prepare(
+      "SELECT visit_id, visitor_id, is_returning, is_admin, user_id, is_authenticated, page_views FROM site_visits WHERE visit_id=?"
+    ).bind(visitId).first();
+
+    let isReturning = 0;
+    let isNewVisit = false;
+    let pageViews = 1;
+    let effectiveAdminOut = isAdmin;
+
+    if (!existingVisit) {
+      const existingVisitor = await env.DB.prepare(
+        "SELECT visitor_id, visit_count, is_admin_seen FROM site_visitors WHERE visitor_id=?"
+      ).bind(visitorId).first();
+      const priorVisit = await env.DB.prepare(
+        "SELECT 1 AS ok FROM site_visits WHERE visitor_id=? AND COALESCE(is_admin,0)=0 LIMIT 1"
+      ).bind(visitorId).first();
+      isReturning = (priorVisit || (!isAuthenticated && existingVisitor && Number(existingVisitor.is_admin_seen) !== 1)) ? 1 : 0;
+      // Exclude admin browsers when signed in as admin OR when that browser was last used by admin and is currently signed out;
+      // whenever a verified non-admin signs in, clear is_admin_seen and do not exclude them.
+      const effectiveAdmin = isAdmin ? 1 : (isAuthenticated ? 0 : (existingVisitor && Number(existingVisitor.is_admin_seen) === 1 ? 1 : 0));
+      effectiveAdminOut = effectiveAdmin;
+
+      const insVisit = await env.DB.prepare(
+        "INSERT OR IGNORE INTO site_visits(visit_id,visitor_id,user_id,is_authenticated,is_admin,is_returning,device_type,path,referrer,user_agent,page_views,first_seen_at,last_seen_at) VALUES(?,?,?,?,?,?,?,?,?,?,1,?,?)"
+      ).bind(visitId, visitorId, userId, isAuthenticated, effectiveAdmin, isReturning, deviceType, trackPath, referrer, ua, now, now).run();
+      const inserted = !!(insVisit && insVisit.meta && Number(insVisit.meta.changes) > 0);
+
+      await env.DB.prepare(
+        "INSERT INTO site_visitors(visitor_id,first_seen_at,last_seen_at,visit_count,is_admin_seen,last_user_id,last_device_type) VALUES(?,?,?,1,?,?,?) " +
+        "ON CONFLICT(visitor_id) DO UPDATE SET last_seen_at=excluded.last_seen_at,visit_count=site_visitors.visit_count+CASE WHEN ?=1 THEN 1 ELSE 0 END," +
+        "is_admin_seen=CASE WHEN ?=1 THEN 1 WHEN ?=1 THEN 0 ELSE site_visitors.is_admin_seen END," +
+        "last_user_id=CASE WHEN excluded.last_user_id<>'' THEN excluded.last_user_id ELSE site_visitors.last_user_id END," +
+        "last_device_type=CASE WHEN excluded.last_device_type<>'unknown' THEN excluded.last_device_type ELSE site_visitors.last_device_type END"
+      ).bind(visitorId, now, now, isAdmin ? 1 : effectiveAdmin, userId, deviceType, inserted ? 1 : 0, isAdmin, isAuthenticated).run();
+
+      if (eventId && !isAuthSync) {
+        await env.DB.prepare(
+          "INSERT OR IGNORE INTO site_page_view_events(event_id,visit_id,visitor_id,user_id,is_admin,path,created_at) VALUES(?,?,?,?,?,?,?)"
+        ).bind(eventId, visitId, visitorId, userId, effectiveAdmin, trackPath, now).run();
+      }
+      isNewVisit = inserted;
+      pageViews = 1;
+    } else {
+      isReturning = Number(existingVisit.is_returning || 0);
+      const nextUserId = userId || String(existingVisit.user_id || "");
+      const nextAuth = isAuthenticated || Number(existingVisit.is_authenticated || 0) === 1 ? 1 : 0;
+      const isDifferentNonAdmin = isAuthenticated && !isAdmin && String(existingVisit.user_id || "") !== userId;
+      const nextAdmin = isAdmin ? 1 : (isDifferentNonAdmin ? 0 : (isAuthenticated ? 0 : (Number(existingVisit.is_admin || 0) === 1 ? 1 : 0)));
+      effectiveAdminOut = nextAdmin;
+      pageViews = Number(existingVisit.page_views || 1);
+
+      let incPv = 0;
+      if (isPageView && !isAuthSync) {
+        if (eventId) {
+          const evRes = await env.DB.prepare(
+            "INSERT OR IGNORE INTO site_page_view_events(event_id,visit_id,visitor_id,user_id,is_admin,path,created_at) VALUES(?,?,?,?,?,?,?)"
+          ).bind(eventId, visitId, visitorId, nextUserId, nextAdmin, trackPath, now).run();
+          if (evRes && evRes.meta && Number(evRes.meta.changes) > 0) incPv = 1;
+        } else {
+          incPv = 1;
+        }
+      }
+
+      if (incPv > 0) pageViews += incPv;
+
+      await env.DB.prepare(
+        "UPDATE site_visits SET user_id=?,is_authenticated=?,is_admin=?,page_views=page_views+?,path=CASE WHEN ?<>'' THEN ? ELSE path END,last_seen_at=? WHERE visit_id=?"
+      ).bind(nextUserId, nextAuth, nextAdmin, incPv, (isPageView && !isAuthSync) ? trackPath : "", trackPath, now, visitId).run();
+
+      await env.DB.prepare(
+        "INSERT INTO site_visitors(visitor_id,first_seen_at,last_seen_at,visit_count,is_admin_seen,last_user_id,last_device_type) VALUES(?,?,?,1,?,?,?) " +
+        "ON CONFLICT(visitor_id) DO UPDATE SET last_seen_at=excluded.last_seen_at," +
+        "is_admin_seen=CASE WHEN ?=1 THEN 1 WHEN ?=1 THEN 0 ELSE site_visitors.is_admin_seen END," +
+        "last_user_id=CASE WHEN excluded.last_user_id<>'' THEN excluded.last_user_id ELSE site_visitors.last_user_id END," +
+        "last_device_type=CASE WHEN excluded.last_device_type<>'unknown' THEN excluded.last_device_type ELSE site_visitors.last_device_type END"
+      ).bind(visitorId, now, now, isAdmin ? 1 : nextAdmin, nextUserId, deviceType, isAdmin, isAuthenticated).run();
+    }
+
+    if (isAdmin === 1) {
+      const sessionId = await sha256hex(visitorId + ":" + visitId);
+      await env.DB.prepare("UPDATE site_visits SET is_admin=1,user_id=CASE WHEN user_id='' THEN ? ELSE user_id END WHERE user_id=? OR (visitor_id=? AND (user_id='' OR user_id=?))").bind(userId, userId, visitorId, userId).run();
+      await env.DB.prepare("UPDATE site_page_view_events SET is_admin=1,user_id=CASE WHEN user_id='' THEN ? ELSE user_id END WHERE user_id=? OR (visitor_id=? AND (user_id='' OR user_id=?))").bind(userId, userId, visitorId, userId).run();
+      await env.DB.prepare("UPDATE site_usage_sessions SET is_admin=1,user_id=CASE WHEN user_id='' THEN ? ELSE user_id END WHERE session_id=? OR user_id=? OR (visitor_id=? AND (user_id='' OR user_id=?))").bind(userId, sessionId, userId, visitorId, userId).run();
+      await env.DB.prepare("UPDATE site_usage_daily SET is_admin=1 WHERE visitor_id=?").bind(visitorId).run();
+    }
+
+    return json({
+      ok: true,
+      visit_id: visitId,
+      visitor_id: visitorId,
+      is_new_visit: isNewVisit,
+      is_returning: !!isReturning,
+      page_views: pageViews,
+      is_authenticated: !!isAuthenticated,
+      excluded_admin: !!effectiveAdminOut,
+    }, 200, { "set-cookie": visitorCookie(request, visitorId) });
+  }
+
+  if ((path === "analytics/heartbeat" || path === "app/activity") && method === "POST") {
+    if (isAutomatedRequest(request)) {
+      return json({ ok: true, filtered: true, reason: "automated" });
+    }
+    const heartbeat = await body();
+    const cookieVid = cookies(request).pc_vid || "";
+    const visitorId = sanitizeVisitorId(heartbeat.visitor_id || cookieVid);
+    if (!visitorId) throw bad("Invalid visitor identifier.", 400);
+    try { await limit(env, "ahb:" + ip + ":" + visitorId.slice(0, 16), 180, 60); }
+    catch (err) { if (err instanceof HttpError && err.status === 429) throw err; }
+    await ensureAdminAnalyticsTables(env);
+    const now = Date.now();
+    const dayKey = new Date(now).toISOString().slice(0, 10);
+    const rawVisitId = sanitizeVisitId(heartbeat.visit_id);
+    const visitId = rawVisitId || ("v_" + (await sha256hex(visitorId + ":" + dayKey)).slice(0, 28));
+    const sessionId = await sha256hex(visitorId + ":" + visitId);
+
+    const authUser = await currentUser(env, request);
+    const userId = authUser ? String(authUser.id || "") : "";
+    const isAuthenticated = authUser ? 1 : 0;
+    const isAdmin = authUser && (authUser.is_admin === 1 || authUser.is_admin === true) ? 1 : 0;
+
+    const existingVisit = await env.DB.prepare("SELECT is_admin, user_id FROM site_visits WHERE visit_id=?").bind(visitId).first();
+    const existingVisitor = await env.DB.prepare("SELECT is_admin_seen FROM site_visitors WHERE visitor_id=?").bind(visitorId).first();
+    const isDifferentNonAdmin = isAuthenticated && !isAdmin && existingVisit && String(existingVisit.user_id || "") !== userId;
+    const effectiveAdmin = isAdmin
+      ? 1
+      : (isAuthenticated
+        ? 0
+        : ((existingVisit && Number(existingVisit.is_admin) === 1) || (existingVisitor && Number(existingVisitor.is_admin_seen) === 1) ? 1 : 0));
+    const effectiveUserId = userId || String((existingVisit && existingVisit.user_id) || "");
+
+    const rawSeconds = Number(heartbeat.seconds);
+    const activeSeconds = Number.isFinite(rawSeconds) ? Math.max(0, Math.min(30, Math.round(rawSeconds))) : 0;
+    const ua = String(request.headers.get("user-agent") || "").slice(0, 240);
+    const deviceType = detectDeviceType(ua);
+
+    await env.DB.prepare(
+      "INSERT INTO site_visitors(visitor_id,first_seen_at,last_seen_at,visit_count,is_admin_seen,last_user_id,last_device_type) VALUES(?,?,?,1,?,?,?) " +
+      "ON CONFLICT(visitor_id) DO UPDATE SET last_seen_at=excluded.last_seen_at," +
+      "is_admin_seen=CASE WHEN ?=1 THEN 1 WHEN ?=1 THEN 0 ELSE site_visitors.is_admin_seen END," +
+      "last_user_id=CASE WHEN excluded.last_user_id<>'' THEN excluded.last_user_id ELSE site_visitors.last_user_id END"
+    ).bind(visitorId, now, now, isAdmin ? 1 : effectiveAdmin, effectiveUserId, deviceType, isAdmin, isAuthenticated).run();
+
+    if (existingVisit) {
+      await env.DB.prepare(
+        "UPDATE site_visits SET last_seen_at=?,is_admin=?,user_id=?,is_authenticated=CASE WHEN ?=1 THEN 1 ELSE is_authenticated END WHERE visit_id=?"
+      ).bind(now, effectiveAdmin, effectiveUserId, isAuthenticated, visitId).run();
+    } else {
+      const priorVisitor = await env.DB.prepare("SELECT 1 AS ok FROM site_visits WHERE visitor_id=? AND COALESCE(is_admin,0)=0 LIMIT 1").bind(visitorId).first();
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO site_visits(visit_id,visitor_id,user_id,is_authenticated,is_admin,is_returning,device_type,path,referrer,user_agent,page_views,first_seen_at,last_seen_at) VALUES(?,?,?,?,?,?,?, '/', '', ?, 1, ?, ?)"
+      ).bind(visitId, visitorId, effectiveUserId, isAuthenticated, effectiveAdmin, priorVisitor ? 1 : 0, deviceType, ua, now, now).run();
+    }
+
+    await env.DB.prepare(
+      "INSERT INTO site_usage_sessions(session_id,visitor_id,user_id,is_admin,active_seconds,first_seen_at,last_seen_at) VALUES(?,?,?,?,?,?,?) " +
+      "ON CONFLICT(session_id) DO UPDATE SET active_seconds=site_usage_sessions.active_seconds+excluded.active_seconds,last_seen_at=excluded.last_seen_at,is_admin=CASE WHEN ?=1 THEN 1 ELSE site_usage_sessions.is_admin END,user_id=CASE WHEN excluded.user_id<>'' THEN excluded.user_id ELSE site_usage_sessions.user_id END"
+    ).bind(sessionId, visitorId, effectiveUserId, effectiveAdmin, activeSeconds, now, now, effectiveAdmin).run();
+
+    await env.DB.prepare(
+      "INSERT INTO site_usage_daily(visitor_id,day,active_seconds,is_admin) VALUES(?,?,?,?) " +
+      "ON CONFLICT(visitor_id,day) DO UPDATE SET active_seconds=site_usage_daily.active_seconds+excluded.active_seconds,is_admin=CASE WHEN ?=1 THEN 1 ELSE site_usage_daily.is_admin END"
+    ).bind(visitorId, dayKey, activeSeconds, effectiveAdmin, effectiveAdmin).run();
+
+    return json({ ok: true, excluded_admin: !!effectiveAdmin }, 200, { "set-cookie": visitorCookie(request, visitorId) });
+  }
+
   // ===== everything below needs a session =====
   const user = await requireUser(env, request);
 
@@ -2975,6 +4835,17 @@ async function handle(request, env, url, ctx = null) {
     if ("phone" in b) {
       f.phone = cleanText(b.phone, 30, "Phone number");
       if (f.phone && !/^[+\d][\d\s\-().]{5,}$/.test(f.phone)) throw bad("Enter a valid phone number.");
+      if (f.phone) {
+        const canonPhone = normalizeShoppingPhone(f.phone);
+        if (canonPhone) {
+          await ensureShoppingDestinationTables(env);
+          const phoneHash = await hashShoppingPhone(canonPhone);
+          const conflictDest = await env.DB.prepare(
+            "SELECT 1 FROM shopping_message_destinations WHERE phone_hash=? AND user_id<>? AND active=1 LIMIT 1"
+          ).bind(phoneHash, user.id).first();
+          if (conflictDest) throw bad("This phone number is already associated with another account.", 409);
+        }
+      }
     }
     if ("location" in b) f.location = cleanText(b.location, 80, "Location");
     if ("handle" in b) {
@@ -3030,6 +4901,19 @@ async function handle(request, env, url, ctx = null) {
     if (keys.length) {
       await env.DB.prepare(`UPDATE users SET ${keys.map((k) => k + "=?").join(",")}, updated_at=? WHERE id=?`)
         .bind(...keys.map((k) => f[k]), Date.now(), user.id).run();
+    }
+    if ("phone" in f) {
+      await ensureShoppingDestinationTables(env);
+      const nextCanon = normalizeShoppingPhone(f.phone);
+      const nextHash = nextCanon ? await hashShoppingPhone(nextCanon) : "";
+      const existingDest = await env.DB.prepare(
+        "SELECT id, phone_hash, active FROM shopping_message_destinations WHERE user_id=?"
+      ).bind(user.id).first();
+      if (existingDest && (!nextHash || existingDest.phone_hash !== nextHash)) {
+        await env.DB.prepare(
+          "UPDATE shopping_message_destinations SET active=0, verified_by_user=0, updated_at=? WHERE user_id=?"
+        ).bind(Date.now(), user.id).run();
+      }
     }
     if (oldAvatarToDelete) {
       await b2DeleteObject(env, oldAvatarToDelete);
@@ -3194,7 +5078,7 @@ async function handle(request, env, url, ctx = null) {
       if (tk) await b2DeleteObject(env, tk);
     }
 
-    return json({ ok: true }, 200, { "set-cookie": sessionCookie(request, "", 0) });
+    return clearSessionResponse(request, { ok: true }, 200);
   }
 
   // --- passkey management ---
@@ -3231,7 +5115,6 @@ async function handle(request, env, url, ctx = null) {
   }
 
   // --- premium payments & admin verification ---
-  const _paymentsReadyDbs = new WeakSet();
   async function ensurePaymentsTable(env) {
     if (!env || !env.DB || _paymentsReadyDbs.has(env.DB)) return;
     await env.DB.batch([
@@ -3334,6 +5217,1646 @@ async function handle(request, env, url, ctx = null) {
     throw bad("Card payments are coming soon. Please use Airtel Money for now.");
   }
 
+  // Public analytics/visit and analytics/heartbeat routes are mounted above requireUser().
+
+  if (path === "admin/algorithm" && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    const items = await getAdminDiscoverItems(env, { origin: url.origin });
+    return json({ ok:true, items });
+  }
+  if (path.match(/^admin\/algorithm\/[^/]+\/update$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    const id = decodeURIComponent(path.match(/^admin\/algorithm\/([^/]+)\/update$/)[1]);
+    if (!id || id.length > 240) throw bad("Invalid post identifier.", 400);
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS discover_admin_overrides (item_id TEXT PRIMARY KEY, rank INTEGER NOT NULL DEFAULT 5, frozen INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)").run();
+    const b = await body();
+    const action = String(b.action || "rank");
+    if (action === "delete") {
+      await env.DB.prepare("INSERT INTO discover_admin_overrides(item_id,rank,frozen,deleted,updated_at) VALUES(?,5,0,1,?) ON CONFLICT(item_id) DO UPDATE SET deleted=1,frozen=0,updated_at=excluded.updated_at").bind(id,Date.now()).run();
+      try {
+        await env.DB.prepare("UPDATE discover_catalogue SET active=0 WHERE id=?").bind(id).run();
+      } catch {}
+      invalidateDiscoverGroupsCache();
+      return json({ ok:true, deleted:true });
+    }
+    const existingOverride = await env.DB.prepare("SELECT deleted FROM discover_admin_overrides WHERE item_id=?").bind(id).first();
+    if (existingOverride && Number(existingOverride.deleted) === 1) {
+      throw bad("This item has been permanently deleted.", 404);
+    }
+    if (action === "freeze") {
+      const frozen = b.frozen === false ? 0 : 1;
+      await env.DB.prepare("INSERT INTO discover_admin_overrides(item_id,rank,frozen,deleted,updated_at) VALUES(?,5,?,0,?) ON CONFLICT(item_id) DO UPDATE SET frozen=excluded.frozen,updated_at=excluded.updated_at").bind(id,frozen,Date.now()).run();
+      invalidateDiscoverGroupsCache();
+      return json({ ok:true, frozen:!!frozen });
+    }
+    if (action === "rank") {
+      const rank = Number(b.rank);
+      if (!Number.isInteger(rank) || rank < 1 || rank > 10) throw bad("Rank must be a number from 1 to 10.", 400);
+      await env.DB.prepare("INSERT INTO discover_admin_overrides(item_id,rank,frozen,deleted,updated_at) VALUES(?,?,0,0,?) ON CONFLICT(item_id) DO UPDATE SET rank=excluded.rank,updated_at=excluded.updated_at").bind(id,rank,Date.now()).run();
+      invalidateDiscoverGroupsCache();
+      return json({ ok:true, rank });
+    }
+    throw bad("Unknown algorithm action.", 400);
+  }
+
+  if (path === "admin/shopping" && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    const [dbRes, shopOverrides] = await Promise.all([
+      env.DB.prepare(
+        "SELECT p.*, b.user_id AS business_user_id, b.name AS business_name, b.category AS business_category, b.location AS business_location " +
+        "FROM products p INNER JOIN businesses b ON b.id=p.business_id " +
+        "WHERE p.published=1 ORDER BY p.created_at DESC LIMIT 500"
+      ).all(),
+      loadShoppingAdminOverrides(),
+    ]);
+    const dbItems = (dbRes.results || []).map((p) => {
+      const pub = publicProduct(p, u);
+      return {
+        id: String(pub.id),
+        name: String(pub.name || "Untitled product"),
+        business_name: String(pub.business_name || "Merchant"),
+        category: String(pub.category || "Others"),
+        price: Number(pub.price) || 0,
+        currency: String(pub.currency || "UGX"),
+        condition: String(pub.condition || "New"),
+        image_url: String((pub.images && pub.images[0]) || ""),
+        source: "merchant",
+        original_url: "",
+        created_at: Number(p.created_at || 0),
+      };
+    });
+    const extItems = getExternalMarketplaceProducts().map((p) => {
+      const pub = publicProduct(p, u);
+      return {
+        id: String(pub.id),
+        name: String(pub.name || "Untitled product"),
+        business_name: String(pub.marketplace_name || pub.business_name || "Marketplace"),
+        category: String(pub.category || "Others"),
+        price: Number(pub.price) || 0,
+        currency: String(pub.currency || "UGX"),
+        condition: String(pub.condition || "New"),
+        image_url: String((pub.images && pub.images[0]) || ""),
+        source: "external",
+        original_url: String(p.original_url || ""),
+        created_at: Number(p.created_at || 0),
+      };
+    });
+    const seen = new Set();
+    const items = [];
+    for (const raw of [...dbItems, ...extItems]) {
+      if (!raw.id || seen.has(raw.id)) continue;
+      seen.add(raw.id);
+      const ov = shopOverrides.get(raw.id);
+      if (ov && ov.deleted) continue;
+      items.push({
+        ...raw,
+        rank: ov ? ov.rank : 5,
+        frozen: !!(ov && ov.frozen),
+      });
+    }
+    return json({ ok: true, items });
+  }
+  if (path.match(/^admin\/shopping\/[^/]+\/update$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    const id = decodeURIComponent(path.match(/^admin\/shopping\/([^/]+)\/update$/)[1]);
+    if (!id || id.length > 240) throw bad("Invalid product identifier.", 400);
+    const key = "shop:" + id;
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS discover_admin_overrides (item_id TEXT PRIMARY KEY, rank INTEGER NOT NULL DEFAULT 5, frozen INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)").run();
+    const b = await body();
+    const action = String(b.action || "rank");
+    const nowTs = Date.now();
+    if (action === "delete") {
+      await env.DB.prepare("INSERT INTO discover_admin_overrides(item_id,rank,frozen,deleted,updated_at) VALUES(?,5,0,1,?) ON CONFLICT(item_id) DO UPDATE SET deleted=1,frozen=0,updated_at=excluded.updated_at").bind(key, nowTs).run();
+      try {
+        await env.DB.prepare("DELETE FROM products WHERE id=?").bind(id).run();
+      } catch {}
+      return json({ ok: true, deleted: true });
+    }
+    const existingOverride = await env.DB.prepare("SELECT deleted FROM discover_admin_overrides WHERE item_id=?").bind(key).first();
+    if (existingOverride && Number(existingOverride.deleted) === 1) {
+      throw bad("This product has been permanently deleted.", 404);
+    }
+    if (action === "freeze") {
+      const frozen = b.frozen === false ? 0 : 1;
+      await env.DB.prepare("INSERT INTO discover_admin_overrides(item_id,rank,frozen,deleted,updated_at) VALUES(?,5,?,0,?) ON CONFLICT(item_id) DO UPDATE SET frozen=excluded.frozen,updated_at=excluded.updated_at").bind(key, frozen, nowTs).run();
+      return json({ ok: true, frozen: !!frozen });
+    }
+    if (action === "rank") {
+      const rank = Number(b.rank);
+      if (!Number.isInteger(rank) || rank < 1 || rank > 10) throw bad("Rank must be a number from 1 to 10.", 400);
+      await env.DB.prepare("INSERT INTO discover_admin_overrides(item_id,rank,frozen,deleted,updated_at) VALUES(?,?,0,0,?) ON CONFLICT(item_id) DO UPDATE SET rank=excluded.rank,updated_at=excluded.updated_at").bind(key, rank, nowTs).run();
+      return json({ ok: true, rank });
+    }
+    throw bad("Unknown shopping action.", 400);
+  }
+
+  if (path === "admin/posts" && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureAdminDiscoverPostsTable(env);
+    await ensureDiscoverVideoBusinessSchema(env);
+    const photos = await env.DB.prepare("SELECT id,caption,image_url,creator_name,creator_url,original_url,business_name,business_id,category,location,created_at,status FROM admin_discover_posts WHERE status='active' ORDER BY created_at DESC LIMIT 500").all();
+    const videos = await env.DB.prepare("SELECT id,caption,video_url,thumbnail_url,mime_type,author,creator_url,source_url,business_name,procinity_business_id,category,location,license_name,license_url,created_at,status FROM discover_videos WHERE source_provider='admin_upload' AND status='active' ORDER BY created_at DESC LIMIT 500").all();
+    const pendingPhotos = await env.DB.prepare("SELECT id,caption,image_url,creator_name,creator_url,original_url,business_name,business_id,category,location,created_at,status FROM admin_discover_posts WHERE status='pending_approval' ORDER BY created_at DESC LIMIT 500").all();
+    const pendingVideos = await env.DB.prepare("SELECT id,caption,video_url,thumbnail_url,mime_type,width,height,author,creator_url,source_url,business_name,procinity_business_id,category,location,license_name,license_url,created_at,status FROM discover_videos WHERE source_provider='admin_upload' AND status='pending_approval' ORDER BY created_at DESC LIMIT 500").all();
+    return json({ok:true,photos:photos.results||[],videos:videos.results||[],pendingPhotos:pendingPhotos.results||[],pendingVideos:pendingVideos.results||[]});
+  }
+  if (path.match(/^admin\/posts\/photos\/[^/]+\/(approve|reject)$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureAdminDiscoverPostsTable(env);
+    const m = path.match(/^admin\/posts\/photos\/([^/]+)\/(approve|reject)$/);
+    const id = decodeURIComponent(m[1]);
+    const nextStatus = m[2] === "approve" ? "active" : "rejected";
+    const row = await env.DB.prepare("SELECT id FROM admin_discover_posts WHERE id=?").bind(id).first();
+    if (!row) throw bad("Admin photo not found.", 404);
+    await env.DB.prepare("UPDATE admin_discover_posts SET status=? WHERE id=?").bind(nextStatus, id).run();
+    invalidateDiscoverGroupsCache();
+    return json({ok:true,id,status:nextStatus});
+  }
+  if (path.match(/^admin\/videos\/[^/]+\/(approve|reject)$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureDiscoverVideoBusinessSchema(env);
+    const m = path.match(/^admin\/videos\/([^/]+)\/(approve|reject)$/);
+    const id = decodeURIComponent(m[1]);
+    const nextStatus = m[2] === "approve" ? "active" : "rejected";
+    const row = await env.DB.prepare("SELECT id FROM discover_videos WHERE id=? AND source_provider='admin_upload'").bind(id).first();
+    if (!row) throw bad("Admin video not found.", 404);
+    await env.DB.prepare("UPDATE discover_videos SET status=?,updated_at=? WHERE id=? AND source_provider='admin_upload'").bind(nextStatus, Date.now(), id).run();
+    invalidateDiscoverGroupsCache();
+    return json({ok:true,id,status:nextStatus});
+  }
+  if (path.match(/^admin\/posts\/photos\/[^/]+\/delete$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureAdminDiscoverPostsTable(env);
+    const id = decodeURIComponent(path.match(/^admin\/posts\/photos\/([^/]+)\/delete$/)[1]);
+    const row = await env.DB.prepare("SELECT id,image_url FROM admin_discover_posts WHERE id=?").bind(id).first();
+    if (!row) throw bad("Admin photo not found.", 404);
+    await env.DB.prepare("DELETE FROM admin_discover_posts WHERE id=?").bind(id).run();
+    const key = extractB2Key(row.image_url);
+    if (key) await b2DeleteObject(env,key);
+    invalidateDiscoverGroupsCache();
+    return json({ok:true,deleted:true});
+  }
+
+if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureAdminDiscoverPostsTable(env);
+    const id = decodeURIComponent(path.slice("admin/posts/photos/".length, -"/update".length));
+    if (!id || id.includes("/")) throw bad("Invalid admin photo identifier.", 400);
+    const row = await env.DB.prepare("SELECT id FROM admin_discover_posts WHERE id=?").bind(id).first();
+    if (!row) throw bad("Admin photo not found.", 404);
+    const b = await body();
+    const caption = cleanText(b.caption || "", 240, "Caption");
+    if (!caption) throw bad("Caption is required.");
+    const creator = cleanText(b.creator_name || "", 120, "Creator");
+    const businessName = cleanText(b.business_name || "", 160, "Business name");
+    const parseOptionalUrl = (value,label) => { const raw=String(value||"").trim(); if(!raw)return ""; let parsed; try{parsed=new URL(raw);}catch{throw bad("Enter a valid "+label+".");} if(!["http:","https:"].includes(parsed.protocol))throw bad(label+" must use HTTP or HTTPS."); return parsed.toString().slice(0,1000); };
+    const creatorUrl = parseOptionalUrl(b.creator_url,"creator channel URL");
+    const sourceUrl = parseOptionalUrl(b.source_url,"original post URL");
+    await env.DB.prepare("UPDATE admin_discover_posts SET caption=?,creator_name=?,creator_url=?,original_url=?,business_name=? WHERE id=?").bind(caption,creator,creatorUrl,sourceUrl,businessName,id).run();
+    invalidateDiscoverGroupsCache();
+    return json({ok:true,updated:true});
+  }
+
+  if (path === "admin/videos" && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureDiscoverVideoBusinessSchema(env);
+    const rows = await env.DB.prepare(
+      "SELECT id,caption,video_url,thumbnail_url,mime_type,duration_sec,author,source_url,creator_url,business_name,procinity_business_id,product_id,category,location,status,created_at FROM discover_videos WHERE source_provider='admin_upload' ORDER BY created_at DESC LIMIT 500"
+    ).all();
+    return json({ok:true,videos:rows.results || [],ai_configured:hasAiClassifierConfigured(env)});
+  }
+
+  if (path.match(/^admin\/videos\/[^/]+\/update$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureDiscoverVideoBusinessSchema(env);
+    const id = decodeURIComponent(path.match(/^admin\/videos\/([^/]+)\/update$/)[1]);
+    const row = await env.DB.prepare("SELECT id FROM discover_videos WHERE id=? AND source_provider='admin_upload'").bind(id).first();
+    if (!row) throw bad("Admin video not found.", 404);
+    const b = await body();
+    const caption = cleanText(b.caption || "", 240, "Caption");
+    if (!caption) throw bad("Caption is required.");
+    const sourceUrlRaw = String(b.source_url || "").trim();
+    let sourceUrl = "";
+    if (sourceUrlRaw) { let parsed; try { parsed = new URL(sourceUrlRaw); } catch { throw bad("Enter a valid original post URL."); } if (!["http:","https:"].includes(parsed.protocol)) throw bad("Original post URL must use HTTP or HTTPS."); sourceUrl = parsed.toString().slice(0,1000); }
+    const creatorUrlRaw = String(b.creator_url || "").trim();
+    let creatorUrl = "";
+    if (creatorUrlRaw) { let parsed; try { parsed = new URL(creatorUrlRaw); } catch { throw bad("Enter a valid creator channel URL."); } if (!["http:","https:"].includes(parsed.protocol)) throw bad("Creator URL must use HTTP or HTTPS."); creatorUrl = parsed.toString().slice(0,1000); }
+    const author = cleanText(b.author || "", 120, "Creator");
+    const businessName = cleanText(b.business_name || "", 160, "Business name");
+    const businessId = String(b.business_id || "").trim().slice(0,100);
+    let biz = null;
+    if (businessId) {
+      biz = await env.DB.prepare("SELECT id,name,category,location FROM businesses WHERE id=?").bind(businessId).first();
+      if (!biz) throw bad("The selected Procinity business could not be found.", 404);
+    }
+    await env.DB.prepare("UPDATE discover_videos SET caption=?,source_title=?,source_url=?,author=?,creator_url=?,business_name=?,procinity_business_id=?,business_category=?,category=?,location=?,updated_at=? WHERE id=? AND source_provider='admin_upload'")
+      .bind(caption,businessName,sourceUrl,author,creatorUrl,businessName,businessId,biz ? (biz.category || "") : "",biz ? (biz.category || "Discover") : "Discover",biz ? (biz.location || "") : "",Date.now(),id).run();
+    const updated = await env.DB.prepare("SELECT id,caption,video_url,thumbnail_url,mime_type,duration_sec,author,source_url,creator_url,business_name,procinity_business_id,product_id,category,location,status,created_at FROM discover_videos WHERE id=?").bind(id).first();
+    invalidateDiscoverGroupsCache();
+    return json({ok:true,video:updated});
+  }
+
+  if (path.match(/^admin\/videos\/[^/]+\/delete$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureDiscoverVideoBusinessSchema(env);
+    const id = decodeURIComponent(path.match(/^admin\/videos\/([^/]+)\/delete$/)[1]);
+    const row = await env.DB.prepare("SELECT id,video_url,video_url_low,thumbnail_url FROM discover_videos WHERE id=? AND source_provider='admin_upload'").bind(id).first();
+    if (!row) throw bad("Admin video not found.", 404);
+    await env.DB.prepare("DELETE FROM discover_videos WHERE id=? AND source_provider='admin_upload'").bind(id).run();
+    const keys = [extractVideoKey(row.video_url),extractVideoKey(row.video_url_low),extractB2Key(row.thumbnail_url)].filter(Boolean);
+    for (const key of new Set(keys)) await b2DeleteObject(env,key);
+    invalidateDiscoverGroupsCache();
+    return json({ok:true,deleted:true});
+  }
+
+  const deriveAccountStatus = (modRow) => {
+    const nowTs = Date.now();
+    const isBanned = Number((modRow && modRow.is_banned) || 0) === 1;
+    const isRestricted = Number((modRow && modRow.is_restricted) || 0) === 1 && Number((modRow && modRow.restricted_until) || 0) > nowTs;
+    if (isBanned) {
+      return {
+        status: "suspended",
+        status_label: "Suspended",
+        is_suspended: true,
+        is_restricted: true,
+        restricted_until: Number((modRow && modRow.restricted_until) || 0) || null,
+        reason: String((modRow && modRow.last_reason) || ""),
+      };
+    }
+    if (isRestricted) {
+      return {
+        status: "restricted",
+        status_label: "Restricted",
+        is_suspended: false,
+        is_restricted: true,
+        restricted_until: Number((modRow && modRow.restricted_until) || 0) || null,
+        reason: String((modRow && modRow.last_reason) || ""),
+      };
+    }
+    return {
+      status: "active",
+      status_label: "Active",
+      is_suspended: false,
+      is_restricted: false,
+      restricted_until: null,
+      reason: "",
+    };
+  };
+
+  const normNumTs = (v) => {
+    if (v === null || v === undefined || v === "") return null;
+    const n = Number(v);
+    if (Number.isFinite(n) && n > 0) return n < 100000000000 ? n * 1000 : n;
+    const parsed = Date.parse(String(v));
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  };
+
+  const safeAccountAvatar = (v) => {
+    const s = String(v || "").trim();
+    if (!s) return "";
+    if (s.startsWith("/api/images/") || /^https:\/\//i.test(s)) return s;
+    return "";
+  };
+
+  const safePostMedia = (v) => {
+    const s = String(v || "").trim();
+    if (!s) return "";
+    if (s.startsWith("/api/images/") || s.startsWith("/api/videos/") || s.startsWith("/images/") || s.startsWith("/assets/") || /^https:\/\//i.test(s)) return s;
+    return "";
+  };
+
+  const ensureAccountDetailSchemas = async () => {
+    await Promise.all([
+      ensureAdminAnalyticsTables(env).catch(() => {}),
+      ensureModerationTables(env).catch(() => {}),
+      ensureBusinessPostsTable(env).catch(() => {}),
+      ensureDiscoverVideoBusinessSchema(env).catch(() => {}),
+      ensureAdminDiscoverPostsTable(env).catch(() => {}),
+      ensureSocialVideoTables(env).catch(() => {}),
+      ensureDiscoverVideoAnalyticsTable(env).catch(() => {}),
+      ensurePaymentsTable(env).catch(() => {}),
+    ]);
+    await env.DB.batch([
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS social_post_likes (post_id TEXT NOT NULL, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (post_id, user_id))"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS social_comments (id TEXT PRIMARY KEY, post_id TEXT NOT NULL, parent_comment_id TEXT NOT NULL DEFAULT '', parent_source TEXT NOT NULL DEFAULT 'external', user_id TEXT NOT NULL, author_name TEXT NOT NULL DEFAULT '', text TEXT NOT NULL, created_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active')"),
+    ]).catch(() => {});
+  };
+
+  const countPostsByUserIds = async (userIds) => {
+    const counts = new Map();
+    const cleanIds = [...new Set((userIds || []).map((x) => String(x || "").trim()).filter(Boolean))];
+    if (!cleanIds.length) return counts;
+    for (const id of cleanIds) counts.set(id, 0);
+
+    const ph = cleanIds.map(() => "?").join(",");
+    // Map every business owned by this page's users back to its owner user_id
+    const bizToOwner = new Map();
+    const bizRows = await env.DB.prepare(
+      `SELECT id, user_id FROM businesses WHERE user_id IN (${ph})`
+    ).bind(...cleanIds).all().catch(() => ({ results: [] }));
+    for (const b of bizRows.results || []) {
+      bizToOwner.set(String(b.id), String(b.user_id));
+    }
+    const ownedBizIds = [...bizToOwner.keys()];
+    const bizPh = ownedBizIds.map(() => "?").join(",");
+
+    // Deduplicated post identifiers / canonical video URLs per owner user
+    const seenPostKeysByUser = new Map();
+    for (const id of cleanIds) seenPostKeysByUser.set(id, new Set());
+    const addKey = (uid, key) => {
+      if (!uid || !seenPostKeysByUser.has(uid)) return;
+      const set = seenPostKeysByUser.get(uid);
+      if (set.has(key)) return;
+      set.add(key);
+      counts.set(uid, set.size);
+    };
+
+    // 1. business_posts
+    const bpSql = ownedBizIds.length
+      ? `SELECT id, user_id, business_id FROM business_posts WHERE user_id IN (${ph}) OR business_id IN (${bizPh})`
+      : `SELECT id, user_id, business_id FROM business_posts WHERE user_id IN (${ph})`;
+    const bpBinds = ownedBizIds.length ? [...cleanIds, ...ownedBizIds] : cleanIds;
+    const bpRes = await env.DB.prepare(bpSql).bind(...bpBinds).all().catch(() => ({ results: [] }));
+    for (const r of bpRes.results || []) {
+      const ownerId = seenPostKeysByUser.has(String(r.user_id))
+        ? String(r.user_id)
+        : (bizToOwner.get(String(r.business_id)) || "");
+      addKey(ownerId, "bp:" + String(r.id));
+    }
+
+    // 2. admin_discover_posts
+    const adRes = await env.DB.prepare(
+      `SELECT id, user_id FROM admin_discover_posts WHERE user_id IN (${ph}) AND COALESCE(status,'active')='active'`
+    ).bind(...cleanIds).all().catch(() => ({ results: [] }));
+    for (const r of adRes.results || []) {
+      addKey(String(r.user_id), "ad:" + String(r.id));
+    }
+
+    // 3. discover_videos
+    const dvWhere = ownedBizIds.length
+      ? `owner_user_id IN (${ph}) OR (procinity_business_id IN (${bizPh}) AND source_provider IN ('procinity_business','procinity_user'))`
+      : `owner_user_id IN (${ph})`;
+    const dvRes = await env.DB.prepare(
+      `SELECT id, owner_user_id, procinity_business_id, video_url FROM discover_videos WHERE COALESCE(status,'active')<>'deleted' AND (${dvWhere})`
+    ).bind(...bpBinds).all().catch(() => ({ results: [] }));
+    const seenVideoUrlByUser = new Map();
+    for (const id of cleanIds) seenVideoUrlByUser.set(id, new Set());
+    for (const r of dvRes.results || []) {
+      const ownerId = seenPostKeysByUser.has(String(r.owner_user_id))
+        ? String(r.owner_user_id)
+        : (bizToOwner.get(String(r.procinity_business_id)) || "");
+      if (!ownerId) continue;
+      if (r.video_url) seenVideoUrlByUser.get(ownerId)?.add(String(r.video_url).trim());
+      addKey(ownerId, "vid:" + String(r.id));
+    }
+
+    // 4. social_videos (deduped against discover_videos by id or video_url)
+    const svWhere = ownedBizIds.length
+      ? `(owner_user_id IN (${ph}) OR procinity_business_id IN (${bizPh}))`
+      : `owner_user_id IN (${ph})`;
+    const svRes = await env.DB.prepare(
+      `SELECT id, owner_user_id, procinity_business_id, video_url FROM social_videos WHERE COALESCE(status,'active')='active' AND source_provider IN ('procinity_business','procinity_user') AND ${svWhere}`
+    ).bind(...bpBinds).all().catch(() => ({ results: [] }));
+    for (const r of svRes.results || []) {
+      const ownerId = seenPostKeysByUser.has(String(r.owner_user_id))
+        ? String(r.owner_user_id)
+        : (bizToOwner.get(String(r.procinity_business_id)) || "");
+      if (!ownerId) continue;
+      const vUrl = String(r.video_url || "").trim();
+      const vidUrlSet = seenVideoUrlByUser.get(ownerId);
+      if (seenPostKeysByUser.get(ownerId)?.has("vid:" + String(r.id))) continue;
+      if (vUrl && vidUrlSet && vidUrlSet.has(vUrl)) continue;
+      if (vUrl && vidUrlSet) vidUrlSet.add(vUrl);
+      addKey(ownerId, "vid:" + String(r.id));
+    }
+
+    return counts;
+  };
+
+  const collectUserPublishedPosts = async (userId, ownedBusinesses) => {
+    const bizIds = (ownedBusinesses || []).map((b) => String(b.id));
+    const bizById = new Map((ownedBusinesses || []).map((b) => [String(b.id), b]));
+    const collected = [];
+    const seenVideoIds = new Set();
+    const seenVideoUrls = new Set();
+
+    // 1. business_posts strictly belonging to userId or user's businesses
+    const bpWhere = bizIds.length
+      ? `(bp.user_id=? OR bp.business_id IN (${bizIds.map(() => "?").join(",")}))`
+      : `bp.user_id=?`;
+    const bpBinds = bizIds.length ? [userId, ...bizIds] : [userId];
+    const bpRows = await env.DB.prepare(
+      "SELECT bp.id, bp.business_id, bp.user_id, bp.content, bp.image, COALESCE(bp.moderation_status,'active') AS moderation_status, bp.created_at, bp.updated_at, " +
+      "b.name AS business_name, b.category AS business_category, b.location AS business_location, b.logo AS business_logo " +
+      "FROM business_posts bp LEFT JOIN businesses b ON b.id=bp.business_id " +
+      `WHERE ${bpWhere} ORDER BY bp.created_at DESC`
+    ).bind(...bpBinds).all().catch(() => ({ results: [] }));
+    for (const r of bpRows.results || []) {
+      const biz = bizById.get(String(r.business_id || "")) || {};
+      const img = safePostMedia(r.image);
+      collected.push({
+        id: "bp_" + String(r.id),
+        raw_id: String(r.id),
+        post_source: "business_post",
+        media_type: img ? "photo" : "text",
+        is_business_post: true,
+        caption: String(r.content || ""),
+        title: "",
+        image_url: img,
+        video_url: "",
+        thumbnail_url: img,
+        mime_type: "",
+        duration_sec: null,
+        created_at: normNumTs(r.created_at),
+        updated_at: normNumTs(r.updated_at || r.created_at),
+        status: String(r.moderation_status || "active"),
+        business_id: String(r.business_id || ""),
+        business_name: String(r.business_name || biz.name || ""),
+        business_category: String(r.business_category || biz.category || ""),
+        business_location: String(r.business_location || biz.location || ""),
+        business_logo: safeAccountAvatar(r.business_logo || biz.logo),
+        product_id: "",
+        product_name: "",
+        location: String(r.business_location || biz.location || ""),
+        source_url: "",
+        creator_url: "",
+        likes_count: 0,
+        comments_count: 0,
+        views_count: null,
+        _lookupIds: [String(r.id), "bp_" + String(r.id)],
+      });
+    }
+
+    // 2. admin_discover_posts published by userId
+    const adRows = await env.DB.prepare(
+      "SELECT id, user_id, caption, image_url, creator_name, creator_url, original_url, business_name, business_id, category, location, created_at, status " +
+      "FROM admin_discover_posts WHERE user_id=? AND COALESCE(status,'active')='active' ORDER BY created_at DESC"
+    ).bind(userId).all().catch(() => ({ results: [] }));
+    for (const r of adRows.results || []) {
+      const biz = bizById.get(String(r.business_id || "")) || {};
+      const img = safePostMedia(r.image_url);
+      const bName = String(r.business_name || biz.name || "");
+      collected.push({
+        id: String(r.id),
+        raw_id: String(r.id),
+        post_source: "admin_photo",
+        media_type: "photo",
+        is_business_post: Boolean(r.business_id || bName),
+        caption: String(r.caption || ""),
+        title: "",
+        image_url: img,
+        video_url: "",
+        thumbnail_url: img,
+        mime_type: "",
+        duration_sec: null,
+        created_at: normNumTs(r.created_at),
+        updated_at: normNumTs(r.created_at),
+        status: String(r.status || "active"),
+        business_id: String(r.business_id || ""),
+        business_name: bName,
+        business_category: String(r.category || biz.category || ""),
+        business_location: String(r.location || biz.location || ""),
+        business_logo: safeAccountAvatar(biz.logo),
+        product_id: "",
+        product_name: "",
+        location: String(r.location || biz.location || ""),
+        source_url: String(r.original_url || ""),
+        creator_url: String(r.creator_url || ""),
+        likes_count: 0,
+        comments_count: 0,
+        views_count: null,
+        _lookupIds: [String(r.id)],
+      });
+    }
+
+    // 3. discover_videos owned by userId or user's businesses
+    const dvWhere = bizIds.length
+      ? `(dv.owner_user_id=? OR (dv.procinity_business_id IN (${bizIds.map(() => "?").join(",")}) AND dv.source_provider IN ('procinity_business','procinity_user')))`
+      : `dv.owner_user_id=?`;
+    const dvRows = await env.DB.prepare(
+      "SELECT dv.id, dv.source_provider, dv.source_title, dv.source_url, dv.creator_url, dv.caption, dv.category, dv.location, " +
+      "dv.thumbnail_url, dv.video_url, dv.video_url_low, dv.mime_type, dv.duration_sec, dv.business_name, dv.business_category, " +
+      "dv.procinity_business_id, dv.product_id, dv.status, dv.created_at, dv.updated_at, " +
+      "b.name AS biz_name, b.category AS biz_category, b.location AS biz_location, b.logo AS biz_logo " +
+      "FROM discover_videos dv LEFT JOIN businesses b ON b.id=dv.procinity_business_id " +
+      `WHERE COALESCE(dv.status,'active')<>'deleted' AND ${dvWhere} ORDER BY dv.created_at DESC`
+    ).bind(...bpBinds).all().catch(() => ({ results: [] }));
+    for (const r of dvRows.results || []) {
+      const vid = String(r.id);
+      const vUrl = safePostMedia(r.video_url || r.video_url_low);
+      seenVideoIds.add(vid);
+      if (vUrl) seenVideoUrls.add(vUrl);
+      const biz = bizById.get(String(r.procinity_business_id || "")) || {};
+      const bName = String(r.business_name || r.biz_name || biz.name || "");
+      collected.push({
+        id: vid,
+        raw_id: vid,
+        post_source: "discover_video",
+        media_type: "video",
+        is_business_post: Boolean(r.procinity_business_id || bName || r.source_provider === "procinity_business"),
+        caption: String(r.caption || ""),
+        title: String(r.source_title || ""),
+        image_url: safePostMedia(r.thumbnail_url),
+        video_url: vUrl,
+        thumbnail_url: safePostMedia(r.thumbnail_url),
+        mime_type: String(r.mime_type || "video/mp4"),
+        duration_sec: r.duration_sec != null && Number.isFinite(Number(r.duration_sec)) ? Number(r.duration_sec) : null,
+        created_at: normNumTs(r.created_at),
+        updated_at: normNumTs(r.updated_at || r.created_at),
+        status: String(r.status || "active"),
+        business_id: String(r.procinity_business_id || ""),
+        business_name: bName,
+        business_category: String(r.business_category || r.biz_category || r.category || biz.category || ""),
+        business_location: String(r.location || r.biz_location || biz.location || ""),
+        business_logo: safeAccountAvatar(r.biz_logo || biz.logo),
+        product_id: String(r.product_id || ""),
+        product_name: "",
+        location: String(r.location || r.biz_location || ""),
+        source_url: String(r.source_url || ""),
+        creator_url: String(r.creator_url || ""),
+        likes_count: 0,
+        comments_count: 0,
+        views_count: null,
+        _lookupIds: [vid],
+      });
+    }
+
+    // 4. social_videos owned by userId or user's businesses (deduped)
+    const svWhere = bizIds.length
+      ? `(sv.owner_user_id=? OR sv.procinity_business_id IN (${bizIds.map(() => "?").join(",")}))`
+      : `sv.owner_user_id=?`;
+    const svRows = await env.DB.prepare(
+      "SELECT sv.id, sv.source_provider, sv.title, sv.caption, sv.topic_category, sv.location, sv.thumbnail_url, sv.video_url, sv.video_url_low, " +
+      "sv.mime_type, sv.duration_sec, sv.source_url, sv.creator_url, sv.procinity_business_id, sv.status, sv.created_at, sv.updated_at, " +
+      "b.name AS biz_name, b.category AS biz_category, b.location AS biz_location, b.logo AS biz_logo " +
+      "FROM social_videos sv LEFT JOIN businesses b ON b.id=sv.procinity_business_id " +
+      `WHERE COALESCE(sv.status,'active')='active' AND sv.source_provider IN ('procinity_business','procinity_user') AND ${svWhere} ORDER BY sv.created_at DESC`
+    ).bind(...bpBinds).all().catch(() => ({ results: [] }));
+    for (const r of svRows.results || []) {
+      const vid = String(r.id);
+      const vUrl = safePostMedia(r.video_url || r.video_url_low);
+      if (seenVideoIds.has(vid) || (vUrl && seenVideoUrls.has(vUrl))) continue;
+      seenVideoIds.add(vid);
+      if (vUrl) seenVideoUrls.add(vUrl);
+      const biz = bizById.get(String(r.procinity_business_id || "")) || {};
+      const bName = String(r.biz_name || biz.name || "");
+      collected.push({
+        id: vid,
+        raw_id: vid,
+        post_source: "social_video",
+        media_type: "video",
+        is_business_post: Boolean(r.procinity_business_id || bName || r.source_provider === "procinity_business"),
+        caption: String(r.caption || r.title || ""),
+        title: String(r.title || ""),
+        image_url: safePostMedia(r.thumbnail_url),
+        video_url: vUrl,
+        thumbnail_url: safePostMedia(r.thumbnail_url),
+        mime_type: String(r.mime_type || "video/mp4"),
+        duration_sec: r.duration_sec != null && Number.isFinite(Number(r.duration_sec)) ? Number(r.duration_sec) : null,
+        created_at: normNumTs(r.created_at),
+        updated_at: normNumTs(r.updated_at || r.created_at),
+        status: String(r.status || "active"),
+        business_id: String(r.procinity_business_id || ""),
+        business_name: bName,
+        business_category: String(r.biz_category || r.topic_category || biz.category || ""),
+        business_location: String(r.location || r.biz_location || biz.location || ""),
+        business_logo: safeAccountAvatar(r.biz_logo || biz.logo),
+        product_id: "",
+        product_name: "",
+        location: String(r.location || ""),
+        source_url: String(r.source_url || ""),
+        creator_url: String(r.creator_url || ""),
+        likes_count: 0,
+        comments_count: 0,
+        views_count: null,
+        _lookupIds: [vid],
+      });
+    }
+
+    // Attach product names & engagement metrics in safe chunks
+    const productIds = [...new Set(collected.map((p) => p.product_id).filter(Boolean))];
+    if (productIds.length) {
+      const prodNames = new Map();
+      for (let i = 0; i < productIds.length; i += 40) {
+        const chunk = productIds.slice(i, i + 40);
+        const ph = chunk.map(() => "?").join(",");
+        const pRes = await env.DB.prepare(`SELECT id, name FROM products WHERE id IN (${ph})`).bind(...chunk).all().catch(() => ({ results: [] }));
+        for (const pr of pRes.results || []) prodNames.set(String(pr.id), String(pr.name || ""));
+      }
+      for (const p of collected) {
+        if (p.product_id && prodNames.has(p.product_id)) p.product_name = prodNames.get(p.product_id);
+      }
+    }
+
+    const allLookupIds = [...new Set(collected.flatMap((p) => p._lookupIds || [p.id]).filter(Boolean))];
+    const likesByPostId = new Map();
+    const commentsByPostId = new Map();
+    const vidAnaByPostId = new Map();
+    for (let i = 0; i < allLookupIds.length; i += 40) {
+      const chunk = allLookupIds.slice(i, i + 40);
+      const ph = chunk.map(() => "?").join(",");
+      const lRes = await env.DB.prepare(
+        `SELECT post_id, COUNT(*) AS cnt FROM social_post_likes WHERE post_id IN (${ph}) GROUP BY post_id`
+      ).bind(...chunk).all().catch(() => ({ results: [] }));
+      for (const row of lRes.results || []) likesByPostId.set(String(row.post_id), Number(row.cnt || 0));
+
+      const cRes = await env.DB.prepare(
+        `SELECT post_id, COUNT(*) AS cnt FROM social_comments WHERE status='active' AND post_id IN (${ph}) GROUP BY post_id`
+      ).bind(...chunk).all().catch(() => ({ results: [] }));
+      for (const row of cRes.results || []) commentsByPostId.set(String(row.post_id), Number(row.cnt || 0));
+
+      const aRes = await env.DB.prepare(
+        `SELECT video_id, COALESCE(SUM(liked),0) AS likes, COALESCE(SUM(commented),0) AS comments, COALESCE(SUM(qualified_view),0) AS views FROM discover_video_analytics WHERE video_id IN (${ph}) GROUP BY video_id`
+      ).bind(...chunk).all().catch(() => ({ results: [] }));
+      for (const row of aRes.results || []) {
+        vidAnaByPostId.set(String(row.video_id), {
+          likes: Number(row.likes || 0),
+          comments: Number(row.comments || 0),
+          views: Number(row.views || 0),
+        });
+      }
+    }
+
+    for (const p of collected) {
+      let sLikes = 0;
+      let sComments = 0;
+      for (const lid of (p._lookupIds || [p.id])) {
+        sLikes += likesByPostId.get(lid) || 0;
+        sComments += commentsByPostId.get(lid) || 0;
+      }
+      const va = vidAnaByPostId.get(p.id) || vidAnaByPostId.get(p.raw_id);
+      p.likes_count = Math.max(sLikes, va ? va.likes : 0);
+      p.comments_count = Math.max(sComments, va ? va.comments : 0);
+      if (p.media_type === "video" && va) p.views_count = va.views;
+      delete p._lookupIds;
+    }
+
+    collected.sort((a, b) => Number(b.created_at || 0) - Number(a.created_at || 0));
+    return collected;
+  };
+
+  if (path === "admin/accounts" && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureAccountDetailSchemas();
+    const info = await env.DB.prepare("PRAGMA table_info(users)").all();
+    const cols = new Set((info.results || []).map((c) => c.name));
+    const page = Math.max(1, Math.min(100000, Number(url.searchParams.get("page") || 1) || 1));
+    const reqSize = Number(url.searchParams.get("page_size") || 50);
+    const limitRows = Math.max(5, Math.min(100, Number.isFinite(reqSize) && reqSize > 0 ? Math.round(reqSize) : 50));
+    const search = String(url.searchParams.get("q") || "").trim().slice(0, 120);
+    const reqDays = Number(url.searchParams.get("days") || 0);
+    const days = [1, 3, 7, 30].includes(reqDays) ? reqDays : 0;
+    const excludeAdmins = url.searchParams.get("exclude_admins") === "1";
+    const hasCreated = cols.has("created_at"), hasHandle = cols.has("handle"), hasName = cols.has("name"), hasEmail = cols.has("email");
+    const hasGoogle = cols.has("google_sub"), hasPw = cols.has("pw_hash"), hasAvatar = cols.has("avatar");
+    const normCreated = hasCreated ? normalizeTsExpr("created_at") : "NULL";
+    const whereParts = [], binds = [];
+    if (excludeAdmins && cols.has("is_admin")) {
+      whereParts.push("COALESCE(is_admin,0)=0");
+    }
+    if (days > 0 && hasCreated) {
+      whereParts.push(normCreated + ">=?");
+      binds.push(Date.now() - days * 86400000);
+    }
+    if (search) {
+      const like = "%" + search.replace(/[!%_]/g, "!$&") + "%";
+      const terms = [];
+      if (hasName) terms.push("LOWER(name) LIKE LOWER(?) ESCAPE '!'");
+      if (hasEmail) terms.push("LOWER(email) LIKE LOWER(?) ESCAPE '!'");
+      if (hasHandle) terms.push("LOWER(handle) LIKE LOWER(?) ESCAPE '!'");
+      if (terms.length) {
+        whereParts.push("(" + terms.join(" OR ") + ")");
+        for (let i = 0; i < terms.length; i++) binds.push(like);
+      }
+    }
+    const where = whereParts.length ? " WHERE " + whereParts.join(" AND ") : "";
+    const totalRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM users" + where).bind(...binds).first();
+    const fields = [
+      "id",
+      hasName ? "name" : "'' AS name",
+      hasEmail ? "email" : "'' AS email",
+      hasHandle ? "handle" : "'' AS handle",
+      hasAvatar ? "avatar" : "'' AS avatar",
+      hasCreated ? (normCreated + " AS created_at") : "NULL AS created_at",
+      cols.has("is_admin") ? "is_admin" : "0 AS is_admin",
+      cols.has("is_premium") ? "is_premium" : "0 AS is_premium",
+      hasGoogle ? "CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END AS has_google" : "0 AS has_google",
+      hasPw ? "CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END AS has_password" : "0 AS has_password",
+      "(SELECT COUNT(*) FROM passkeys p WHERE p.user_id=users.id) AS passkey_count",
+      "(SELECT re.auth_method FROM registration_events re WHERE re.user_id=users.id LIMIT 1) AS registered_method",
+    ];
+    const rows = await env.DB.prepare(
+      "SELECT " + fields.join(",") + " FROM users" + where + " ORDER BY " + (hasCreated ? (normCreated + " DESC, id DESC") : "id DESC") + " LIMIT ? OFFSET ?"
+    ).bind(...binds, limitRows, (page - 1) * limitRows).all();
+
+    const userRows = rows.results || [];
+    const pageUserIds = userRows.map((r) => String(r.id));
+    const modMap = new Map();
+    if (pageUserIds.length) {
+      const ph = pageUserIds.map(() => "?").join(",");
+      const modRes = await env.DB.prepare(
+        `SELECT user_id, strike_count, is_restricted, restricted_until, is_banned, last_reason FROM user_moderation_status WHERE user_id IN (${ph})`
+      ).bind(...pageUserIds).all().catch(() => ({ results: [] }));
+      for (const m of modRes.results || []) modMap.set(String(m.user_id), m);
+    }
+    const postsCountMap = await countPostsByUserIds(pageUserIds);
+
+    const accounts = userRows.map((row) => {
+      const authMethods = [];
+      if (Number(row.has_google) === 1) authMethods.push("Google");
+      if (Number(row.has_password) === 1) authMethods.push("Password");
+      if (Number(row.passkey_count) > 0) authMethods.push("Passkey");
+      const st = deriveAccountStatus(modMap.get(String(row.id)));
+      return {
+        id: row.id,
+        name: row.name || "",
+        email: row.email || "",
+        handle: row.handle || "",
+        avatar: safeAccountAvatar(row.avatar),
+        created_at: row.created_at || null,
+        is_admin: Number(row.is_admin || 0) === 1,
+        is_premium: Number(row.is_premium || 0) === 1,
+        status: st.status,
+        status_label: st.status_label,
+        is_suspended: st.is_suspended,
+        is_restricted: st.is_restricted,
+        auth_methods: authMethods,
+        registered_method: row.registered_method || (authMethods.length ? authMethods.join(" / ") : "Unknown"),
+        posts_count: Number(postsCountMap.get(String(row.id)) || 0),
+      };
+    });
+    return json({ ok: true, total: Number((totalRow && totalRow.n) || 0), page, page_size: limitRows, days, timezone: "UTC", accounts });
+  }
+
+  if (path.match(/^admin\/accounts\/[^/]+\/posts$/) && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    const id = decodeURIComponent(path.slice("admin/accounts/".length, -"/posts".length));
+    if (!id || id.length > 120) throw bad("Invalid account identifier.", 400);
+    await ensureAccountDetailSchemas();
+    const exists = await env.DB.prepare("SELECT id FROM users WHERE id=?").bind(id).first();
+    if (!exists) throw bad("Account not found.", 404);
+    const ownedBusinesses = (await env.DB.prepare("SELECT id, name, category, location, logo FROM businesses WHERE user_id=?").bind(id).all().catch(() => ({ results: [] }))).results || [];
+    const allPosts = await collectUserPublishedPosts(id, ownedBusinesses);
+    const filterType = String(url.searchParams.get("filter") || "all").trim().toLowerCase();
+    const filtered = allPosts.filter((p) => {
+      if (filterType === "photos") return p.media_type === "photo";
+      if (filterType === "videos") return p.media_type === "video";
+      if (filterType === "business") return !!p.is_business_post;
+      return true;
+    });
+    const page = Math.max(1, Math.min(10000, Number(url.searchParams.get("page") || 1) || 1));
+    const reqSize = Number(url.searchParams.get("page_size") || 24);
+    const pageSize = Math.max(1, Math.min(50, Number.isFinite(reqSize) && reqSize > 0 ? Math.round(reqSize) : 24));
+    const start = (page - 1) * pageSize;
+    const paged = filtered.slice(start, start + pageSize);
+    return json({
+      ok: true,
+      posts: paged,
+      total: filtered.length,
+      page,
+      page_size: pageSize,
+      has_more: start + paged.length < filtered.length,
+    });
+  }
+
+  if (path.match(/^admin\/accounts\/[^/]+\/status$/) && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    const id = decodeURIComponent(path.slice("admin/accounts/".length, -"/status".length));
+    if (!id || id.length > 120) throw bad("Invalid account identifier.", 400);
+    await ensureAccountDetailSchemas();
+    const target = await env.DB.prepare("SELECT id, email, is_admin FROM users WHERE id=?").bind(id).first();
+    if (!target) throw bad("Account not found.", 404);
+    const b = await body();
+    const action = String((b && b.action) || "").trim().toLowerCase();
+    if (action !== "suspend" && action !== "restore") {
+      throw bad("Invalid action. Use 'suspend' or 'restore'.", 400);
+    }
+    if (action === "suspend") {
+      if (target.id === u.id) throw bad("You cannot suspend your own active admin account.", 400);
+      if (Number(target.is_admin || 0) === 1) throw bad("Administrator accounts cannot be suspended from here.", 403);
+      const reason = cleanText((b && b.reason) || "Suspended by administrator", 220, "Reason") || "Suspended by administrator";
+      const now = Date.now();
+      const restrictedUntil = now + 3650 * 86400000;
+      const normEmail = String(target.email || "").trim().toLowerCase();
+      await env.DB.batch([
+        env.DB.prepare(
+          "INSERT INTO user_moderation_status(user_id,email_normalized,strike_count,is_restricted,restricted_until,is_banned,last_violation_at,last_reason,updated_at) " +
+          "VALUES(?,?,0,1,?,1,?,?,?) " +
+          "ON CONFLICT(user_id) DO UPDATE SET " +
+            "email_normalized=CASE WHEN excluded.email_normalized<>'' THEN excluded.email_normalized ELSE user_moderation_status.email_normalized END," +
+            "is_restricted=1, restricted_until=excluded.restricted_until, is_banned=1, last_violation_at=excluded.last_violation_at, last_reason=excluded.last_reason, updated_at=excluded.updated_at"
+        ).bind(target.id, normEmail, restrictedUntil, now, reason, now),
+        env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(target.id),
+      ]);
+      return json({ ok: true, id: target.id, status: "suspended", status_label: "Suspended", is_suspended: true, is_restricted: true, reason });
+    }
+    const now = Date.now();
+    const normEmail = String(target.email || "").trim().toLowerCase();
+    await env.DB.prepare(
+      "INSERT INTO user_moderation_status(user_id,email_normalized,strike_count,is_restricted,restricted_until,is_banned,last_violation_at,last_reason,updated_at) " +
+      "VALUES(?,?,0,0,0,0,0,'',?) " +
+      "ON CONFLICT(user_id) DO UPDATE SET is_restricted=0, restricted_until=0, is_banned=0, last_reason='', updated_at=excluded.updated_at"
+    ).bind(target.id, normEmail, now).run();
+    return json({ ok: true, id: target.id, status: "active", status_label: "Active", is_suspended: false, is_restricted: false, reason: "" });
+  }
+
+  if ((path.match(/^admin\/accounts\/[^/]+\/delete$/) && method === "POST") || (path.match(/^admin\/accounts\/[^/]+$/) && method === "DELETE")) {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    const id = decodeURIComponent(
+      method === "DELETE"
+        ? path.slice("admin/accounts/".length)
+        : path.slice("admin/accounts/".length, -"/delete".length)
+    );
+    if (!id || id.length > 120) throw bad("Invalid account identifier.", 400);
+    const b = method === "DELETE" ? await body().catch(() => ({})) : await body();
+    const confirmed = b && (b.confirm === true || String(b.confirm || "").trim().toUpperCase() === "DELETE");
+    if (!confirmed) throw bad("Explicit confirmation is required to delete an account.", 400);
+    await ensureAccountDetailSchemas();
+    await ensureBusinessReviewsTables(env);
+    await ensureSavedAndBlockedTables(env);
+    const target = await env.DB.prepare("SELECT id, email, avatar, is_admin FROM users WHERE id=?").bind(id).first();
+    if (!target) throw bad("Account not found.", 404);
+    if (target.id === u.id) throw bad("You cannot delete your own active admin account.", 400);
+    if (Number(target.is_admin || 0) === 1) throw bad("Administrator accounts cannot be deleted from here.", 403);
+
+    const oldAvatarKey = extractB2Key(target.avatar);
+    const userBizs = await env.DB.prepare("SELECT id, logo, images FROM businesses WHERE user_id=?").bind(target.id).all().catch(() => ({ results: [] }));
+    const bizIds = (userBizs.results || []).map((r) => String(r.id));
+    const userProds = await env.DB.prepare("SELECT images FROM products WHERE user_id=?").bind(target.id).all().catch(() => ({ results: [] }));
+    const userPosts = await env.DB.prepare("SELECT image FROM business_posts WHERE user_id=?").bind(target.id).all().catch(() => ({ results: [] }));
+    const userVideos = await env.DB.prepare("SELECT video_url, thumbnail_url FROM discover_videos WHERE owner_user_id=?").bind(target.id).all().catch(() => ({ results: [] }));
+    const userSocVideos = await env.DB.prepare("SELECT video_url, thumbnail_url FROM social_videos WHERE owner_user_id=?").bind(target.id).all().catch(() => ({ results: [] }));
+    const userAdminPhotos = await env.DB.prepare("SELECT image_url FROM admin_discover_posts WHERE user_id=?").bind(target.id).all().catch(() => ({ results: [] }));
+
+    const stmts = [
+      env.DB.prepare("DELETE FROM business_review_reports WHERE reporter_user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM business_reviews WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM business_posts WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM products WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM discover_videos WHERE owner_user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM social_videos WHERE owner_user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM admin_discover_posts WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM social_post_likes WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM social_comments WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM businesses WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM passkeys WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM challenges WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM reset_codes WHERE email=?").bind(target.email || ""),
+      env.DB.prepare("DELETE FROM saved_items WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM blocked_entities WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM registration_events WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM user_moderation_status WHERE user_id=?").bind(target.id),
+      env.DB.prepare("DELETE FROM users WHERE id=?").bind(target.id),
+    ];
+    if (bizIds.length) {
+      const bph = bizIds.map(() => "?").join(",");
+      stmts.unshift(
+        env.DB.prepare(`DELETE FROM business_posts WHERE business_id IN (${bph})`).bind(...bizIds),
+        env.DB.prepare(`DELETE FROM products WHERE business_id IN (${bph})`).bind(...bizIds),
+        env.DB.prepare(`DELETE FROM business_reviews WHERE business_id IN (${bph})`).bind(...bizIds)
+      );
+    }
+    try {
+      await env.DB.prepare("DELETE FROM user_follows WHERE user_id=?").bind(target.id).run();
+    } catch {}
+    await env.DB.batch(stmts);
+
+    const safeDeleteKey = async (k) => { if (k) await b2DeleteObject(env, k).catch(() => {}); };
+    await safeDeleteKey(oldAvatarKey);
+    for (const bRow of (userBizs.results || [])) {
+      if (bRow.logo) await safeDeleteKey(extractB2Key(bRow.logo));
+      for (const imgUrl of safeParseImages(bRow.images)) await safeDeleteKey(extractB2Key(imgUrl));
+    }
+    for (const pRow of (userProds.results || [])) {
+      for (const imgUrl of safeParseImages(pRow.images)) await safeDeleteKey(extractB2Key(imgUrl));
+    }
+    for (const bpRow of (userPosts.results || [])) {
+      if (bpRow.image) await safeDeleteKey(extractB2Key(bpRow.image));
+    }
+    for (const apRow of (userAdminPhotos.results || [])) {
+      if (apRow.image_url) await safeDeleteKey(extractB2Key(apRow.image_url));
+    }
+    for (const vRow of [...(userVideos.results || []), ...(userSocVideos.results || [])]) {
+      const vk = extractVideoKey(vRow.video_url);
+      if (vk) await safeDeleteKey(vk);
+      const tk = extractB2Key(vRow.thumbnail_url);
+      if (tk) await safeDeleteKey(tk);
+    }
+    invalidateDiscoverGroupsCache();
+    return json({ ok: true, deleted: true, id: target.id });
+  }
+
+  if (path.match(/^admin\/accounts\/[^/]+$/) && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    const id = decodeURIComponent(path.slice("admin/accounts/".length));
+    if (!id || id.length > 120) throw bad("Invalid account identifier.", 400);
+    await ensureAccountDetailSchemas();
+    await ensureBusinessCoordsColumns(env);
+    await ensureBusinessReviewsTables(env);
+    const info = await env.DB.prepare("PRAGMA table_info(users)").all();
+    const uCols = new Set((info.results || []).map((c) => c.name));
+    const normCreated = uCols.has("created_at") ? normalizeTsExpr("created_at") : "NULL";
+    const row = await env.DB.prepare(
+      "SELECT id,name,email,handle," +
+      (uCols.has("headline") ? "headline," : "'' AS headline,") +
+      (uCols.has("bio") ? "bio," : "'' AS bio,") +
+      (uCols.has("location") ? "location," : "'' AS location,") +
+      (uCols.has("avatar") ? "avatar," : "'' AS avatar,") +
+      (uCols.has("is_admin") ? "is_admin," : "0 AS is_admin,") +
+      (uCols.has("is_premium") ? "is_premium," : "0 AS is_premium,") +
+      normCreated + " AS created_at," +
+      (uCols.has("updated_at") ? "updated_at," : "NULL AS updated_at,") +
+      (uCols.has("google_sub") ? "CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END AS has_google," : "0 AS has_google,") +
+      (uCols.has("pw_hash") ? "CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END AS has_password " : "0 AS has_password ") +
+      "FROM users WHERE id=?"
+    ).bind(id).first();
+    if (!row) throw bad("Account not found.", 404);
+
+    const modRow = await env.DB.prepare(
+      "SELECT strike_count, is_restricted, restricted_until, is_banned, last_violation_at, last_reason, updated_at FROM user_moderation_status WHERE user_id=?"
+    ).bind(id).first().catch(() => null);
+    const accountStatus = deriveAccountStatus(modRow);
+
+    const pkRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM passkeys WHERE user_id=?").bind(id).first().catch(() => ({ n: 0 }));
+    const payRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM payments WHERE user_id=? AND status='verified'").bind(id).first().catch(() => ({ n: 0 }));
+    const visitRow = await env.DB.prepare("SELECT COUNT(*) AS visits, COALESCE(SUM(page_views),0) AS page_views, MAX(last_seen_at) AS last_seen_at FROM site_visits WHERE user_id=?").bind(id).first().catch(() => null);
+    const regRow = await env.DB.prepare("SELECT auth_method, visitor_id FROM registration_events WHERE user_id=?").bind(id).first().catch(() => null);
+    const lastUsageRow = await env.DB.prepare("SELECT MAX(last_seen_at) AS last_seen_at FROM site_usage_sessions WHERE user_id=?").bind(id).first().catch(() => null);
+
+    // Owned businesses (only if user has registered any)
+    const bizRows = (await env.DB.prepare(
+      "SELECT b.*, " +
+      "(SELECT COUNT(*) FROM business_reviews br WHERE br.business_id=b.id AND br.status='active') AS review_count, " +
+      "(SELECT AVG(br.rating) FROM business_reviews br WHERE br.business_id=b.id AND br.status='active') AS avg_rating " +
+      "FROM businesses b WHERE b.user_id=? ORDER BY b.created_at DESC"
+    ).bind(id).all().catch(() => ({ results: [] }))).results || [];
+
+    const ownedBizIds = bizRows.map((b) => String(b.id));
+    let allProds = [];
+    if (ownedBizIds.length) {
+      const bph = ownedBizIds.map(() => "?").join(",");
+      allProds = (await env.DB.prepare(
+        `SELECT id, business_id, name, category, price, currency, condition, description, images, COALESCE(published,1) AS published, created_at FROM products WHERE business_id IN (${bph}) OR user_id=? ORDER BY created_at DESC`
+      ).bind(...ownedBizIds, id).all().catch(() => ({ results: [] }))).results || [];
+    }
+
+    const allPosts = await collectUserPublishedPosts(id, bizRows);
+
+    // Build detailed per-business breakdown strictly for businesses owned by this user
+    const prodsByBiz = new Map();
+    for (const pr of allProds) {
+      const bid = String(pr.business_id || "");
+      if (!prodsByBiz.has(bid)) prodsByBiz.set(bid, []);
+      prodsByBiz.get(bid).push({
+        id: pr.id,
+        name: pr.name || "",
+        category: pr.category || "",
+        price: pr.price != null ? pr.price : "",
+        currency: pr.currency || "",
+        condition: pr.condition || "",
+        description: pr.description || "",
+        images: safeParseImages(pr.images),
+        published: Number(pr.published ?? 1) === 1,
+        created_at: normNumTs(pr.created_at),
+      });
+    }
+    const businessesDetailed = bizRows.map((b) => {
+      const bid = String(b.id);
+      const gallery = safeParseImages(b.images);
+      const logo = safeAccountAvatar(b.logo);
+      const bizPosts = allPosts.filter((p) => p.business_id === bid);
+      const bizVideos = bizPosts.filter((p) => p.media_type === "video");
+      const bizPhotoPosts = bizPosts.filter((p) => p.media_type === "photo");
+      const bizProds = prodsByBiz.get(bid) || [];
+      return {
+        id: bid,
+        name: b.name || "",
+        category: b.category || "",
+        location: b.location || "",
+        phone: b.phone || "",
+        email: b.email || "",
+        description: b.description || "",
+        logo,
+        images: gallery,
+        rating: b.avg_rating != null && Number(b.review_count || 0) > 0 ? Math.round(Number(b.avg_rating) * 10) / 10 : null,
+        review_count: Number(b.review_count || 0),
+        created_at: normNumTs(b.created_at),
+        updated_at: normNumTs(b.updated_at),
+        products_count: bizProds.length,
+        products: bizProds.slice(0, 20),
+        photos_count: gallery.length + (logo ? 1 : 0) + bizPhotoPosts.length,
+        videos_count: bizVideos.length,
+        posts_count: bizPosts.length,
+      };
+    });
+
+    const photoPostsCount = allPosts.filter((p) => p.media_type === "photo").length;
+    const videoPostsCount = allPosts.filter((p) => p.media_type === "video").length;
+    const businessPostsCount = allPosts.filter((p) => p.is_business_post).length;
+    const textPostsCount = allPosts.filter((p) => p.media_type === "text").length;
+    const likesReceived = allPosts.reduce((sum, p) => sum + Number(p.likes_count || 0), 0);
+    const commentsReceived = allPosts.reduce((sum, p) => sum + Number(p.comments_count || 0), 0);
+
+    // Determine most recent activity & reliably recorded last active timestamp
+    const createdAtTs = normNumTs(row.created_at);
+    const visitLastSeenTs = normNumTs(visitRow && visitRow.last_seen_at);
+    const pingLastTs = normNumTs(lastUsageRow && lastUsageRow.last_seen_at);
+    const lastActiveAt = visitLastSeenTs && pingLastTs
+      ? Math.max(visitLastSeenTs, pingLastTs)
+      : (visitLastSeenTs || pingLastTs || null);
+
+    const activityCandidates = [];
+    if (allPosts.length && allPosts[0].created_at) {
+      const latestP = allPosts[0];
+      const postVerb = latestP.media_type === "video"
+        ? "Published video post"
+        : (latestP.media_type === "photo" ? "Published photo post" : "Published business post");
+      activityCandidates.push({ label: postVerb, at: latestP.created_at });
+    }
+    if (businessesDetailed.length && businessesDetailed[0].created_at) {
+      activityCandidates.push({ label: "Registered business (" + businessesDetailed[0].name + ")", at: businessesDetailed[0].created_at });
+    }
+    if (lastActiveAt) {
+      activityCandidates.push({ label: "Visited Procinity", at: lastActiveAt });
+    }
+    const updatedAtTs = normNumTs(row.updated_at);
+    if (updatedAtTs && createdAtTs && updatedAtTs > createdAtTs + 60000) {
+      activityCandidates.push({ label: "Updated profile details", at: updatedAtTs });
+    }
+    if (createdAtTs) {
+      activityCandidates.push({ label: "Registered account", at: createdAtTs });
+    }
+    activityCandidates.sort((a, b) => Number(b.at || 0) - Number(a.at || 0));
+    const latestAct = activityCandidates[0] || { label: "Registered account", at: createdAtTs };
+
+    const authMethods = [];
+    if (Number(row.has_google) === 1) authMethods.push("Google");
+    if (Number(row.has_password) === 1) authMethods.push("Password");
+    if (Number((pkRow && pkRow.n) || 0) > 0) authMethods.push("Passkey");
+
+    const postsPageSize = 24;
+    const pagedPosts = allPosts.slice(0, postsPageSize);
+
+    return json({
+      ok: true,
+      account: {
+        id: row.id,
+        name: row.name || "",
+        email: row.email || "",
+        handle: row.handle || "",
+        headline: row.headline || "",
+        bio: row.bio || "",
+        location: row.location || "",
+        avatar: safeAccountAvatar(row.avatar),
+        is_admin: Number(row.is_admin || 0) === 1,
+        is_premium: Number(row.is_premium || 0) === 1,
+        status: accountStatus.status,
+        status_label: accountStatus.status_label,
+        is_suspended: accountStatus.is_suspended,
+        is_restricted: accountStatus.is_restricted,
+        moderation: {
+          strike_count: Number((modRow && modRow.strike_count) || 0),
+          is_banned: Number((modRow && modRow.is_banned) || 0) === 1,
+          is_restricted: accountStatus.is_restricted,
+          restricted_until: accountStatus.restricted_until,
+          last_reason: accountStatus.reason,
+          updated_at: normNumTs(modRow && modRow.updated_at),
+        },
+        created_at: createdAtTs,
+        updated_at: updatedAtTs,
+        auth_methods: authMethods,
+        registered_method: (regRow && regRow.auth_method) || (authMethods.length ? authMethods.join(" / ") : "Unknown"),
+        linked_visitor_ref: regRow && regRow.visitor_id ? String(regRow.visitor_id).slice(0, 8) : "",
+        passkey_count: Number((pkRow && pkRow.n) || 0),
+        businesses_count: businessesDetailed.length,
+        businesses: businessesDetailed,
+        verified_payments: Number((payRow && payRow.n) || 0),
+        visits: Number((visitRow && visitRow.visits) || 0),
+        page_views: Number((visitRow && visitRow.page_views) || 0),
+        last_seen_at: lastActiveAt,
+        activity: {
+          total_posts: allPosts.length,
+          photo_posts: photoPostsCount,
+          video_posts: videoPostsCount,
+          business_posts: businessPostsCount,
+          text_posts: textPostsCount,
+          likes_received: likesReceived,
+          comments_received: commentsReceived,
+          most_recent_activity: latestAct.label,
+          most_recent_activity_at: latestAct.at || null,
+          last_active_at: lastActiveAt,
+        },
+        posts: pagedPosts,
+        posts_total: allPosts.length,
+        posts_page: 1,
+        posts_page_size: postsPageSize,
+        posts_has_more: allPosts.length > pagedPosts.length,
+      },
+    });
+  }
+
+  if (path === "admin/analytics" && method === "GET") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    let tablesReady = true;
+    try {
+      await ensureAdminAnalyticsTables(env);
+    } catch (err) {
+      tablesReady = false;
+      console.error("[Admin Analytics] schema init failed:", err && err.message ? err.message : err);
+    }
+    await ensurePaymentsTable(env);
+    const now = Date.now();
+    const day = 86400000;
+    const activeWindowMs = 30 * 60 * 1000;
+    const metricErrors = {};
+    const read = async (key, work, fallback) => {
+      try { return await work(); }
+      catch (err) {
+        metricErrors[key] = "This metric could not be read from the database.";
+        console.error("[Admin Analytics] " + key + ":", err && err.message ? err.message : err);
+        return fallback;
+      }
+    };
+    const parsePeriodParam = (name) => {
+      const raw = url.searchParams.get(name);
+      if (raw === null || raw === "") return null;
+      if (raw === "0") return 0;
+      const n = Number(raw);
+      return [1, 3, 7, 30].includes(n) ? n : null;
+    };
+    const sharedDays = parsePeriodParam("days") ?? parsePeriodParam("period_days");
+    const visitorDays = parsePeriodParam("visitor_days") ?? sharedDays ?? 1;
+    const registrationDays = parsePeriodParam("registration_days") ?? sharedDays ?? visitorDays ?? 1;
+    const usageDays = parsePeriodParam("usage_days") ?? sharedDays ?? visitorDays ?? 1;
+    const periodDays = sharedDays ?? visitorDays ?? 1;
+
+    const userColumns = await read("user_columns", async () => {
+      const info = await env.DB.prepare("PRAGMA table_info(users)").all();
+      return new Set((info.results || []).map((c) => c.name));
+    }, null);
+    const bizColumns = await read("biz_columns", async () => {
+      const info = await env.DB.prepare("PRAGMA table_info(businesses)").all();
+      return new Set((info.results || []).map((c) => c.name));
+    }, null);
+    const normUserCreated = normalizeTsExpr("created_at");
+    const normBizCreated = normalizeTsExpr("created_at");
+    const nonAdminUserFilter = userColumns && userColumns.has("is_admin") ? "COALESCE(is_admin,0)=0" : "1=1";
+    const nonAdminVisitFilter =
+      "COALESCE(is_admin,0)=0 AND (COALESCE(user_id,'')='' OR NOT EXISTS (SELECT 1 FROM users ua WHERE ua.id=site_visits.user_id AND COALESCE(ua.is_admin,0)=1))";
+    const nonAdminVisitFilterAlias =
+      "COALESCE(v.is_admin,0)=0 AND (COALESCE(v.user_id,'')='' OR NOT EXISTS (SELECT 1 FROM users ua WHERE ua.id=v.user_id AND COALESCE(ua.is_admin,0)=1))";
+    const nonAdminUsageFilter =
+      "COALESCE(is_admin,0)=0 AND (COALESCE(user_id,'')='' OR NOT EXISTS (SELECT 1 FROM users ua WHERE ua.id=site_usage_sessions.user_id AND COALESCE(ua.is_admin,0)=1))";
+
+    const countUsersSince = async (daysCount) => {
+      if (!userColumns || !userColumns.has("created_at")) return 0;
+      if (!daysCount) {
+        const row = await env.DB.prepare("SELECT COUNT(DISTINCT id) AS n FROM users WHERE " + nonAdminUserFilter).first();
+        return Number((row && row.n) || 0);
+      }
+      const row = await env.DB.prepare(
+        "SELECT COUNT(DISTINCT id) AS n FROM users WHERE " + nonAdminUserFilter + " AND " + normUserCreated + ">=?"
+      ).bind(now - daysCount * day).first();
+      return Number((row && row.n) || 0);
+    };
+
+    const countBusinessesSince = async (daysCount) => {
+      if (!bizColumns || !bizColumns.has("created_at")) {
+        if (daysCount) return 0;
+        const row = await env.DB.prepare("SELECT COUNT(DISTINCT id) AS n FROM businesses").first();
+        return Number((row && row.n) || 0);
+      }
+      if (!daysCount) {
+        const row = await env.DB.prepare("SELECT COUNT(DISTINCT id) AS n FROM businesses").first();
+        return Number((row && row.n) || 0);
+      }
+      const row = await env.DB.prepare(
+        "SELECT COUNT(DISTINCT id) AS n FROM businesses WHERE " + normBizCreated + ">=?"
+      ).bind(now - daysCount * day).first();
+      return Number((row && row.n) || 0);
+    };
+
+    const visitorCutoff = visitorDays ? (now - visitorDays * day) : 0;
+    const periodCutoff = periodDays ? (now - periodDays * day) : 0;
+
+    const totals = {
+      total_users: await read("total_users", async () => {
+        const row = await env.DB.prepare("SELECT COUNT(DISTINCT id) AS n FROM users").first();
+        return Number((row && row.n) || 0);
+      }, 0),
+      premium_subscribers: await read("premium_subscribers", async () => {
+        if (userColumns && userColumns.has("is_premium")) {
+          const row = await env.DB.prepare("SELECT COUNT(DISTINCT id) AS n FROM users WHERE COALESCE(is_premium,0)=1").first();
+          if (row && Number(row.n) > 0) return Number(row.n);
+        }
+        const row = await env.DB.prepare("SELECT COUNT(DISTINCT user_id) AS n FROM payments WHERE status='verified'").first();
+        return Number((row && row.n) || 0);
+      }, 0),
+      registered_24h: await read("registered_24h", () => countUsersSince(1), 0),
+      registered_3d: await read("registered_3d", () => countUsersSince(3), 0),
+      registered_7d: await read("registered_7d", () => countUsersSince(7), 0),
+      registered_30d: await read("registered_30d", () => countUsersSince(30), 0),
+      businesses_24h: await read("businesses_24h", () => countBusinessesSince(1), 0),
+      businesses_3d: await read("businesses_3d", () => countBusinessesSince(3), 0),
+      businesses_7d: await read("businesses_7d", () => countBusinessesSince(7), 0),
+      businesses_30d: await read("businesses_30d", () => countBusinessesSince(30), 0),
+    };
+    totals.registered_selected = await read("registered_selected", () => countUsersSince(registrationDays), 0);
+    totals.businesses_selected = await read("businesses_selected", () => countBusinessesSince(periodDays), 0);
+    totals.businesses_in_period = totals.businesses_selected;
+    totals.businesses_count = totals.businesses_selected;
+
+    const visitorStats = await read("visitors", async () => {
+      const timeClause = visitorDays ? " AND last_seen_at>=?" : "";
+      const timeBinds = visitorDays ? [visitorCutoff] : [];
+      const row = await env.DB.prepare(
+        "SELECT " +
+        "COUNT(*) AS total_visits," +
+        "COUNT(DISTINCT visitor_id) AS unique_visitors," +
+        "COUNT(DISTINCT CASE WHEN COALESCE(is_returning,0)=1 THEN visitor_id END) AS returning_visitors," +
+        "COALESCE(SUM(COALESCE(page_views,1)),0) AS page_views," +
+        "SUM(CASE WHEN device_type='mobile' THEN 1 ELSE 0 END) AS mobile_visits," +
+        "SUM(CASE WHEN device_type='desktop' THEN 1 ELSE 0 END) AS desktop_visits," +
+        "SUM(CASE WHEN device_type='tablet' THEN 1 ELSE 0 END) AS tablet_visits," +
+        "SUM(CASE WHEN COALESCE(is_authenticated,0)=1 THEN 1 ELSE 0 END) AS authenticated_visits " +
+        "FROM site_visits WHERE " + nonAdminVisitFilter + timeClause
+      ).bind(...timeBinds).first();
+
+      const activeRow = await env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM site_visits WHERE " + nonAdminVisitFilter + " AND last_seen_at>=?"
+      ).bind(now - activeWindowMs).first();
+
+      const adminExcludedRow = await env.DB.prepare(
+        "SELECT COUNT(*) AS n, COUNT(DISTINCT visitor_id) AS visitors_n FROM site_visits WHERE (COALESCE(is_admin,0)=1 OR EXISTS (SELECT 1 FROM users ua WHERE ua.id=site_visits.user_id AND COALESCE(ua.is_admin,0)=1))" + timeClause
+      ).bind(...timeBinds).first();
+
+      return {
+        period_days: visitorDays,
+        total_visits: Number((row && row.total_visits) || 0),
+        unique_visitors: Number((row && row.unique_visitors) || 0),
+        returning_visitors: Number((row && row.returning_visitors) || 0),
+        active_sessions: Number((activeRow && activeRow.n) || 0),
+        page_views: Number((row && row.page_views) || 0),
+        authenticated_visits: Number((row && row.authenticated_visits) || 0),
+        admin_excluded_visits: Number((adminExcludedRow && adminExcludedRow.n) || 0),
+        admin_excluded_visitors: Number((adminExcludedRow && adminExcludedRow.visitors_n) || 0),
+        devices: {
+          mobile: Number((row && row.mobile_visits) || 0),
+          desktop: Number((row && row.desktop_visits) || 0),
+          tablet: Number((row && row.tablet_visits) || 0),
+        },
+      };
+    }, {
+      period_days: visitorDays,
+      total_visits: 0,
+      unique_visitors: 0,
+      returning_visitors: 0,
+      active_sessions: 0,
+      page_views: 0,
+      authenticated_visits: 0,
+      admin_excluded_visits: 0,
+      admin_excluded_visitors: 0,
+      devices: { mobile: 0, desktop: 0, tablet: 0 },
+    });
+
+    const registeredInVisitorWindow = visitorDays === 1
+      ? totals.registered_24h
+      : visitorDays === 3
+        ? totals.registered_3d
+        : visitorDays === 7
+          ? totals.registered_7d
+          : visitorDays === 30
+            ? totals.registered_30d
+            : await read("registered_in_visitor_window", () => countUsersSince(0), 0);
+    totals.registered_in_visitor_window = registeredInVisitorWindow;
+    const normRegCreated = normalizeTsExpr("re.created_at");
+    const nonAdminVisitFilterSv =
+      "COALESCE(sv.is_admin,0)=0 AND (COALESCE(sv.user_id,'')='' OR NOT EXISTS (SELECT 1 FROM users ua WHERE ua.id=sv.user_id AND COALESCE(ua.is_admin,0)=1))";
+    const convStats = await read("conversion_stats", async () => {
+      const attrSql =
+        "SELECT COUNT(DISTINCT re.user_id) AS n FROM registration_events re JOIN users u ON u.id=re.user_id " +
+        "WHERE COALESCE(u.is_admin,0)=0 AND COALESCE(re.visitor_id,'')<>''" +
+        (visitorDays ? " AND " + normRegCreated + ">=?" : "") +
+        " AND EXISTS (SELECT 1 FROM site_visits sv WHERE sv.visitor_id=re.visitor_id AND " + nonAdminVisitFilterSv +
+        (visitorDays ? " AND sv.last_seen_at>=?" : "") + ")";
+      const attrBinds = visitorDays ? [visitorCutoff, visitorCutoff] : [];
+      const attrRow = await env.DB.prepare(attrSql).bind(...attrBinds).first();
+      const nonAdminRegSql = "SELECT COUNT(DISTINCT id) AS n FROM users WHERE " + nonAdminUserFilter + (visitorDays ? " AND " + normUserCreated + ">=?" : "");
+      const nonAdminRegRow = await env.DB.prepare(nonAdminRegSql).bind(...(visitorDays ? [visitorCutoff] : [])).first();
+      const attributed = Number((attrRow && attrRow.n) || 0);
+      const nonAdminTotal = Number((nonAdminRegRow && nonAdminRegRow.n) || 0);
+      return {
+        attributed,
+        nonAdminTotal,
+        unattributed: Math.max(0, nonAdminTotal - attributed),
+      };
+    }, { attributed: 0, nonAdminTotal: registeredInVisitorWindow, unattributed: Math.max(0, registeredInVisitorWindow) });
+
+    const conversion = {
+      period_days: visitorDays,
+      registrations: convStats.attributed,
+      total_registrations: convStats.nonAdminTotal,
+      unattributed_registrations: convStats.unattributed,
+      visitors: visitorStats.unique_visitors,
+      rate_percent: visitorStats.unique_visitors > 0
+        ? Math.min(100, Math.round((convStats.attributed / visitorStats.unique_visitors) * 1000) / 10)
+        : null,
+    };
+
+    const recentVisitors = await read("recent_visitors", async () => {
+      const timeClause = visitorDays ? " AND v.last_seen_at>=?" : "";
+      const timeBinds = visitorDays ? [visitorCutoff] : [];
+      const r = await env.DB.prepare(
+        "SELECT v.visit_id, v.visitor_id, v.user_id, v.is_authenticated, v.is_returning, v.device_type, v.path, v.page_views, v.first_seen_at, v.last_seen_at, u.name AS user_name, u.handle AS user_handle " +
+        "FROM site_visits v LEFT JOIN users u ON u.id=v.user_id " +
+        "WHERE " + nonAdminVisitFilterAlias + timeClause + " ORDER BY v.last_seen_at DESC LIMIT 20"
+      ).bind(...timeBinds).all();
+      return (r.results || []).map((row) => ({
+        visit_ref: String(row.visit_id || "").slice(0, 8),
+        visitor_ref: String(row.visitor_id || "").slice(0, 8),
+        is_authenticated: Number(row.is_authenticated || 0) === 1,
+        is_returning: Number(row.is_returning || 0) === 1,
+        display_name: row.user_name || (row.user_handle ? "@" + row.user_handle : ""),
+        user_handle: row.user_handle || "",
+        device_type: row.device_type || "unknown",
+        path: row.path || "/",
+        page_views: Number(row.page_views || 1),
+        first_seen_at: row.first_seen_at || null,
+        last_seen_at: row.last_seen_at || null,
+      }));
+    }, []);
+
+    const visitors = visitorStats.unique_visitors;
+
+    const registrationMethods = await read("registration_methods", () => {
+      const timeClause = periodDays && userColumns && userColumns.has("created_at")
+        ? (" AND " + normUserCreated + ">=?")
+        : "";
+      const binds = timeClause ? [periodCutoff] : [];
+      return env.DB.prepare(
+        "SELECT SUM(CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END) AS google_accounts," +
+        "SUM(CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END) AS password_accounts," +
+        "(SELECT COUNT(DISTINCT p.user_id) FROM passkeys p JOIN users pu ON pu.id=p.user_id WHERE " +
+        (userColumns && userColumns.has("is_admin") ? "COALESCE(pu.is_admin,0)=0" : "1=1") +
+        (periodDays && userColumns && userColumns.has("created_at") ? (" AND " + normalizeTsExpr("pu.created_at") + ">=?") : "") +
+        ") AS passkey_accounts FROM users WHERE " + nonAdminUserFilter + timeClause
+      ).bind(...binds, ...binds).first();
+    }, { google_accounts: 0, password_accounts: 0, passkey_accounts: 0 });
+
+    const activity = await read("activity", () => {
+      const pCut = periodDays ? (now - periodDays * day) : 0;
+      return env.DB.prepare(
+        "SELECT " +
+        "COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN visitor_id END) AS active_in_period," +
+        "COUNT(DISTINCT CASE WHEN last_seen_at>=? AND user_id<>'' THEN user_id END) AS active_in_period_signed_in," +
+        "COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN visitor_id END) AS active_24h," +
+        "COUNT(DISTINCT CASE WHEN last_seen_at>=? AND user_id<>'' THEN user_id END) AS active_24h_signed_in," +
+        "COUNT(DISTINCT CASE WHEN last_seen_at>=? THEN visitor_id END) AS active_7d," +
+        "COUNT(DISTINCT visitor_id) AS tracked_users," +
+        "COALESCE(AVG(CASE WHEN last_seen_at>=? THEN active_seconds END),0) AS avg_session_seconds " +
+        "FROM site_usage_sessions WHERE " + nonAdminUsageFilter
+      ).bind(pCut, pCut, now - day, now - day, now - 7 * day, pCut).first();
+    }, {
+      active_in_period: 0,
+      active_in_period_signed_in: 0,
+      active_24h: 0,
+      active_24h_signed_in: 0,
+      active_7d: 0,
+      tracked_users: 0,
+      avg_session_seconds: 0,
+    });
+    if (activity && typeof activity === "object") {
+      activity.period_days = periodDays;
+    }
+
+    const registrationRows = await read("registrations", async () => {
+      if (!userColumns || !userColumns.has("created_at")) return [];
+      const rowDays = periodDays || 30;
+      const r = await env.DB.prepare(
+        "SELECT date(" + normUserCreated + "/1000,'unixepoch') AS day,COUNT(DISTINCT id) AS registrations FROM users WHERE " + nonAdminUserFilter + " AND " + normUserCreated + ">=? GROUP BY date(" + normUserCreated + "/1000,'unixepoch') ORDER BY day DESC LIMIT 30"
+      ).bind(now - rowDays * day).all();
+      return r.results || [];
+    }, []);
+    const businesses = await read("businesses", async () => {
+      const r = await env.DB.prepare("SELECT id,name,category,location FROM businesses ORDER BY name LIMIT 1000").all();
+      return r.results || [];
+    }, []);
+    const products = await read("products", async () => {
+      const r = await env.DB.prepare("SELECT id,business_id,name FROM products ORDER BY name LIMIT 2000").all();
+      return r.results || [];
+    }, []);
+    const todayUtc = new Date(now).toISOString().slice(0, 10);
+    const dailyCutoff = usageDays ? new Date(now - (usageDays - 1) * day).toISOString().slice(0, 10) : "";
+    const dailyUsageNonAdminSv =
+      "NOT EXISTS (SELECT 1 FROM site_visitors sv WHERE sv.visitor_id=d.visitor_id AND (COALESCE(sv.is_admin_seen,0)=1 OR EXISTS (SELECT 1 FROM users ua WHERE ua.id=sv.last_user_id AND COALESCE(ua.is_admin,0)=1)))";
+    const dailyUsage = await read("daily_usage", () => usageDays === 1
+      ? env.DB.prepare(
+          "SELECT COALESCE(AVG(x.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(x.active_seconds),0) AS total_seconds,COUNT(*) AS tracked_visitors " +
+          "FROM (SELECT visitor_id,SUM(active_seconds) AS active_seconds FROM site_usage_sessions WHERE " + nonAdminUsageFilter + " AND last_seen_at>=? GROUP BY visitor_id) x"
+        ).bind(now - day).first()
+      : (usageDays > 1
+          ? env.DB.prepare(
+              "SELECT COALESCE(AVG(d.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(d.active_seconds),0) AS total_seconds,COUNT(DISTINCT d.visitor_id) AS tracked_visitors " +
+              "FROM site_usage_daily d WHERE COALESCE(d.is_admin,0)=0 AND d.day>=? AND d.day<=? AND " + dailyUsageNonAdminSv
+            ).bind(dailyCutoff, todayUtc).first()
+          : env.DB.prepare(
+              "SELECT COALESCE(AVG(d.active_seconds),0) AS avg_daily_seconds,COALESCE(SUM(d.active_seconds),0) AS total_seconds,COUNT(DISTINCT d.visitor_id) AS tracked_visitors " +
+              "FROM site_usage_daily d WHERE COALESCE(d.is_admin,0)=0 AND " + dailyUsageNonAdminSv
+            ).first()), { avg_daily_seconds: 0, total_seconds: 0, tracked_visitors: 0 });
+
+    const diagnostics = await read("diagnostics", async () => {
+      const botCutoffDay = visitorDays ? new Date(now - (visitorDays - 1) * day).toISOString().slice(0, 10) : "";
+      const botRow = visitorDays
+        ? await env.DB.prepare("SELECT COALESCE(SUM(count),0) AS n FROM analytics_counters WHERE metric='bot_filtered_requests' AND day>=? AND day<=?").bind(botCutoffDay, todayUtc).first()
+        : await env.DB.prepare("SELECT COALESCE(SUM(count),0) AS n FROM analytics_counters WHERE metric='bot_filtered_requests'").first();
+      const allTimeBotRow = await env.DB.prepare("SELECT COALESCE(SUM(count),0) AS n FROM analytics_counters WHERE metric='bot_filtered_requests'").first();
+      const allTimeUsersRow = await env.DB.prepare("SELECT COUNT(DISTINCT id) AS total_n, SUM(CASE WHEN " + nonAdminUserFilter + " THEN 1 ELSE 0 END) AS non_admin_n FROM users").first();
+      const allTimeBizRow = await env.DB.prepare("SELECT COUNT(DISTINCT id) AS n FROM businesses").first();
+      const allTimeVisitsRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM site_visits WHERE " + nonAdminVisitFilter).first();
+      const allTimeAdminExcludedRow = await env.DB.prepare(
+        "SELECT COUNT(*) AS n, COUNT(DISTINCT visitor_id) AS visitors_n FROM site_visits WHERE (COALESCE(is_admin,0)=1 OR EXISTS (SELECT 1 FROM users ua WHERE ua.id=site_visits.user_id AND COALESCE(ua.is_admin,0)=1))"
+      ).first();
+      const lastVisitRow = await env.DB.prepare("SELECT MAX(last_seen_at) AS ts FROM site_visits WHERE " + nonAdminVisitFilter).first();
+      const lastRegRow = userColumns && userColumns.has("created_at")
+        ? await env.DB.prepare("SELECT MAX(" + normUserCreated + ") AS ts FROM users WHERE " + nonAdminUserFilter).first()
+        : null;
+      return {
+        timezone: "UTC",
+        period_days: periodDays,
+        db_binding: "DB",
+        tables_ready: tablesReady,
+        bot_filtered_requests: Number((botRow && botRow.n) || 0),
+        admin_excluded_visits: visitorStats.admin_excluded_visits,
+        admin_excluded_visitors: visitorStats.admin_excluded_visitors,
+        cumulative: {
+          total_accounts: Number((allTimeUsersRow && allTimeUsersRow.total_n) || 0),
+          non_admin_accounts: Number((allTimeUsersRow && allTimeUsersRow.non_admin_n) || 0),
+          total_businesses: Number((allTimeBizRow && allTimeBizRow.n) || 0),
+          total_visits: Number((allTimeVisitsRow && allTimeVisitsRow.n) || 0),
+          bot_filtered_requests: Number((allTimeBotRow && allTimeBotRow.n) || 0),
+          admin_excluded_visits: Number((allTimeAdminExcludedRow && allTimeAdminExcludedRow.n) || 0),
+          admin_excluded_visitors: Number((allTimeAdminExcludedRow && allTimeAdminExcludedRow.visitors_n) || 0),
+        },
+        last_visit_recorded_at: (lastVisitRow && lastVisitRow.ts) || null,
+        last_registration_at: (lastRegRow && lastRegRow.ts) || null,
+        static_assets_note: "Static HTML, scripts, styles, and images are served directly from Cloudflare Assets (run_worker_first = [\"/api/*\"]) and do not invoke the Worker.",
+        cloudflare_comparison_note: "Cloudflare HTTP requests include static assets, API polling, crawlers, and repeated loads — not unique human visitors. Procinity reports deduplicated application-level visits only.",
+      };
+    }, {
+      timezone: "UTC",
+      period_days: periodDays,
+      db_binding: "DB",
+      tables_ready: tablesReady,
+      bot_filtered_requests: 0,
+      admin_excluded_visits: visitorStats.admin_excluded_visits,
+      admin_excluded_visitors: visitorStats.admin_excluded_visitors,
+      cumulative: {
+        total_accounts: 0,
+        non_admin_accounts: 0,
+        total_businesses: 0,
+        total_visits: 0,
+        bot_filtered_requests: 0,
+        admin_excluded_visits: visitorStats.admin_excluded_visits,
+        admin_excluded_visitors: visitorStats.admin_excluded_visitors,
+      },
+      last_visit_recorded_at: null,
+      last_registration_at: null,
+      static_assets_note: "Static assets are served directly by Cloudflare Assets outside the Worker.",
+      cloudflare_comparison_note: "Cloudflare request counts are not unique human visitors.",
+    });
+
+    return json({
+      ok: true,
+      generated_at: now,
+      timezone: "UTC",
+      period_days: periodDays,
+      totals,
+      visitors,
+      visitor_stats: visitorStats,
+      conversion,
+      recent_visitors: recentVisitors,
+      registration_methods: registrationMethods,
+      activity,
+      daily_usage: dailyUsage,
+      daily_usage_days: usageDays,
+      registration_days: registrationDays,
+      visitor_days: visitorDays,
+      registrations: registrationRows,
+      businesses,
+      products,
+      diagnostics,
+      metric_errors: metricErrors,
+      tracking_note: "Real visits, page views, and foreground time are stored persistently in D1 (UTC windows). Known bots, prefetches, and admin activity are excluded from public visitor metrics."
+    });
+  }
+  if (path === "admin/uploads/photo" && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureAdminDiscoverPostsTable(env);
+    const b = await body();
+    const bizId = String(b.business_id || "").trim().slice(0,100);
+    const biz = bizId ? await env.DB.prepare("SELECT id,name,category,location FROM businesses WHERE id=?").bind(bizId).first() : null;
+    if (bizId && !biz) throw bad("The selected business could not be found.", 404);
+    const productId = String(b.product_id || "").trim();
+    let product = null;
+    if (productId) {
+      if (!bizId) throw bad("Choose a business when attaching a product.", 400);
+      product = await env.DB.prepare("SELECT id,name,business_id FROM products WHERE id=?").bind(productId).first();
+      if (!product || product.business_id !== bizId) throw bad("The selected product does not belong to this business.", 400);
+    }
+    const caption = cleanText(b.caption || (product ? product.name : (biz ? biz.name : "Photo post")), 240, "Caption");
+    if (!b.image || !String(b.image).startsWith("data:image/")) throw bad("Choose a valid image file.");
+    const creator = cleanText(b.creator_name || "", 120, "Creator");
+    const parseOptionalUrl = (value,label) => { const raw=String(value||"").trim(); if(!raw)return ""; let parsed; try{parsed=new URL(raw);}catch{throw bad("Enter a valid "+label+".");} if(!["http:","https:"].includes(parsed.protocol))throw bad(label+" must use HTTP or HTTPS."); return parsed.toString().slice(0,1000); };
+    const creatorUrl = parseOptionalUrl(b.creator_url,"creator channel URL");
+    const sourceUrl = parseOptionalUrl(b.source_url,"original post URL");
+    const businessName = cleanText(b.business_name || (biz ? biz.name : ""), 160, "Business name");
+    const location = cleanText(b.location || (biz ? biz.location : ""), 200, "Location");
+    const image = await processImageUpload(env, String(b.image), biz ? "businesses/" + bizId + "/posts" : "discover/admin/photos", "Admin Discover photo", { userId:u.id,targetType:"admin_discover_photo",targetId:productId||bizId||"standalone" });
+    const postId = "admin_photo_" + crypto.randomUUID();
+    const now = Date.now();
+    await env.DB.prepare("INSERT INTO admin_discover_posts(id,user_id,caption,image_url,creator_name,creator_url,original_url,business_name,business_id,category,location,created_at,status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(postId,u.id,product ? caption + " · Product: " + product.name : caption,image,creator,creatorUrl,sourceUrl,businessName,bizId,biz ? (biz.category || "Discover") : "Discover",location,now,"active").run();
+    return json({ ok:true,post_id:postId,image_url:image },201);
+  }
+
+  if (path === "admin/videos/upload" && method === "POST") {
+    const u = await requireUser(env, request);
+    if (!u.is_admin) throw bad("Forbidden: Admin access required.", 403);
+    await ensureDiscoverVideoBusinessSchema(env);
+    const url = new URL(request.url);
+    const bizId = String(url.searchParams.get("business_id") || "").trim().slice(0,100);
+    const biz = bizId ? await env.DB.prepare("SELECT id,name,category,location,images,logo FROM businesses WHERE id=?").bind(bizId).first() : null;
+    if (bizId && !biz) throw bad("The selected business could not be found.", 404);
+    const productId = String(url.searchParams.get("product_id") || "").trim();
+    let product = null;
+    if (productId) {
+      if (!bizId) throw bad("Choose a business when attaching a product.", 400);
+      product = await env.DB.prepare("SELECT id,name,business_id FROM products WHERE id=?").bind(productId).first();
+      if (!product || product.business_id !== bizId) throw bad("The selected product does not belong to this business.", 400);
+    }
+    await limit(env, "admin_vid_up:" + u.id, 40, 3600);
+    const rawCt = String(request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    if (rawCt !== "video/mp4" && rawCt !== "video/webm") throw bad("Upload an MP4 or WebM video.", 400);
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (!bytes.byteLength) throw bad("No video file data received.", 400);
+    if (bytes.byteLength > VIDEO_MAX_BYTES) throw bad("Videos must be 50 MB or smaller.", 413);
+    const duration = Number(request.headers.get("x-video-duration") || 15);
+    if (!Number.isFinite(duration) || duration <= 0 || duration > VIDEO_MAX_DURATION_SEC) throw bad("Videos must be " + VIDEO_MAX_DURATION_SEC + " seconds or shorter.", 400);
+    const requestedWidth = Number(request.headers.get("x-video-width") || 0);
+    const requestedHeight = Number(request.headers.get("x-video-height") || 0);
+    const videoWidth = Number.isFinite(requestedWidth) && requestedWidth >= 1 && requestedWidth <= 16384 ? Math.round(requestedWidth) : 1280;
+    const videoHeight = Number.isFinite(requestedHeight) && requestedHeight >= 1 && requestedHeight <= 16384 ? Math.round(requestedHeight) : 720;
+    if (rawCt === "video/mp4") {
+      const valid = bytes.byteLength >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
+      if (!valid) throw bad("The selected file is not a valid MP4 video.", 400);
+    } else if (!(bytes.byteLength >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3)) {
+      throw bad("The selected file is not a valid WebM video.", 400);
+    }
+    const ext = rawCt === "video/webm" ? "webm" : "mp4";
+    const key = (bizId ? "businesses/" + bizId : "discover/admin") + "/videos/" + crypto.randomUUID() + "." + ext;
+    // Store immediately without waiting for Gemini or AI moderation.
+    const videoUrl = await b2PutObject(env, key, bytes, rawCt, "/api/videos/");
+    const businessName = cleanText(request.headers.get("x-video-business-name") || (biz ? biz.name : ""), 160, "Business name");
+    const location = cleanText(request.headers.get("x-video-location") || (biz ? biz.location : ""), 200, "Location");
+    const captionRaw = cleanText(request.headers.get("x-video-caption") || (product ? product.name : (businessName || biz && biz.name || "Video post")), 240, "Caption");
+    const sourceUrlRaw = String(request.headers.get("x-video-source-url") || "").trim();
+    let sourceUrl = "";
+    if (sourceUrlRaw) {
+      let parsed;
+      try { parsed = new URL(sourceUrlRaw); } catch { throw bad("Enter a valid source URL."); }
+      if (!["http:","https:"].includes(parsed.protocol)) throw bad("Source URL must use HTTPS or HTTP.");
+      sourceUrl = parsed.toString().slice(0,1000);
+    }
+    const author = cleanText(request.headers.get("x-video-author") || "", 120, "Creator");
+    const creatorUrlRaw = String(request.headers.get("x-video-creator-url") || "").trim();
+    let creatorUrl = "";
+    if (creatorUrlRaw) { let parsed; try { parsed = new URL(creatorUrlRaw); } catch { throw bad("Enter a valid creator channel URL."); } if (!["http:","https:"].includes(parsed.protocol)) throw bad("Creator URL must use HTTP or HTTPS."); creatorUrl = parsed.toString().slice(0,1000); }
+    const caption = product ? captionRaw + " · Product: " + product.name : captionRaw;
+    const now = Date.now();
+    const thumb = biz ? (safeParseImages(biz.images)[0] || biz.logo || "") : "";
+    const id = "admin_vid_" + crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO discover_videos(id,source_provider,source_title,source_url,caption,category,location,thumbnail_url,video_url,video_url_low,mime_type,width,height,duration_sec,author,license_name,license_url,status,business_name,business_category,business_url,creator_url,procinity_business_id,verification_status,verification_source,owner_user_id,last_verified_at,created_at,updated_at,product_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,"admin_upload",product ? product.name : businessName,sourceUrl,caption,biz ? (biz.category || "Shops") : "Discover",location,thumb,videoUrl,"",rawCt,videoWidth,videoHeight,Math.round(duration),author,"","","active",businessName,biz ? (biz.category || "Shops") : "","",creatorUrl,bizId,"unverified","admin_upload",u.id,0,now,now,productId || "").run();
+    return json({ ok:true,video_id:id,video_url:videoUrl },201);
+  }
   if (path === "admin/payments" && method === "GET") {
     await ensurePaymentsTable(env);
     const u = await requireUser(env, request);
@@ -3735,19 +7258,7 @@ async function handle(request, env, url, ctx = null) {
 
     const ext = rawCt === "video/webm" ? "webm" : "mp4";
     const key = `businesses/${bizId}/videos/${crypto.randomUUID()}.${ext}`;
-    const vidMod = await moderateUploadedVideo(env, {
-      bytes,
-      contentType: rawCt,
-      userId: user.id,
-      bizId,
-      storageKey: key,
-    });
-    if (!vidMod.allowed) {
-      throw bad(vidMod.reason || "Video cannot be published under Procinity's content safety policy.", vidMod.httpStatus || 422);
-    }
-    if (vidMod.durationSec && vidMod.durationSec > VIDEO_MAX_DURATION_SEC) {
-      throw bad(`Videos must be ${VIDEO_MAX_DURATION_SEC} seconds or shorter.`, 400);
-    }
+    // Store immediately without waiting for Gemini or AI moderation.
     const url = await b2PutObject(env, key, bytes, rawCt, "/api/videos/");
     return json({ ok: true, url, key: extractVideoKey(url), mime_type: rawCt, size_bytes: bytes.byteLength }, 201);
   }
@@ -3777,13 +7288,6 @@ async function handle(request, env, url, ctx = null) {
     const caption = cleanText(b.caption, 240, "Caption");
     if (!caption || caption.length < 3) throw bad("Enter a descriptive video caption (at least 3 characters).");
     const videoUrl = cleanVideoSourceUrl(b.video_url, bizId);
-    if (videoUrl.startsWith("/api/videos/")) {
-      const vk = extractVideoKey(videoUrl);
-      const vApproval = await isStorageKeyApproved(env, vk);
-      if (!vApproval.approved) {
-        throw bad(vApproval.reason || "Uploaded video has not cleared content safety verification.", 403);
-      }
-    }
     const rawDur = b.duration_sec != null && b.duration_sec !== "" ? Number(b.duration_sec) : 15;
     if (!Number.isFinite(rawDur) || rawDur <= 0) throw bad("Enter a valid video duration in seconds.");
     if (rawDur > VIDEO_MAX_DURATION_SEC) {
@@ -3915,13 +7419,6 @@ async function handle(request, env, url, ctx = null) {
     }
     if ("video_url" in b) {
       f.video_url = cleanVideoSourceUrl(b.video_url, bizId);
-      if (f.video_url.startsWith("/api/videos/")) {
-        const vk = extractVideoKey(f.video_url);
-        const vApproval = await isStorageKeyApproved(env, vk);
-        if (!vApproval.approved) {
-          throw bad(vApproval.reason || "Uploaded video has not cleared content safety verification.", 403);
-        }
-      }
       f.video_url_low = f.video_url;
       f.source_url = f.video_url;
       f.mime_type = /\.webm(\?|$)/i.test(f.video_url) ? "video/webm" : "video/mp4";
@@ -5830,6 +9327,158 @@ async function handle(request, env, url, ctx = null) {
     return json({ ok: true, unblocked: true });
   }
 
+  // ===== global Shopping messaging destination (verified owner, zero plaintext phone exposure) =====
+  if (path === "me/shopping-destination" && method === "GET") {
+    await ensureShoppingDestinationTables(env);
+    const dest = await env.DB.prepare(
+      "SELECT id, verified_by_user, active FROM shopping_message_destinations WHERE user_id=?"
+    ).bind(user.id).first();
+    const profileCanon = normalizeShoppingPhone(user.phone);
+    const eligible = isShoppingDestOwnerEligible(env, user, profileCanon || getConfiguredShoppingPhone(env));
+    return json({
+      ok: true,
+      eligible,
+      verified: Boolean(dest && dest.verified_by_user === 1),
+      active: Boolean(dest && dest.active === 1 && dest.verified_by_user === 1),
+      has_profile_phone: Boolean(profileCanon),
+    });
+  }
+
+  if (path === "me/shopping-destination/verify" && method === "POST") {
+    await limit(env, "shop_dest_verify:" + user.id, 10, 900);
+    const b = await body();
+    const result = await verifyAndSyncShoppingDestination(env, user, {
+      phone: b && b.use_profile_phone ? undefined : b.phone,
+      updateProfilePhone: !(b && b.use_profile_phone),
+    });
+    return json(result);
+  }
+
+  if (path === "me/shopping-destination" && method === "DELETE") {
+    await ensureShoppingDestinationTables(env);
+    await env.DB.prepare(
+      "UPDATE shopping_message_destinations SET active=0, updated_at=? WHERE user_id=?"
+    ).bind(Date.now(), user.id).run();
+    return json({ ok: true, active: false });
+  }
+
+  if (path === "shopping/message" && method === "POST") {
+    await ensureConversationsTables(env);
+    await ensureModerationTables(env);
+    await ensureShoppingDestinationTables(env);
+    await limit(env, "shopping_msg:" + user.id, 60, 60);
+
+    const standing = await checkUserModerationStanding(env, user.id);
+    if (!standing.allowed) throw bad(standing.reason, 403);
+
+    const dest = await resolveVerifiedShoppingDestination(env);
+    if (!dest.ok || !dest.user) {
+      return json({
+        ok: false,
+        verification_required: true,
+        error: "Direct seller messaging is unavailable until the store account phone is verified.",
+      }, 409);
+    }
+
+    const recipient = dest.user;
+    const recipientId = recipient.id;
+    if (recipientId === user.id) {
+      return json({
+        ok: false,
+        self_recipient: true,
+        error: "This listing routes to your own Procinity account. Open Messages to view customer inquiries.",
+      }, 400);
+    }
+
+    if (await isMessagingBlocked(user.id, recipientId)) {
+      throw bad("Messaging is unavailable for this account.", 403);
+    }
+
+    const [u1, u2] = user.id < recipientId ? [user.id, recipientId] : [recipientId, user.id];
+    let conv = await env.DB.prepare(
+      "SELECT * FROM conversations WHERE user1_id=? AND user2_id=?"
+    ).bind(u1, u2).first();
+    const reused = !!conv;
+
+    if (!conv) {
+      const priv = parseMessagingPrivacy(recipient.state);
+      if (priv.msg === 2) {
+        throw bad("This account does not accept direct messages.", 403);
+      }
+      if (priv.msg === 1) {
+        const follows = await isFollowingForMessaging(user, recipientId, null);
+        if (!follows) {
+          throw bad("Only followers can start a chat with this account.", 403);
+        }
+      }
+    }
+
+    const b = await body();
+    let initialMessage = cleanText(b.initial_message || b.message || b.text || "", 2000, "Message");
+    if (initialMessage) {
+      const mMod = await moderateTextAndLinks(env, {
+        text: initialMessage,
+        userId: user.id,
+        targetType: "direct_message",
+        targetId: user.id,
+        contextLabel: "Direct message",
+        resolveRedirects: false,
+      });
+      if (!mMod.allowed) {
+        throw bad(mMod.reason || "Message violates Procinity's content safety policy.", mMod.httpStatus || 422);
+      }
+    }
+
+    const now = Date.now();
+    if (!conv) {
+      const convId = "conv_" + crypto.randomUUID();
+      await env.DB.prepare(
+        "INSERT INTO conversations(id, user1_id, user2_id, business_id, last_message_text, last_message_at, created_at, updated_at) " +
+        "VALUES(?,?,?,?,?,?,?,?)"
+      ).bind(convId, u1, u2, null, initialMessage || "", now, now, now).run();
+      conv = {
+        id: convId,
+        user1_id: u1,
+        user2_id: u2,
+        business_id: null,
+        last_message_text: initialMessage || "",
+        last_message_at: now,
+        created_at: now,
+        updated_at: now,
+      };
+    }
+
+    if (initialMessage) {
+      const msgId = "msg_" + crypto.randomUUID();
+      await env.DB.prepare(
+        "INSERT INTO direct_messages(id, conversation_id, sender_id, recipient_id, text, read_at, created_at) " +
+        "VALUES(?,?,?,?,?,NULL,?)"
+      ).bind(msgId, conv.id, user.id, recipientId, initialMessage, now).run();
+      await env.DB.prepare(
+        "UPDATE conversations SET last_message_text=?, last_message_at=?, updated_at=? WHERE id=?"
+      ).bind(initialMessage, now, now, conv.id).run();
+      conv.last_message_text = initialMessage;
+      conv.last_message_at = now;
+    }
+
+    await env.DB.prepare(
+      "UPDATE direct_messages SET read_at=? WHERE conversation_id=? AND recipient_id=? AND read_at IS NULL"
+    ).bind(now, conv.id, user.id).run();
+
+    const msgsRes = await env.DB.prepare(
+      "SELECT id, conversation_id, sender_id, recipient_id, text, read_at, created_at " +
+      "FROM direct_messages WHERE conversation_id=? ORDER BY created_at ASC LIMIT 100"
+    ).bind(conv.id).all();
+
+    return json({
+      ok: true,
+      reused,
+      conversation: conv,
+      recipient: messagingPublicUser(recipient),
+      messages: msgsRes.results || [],
+    }, reused ? 200 : 201);
+  }
+
   // ===== direct messaging & user lookup =====
   function messagingPublicUser(u) {
     if (!u) return null;
@@ -5931,7 +9580,7 @@ async function handle(request, env, url, ctx = null) {
 
     const rows = await env.DB.prepare(
       "SELECT id, user1_id, user2_id, business_id, last_message_text, last_message_at, created_at, updated_at " +
-      "FROM conversations WHERE user1_id=? OR user2_id=? ORDER BY last_message_at DESC LIMIT 50"
+      "FROM conversations WHERE (user1_id=? OR user2_id=?) AND EXISTS (SELECT 1 FROM direct_messages dm WHERE dm.conversation_id=conversations.id) ORDER BY last_message_at DESC LIMIT 50"
     ).bind(user.id, user.id).all();
 
     const convList = rows.results || [];
@@ -6206,6 +9855,9 @@ export default {
       warmBookingsDirectory(env, { force: false, maxBuckets: 2 }),
       verifyAndSyncDiscoverVideos(env),
       syncPersonalCreatorSocialVideos(env, { force: false, includeDiscovery: true, maxItems: 6 }),
+      syncDiscoverSocialSources(env, { maxSources: 4 }),
+      syncDiscoverOEmbedSources(env, { maxSources: 8 }),
+      syncWikimediaSources(env, { maxSources: 12 }),
     ]);
     if (ctx && typeof ctx.waitUntil === "function") {
       ctx.waitUntil(runAll);

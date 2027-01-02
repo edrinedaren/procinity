@@ -1,5 +1,6 @@
 # Procinity - Cloudflare Worker with Static Assets and a D1 database.
 # Deploy with:  npx wrangler deploy      (Cloudflare "Workers Builds" runs this for you from GitHub)
+# Production build trigger: keep this config change-only comment to request a fresh deployment.
 
 # IMPORTANT: this name must be EXACTLY the name of the Worker in your Cloudflare dashboard.
 name = "procinity"
@@ -13,6 +14,10 @@ compatibility_flags = ["nodejs_compat"]
 # Keep plain-text variables you added in the dashboard (GOOGLE_CLIENT_ID, MAIL_FROM)
 # instead of deleting them on every deploy. Secrets are always kept.
 keep_vars = true
+
+[vars]
+# Only this Google-verified account can receive the one-time admin bootstrap.
+ADMIN_BOOTSTRAP_EMAIL = "edrine638@gmail.com"
 
 # ---- Static assets: your Procinity frontend (index.html, auth.js, images, icons ...) ----
 [assets]

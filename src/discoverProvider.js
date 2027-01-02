@@ -1,4 +1,5 @@
 // Verified real-business provider for Discover feed background refresh
+// Deployment trigger check: no runtime behavior changed.
 import {
   VERIFIED_OFFICIAL_RESTAURANTS,
   VERIFIED_UGANDA_HOTELS,
@@ -7,7 +8,16 @@ import {
   VERIFIED_UGANDA_TRIPS,
   VERIFIED_UGANDA_VEHICLE_RENTALS,
 } from "./bookingsProvider.js";
-import { DISCOVER_MASSIVE_CATALOG } from "./discoverBusinessCatalog.js";
+import { clearDiscoverCatalogueCache, loadDiscoverCatalogue } from "./discoverCatalogue.js";
+import { DISCOVER_BUSINESS_IMAGE_POSTS } from "./discoverBusinessImagePosts.js";
+import {
+  DISCOVER_FEED_RULES,
+  discoverBusinessKey,
+  discoverNameKey,
+  rankDiscoverFeed,
+} from "./discoverFeed.js";
+import { getActiveDiscoverVideoPool } from "./discoverVideos.js";
+import { DISCOVER_SOCIAL_RULES, getDiscoverSocialPosts, isDiscoverSocialImageUrl, maybeLazySyncDiscoverSocial } from "./discoverSocialSources.js";
 
 function normKey(s) {
   return String(s || "")
@@ -41,6 +51,7 @@ const VALID_CATS = new Set([
   "Fitness",
   "Automotive",
   "Construction",
+  "Others",
 ]);
 
 function mapCategory(raw) {
@@ -68,7 +79,7 @@ function mapCategory(raw) {
   if (/auto|car|repair|tyre|motor|mechanic|garage|vehicle/.test(low)) return "Automotive";
   if (/construct|hardware|building|tile|plumbing|electrical/.test(low)) return "Construction";
   if (/service|cleaning|laundry|security|catering/.test(low)) return "Services";
-  return "Shops";
+  return "Others";
 }
 
 export const VERIFIED_DISCOVER_BIZ = [
@@ -1087,7 +1098,7 @@ export const VERIFIED_DISCOVER_BIZ = [
     loc: "Kampala, Uganda",
     hours: "Mon–Sat 9:00 AM – 6:00 PM",
     t: "Contemporary Ugandan fashion label crafting sustainable barkcloth and indigenous textile womenswear and statement collections.",
-    logo: "https://www.igcfashion.africa/_next/image/?url=%2Fimages%2Figc-logo-white.PNG&w=96&q=75",
+    logo: "https://www.igcfashion.africa/_next/image/?url=%2Fimages%2Figc-logo-white.PNG&w=256&q=90",
     logoBg: "#0f0f12",
     img: "https://www.igcfashion.africa/_next/image/?url=https%3A%2F%2Fa.storyblok.com%2Ff%2F300256%2F3553x4441%2F5891b2a06d%2Figc-fashion-barkcloth-sustainable-african-high-fashion-uganda-upcycling-indigenous-materials-2.jpg&w=1920&q=100",
     imgs: ["https://www.igcfashion.africa/_next/image/?url=https%3A%2F%2Fa.storyblok.com%2Ff%2F300256%2F3553x4441%2F5891b2a06d%2Figc-fashion-barkcloth-sustainable-african-high-fashion-uganda-upcycling-indigenous-materials-2.jpg&w=1920&q=100"],
@@ -1102,7 +1113,7 @@ export const VERIFIED_DISCOVER_BIZ = [
     loc: "Kampala, Uganda",
     hours: "Mon–Sat 9:00 AM – 6:30 PM",
     t: "Kampala clothing label designing and ethically producing modern everyday womenswear sets, dresses, and resort wear.",
-    logo: "https://static.wixstatic.com/media/90df0f_34885df05a9c487389d4f5909e94b5d6~mv2.png/v1/fill/w_100,h_50,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/Kwesh%2520WEBpng_edited.png",
+    logo: "https://static.wixstatic.com/media/90df0f_34885df05a9c487389d4f5909e94b5d6~mv2.png/v1/fill/w_320,h_160,al_c,q_90,usm_0.66_1.00_0.01,enc_avif,quality_auto/Kwesh%2520WEBpng_edited.png",
     logoBg: "#ffffff",
     img: "https://static.wixstatic.com/media/90df0f_4b0ea19505c64181acb38e472a2223ef~mv2.jpg/v1/fill/w_1280,h_744,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/90df0f_4b0ea19505c64181acb38e472a2223ef~mv2.jpg",
     imgs: ["https://static.wixstatic.com/media/90df0f_4b0ea19505c64181acb38e472a2223ef~mv2.jpg/v1/fill/w_1280,h_744,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/90df0f_4b0ea19505c64181acb38e472a2223ef~mv2.jpg"],
@@ -1123,6 +1134,21 @@ export const VERIFIED_DISCOVER_BIZ = [
     img: "https://i0.wp.com/ninainteriors.co.ug/wp-content/uploads/2026/10/endofyear1-1.webp?ssl=1",
     imgs: ["https://i0.wp.com/ninainteriors.co.ug/wp-content/uploads/2026/10/endofyear1-1.webp?ssl=1"],
     contact: { website: "https://ninainteriors.co.ug/" },
+  },
+  {
+    id: "disc_buildmax_hardware",
+    n: "Buildmax Hardware",
+    c: "Shops",
+    subType: "HardwareShop",
+    e: "🔨",
+    loc: "Kampala, Uganda",
+    hours: "Mon–Sat 8:00 AM – 6:00 PM",
+    t: "Hardware store supplying power tools, electrical fittings, fencing wire, plumbing supplies, and construction equipment across Uganda.",
+    logo: "https://buildmaxhardware.com/img/lo.png",
+    logoBg: "#ffffff",
+    img: "https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&w=1200&q=80",
+    imgs: ["https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&w=1200&q=80"],
+    contact: { website: "https://buildmaxhardware.com/" },
   },
   {
     id: "disc_tile_centre",
@@ -1194,7 +1220,7 @@ export const VERIFIED_DISCOVER_BIZ = [
     loc: "Nalukolongo Industrial Area, Kampala",
     hours: "Daily 6:00 AM – 9:00 PM",
     t: "Ugandan bakery and grain miller in Nalukolongo producing fresh sliced bread, buns, pizzas, confectionery, and fortified wheat flour.",
-    logo: "https://static.wixstatic.com/media/fc7e0b_fc8f1bc146fd4be29199c1c461cd756a~mv2.png/v1/fill/w_86,h_74,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/New%20Logo.png",
+    logo: "https://static.wixstatic.com/media/fc7e0b_fc8f1bc146fd4be29199c1c461cd756a~mv2.png/v1/fill/w_240,h_206,al_c,q_90,usm_0.66_1.00_0.01,enc_avif,quality_auto/New%20Logo.png",
     logoBg: "#ffffff",
     img: "https://static.wixstatic.com/media/fc7e0b_7cd59c8dc9c742da95a6b1327c89207e~mv2.jpg/v1/fill/w_1280,h_600,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/fc7e0b_7cd59c8dc9c742da95a6b1327c89207e~mv2.jpg",
     imgs: ["https://static.wixstatic.com/media/fc7e0b_7cd59c8dc9c742da95a6b1327c89207e~mv2.jpg/v1/fill/w_1280,h_600,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/fc7e0b_7cd59c8dc9c742da95a6b1327c89207e~mv2.jpg"],
@@ -1349,8 +1375,8 @@ export const VERIFIED_DISCOVER_BIZ = [
     t: "Corporate and event catering business in Kampala delivering wedding banquets, office lunches, buffet setups, and hospitality staffing.",
     logo: "https://sasbestfoods.com/brand/logo-mark.webp",
     logoBg: "#ffffff",
-    img: "https://sasbestfoods.com/media/img/chefs-buffet-line-640.webp",
-    imgs: ["https://sasbestfoods.com/media/img/chefs-buffet-line-640.webp"],
+    img: "https://sasbestfoods.com/media/og-image.jpg",
+    imgs: ["https://sasbestfoods.com/media/og-image.jpg"],
     contact: { website: "https://sasbestfoods.com/" },
   },
 ];
@@ -1389,7 +1415,74 @@ const VERIFIED_COVER_OVERRIDES = {
   disc_srv_nakasero_hospital: [
     "https://nakaserohospital.com/wp-content/uploads/2026/05/image-2-1-768x480.jpg",
   ],
+  disc_tr_jinja_source_of_the_nile_trip: [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Crossing_River_Nile.jpg/1280px-Crossing_River_Nile.jpg",
+  ],
+  disc_tr_adrift_uganda_nile_white_water_rafting: [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/RAFTING_ON_THE_SOURCE_OF_THE_NILE_02.jpg/1280px-RAFTING_ON_THE_SOURCE_OF_THE_NILE_02.jpg",
+  ],
+  disc_tr_gorilla_trekking_uganda_primate_safaris: [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/A_Mountain_gorilla_%28Gorilla_beringei_beringei%29_in_Bwindi_Impenetrable_02.jpg/1280px-A_Mountain_gorilla_%28Gorilla_beringei_beringei%29_in_Bwindi_Impenetrable_02.jpg",
+  ],
+  disc_tr_uganda_gorilla_wildlife_safari: [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Bwindi_Impenetrable_National_Park-112393.jpg/1280px-Bwindi_Impenetrable_National_Park-112393.jpg",
+  ],
+  disc_tr_achieve_global_safaris_uganda_tours: [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/1972-1-6_Uganda_-_Murchison_Falls_National_Park_-_Murchison_Falls_dia_2.jpg/1280px-1972-1-6_Uganda_-_Murchison_Falls_National_Park_-_Murchison_Falls_dia_2.jpg",
+  ],
+  disc_tr_uganda_wildlife_authority_national_parks: [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Murchison_Falls_-_by_Boschlech.jpg/1280px-Murchison_Falls_-_by_Boschlech.jpg",
+  ],
 };
+
+// Hosts verified in live HTTP audit to return TLS failures, CAPTCHA/bot walls, 403/404, or HTML instead of image bytes.
+const UNREACHABLE_DISCOVER_IDS = new Set([
+  "disc_quality_cuts",
+  "disc_kikuubo_suppliers",
+  "disc_fresh_cuts",
+  "disc_veh_avis_car_rental_suv_fleet",
+  "disc_online_supermarket",
+  "disc_baoli",
+  "disc_hotel_emin_pasha_hotel_spa",
+  "disc_karveli",
+  "disc_cafe_pap",
+  "disc_wildwaters",
+  "disc_yimba_fashions",
+  "disc_kitman_uganda",
+  "disc_acc_gately_inn_entebbe",
+  "disc_res_java_house",
+  "disc_wamuco_motors",
+  "disc_hotel_hotel_number_5_entebbe",
+  "disc_eye_care_centre",
+  "disc_banana_bar",
+  "disc_latitude0",
+  "disc_res_middle_east_restaurant_uganda",
+  "disc_sline_motors",
+  "disc_veh_entebbe_car_hire",
+  "disc_nomad_kampala",
+  "disc_res_java_house_kampala",
+  "disc_hickory",
+  "disc_veh_self_drive_uganda_toyota_hilux_4x4",
+  "disc_res_the_roots_restaurant",
+  "disc_imaraedge_ict",
+  "disc_fairway",
+  "disc_piato",
+  "disc_car_rental_uganda",
+  "disc_pan_dental",
+  "disc_hotel_imperial_golf_view_hotel",
+  "disc_acc_malakai_eco_lodge",
+  "disc_acc_papyrus_guesthouse_entebbe",
+  "disc_the_lawns",
+  "disc_srv_victoria_school_of_motoring",
+  "disc_tyre_express",
+  "disc_hotel_nile_safari_lodge",
+  "disc_hotel_golf_course_hotel",
+  "disc_acc_crystal_apartments_entebbe",
+  "disc_veh_car_rental_uganda_entebbe_fleet",
+  "disc_srv_ultimate_security_ltd",
+  "disc_veh_rooftop_tent_land_cruiser_v8_4x4_uganda",
+  "disc_hotel_sienna_beach_hotel_entebbe",
+]);
 
 function isVerifiedOfficialCoverUrl(u) {
   if (typeof u !== "string") return false;
@@ -1442,130 +1535,6 @@ function inferSubType(item) {
     return "Supermarket";
   }
   return c;
-}
-
-function isEduItem(item) {
-  if (!item) return false;
-  const st = inferSubType(item);
-  if (st === "School" || st === "University" || st === "DrivingSchool") return true;
-  const text = `${item.n || ""} ${item.t || ""}`.toLowerCase();
-  return /school|academy|university|college|driving school|motoring/.test(text);
-}
-
-function diversifyPool(items, seed, categoryFilter) {
-  if (!items.length) return [];
-  const isSingleCat = Boolean(categoryFilter && categoryFilter !== "All" && categoryFilter !== "Browse");
-  if (isSingleCat) {
-    const bySub = new Map();
-    for (const item of items) {
-      const st = inferSubType(item);
-      if (!bySub.has(st)) bySub.set(st, []);
-      bySub.get(st).push(item);
-    }
-    const subKeys = seededShuffle(Array.from(bySub.keys()), seed + 17);
-    if (categoryFilter === "Services") {
-      subKeys.sort((a, b) => {
-        const aEdu = (a === "School" || a === "University" || a === "DrivingSchool");
-        const bEdu = (b === "School" || b === "University" || b === "DrivingSchool");
-        return (aEdu ? 1 : 0) - (bEdu ? 1 : 0);
-      });
-    }
-    const queues = subKeys.map((k, i) => seededShuffle(bySub.get(k), seed + 101 * (i + 1)));
-    const out = [];
-    let added = true;
-    let lastSub = null;
-    let lastEduIdx = -999;
-    while (added) {
-      added = false;
-      for (let qi = 0; qi < queues.length; qi++) {
-        const q = queues[qi];
-        if (!q.length) continue;
-        const subKey = subKeys[qi];
-        if (subKey === lastSub && queues.some((otherQ, oIdx) => otherQ.length && subKeys[oIdx] !== lastSub)) {
-          continue;
-        }
-        if (isEduItem(q[0]) && (out.length - lastEduIdx) < 8) {
-          continue;
-        }
-        const item = q.shift();
-        out.push(item);
-        lastSub = subKey;
-        if (isEduItem(item)) lastEduIdx = out.length - 1;
-        added = true;
-      }
-      if (!added) {
-        for (const q of queues) {
-          if (q.length) {
-            const item = q.shift();
-            out.push(item);
-            lastSub = inferSubType(item);
-            if (isEduItem(item)) lastEduIdx = out.length - 1;
-            added = true;
-            break;
-          }
-        }
-      }
-    }
-    return out;
-  }
-
-  // Group by category, and within each category round-robin across subTypes
-  const byCat = new Map();
-  for (const item of items) {
-    const c = item.c || "Shops";
-    if (!byCat.has(c)) byCat.set(c, []);
-    byCat.get(c).push(item);
-  }
-  const catKeys = seededShuffle(Array.from(byCat.keys()), seed + 313);
-  const catQueues = new Map();
-  catKeys.forEach((c, ci) => {
-    catQueues.set(c, diversifyPool(byCat.get(c), seed + 503 * (ci + 1), c));
-  });
-
-  const out = [];
-  let added = true;
-  let lastCat = null;
-  let lastEduIdx = -999;
-  while (added) {
-    added = false;
-    for (const c of catKeys) {
-      const q = catQueues.get(c);
-      if (!q || !q.length) continue;
-      // Never repeat the same category consecutively if another category is available
-      if (c === lastCat && catKeys.some(otherC => otherC !== lastCat && (catQueues.get(otherC)?.length > 0))) {
-        continue;
-      }
-      // If next item is educational, ensure gap of at least 10 items
-      let pickIdx = 0;
-      if (isEduItem(q[0]) && (out.length - lastEduIdx) < 10) {
-        const nonEduIdx = q.findIndex(it => !isEduItem(it));
-        if (nonEduIdx >= 0) {
-          pickIdx = nonEduIdx;
-        } else if (catKeys.some(otherC => otherC !== c && (catQueues.get(otherC)?.length > 0))) {
-          continue;
-        }
-      }
-      const item = q.splice(pickIdx, 1)[0];
-      out.push(item);
-      lastCat = item.c;
-      if (isEduItem(item)) lastEduIdx = out.length - 1;
-      added = true;
-    }
-    if (!added) {
-      for (const c of catKeys) {
-        const q = catQueues.get(c);
-        if (q && q.length) {
-          const item = q.shift();
-          out.push(item);
-          lastCat = item.c;
-          if (isEduItem(item)) lastEduIdx = out.length - 1;
-          added = true;
-          break;
-        }
-      }
-    }
-  }
-  return out;
 }
 
 export function getBookingsDiscoverBusinesses() {
@@ -1753,23 +1722,6 @@ export function getBookingsDiscoverBusinesses() {
   return list;
 }
 
-function seededShuffle(arr, seedNum) {
-  const out = arr.slice();
-  let s = (Number(seedNum) || Date.now()) % 2147483647;
-  if (s <= 0) s += 2147483646;
-  const nextRand = () => {
-    s = (s * 16807) % 2147483647;
-    return (s - 1) / 2147483646;
-  };
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(nextRand() * (i + 1));
-    const tmp = out[i];
-    out[i] = out[j];
-    out[j] = tmp;
-  }
-  return out;
-}
-
 function parseDbImages(b) {
   const out = [];
   try {
@@ -1785,103 +1737,717 @@ function parseDbImages(b) {
   return out;
 }
 
-async function fetchRegisteredBusinessMap(env) {
-  const byName = new Map();
-  const byId = new Map();
-  if (!env || !env.DB) return { byName, byId };
-  try {
-    const res = await env.DB.prepare(
-      "SELECT id, name, logo FROM businesses"
-    ).all();
-    const rows = (res && res.results) || [];
-    for (const row of rows) {
-      if (!row || !row.id || !row.name) continue;
-      const validLogo = (typeof row.logo === "string" && row.logo.trim() && !/icon-maskable-512/i.test(row.logo))
-        ? row.logo.trim()
-        : "";
-      const rec = { id: String(row.id), logo: validLogo };
-      byId.set(String(row.id), rec);
-      const nk = normKey(row.name);
-      if (nk && !byName.has(nk)) byName.set(nk, rec);
-    }
-  } catch {}
-  return { byName, byId };
-}
-
-async function fetchDbDiscoverBusinesses(env) {
-  if (!env || !env.DB) return [];
-  try {
-    const res = await env.DB.prepare(
-      "SELECT id, name, category, location, description, phone, email, images, logo FROM businesses ORDER BY created_at DESC LIMIT 30"
-    ).all();
-    const rows = (res && res.results) || [];
-    const out = [];
-    for (const row of rows) {
-      const imgs = parseDbImages(row);
-      const validLogo = (typeof row.logo === "string" && row.logo.trim() && !/icon-maskable-512/i.test(row.logo))
-        ? row.logo.trim()
-        : "";
-      if (!imgs.length) continue;
-      if (!row.name) continue;
-      out.push({
-        id: `disc_db_${row.id}`,
-        registeredId: String(row.id),
-        registered: true,
-        n: String(row.name).trim(),
-        c: mapCategory(row.category),
-        e: "🏪",
-        loc: String(row.location || "").trim(),
-        hours: "",
-        t: String(row.description || "Verified local business on Procinity.").trim(),
-        logo: validLogo,
-        cardImg: validLogo,
-        img: imgs[0],
-        imgs: imgs.slice(0, 5),
-        real: true,
-        contact: {
-          phone: row.phone ? String(row.phone).trim() : "",
-          email: row.email ? String(row.email).trim() : "",
-        },
-      });
-    }
-    return out;
-  } catch {
-    return [];
+// business_posts.created_at is stored as epoch milliseconds; older rows may
+// hold ISO strings. Both must be accepted: treating the number as a date string
+// used to drop every registered business post from Discover.
+function parseTimestamp(v) {
+  if (typeof v === "number" && Number.isFinite(v)) return v < 1e11 ? v * 1000 : v;
+  const s = String(v == null ? "" : v).trim();
+  if (!s) return 0;
+  if (/^\d+(\.\d+)?$/.test(s)) {
+    const n = Number(s);
+    return n < 1e11 ? n * 1000 : n;
   }
+  const d = Date.parse(s);
+  return Number.isFinite(d) ? d : 0;
 }
 
+function validLogo(u) {
+  return (typeof u === "string" && u.trim() && !/icon-maskable-512/i.test(u)) ? u.trim() : "";
+}
+
+function imageIdentity(u) {
+  return String(u || "").trim().replace(/[?#].*$/, "").toLowerCase();
+}
+
+// Every published photo post of every registered business (no age cut-off and
+// no one-post-per-business cap: the ranking engine decides when a business may
+// appear again). Posts hidden by moderation are left out.
 async function fetchDbDiscoverPosts(env) {
   if (!env || !env.DB) return [];
+  const cols = "bp.id, bp.business_id, bp.content, bp.image, bp.created_at, b.name, b.category, b.location, b.logo, b.phone, b.email";
+  const tail = " ORDER BY bp.created_at DESC, bp.id DESC LIMIT 5000";
+  let rows = [];
   try {
     const res = await env.DB.prepare(
-      "SELECT bp.id, bp.business_id, bp.content, bp.image, bp.created_at, b.name, b.category, b.location, b.logo, b.phone, b.email FROM business_posts bp JOIN businesses b ON bp.business_id = b.id ORDER BY bp.created_at DESC LIMIT 30"
+      "SELECT " + cols + ", bp.moderation_status AS moderation_status FROM business_posts bp JOIN businesses b ON bp.business_id = b.id" + tail
+    ).all();
+    rows = (res && res.results) || [];
+  } catch {
+    try {
+      const res = await env.DB.prepare(
+        "SELECT " + cols + " FROM business_posts bp JOIN businesses b ON bp.business_id = b.id" + tail
+      ).all();
+      rows = (res && res.results) || [];
+    } catch {
+      return [];
+    }
+  }
+  const out = [];
+  for (const row of rows) {
+    if (!row || !row.id || !row.business_id || !row.name) continue;
+    const mod = String(row.moderation_status == null ? "active" : row.moderation_status).toLowerCase();
+    if (mod && mod !== "active") continue;
+    const image = typeof row.image === "string" ? row.image.trim() : "";
+    if (!image || !isVerifiedOfficialCoverUrl(image)) continue;
+    const logo = validLogo(row.logo);
+    out.push({
+      id: `disc_post_${row.id}`,
+      postId: String(row.id),
+      kind: "photo",
+      registeredId: String(row.business_id),
+      registered: true,
+      n: String(row.name).trim(),
+      c: mapCategory(row.category),
+      e: "🏪",
+      loc: String(row.location || "").trim(),
+      hours: "",
+      t: String(row.content || "").trim(),
+      logo,
+      cardImg: logo,
+      img: image,
+      imgs: [image],
+      noCard: true,
+      real: true,
+      createdAt: parseTimestamp(row.created_at),
+      contact: {
+        phone: row.phone ? String(row.phone).trim() : "",
+        email: row.email ? String(row.email).trim() : "",
+      },
+    });
+  }
+  return out;
+}
+
+// Video posts published by registered businesses.
+async function fetchDbDiscoverBusinessVideos(env, origin) {
+  if (!env || !env.DB) return [];
+  try {
+    const pool = await getActiveDiscoverVideoPool(env, { origin: origin || "" });
+    return (pool || []).filter((v) => v && v.id && v.procinityBusinessId && v.videoUrl);
+  } catch {
+    return [];
+  }
+}
+
+// Active non-registered Discover videos (creator_personal, peertube,
+// wikimedia_commons, etc.) so the backend feed engine is the single
+// authoritative source for video distribution and Admin Algorithm overrides.
+// Checks table existence first so minimal/isolated test DBs are not mutated.
+async function fetchDbDiscoverFeedVideos(env, origin) {
+  if (!env || !env.DB) return [];
+  try {
+    const check = await env.DB.prepare(
+      "SELECT 1 AS ok FROM discover_videos WHERE status='active' LIMIT 1"
+    ).all();
+    if (!check || !Array.isArray(check.results) || !check.results.length) return [];
+    const pool = await getActiveDiscoverVideoPool(env, { origin: origin || "" });
+    return (pool || []).filter(
+      (v) =>
+        v &&
+        v.id &&
+        v.videoUrl &&
+        !v.procinityBusinessId &&
+        String(v.sourceProvider || "").toLowerCase() !== "admin_upload"
+    );
+  } catch {
+    return [];
+  }
+}
+
+function isBannedDiscoverName(name, id) {
+  const nk = normKey(name);
+  const ik = normKey(id);
+  return !nk || nk === "bold_in_africa" || nk === "jiji_uganda" || nk === "jiji" || ik === "disc_bold_in_africa" || ik === "disc_kiboko_store" || nk.includes("kiboko");
+}
+
+// Remove weak or questionable business listing cards without suppressing any
+// independently published photo or video posts from the same businesses.
+function isBannedDiscoverListingName(name) {
+  const nk = normKey(name);
+  return [
+    "simba_online",
+    "spot_clean_drycleaners",
+    "abraynz_collections",
+    "forest_cottages",
+    "the_nile_porch_restaurant",
+  ].includes(nk);
+}
+
+function categoryMatches(itemCat, categoryFilter) {
+  if (!categoryFilter || categoryFilter === "All" || categoryFilter === "Browse") return true;
+  if (categoryFilter === "Hotels" || categoryFilter === "Resorts") return itemCat === "Hotels" || itemCat === "Resorts";
+  return itemCat === categoryFilter;
+}
+
+/**
+ * Collects every real Discover candidate and groups it by canonical business.
+ * Sources: registered businesses' photo posts, registered businesses' video
+ * posts, registered business listings, the verified business directory, the
+ * verified bookings inventory (restaurants, hotels, rentals, services, trips)
+ * and businesses' public social posts (YouTube, Pinterest).
+ */
+async function buildDiscoverBusinessGroupsUncached(env, { origin = "" } = {}) {
+  const groups = new Map();
+  const aliasByName = new Map(); // name identity -> canonical business key
+  const usedImages = new Set();
+  const report = { photoPosts: 0, videoPosts: 0, registeredListings: 0, directoryListings: 0, bookingsListings: 0, businessPhotoPosts: 0, businessPhotoBusinesses: 0, socialPosts: 0, socialBusinesses: 0, droppedDuplicates: 0 };
+
+  const dbBusinesses = await fetchDbDiscoverBusinessRows(env);
+  // Oldest registration owns the name, so duplicate registrations of one
+  // business collapse into a single business identity.
+  const ordered = dbBusinesses.slice().sort((a, b) => (a.createdAt - b.createdAt) || String(a.id).localeCompare(String(b.id)));
+  const keyByRegisteredId = new Map();
+  for (const row of ordered) {
+    const nk = discoverNameKey(row.name);
+    let key = nk ? aliasByName.get(nk) : "";
+    if (!key) {
+      key = discoverBusinessKey({ registeredId: row.id });
+      if (nk) aliasByName.set(nk, key);
+      groups.set(key, {
+        key,
+        name: row.name,
+        category: mapCategory(row.category),
+        subType: "",
+        tier: 1,
+        registeredId: row.id,
+        logo: row.logo,
+        items: [],
+        listing: null,
+        row,
+      });
+    }
+    keyByRegisteredId.set(String(row.id), key);
+  }
+
+  const addContent = (g, item) => {
+    if (!g || !item || !item.id) return false;
+    if (g.items.some((x) => x.id === item.id)) {
+      report.droppedDuplicates++;
+      return false;
+    }
+    const imgKey = imageIdentity(item.kind === "video" ? (item.video && item.video.videoUrl) : item.img);
+    // Apply uniform media-identity deduplication to every source, including
+    // admin uploads, so no source bypasses normal image/media variety rules.
+    if (imgKey) {
+      if (usedImages.has(imgKey)) {
+        report.droppedDuplicates++;
+        return false;
+      }
+      usedImages.add(imgKey);
+    }
+    g.items.push(item);
+    return true;
+  };
+
+  // 1. Photo posts by registered businesses.
+  for (const post of await fetchDbDiscoverPosts(env)) {
+    if (isBannedDiscoverName(post.n, post.id)) continue;
+    const g = groups.get(keyByRegisteredId.get(post.registeredId) || "");
+    if (!g) continue;
+    if (addContent(g, { ...post, registeredId: g.registeredId, logo: g.logo, cardImg: g.logo })) {
+      report.photoPosts++;
+      g.tier = 0;
+    }
+  }
+
+  // 2. Video posts by registered businesses.
+  for (const v of await fetchDbDiscoverBusinessVideos(env, origin)) {
+    const g = groups.get(keyByRegisteredId.get(String(v.procinityBusinessId)) || "");
+    if (!g || isBannedDiscoverName(g.name, v.id)) continue;
+    const added = addContent(g, {
+      id: `disc_post_vid_${v.id}`,
+      videoId: String(v.id),
+      kind: "video",
+      video: v,
+      registeredId: g.registeredId,
+      registered: true,
+      n: g.name,
+      c: g.category,
+      e: "🎬",
+      loc: String(v.location || g.row.location || "").trim(),
+      hours: "",
+      t: String(v.caption || "").trim(),
+      logo: g.logo,
+      cardImg: g.logo,
+      img: String(v.thumbnailUrl || "").trim(),
+      imgs: v.thumbnailUrl ? [String(v.thumbnailUrl).trim()] : [],
+      noCard: true,
+      real: true,
+      createdAt: 0,
+      contact: {},
+    });
+    if (added) {
+      report.videoPosts++;
+      g.tier = 0;
+    }
+  }
+
+  // 2b. Active Discover videos not linked to a registered business so the
+  // backend manages the full 25–30% video share and Admin Algorithm overrides.
+  for (const v of await fetchDbDiscoverFeedVideos(env, origin)) {
+    const businessName = String(v.businessName || v.author || "Discover").trim();
+    if (isBannedDiscoverName(businessName, v.id)) continue;
+    const nk = discoverNameKey(businessName);
+    let key = (nk && aliasByName.get(nk)) || "";
+    if (!key) {
+      key = discoverBusinessKey({ name: businessName });
+      if (!key) continue;
+      if (nk) aliasByName.set(nk, key);
+      groups.set(key, {
+        key,
+        name: businessName,
+        category: mapCategory(v.category || "Others"),
+        subType: "",
+        tier: 2,
+        registeredId: "",
+        logo: "",
+        items: [],
+      });
+    }
+    const g = groups.get(key);
+    if (!g) continue;
+    const src = String(v.sourceProvider || "procinity").toLowerCase();
+    const added = addContent(g, {
+      id: `disc_vid_${v.id}`,
+      videoId: String(v.id),
+      kind: "video",
+      source: src,
+      sourceUrl: String(v.sourceUrl || ""),
+      video: v,
+      registeredId: g.registeredId || "",
+      registered: Boolean(g.registeredId),
+      n: g.name,
+      c: g.category,
+      e: "🎬",
+      loc: String(v.location || "").trim(),
+      hours: "",
+      t: String(v.caption || "").trim(),
+      logo: g.logo || "",
+      cardImg: g.logo || "",
+      img: String(v.thumbnailUrl || "").trim(),
+      imgs: v.thumbnailUrl ? [String(v.thumbnailUrl).trim()] : [],
+      noCard: true,
+      real: true,
+      createdAt: parseTimestamp(v.createdAt || v.created_at) || 0,
+      contact: v.sourceUrl ? { website: v.sourceUrl } : {},
+    });
+    if (added) report.videoPosts++;
+  }
+
+  // Admin-uploaded Discover photos and videos participate in the exact same
+  // distribution and ranking pipeline as ordinary posts (no tier priority).
+  try {
+    let adminPhotos = { results: [] };
+    try {
+      adminPhotos = await env.DB.prepare(
+        "SELECT id,caption,image_url,creator_name,creator_url,original_url,business_name,business_id,category,location,created_at " +
+        "FROM admin_discover_posts WHERE status='active' ORDER BY created_at DESC LIMIT 3000"
+      ).all();
+    } catch {
+      adminPhotos = await env.DB.prepare(
+        "SELECT id,caption,image_url,creator_name,original_url,business_name,category,location,created_at " +
+        "FROM admin_discover_posts WHERE status='active' ORDER BY created_at DESC LIMIT 3000"
+      ).all();
+    }
+    for (const p of adminPhotos.results || []) {
+      if (!p || !p.id || !p.image_url || isBannedDiscoverName(p.business_name || p.creator_name, p.id)) continue;
+      const businessName = String(p.business_name || p.creator_name || "Procinity Discover").trim();
+      const bizId = String(p.business_id || "").trim();
+      const nk = discoverNameKey(businessName);
+      let key = (bizId && keyByRegisteredId.get(bizId)) || (nk && aliasByName.get(nk)) || "";
+      if (!key) {
+        key = discoverBusinessKey({ registeredId: bizId, name: businessName });
+        if (nk) aliasByName.set(nk, key);
+        groups.set(key, { key, name: businessName, category: mapCategory(p.category || "Others"), subType: "", tier: 2, registeredId: bizId, logo: "", items: [] });
+      }
+      const g = groups.get(key);
+      if (!g) continue;
+      const added = addContent(g, {
+        id: "disc_admin_photo_" + String(p.id),
+        kind: "photo",
+        source: "admin_upload",
+        sourceUrl: String(p.original_url || ""),
+        creatorUrl: String(p.creator_url || ""),
+        registeredId: g.registeredId || "",
+        registered: Boolean(g.registeredId),
+        n: g.name,
+        c: g.category,
+        e: "📷",
+        loc: String(p.location || ""),
+        hours: "",
+        t: String(p.caption || "").trim(),
+        logo: g.logo || "",
+        cardImg: g.logo || "",
+        img: String(p.image_url || "").trim(),
+        imgs: [String(p.image_url || "").trim()],
+        noCard: true,
+        real: true,
+        createdAt: Number(p.created_at) || 0,
+        contact: p.original_url ? { website: p.original_url } : {},
+      });
+      if (added) report.photoPosts++;
+    }
+  } catch (err) {
+    console.error("[Discover admin photos]", err && err.message ? err.message : err);
+  }
+
+  try {
+    let adminVideos = { results: [] };
+    try {
+      adminVideos = await env.DB.prepare(
+        "SELECT id,caption,video_url,thumbnail_url,mime_type,author,creator_url,source_url,business_name,procinity_business_id,category,location,created_at " +
+        "FROM discover_videos WHERE source_provider='admin_upload' AND status='active' ORDER BY created_at DESC LIMIT 3000"
+      ).all();
+    } catch {
+      adminVideos = await env.DB.prepare(
+        "SELECT id,caption,video_url,thumbnail_url,author,source_url,business_name,procinity_business_id,category,location,created_at " +
+        "FROM discover_videos WHERE source_provider='admin_upload' AND status='active' ORDER BY created_at DESC LIMIT 3000"
+      ).all();
+    }
+    for (const v of adminVideos.results || []) {
+      if (!v || !v.id || !v.video_url) continue;
+      const businessName = String(v.business_name || v.author || "Procinity Discover").trim();
+      const bizId = String(v.procinity_business_id || "").trim();
+      const nk = discoverNameKey(businessName);
+      let key = (bizId && keyByRegisteredId.get(bizId)) || (nk && aliasByName.get(nk)) || "";
+      if (!key) {
+        key = discoverBusinessKey({ registeredId: bizId, name: businessName });
+        if (nk) aliasByName.set(nk, key);
+        groups.set(key, { key, name: businessName, category: mapCategory(v.category || "Others"), subType: "", tier: 2, registeredId: bizId, logo: "", items: [] });
+      }
+      const g = groups.get(key);
+      if (!g) continue;
+      const added = addContent(g, {
+        id: "disc_admin_video_" + String(v.id),
+        videoId: String(v.id),
+        kind: "video",
+        source: "admin_upload",
+        sourceUrl: String(v.source_url || ""),
+        video: {
+          id: String(v.id),
+          sourceProvider: "admin_upload",
+          videoUrl: String(v.video_url),
+          sourceUrl: String(v.source_url || ""),
+          thumbnailUrl: String(v.thumbnail_url || ""),
+          mimeType: String(v.mime_type || (String(v.video_url).toLowerCase().endsWith(".webm") ? "video/webm" : "video/mp4")),
+          caption: String(v.caption || "").trim(),
+          businessName,
+          author: String(v.author || businessName),
+          category: mapCategory(v.category || "Others"),
+          location: String(v.location || ""),
+        },
+        registeredId: g.registeredId || "",
+        registered: Boolean(g.registeredId),
+        n: g.name,
+        c: g.category,
+        e: "🎬",
+        loc: String(v.location || ""),
+        hours: "",
+        t: String(v.caption || "").trim(),
+        logo: g.logo || "",
+        cardImg: g.logo || "",
+        img: String(v.thumbnail_url || "").trim(),
+        imgs: v.thumbnail_url ? [String(v.thumbnail_url).trim()] : [],
+        noCard: true,
+        real: true,
+        createdAt: Number(v.created_at) || 0,
+        contact: v.source_url ? { website: v.source_url } : {},
+      });
+      if (added) report.videoPosts++;
+    }
+  } catch (err) {
+    console.error("[Discover admin videos]", err && err.message ? err.message : err);
+  }
+
+  // Newest post first inside each business; photo and video posts alternate
+  // when a business has both.
+  for (const g of groups.values()) {
+    const photos = g.items.filter((x) => x.kind === "photo").sort((a, b) => b.createdAt - a.createdAt);
+    const videos = g.items.filter((x) => x.kind === "video");
+    const merged = [];
+    while (photos.length || videos.length) {
+      if (photos.length) merged.push(photos.shift());
+      if (videos.length) merged.push(videos.shift());
+    }
+    g.items = merged;
+  }
+
+  // 3. Registered business listings: only for businesses with no post yet.
+  for (const g of groups.values()) {
+    if (g.items.length) continue;
+    const row = g.row;
+    if (isBannedDiscoverName(row.name, row.id) || isBannedDiscoverListingName(row.name)) continue;
+    const imgs = row.imgs.filter((u) => !usedImages.has(imageIdentity(u)));
+    if (!imgs.length) continue;
+    // Listing covers must not reserve images used by real feed posts.
+    g.items.push({
+      id: `disc_db_${row.id}`,
+      kind: "listing",
+      registeredId: g.registeredId,
+      registered: true,
+      n: row.name,
+      c: g.category,
+      e: "🏪",
+      loc: row.location,
+      hours: "",
+      t: row.description || "Verified local business on Procinity.",
+      logo: g.logo,
+      cardImg: g.logo,
+      img: imgs[0],
+      imgs: imgs.slice(0, 5),
+      real: true,
+      createdAt: row.createdAt,
+      contact: { phone: row.phone, email: row.email },
+    });
+    report.registeredListings++;
+  }
+
+  // 4. Verified business directory, then 5. verified bookings inventory
+  // (real businesses not yet registered). Directory entries win name clashes.
+  const catalogueBiz = await loadDiscoverCatalogue(env);
+  const directoryBiz = catalogueBiz.length ? catalogueBiz : VERIFIED_DISCOVER_BIZ;
+  const directoryCount = directoryBiz.length;
+  const staticBiz = directoryBiz.concat(getBookingsDiscoverBusinesses());
+  for (let si = 0; si < staticBiz.length; si++) {
+    const item = staticBiz[si];
+    if (!item || !item.id || !item.n) continue;
+    // Category stock imagery is not a real business photo; keep it out of Discover.
+    if (item.mediaScope === "category") continue;
+    if (UNREACHABLE_DISCOVER_IDS.has(item.id) || isBannedDiscoverName(item.n, item.id) || isBannedDiscoverListingName(item.n)) continue;
+    if (!isVerifiedOfficialCoverUrl(item.img)) continue;
+    const nk = discoverNameKey(item.n);
+    if (!nk || aliasByName.has(nk)) {
+      report.droppedDuplicates++;
+      continue; // already represented by a registered business or an earlier entry
+    }
+    const imgKey = imageIdentity(item.img);
+    if (usedImages.has(imgKey)) {
+      report.droppedDuplicates++;
+      continue;
+    }
+    const key = discoverBusinessKey({ name: item.n });
+    aliasByName.set(nk, key);
+    groups.set(key, {
+      key,
+      name: item.n,
+      category: mapCategory(item.c),
+      subType: "",
+      tier: 2,
+      registeredId: "",
+      logo: "",
+      items: [{ ...item, kind: item._kind === "photo" ? "photo" : "listing", registered: false, registeredId: "", logo: "", cardImg: "", real: true }],
+    });
+    if (si < directoryCount) report.directoryListings++;
+    else report.bookingsListings++;
+  }
+
+  // 6. Official business photo posts sourced from the businesses' own public
+  // websites. These are independent posts, not extra copies of catalogue
+  // gallery images. They attach to an existing canonical business if present.
+  for (const biz of DISCOVER_BUSINESS_IMAGE_POSTS) {
+    if (!biz || !biz.id || !biz.n || isBannedDiscoverName(biz.n, biz.id)) continue;
+    const nk = discoverNameKey(biz.n);
+    if (!nk) continue;
+    let key = aliasByName.get(nk);
+    let g = key ? groups.get(key) : null;
+    if (!g) {
+      key = discoverBusinessKey({ name: biz.n });
+      aliasByName.set(nk, key);
+      g = {
+        key,
+        name: biz.n,
+        category: mapCategory(biz.c),
+        subType: "",
+        tier: 0,
+        registeredId: "",
+        logo: "",
+        items: [],
+      };
+      groups.set(key, g);
+    }
+    let countedBusinessPhotoGroup = false;
+    for (const post of Array.isArray(biz.posts) ? biz.posts : []) {
+      if (!post || !post.id) continue;
+      const rawImgs = Array.isArray(post.imgs) && post.imgs.length ? post.imgs : [post.img];
+      const postImgs = rawImgs
+        .map((u) => (typeof u === "string" ? u.trim() : ""))
+        .filter(isVerifiedOfficialCoverUrl);
+      if (!postImgs.length) continue;
+      const added = addContent(g, {
+        id: `disc_post_official_${post.id}`,
+        kind: "photo",
+        source: "procinity",
+        sourceUrl: biz.website || "",
+        registeredId: g.registeredId || "",
+        registered: Boolean(g.registeredId),
+        n: g.name,
+        c: g.category,
+        e: g.category === "Restaurants" ? "🍽️" : g.category === "Technology" ? "📱" : "🛍️",
+        loc: biz.loc || "Uganda",
+        hours: "",
+        t: String(post.caption || "").trim(),
+        logo: g.logo || "",
+        cardImg: g.logo || "",
+        img: postImgs[0],
+        imgs: postImgs,
+        noCard: true,
+        real: true,
+        createdAt: Number(post.createdAt) || 0,
+        contact: biz.website ? { website: biz.website } : {},
+      });
+      if (added) {
+        report.businessPhotoPosts++;
+        if (!countedBusinessPhotoGroup) {
+          report.businessPhotoBusinesses++;
+          countedBusinessPhotoGroup = true;
+        }
+        g.tier = 0;
+      }
+    }
+  }
+
+  // 6. Cached and approved social posts published by businesses. They
+  // attach to the matching business when it is already in Discover, otherwise
+  // the business is introduced through its posts.
+  const socialPerBiz = new Map();
+  for (const sp of await getDiscoverSocialPosts(env)) {
+    const spPlatform = String(sp && sp.platform || "").trim().toLowerCase();
+    const spId = String(sp && sp.id || "").trim().toLowerCase();
+    const spLink = String(sp && sp.link || "").trim().toLowerCase();
+    if (
+      spPlatform.startsWith("youtube") ||
+      spId.startsWith("youtube_") ||
+      /(?:^|\/\/|\.)(?:youtube(?:-nocookie)?\.com|youtu\.be)(?:\/|$)/i.test(spLink)
+    ) continue;
+    if (isBannedDiscoverName(sp.name, sp.id) || !isDiscoverSocialImageUrl(sp.image)) continue;
+    const nk = discoverNameKey(sp.name);
+    if (!nk) continue;
+    let key = aliasByName.get(nk);
+    if (!key) {
+      key = discoverBusinessKey({ name: sp.name });
+      aliasByName.set(nk, key);
+      groups.set(key, {
+        key,
+        name: sp.name,
+        category: mapCategory(sp.category),
+        subType: "",
+        tier: 2,
+        registeredId: "",
+        logo: "",
+        items: [],
+      });
+      report.socialBusinesses++;
+    }
+    const g = groups.get(key);
+    if (!g) continue;
+    const count = socialPerBiz.get(key) || 0;
+    if (count >= DISCOVER_SOCIAL_RULES.MAX_POSTS_PER_BUSINESS) continue;
+    const added = addContent(g, {
+      id: `disc_post_soc_${sp.id}`,
+      kind: "photo",
+      source: sp.platform,
+      sourceUrl: sp.link,
+      registeredId: g.registeredId || "",
+      registered: Boolean(g.registeredId),
+      n: g.name,
+      c: g.category,
+      e: ({ youtube: "▶️", pinterest: "📌", tiktok: "🎵", instagram: "📷" })[sp.platform] || "🏪",
+      loc: sp.loc || "Uganda",
+      hours: "",
+      t: sp.caption,
+      logo: g.logo || "",
+      cardImg: g.logo || "",
+      img: sp.image,
+      imgs: [sp.image],
+      noCard: true,
+      real: true,
+      createdAt: sp.createdAt,
+      contact: sp.link ? { website: sp.link } : {},
+    });
+    if (added) {
+      socialPerBiz.set(key, count + 1);
+      report.socialPosts++;
+    }
+  }
+
+  const out = [];
+  for (const g of groups.values()) {
+    if (!g.items.length) continue;
+    g.subType = inferSubType({ ...g.items[0], n: g.name, c: g.category });
+    for (const it of g.items) it.subType = g.subType;
+    delete g.row;
+    delete g.listing;
+    out.push(g);
+  }
+  return { groups: out, report };
+}
+
+const DISCOVER_GROUPS_CACHE_TTL_MS = 30000;
+let discoverGroupsCache = null;
+let discoverGroupsCachePromise = null;
+let discoverGroupsCachePromiseOrigin = "";
+
+export function invalidateDiscoverGroupsCache() {
+  discoverGroupsCache = null;
+  discoverGroupsCachePromise = null;
+  discoverGroupsCachePromiseOrigin = "";
+  clearDiscoverCatalogueCache();
+}
+
+export async function buildDiscoverBusinessGroups(env, { origin = "" } = {}) {
+  const cacheOrigin = String(origin || "");
+  const now = Date.now();
+  if (discoverGroupsCache &&
+      discoverGroupsCache.origin === cacheOrigin &&
+      now - discoverGroupsCache.at < DISCOVER_GROUPS_CACHE_TTL_MS) {
+    return { groups: discoverGroupsCache.groups, report: { ...discoverGroupsCache.report } };
+  }
+
+  if (discoverGroupsCachePromise && discoverGroupsCachePromiseOrigin === cacheOrigin) {
+    return discoverGroupsCachePromise;
+  }
+
+  const pending = buildDiscoverBusinessGroupsUncached(env, { origin: cacheOrigin });
+  discoverGroupsCachePromiseOrigin = cacheOrigin;
+  discoverGroupsCachePromise = pending.then((result) => {
+    discoverGroupsCache = {
+      origin: cacheOrigin,
+      at: Date.now(),
+      groups: result.groups,
+      report: { ...result.report },
+    };
+    return { groups: result.groups, report: { ...result.report } };
+  }).finally(() => {
+    if (discoverGroupsCachePromiseOrigin === cacheOrigin) {
+      discoverGroupsCachePromise = null;
+      discoverGroupsCachePromiseOrigin = "";
+    }
+  });
+  return discoverGroupsCachePromise;
+}
+
+async function fetchDbDiscoverBusinessRows(env) {
+  if (!env || !env.DB) return [];
+  try {
+    const res = await env.DB.prepare(
+      "SELECT id, name, category, location, description, phone, email, images, logo, created_at FROM businesses ORDER BY created_at DESC, id DESC LIMIT 5000"
     ).all();
     const rows = (res && res.results) || [];
     const out = [];
     for (const row of rows) {
-      if (!row.image || !isVerifiedOfficialCoverUrl(row.image)) continue;
-      const validLogo = (typeof row.logo === "string" && row.logo.trim() && !/icon-maskable-512/i.test(row.logo))
-        ? row.logo.trim()
-        : "";
+      if (!row || !row.id || !row.name || !String(row.name).trim()) continue;
       out.push({
-        id: `disc_post_${row.id}`,
-        registeredId: String(row.business_id || ""),
-        registered: true,
-        n: String(row.name || "Verified Business").trim(),
-        c: mapCategory(row.category),
-        e: "🏪",
-        loc: String(row.location || "").trim(),
-        hours: "",
-        t: String(row.content || "Business update on Procinity.").trim(),
-        logo: validLogo,
-        cardImg: validLogo,
-        img: row.image.trim(),
-        imgs: [row.image.trim()],
-        real: true,
-        contact: {
-          phone: row.phone ? String(row.phone).trim() : "",
-          email: row.email ? String(row.email).trim() : "",
-        },
+        id: String(row.id),
+        name: String(row.name).trim(),
+        category: row.category,
+        location: String(row.location || "").trim(),
+        description: String(row.description || "").trim(),
+        phone: row.phone ? String(row.phone).trim() : "",
+        email: row.email ? String(row.email).trim() : "",
+        logo: validLogo(row.logo),
+        imgs: parseDbImages(row),
+        createdAt: parseTimestamp(row.created_at),
       });
     }
     return out;
@@ -1890,95 +2456,360 @@ async function fetchDbDiscoverPosts(env) {
   }
 }
 
-export async function getLiveDiscoverReal(env, params = {}) {
-  const excludeRaw = String(params.exclude || "").trim();
-  const excludeSet = new Set(
-    excludeRaw
-      .split(",")
-      .map((x) => normKey(x))
-      .filter(Boolean)
-  );
+function toList(v) {
+  if (Array.isArray(v)) return v;
+  return String(v || "").split(",").map((x) => x.trim()).filter(Boolean);
+}
 
+const _discoverAdminOverrideReady = new WeakSet();
+async function ensureDiscoverAdminOverrides(env) {
+  if (!env || !env.DB) return;
+  if (_discoverAdminOverrideReady.has(env.DB)) return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS discover_admin_overrides (item_id TEXT PRIMARY KEY, rank INTEGER NOT NULL DEFAULT 5, frozen INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)").run();
+  _discoverAdminOverrideReady.add(env.DB);
+}
+async function loadDiscoverAdminOverrides(env) {
+  if (!env || !env.DB) return new Map();
+  await ensureDiscoverAdminOverrides(env);
+  const rows = await env.DB.prepare("SELECT item_id,rank,frozen,deleted FROM discover_admin_overrides").all();
+  return new Map((rows.results || []).map((row) => [String(row.item_id), {
+    rank: Math.max(1, Math.min(10, Number(row.rank) || 5)),
+    frozen: Number(row.frozen) === 1,
+    deleted: Number(row.deleted) === 1,
+  }]));
+}
+function applyDiscoverAdminOverrides(groups, overrides) {
+  return groups.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => !(overrides.get(String(item.id)) || {}).deleted).map((item) => {
+      const override = overrides.get(String(item.id)) || {};
+      return { ...item, adminRank: override.rank || 5, adminFrozen: !!override.frozen };
+    }),
+  })).filter((group) => group.items.length);
+}
+export async function getAdminDiscoverItems(env, { origin = "" } = {}) {
+  const built = await buildDiscoverBusinessGroups(env, { origin });
+  const overrides = await loadDiscoverAdminOverrides(env);
+  return applyDiscoverAdminOverrides(built.groups, overrides).flatMap((group) =>
+    group.items.map((item) => ({
+      id: String(item.id),
+      kind: String(item.kind || "photo"),
+      caption: String(item.t || item.caption || item.n || ""),
+      image_url: String(item.img || item.cardImg || item.logo || ""),
+      video_url: String(item.video && item.video.videoUrl || ""),
+      business_name: String(item.n || group.name || ""),
+      category: String(item.c || group.category || "Others"),
+      source: String(item.source || "procinity"),
+      original_url: String(item.sourceUrl || item.originalUrl || item.video && item.video.sourceUrl || ""),
+      created_at: Number(item.createdAt || item.created_at || 0),
+      rank: Number(item.adminRank || 5),
+      frozen: !!item.adminFrozen,
+    }))
+  );
+}
+
+const _discoverExposureReady = new WeakSet();
+const DISCOVER_EXPOSURE_MAX_ROWS = 4000;
+async function ensureDiscoverExposureTable(env) {
+  if (!env || !env.DB) return false;
+  if (_discoverExposureReady.has(env.DB)) return true;
+  try {
+    await env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS discover_item_exposure (" +
+      "viewer_key TEXT NOT NULL, " +
+      "item_id TEXT NOT NULL, " +
+      "impressions INTEGER NOT NULL DEFAULT 0, " +
+      "last_seen_at INTEGER NOT NULL DEFAULT 0, " +
+      "PRIMARY KEY (viewer_key, item_id))"
+    ).run();
+    try {
+      await env.DB.prepare(
+        "CREATE INDEX IF NOT EXISTS idx_discover_item_exposure_viewer ON discover_item_exposure(viewer_key, last_seen_at DESC)"
+      ).run();
+    } catch {}
+    _discoverExposureReady.add(env.DB);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function mergeCountObjects(dbMap, rawClient) {
+  const merged = new Map();
+  if (dbMap instanceof Map) {
+    for (const [k, v] of dbMap.entries()) {
+      const n = Number(v);
+      if (k && Number.isFinite(n) && n > 0) merged.set(String(k), Math.floor(n));
+    }
+  }
+  if (rawClient && typeof rawClient === "object") {
+    const entries = rawClient instanceof Map ? rawClient.entries() : Object.entries(rawClient);
+    for (const [k, v] of entries) {
+      const key = String(k || "").trim().slice(0, 160);
+      const n = Number(v);
+      if (!key || !Number.isFinite(n) || n <= 0) continue;
+      const prev = merged.get(key) || 0;
+      if (n > prev) merged.set(key, Math.min(100000, Math.floor(n)));
+      if (merged.size >= 15000) break;
+    }
+  }
+  return merged.size ? merged : null;
+}
+
+async function loadDiscoverExposure(env, viewerKey) {
+  const key = String(viewerKey || "").trim().slice(0, 96);
+  if (!key || !env || !env.DB) return null;
+  try {
+    const ok = await ensureDiscoverExposureTable(env);
+    if (!ok) return null;
+    const res = await env.DB.prepare(
+      "SELECT item_id, impressions, last_seen_at FROM discover_item_exposure WHERE viewer_key=? ORDER BY last_seen_at DESC LIMIT ?"
+    ).bind(key, DISCOVER_EXPOSURE_MAX_ROWS).all();
+    const counts = new Map();
+    const recentItems = [];
+    const rows = (res && res.results) || [];
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const row = rows[i];
+      const id = String(row && row.item_id || "").trim();
+      const imp = Number(row && row.impressions || 0);
+      if (id && imp > 0) {
+        counts.set(id, imp);
+        recentItems.push(id);
+      }
+    }
+    return { counts, recentItems };
+  } catch {
+    return null;
+  }
+}
+
+function generateFeedSeed() {
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      return (buf[0] >>> 0) || Date.now();
+    }
+  } catch {}
+  return Math.floor(Date.now() + Math.random() * 1e9);
+}
+
+function mergeRecentLists(dbList, clientList, max = 2000) {
+  const combined = [];
+  if (Array.isArray(dbList)) for (const x of dbList) if (x) combined.push(String(x));
+  if (Array.isArray(clientList)) for (const x of clientList) if (x) combined.push(String(x));
+  const seen = new Set();
+  const rev = [];
+  for (let i = combined.length - 1; i >= 0; i--) {
+    const k = combined[i];
+    if (!seen.has(k)) {
+      seen.add(k);
+      rev.push(k);
+      if (rev.length >= max) break;
+    }
+  }
+  rev.reverse();
+  return rev;
+}
+
+async function recordDiscoverExposure(env, viewerKey, items, pageOffset = 0) {
+  const key = String(viewerKey || "").trim().slice(0, 96);
+  if (!key || !env || !env.DB || !Array.isArray(items) || !items.length) return 0;
+  try {
+    const ok = await ensureDiscoverExposureTable(env);
+    if (!ok) return 0;
+    const now = Date.now();
+    // Encode feed position into last_seen_at so earlier (higher) positions keep
+    // strictly higher timestamps than lower positions on the same page/session.
+    const offsetBase = Math.max(0, Math.floor(Number(pageOffset) || 0)) * 4;
+    const seen = new Set();
+    const ids = [];
+    for (const it of items) {
+      const id = String(it && it.id || "").trim().slice(0, 160);
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        ids.push(id);
+      }
+      if (ids.length >= 120) break;
+    }
+    if (!ids.length) return 0;
+    const stmts = ids.map((id, idx) =>
+      env.DB.prepare(
+        "INSERT INTO discover_item_exposure (viewer_key, item_id, impressions, last_seen_at) " +
+        "VALUES (?, ?, 1, ?) " +
+        "ON CONFLICT(viewer_key, item_id) DO UPDATE SET " +
+        "impressions = discover_item_exposure.impressions + 1, " +
+        "last_seen_at = excluded.last_seen_at"
+      ).bind(key, id, now - offsetBase - idx)
+    );
+    if (typeof env.DB.batch === "function") {
+      await env.DB.batch(stmts);
+    } else {
+      for (const s of stmts) await s.run();
+    }
+    return ids.length;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Discover feed page. The session is carried by the client:
+ *   seen / seenItems     - businesses and items already displayed this session
+ *   recent / recentItems - businesses and items displayed in earlier sessions
+ *   viewerKey            - optional viewer identifier for persistent D1 exposure counts
+ *   itemCounts/bizCounts - optional cumulative exposure counts
+ * Each call returns the next page for that session: businesses not yet shown
+ * come first, and cumulative exposure rotates the full eligible pool fairly.
+ */
+export async function getDiscoverFeed(env, params = {}) {
+  const R = DISCOVER_FEED_RULES;
+  const parsedSeed = Number(params.seed);
+  const seed = Number.isFinite(parsedSeed) && parsedSeed > 0 ? Math.floor(parsedSeed) : generateFeedSeed();
+  const limit = Math.min(Math.max(parseInt(params.limit, 10) || R.PAGE_SIZE, 1), R.MAX_PAGE_SIZE);
+  const category = String(params.category || "").trim();
+  const singleCategory = Boolean(category && category !== "All" && category !== "Browse");
+  const viewerKey = String(params.viewerKey || "").trim().slice(0, 96);
+
+  maybeLazySyncDiscoverSocial(env, params.ctx);
+  const [{ groups: builtGroups, report }, overrides, dbExposure] = await Promise.all([
+    buildDiscoverBusinessGroups(env, { origin: params.origin || "" }),
+    loadDiscoverAdminOverrides(env),
+    viewerKey ? loadDiscoverExposure(env, viewerKey) : Promise.resolve(null),
+  ]);
+  const groups = applyDiscoverAdminOverrides(builtGroups, overrides);
+  // Frozen items (business cards and posts) must NEVER appear in Discover,
+  // regardless of ranking, source, pagination, or eligible pool size.
+  const eligibleGroups = groups
+    .map((group) => ({ ...group, items: group.items.filter((item) => !item.adminFrozen) }))
+    .filter((group) => group.items.length);
+  const pool = singleCategory ? eligibleGroups.filter((g) => categoryMatches(g.category, category)) : eligibleGroups;
+
+  const dbItemCounts = dbExposure && dbExposure.counts ? dbExposure.counts : null;
+  const dbRecentItems = dbExposure && Array.isArray(dbExposure.recentItems) ? dbExposure.recentItems : [];
+  const itemToBizKey = new Map();
+  for (const g of eligibleGroups) {
+    for (const it of g.items) {
+      itemToBizKey.set(String(it.id), g.key);
+    }
+  }
+  const dbRecentBiz = [];
+  for (const id of dbRecentItems) {
+    const bk = itemToBizKey.get(String(id));
+    if (bk) dbRecentBiz.push(bk);
+  }
+
+  // Derive business-level cumulative impressions from DB item counts so
+  // multi-post businesses do not escape exposure balancing across refreshes.
+  const dbBizCounts = new Map();
+  if (dbItemCounts) {
+    for (const [id, imp] of dbItemCounts.entries()) {
+      const bk = itemToBizKey.get(id);
+      if (bk) dbBizCounts.set(bk, (dbBizCounts.get(bk) || 0) + imp);
+    }
+  }
+
+  const itemCounts = mergeCountObjects(dbItemCounts, params.itemCounts);
+  const bizCounts = mergeCountObjects(dbBizCounts.size ? dbBizCounts : null, params.bizCounts);
+  const mergedRecentItems = mergeRecentLists(dbRecentItems, toList(params.recentItems), R.MAX_SESSION_KEYS);
+  const mergedRecentBiz = mergeRecentLists(dbRecentBiz, toList(params.recent), R.MAX_SESSION_KEYS);
+
+  const seenParam = toList(params.seen);
+  const seenItemsParam = toList(params.seenItems);
+  const clientPrevTopItems = toList(params.prevTopItems);
+  const clientPrevTopBiz = toList(params.prevTopBiz);
+
+  // When the client supplies exact top-first order from the previous refresh,
+  // honor it directly. Otherwise fall back to the latest DB exposure order
+  // (top-first, since recordDiscoverExposure encodes pos 0 with the max ts).
+  const prevTopItems = clientPrevTopItems.length
+    ? clientPrevTopItems
+    : dbRecentItems.slice(-100).reverse();
+  const prevTopBiz = clientPrevTopBiz.length
+    ? clientPrevTopBiz
+    : prevTopItems.map((id) => itemToBizKey.get(String(id)) || "").filter(Boolean);
+
+  const ranked = rankDiscoverFeed({
+    groups: pool,
+    seed,
+    seen: seenParam,
+    seenItems: seenItemsParam,
+    recent: mergedRecentBiz,
+    recentItems: mergedRecentItems,
+    prevTopItems,
+    prevTopBiz,
+    itemCounts,
+    bizCounts,
+    limit,
+    singleCategory,
+  });
+
+  if (viewerKey && params.record !== false && ranked.items.length) {
+    await recordDiscoverExposure(env, viewerKey, ranked.items, seenItemsParam.length);
+  }
+
+  return {
+    ok: true,
+    provider: "Procinity Discover",
+    items: ranked.items,
+    hasMore: ranked.hasMore,
+    seed,
+    limit,
+    stats: ranked.stats,
+    pool: {
+      businesses: ranked.totalBusinesses,
+      unseenBusinessesLeft: ranked.unseenBusinessesLeft,
+      repeatGap: ranked.repeatGap,
+      ...report,
+    },
+    fetchedAt: Date.now(),
+  };
+}
+
+// Offset-based entry point kept for app versions that still call
+// /api/discover/real. It serves the same business-diverse order.
+export async function getLiveDiscoverReal(env, params = {}) {
   const seed = Number(params.seed) || Date.now();
   const page = Math.max(1, parseInt(params.page, 10) || 1);
   const limit = Math.min(Math.max(parseInt(params.limit, 10) || 100, 10), 300);
   const offset = params.offset != null && params.offset !== ""
     ? Math.max(0, parseInt(params.offset, 10) || 0)
     : (page - 1) * limit;
+  const category = String(params.category || "").trim();
+  const singleCategory = Boolean(category && category !== "All" && category !== "Browse");
+  const viewerKey = String(params.viewerKey || "").trim().slice(0, 96);
 
-  const categoryFilter = String(params.category || "").trim();
+  const excludeIds = new Set(toList(params.exclude).map(normKey));
+  const excludeNames = new Set(toList(params.excludeBusinesses).map((x) => discoverNameKey(x)));
 
-  const regMap = await fetchRegisteredBusinessMap(env);
-  const dbItems = await fetchDbDiscoverBusinesses(env);
-  const dbPosts = await fetchDbDiscoverPosts(env);
-  const bookingItems = getBookingsDiscoverBusinesses();
-  const combined = [...dbPosts, ...dbItems, ...VERIFIED_DISCOVER_BIZ, ...bookingItems, ...DISCOVER_MASSIVE_CATALOG];
+  const [{ groups: builtGroups }, overrides, dbExposure] = await Promise.all([
+    buildDiscoverBusinessGroups(env, { origin: params.origin || "" }),
+    loadDiscoverAdminOverrides(env),
+    viewerKey ? loadDiscoverExposure(env, viewerKey) : Promise.resolve(null),
+  ]);
+  const groups = applyDiscoverAdminOverrides(builtGroups, overrides)
+    .map((group) => ({ ...group, items: group.items.filter((item) => !item.adminFrozen) }))
+    .filter((group) => group.items.length);
+  const pool = groups.filter((g) => {
+    if (singleCategory && !categoryMatches(g.category, category)) return false;
+    if (excludeNames.has(discoverNameKey(g.name))) return false;
+    if (g.registeredId && excludeIds.has(normKey(g.registeredId))) return false;
+    return g.items.some((it) => it.kind !== "listing" && !excludeIds.has(normKey(it.id)));
+  }).map((g) => ({ ...g, items: g.items.filter((it) => !excludeIds.has(normKey(it.id))) }));
+  const dbItemCounts = dbExposure && dbExposure.counts ? dbExposure.counts : null;
+  const itemCounts = mergeCountObjects(dbItemCounts, params.itemCounts);
 
-  // Dedupe by normalized name; accept all valid businesses immediately
-  const seen = new Set();
-  const deduped = [];
-  for (const item of combined) {
-    const nk = normKey(item.n);
-    const ik = normKey(item.id);
-    if (!nk || seen.has(nk) || !isVerifiedOfficialCoverUrl(item.img) || nk === "bold_in_africa" || ik === "disc_bold_in_africa" || ik === "disc_kiboko_store" || nk.includes("kiboko") || (item.n && /kiboko/i.test(item.n)) || nk.includes("buildmax") || ik.includes("buildmax")) continue;
-    seen.add(nk);
-
-    const isCatMatch = !categoryFilter || categoryFilter === "All" || categoryFilter === "Browse" ||
-      ((categoryFilter === "Hotels" || categoryFilter === "Resorts")
-        ? (item.c === "Hotels" || item.c === "Resorts")
-        : (item.c === categoryFilter));
-    if (!isCatMatch) {
-      continue;
-    }
-
-    const regMatch = item.registered
-      ? { id: item.registeredId || "", logo: item.logo || "" }
-      : (regMap.byName.get(nk) || null);
-    const isRegistered = Boolean(regMatch);
-
-    deduped.push({
-      ...item,
-      id: item.id || `disc_${nk}`,
-      key: ik || nk,
-      subType: inferSubType(item),
-      real: true,
-      registered: isRegistered,
-      registeredId: isRegistered && regMatch.id ? regMatch.id : "",
-      logo: isRegistered ? (regMatch.logo || "") : "",
-      cardImg: isRegistered ? (regMatch.logo || "") : "",
-    });
-  }
-
-  // Prioritize businesses NOT in the client's currently shown/exclude set so refreshes bring fresh businesses
-  const unseenPool = [];
-  const seenPool = [];
-  for (const item of deduped) {
-    const ik = normKey(item.id);
-    const nk = normKey(item.n);
-    if (excludeSet.has(ik) || excludeSet.has(nk)) {
-      seenPool.push(item);
-    } else {
-      unseenPool.push(item);
-    }
-  }
-
-  const rotatedUnseen = diversifyPool(unseenPool, seed, categoryFilter);
-  const rotatedSeen = diversifyPool(seenPool, seed + 7919, categoryFilter);
-  const ordered = rotatedUnseen.concat(rotatedSeen);
-
-  // Paginated slice
-  const pagedItems = ordered.slice(offset, offset + limit);
-
+  const ranked = rankDiscoverFeed({ groups: pool, seed, itemCounts, limit: offset + limit + 1, singleCategory });
+  const items = ranked.items.slice(offset, offset + limit).map((it) => ({ ...it, key: normKey(it.id) }));
   return {
     ok: true,
     provider: "Procinity Verified Business Directory",
-    items: pagedItems,
+    items,
     page,
     limit,
     offset,
-    hasMore: (offset + limit) < ordered.length,
-    totalPool: deduped.length,
+    hasMore: ranked.items.length > offset + limit || ranked.hasMore,
+    totalPool: ranked.totalBusinesses,
     fetchedAt: Date.now(),
   };
 }
-

@@ -829,5 +829,229 @@ test("Messaging UI & Navigation (node:vm): Compose in Messages, Shopping Message
   assert.equal(doc.getElementById("modal").className, "", "No contact details modal must NOT open");
   assert.ok(doc.getElementById("msgPage") && doc.getElementById("mgUnavailCard"), "Unavailable notice must render inside #msgPage");
   assert.ok(doc.getElementById("mgUnavailCard").textContent.includes("Unclaimed Corner Stall"), "Explanation names the business/listing");
+  doc.getElementById("msgPage")._navClose();
+  await flush();
+
+  // TEST 5: Global Shopping Placeholder routes through POST /api/shopping/message regardless of category or placeholder owner
+  fetchCalls.length = 0;
+  let origFetch = sandbox.fetch;
+  sandbox.fetch = (url, opts) => {
+    fetchCalls.push({ url, opts });
+    if (url === "/api/shopping/message" && opts && opts.method === "POST") {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({
+          ok: true,
+          reused: false,
+          conversation: { id: "conv_shop_global", user1_id: "alice_1", user2_id: "store_owner_1", business_id: null },
+          recipient: { id: "store_owner_1", name: "Darren Store", handle: "darrenstore", avatar: "" },
+          messages: [],
+        }),
+      });
+    }
+    return origFetch(url, opts);
+  };
+  const itemOverlay = doc.createElement("div");
+  itemOverlay.id = "itemPage";
+  doc.body.appendChild(itemOverlay);
+  sandbox.pxOpenShoppingMessage({
+    is_shopping_placeholder: true,
+    item_id: "it_3",
+    item_category: "Tech",
+    placeholder_owner: "Lumen Accessories",
+    name: "Lumen Accessories",
+    product_name: "Louis Vuitton Monogram Wireless Headphones",
+  });
+  await flush();
+  const shopCall = fetchCalls.find((c) => c.url === "/api/shopping/message");
+  assert.ok(shopCall, "Shopping placeholder must call POST /api/shopping/message");
+  assert.ok(doc.getElementById("convPage"), "Shopping placeholder must open #convPage");
+  assert.equal(doc.getElementById("cvName").textContent, "Darren Store");
+  sandbox.history.back();
+  await flush();
+  assert.equal(doc.getElementById("convPage"), null, "Back closes #convPage");
+  sandbox.history.back();
+  await flush();
+  assert.equal(doc.getElementById("msgPage"), null, "Back closes #msgPage");
+  assert.ok(doc.getElementById("itemPage"), "Back returns reliably to #itemPage");
+  itemOverlay.remove();
+});
+
+test("Global Shopping Messaging Destination: Verification, Privacy, Reuse & Permissions", async () => {
+  const testPhoneLocal = "0700123456";
+  const testPhoneIntl = "+256 700 123 456";
+  const ownerEmail = "store.owner@example.com";
+  const { env, sqlite } = createTestEnv({
+    ADMIN_BOOTSTRAP_EMAIL: ownerEmail,
+    SHOPPING_MESSAGE_PHONE: testPhoneLocal,
+  });
+
+  // 1. Register store owner (without verifying phone yet) and two separate buyer accounts
+  const ownerRes = await apiCall(env, "POST", "auth/signup", {
+    email: ownerEmail,
+    password: "OwnerPassword123!",
+    name: "Store Owner",
+  });
+  assert.equal(ownerRes.status, 200);
+  const ownerId = ownerRes.data.user.id;
+
+  const buyer1Res = await apiCall(env, "POST", "auth/signup", {
+    email: "buyer1@example.com",
+    password: "BuyerPassword123!",
+    name: "Buyer One",
+  });
+  assert.equal(buyer1Res.status, 200);
+
+  const buyer2Res = await apiCall(env, "POST", "auth/signup", {
+    email: "buyer2@example.com",
+    password: "BuyerPassword123!",
+    name: "Buyer Two",
+  });
+  assert.equal(buyer2Res.status, 200);
+
+  // 2. Unauthenticated Shopping message must require sign-in (401)
+  const unauthRes = await apiCall(env, "POST", "shopping/message", {
+    item_id: "it_0",
+    item_name: "Milano Puffer",
+    item_category: "Apparel",
+    placeholder_owner: "Threadline Boutique",
+  });
+  assert.equal(unauthRes.status, 401);
+
+  // 3. Before verification, Shopping routing MUST NOT activate and MUST NOT leak phone number
+  const preVerifyRes = await apiCall(env, "POST", "shopping/message", {
+    item_id: "it_0",
+    item_name: "Milano Puffer",
+    item_category: "Apparel",
+    placeholder_owner: "Threadline Boutique",
+  }, buyer1Res.cookie);
+  assert.equal(preVerifyRes.status, 409);
+  assert.equal(preVerifyRes.data.verification_required, true);
+  assert.ok(!JSON.stringify(preVerifyRes.data).includes(testPhoneLocal));
+  assert.ok(!JSON.stringify(preVerifyRes.data).includes("700123456"));
+
+  // 4. Unauthorized non-owner account MUST NOT be allowed to claim/verify the destination phone
+  const hijackAttempt = await apiCall(env, "POST", "me/shopping-destination/verify", {
+    phone: testPhoneLocal,
+  }, buyer1Res.cookie);
+  assert.equal(hijackAttempt.status, 403);
+
+  // 5. Wrong phone number on owner account MUST be rejected
+  const wrongPhoneRes = await apiCall(env, "POST", "me/shopping-destination/verify", {
+    phone: "0799888777",
+  }, ownerRes.cookie);
+  assert.equal(wrongPhoneRes.status, 403);
+
+  // 6. Owner verifies with equivalent normalized format (+256 700 123 456 -> matches 0700123456)
+  const verifyRes = await apiCall(env, "POST", "me/shopping-destination/verify", {
+    phone: testPhoneIntl,
+  }, ownerRes.cookie);
+  assert.equal(verifyRes.status, 200);
+  assert.equal(verifyRes.data.ok, true);
+  assert.equal(verifyRes.data.verified, true);
+  assert.equal(verifyRes.data.active, true);
+  assert.ok(!JSON.stringify(verifyRes.data).includes(testPhoneLocal), "Verify response must not echo phone");
+
+  // Confirm NO duplicate account was created (exact same 3 users)
+  const userCountRow = sqlite.prepare("SELECT COUNT(*) AS c FROM users").get();
+  assert.equal(userCountRow.c, 3, "Verification must associate with existing user ID without creating duplicate accounts");
+
+  // Confirm destination table stores only hashed phone identifier, not plaintext
+  const destRow = sqlite.prepare("SELECT user_id, phone_hash, verified_by_user, active FROM shopping_message_destinations").get();
+  assert.equal(destRow.user_id, ownerId);
+  assert.equal(destRow.verified_by_user, 1);
+  assert.equal(destRow.active, 1);
+  assert.ok(!destRow.phone_hash.includes("700123456"), "phone_hash must never store plaintext digits");
+
+  // 7. Buyer1 taps Message on placeholder #1 (Threadline Boutique / Apparel) -> creates conversation with owner
+  const chat1 = await apiCall(env, "POST", "shopping/message", {
+    item_id: "it_0",
+    item_name: "Milano Corduroy-Yoke Puffer Jacket",
+    item_category: "Apparel",
+    placeholder_owner: "Threadline Boutique",
+  }, buyer1Res.cookie);
+  assert.equal(chat1.status, 201);
+  assert.equal(chat1.data.ok, true);
+  assert.equal(chat1.data.reused, false);
+  assert.equal(chat1.data.recipient.id, ownerId);
+  assert.equal(chat1.data.recipient.phone, undefined, "Recipient object must NEVER expose phone");
+  assert.equal(chat1.data.recipient.email, undefined, "Recipient object must NEVER expose email");
+  assert.ok(!JSON.stringify(chat1.data).includes("700123456"));
+
+  // 8. Buyer1 taps Message on placeholder #2 (Spark Electric Repairs / Vehicles) -> REUSES same conversation
+  const chat2 = await apiCall(env, "POST", "shopping/message", {
+    item_id: "it_55",
+    item_name: "Silver Sports Coupe",
+    item_category: "Vehicles",
+    placeholder_owner: "Spark Electric Repairs",
+  }, buyer1Res.cookie);
+  assert.equal(chat2.status, 200);
+  assert.equal(chat2.data.ok, true);
+  assert.equal(chat2.data.reused, true);
+  assert.equal(chat2.data.conversation.id, chat1.data.conversation.id, "Must reuse existing conversation");
+
+  // 9. Buyer1 sends message and Owner receives + replies cleanly
+  const send1 = await apiCall(env, "POST", `conversations/${chat1.data.conversation.id}/messages`, {
+    text: "Is the Milano jacket still available?",
+  }, buyer1Res.cookie);
+  assert.equal(send1.status, 201);
+
+  const ownerInbox = await apiCall(env, "GET", "conversations", undefined, ownerRes.cookie);
+  assert.equal(ownerInbox.status, 200);
+  assert.equal(ownerInbox.data.conversations.length, 1);
+  assert.equal(ownerInbox.data.conversations[0].id, chat1.data.conversation.id);
+  assert.ok(!JSON.stringify(ownerInbox.data).includes("700123456"));
+
+  // 10. Buyer2 gets a SEPARATE conversation with Owner and NEVER sees Buyer1's conversation
+  const b2Chat = await apiCall(env, "POST", "shopping/message", {
+    item_id: "it_3",
+    item_name: "Headphones",
+    item_category: "Tech",
+    placeholder_owner: "Lumen Accessories",
+  }, buyer2Res.cookie);
+  assert.equal(b2Chat.status, 201);
+  assert.notEqual(b2Chat.data.conversation.id, chat1.data.conversation.id);
+
+  const b2ReadB1 = await apiCall(env, "GET", `conversations/${chat1.data.conversation.id}`, undefined, buyer2Res.cookie);
+  assert.equal(b2ReadB1.status, 403, "Buyer2 must never access Buyer1's conversation");
+
+  // 11. Owner messaging own Shopping placeholder returns safe self_recipient error (400)
+  const selfChat = await apiCall(env, "POST", "shopping/message", {
+    item_id: "it_0",
+    placeholder_owner: "Threadline Boutique",
+  }, ownerRes.cookie);
+  assert.equal(selfChat.status, 400);
+  assert.equal(selfChat.data.self_recipient, true);
+
+  // 12. Search, lookup, and public products/businesses NEVER expose user phone numbers
+  const lookupRes = await apiCall(env, "GET", "users/lookup?q=Store", undefined, buyer1Res.cookie);
+  assert.equal(lookupRes.status, 200);
+  assert.ok(!JSON.stringify(lookupRes.data).includes("700123456"));
+
+  const searchRes = await apiCall(env, "GET", "search?q=Store", undefined, buyer1Res.cookie);
+  assert.equal(searchRes.status, 200);
+  assert.ok(!JSON.stringify(searchRes.data).includes("700123456"));
+
+  // 13. Privacy: Blocked buyer cannot message verified store owner via Shopping endpoint
+  const blockRes = await apiCall(env, "POST", "blocks", {
+    entity_type: "user",
+    entity_id: buyer2Res.data.user.id,
+    name: "Buyer Two",
+  }, ownerRes.cookie);
+  assert.equal(blockRes.status, 201);
+  const blockedAttempt = await apiCall(env, "POST", "shopping/message", {
+    item_id: "it_4",
+  }, buyer2Res.cookie);
+  assert.equal(blockedAttempt.status, 403);
+
+  // 14. Changing owner's phone on profile away from verified number deactivates routing until re-verified
+  const changePhone = await apiCall(env, "PATCH", "me", { phone: "+256700999888" }, ownerRes.cookie);
+  assert.equal(changePhone.status, 200);
+  const postChangeAttempt = await apiCall(env, "POST", "shopping/message", {
+    item_id: "it_0",
+  }, buyer1Res.cookie);
+  assert.equal(postChangeAttempt.status, 409);
+  assert.equal(postChangeAttempt.data.verification_required, true);
 });
 

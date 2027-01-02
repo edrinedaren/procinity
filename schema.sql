@@ -27,6 +27,101 @@ CREATE TABLE IF NOT EXISTS sessions (
   ua TEXT
 );
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+CREATE TABLE IF NOT EXISTS admin_usage_sessions (
+  session_id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  country TEXT NOT NULL DEFAULT 'Unknown',
+  active_seconds INTEGER NOT NULL DEFAULT 0,
+  first_seen_at INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_admin_usage_user_last ON admin_usage_sessions(user_id,last_seen_at DESC);
+CREATE INDEX IF NOT EXISTS idx_admin_usage_country_last ON admin_usage_sessions(country,last_seen_at DESC);
+
+CREATE TABLE IF NOT EXISTS admin_usage_daily (
+  user_id TEXT NOT NULL,
+  day TEXT NOT NULL,
+  active_seconds INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(user_id,day)
+);
+
+CREATE TABLE IF NOT EXISTS site_visitors (
+  visitor_id TEXT PRIMARY KEY,
+  first_seen_at INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL,
+  visit_count INTEGER NOT NULL DEFAULT 1,
+  is_admin_seen INTEGER NOT NULL DEFAULT 0,
+  last_user_id TEXT NOT NULL DEFAULT '',
+  last_device_type TEXT NOT NULL DEFAULT 'unknown'
+);
+CREATE INDEX IF NOT EXISTS idx_site_visitors_last_seen ON site_visitors(last_seen_at DESC);
+
+CREATE TABLE IF NOT EXISTS site_visits (
+  visit_id TEXT PRIMARY KEY,
+  visitor_id TEXT NOT NULL,
+  user_id TEXT NOT NULL DEFAULT '',
+  is_authenticated INTEGER NOT NULL DEFAULT 0,
+  is_admin INTEGER NOT NULL DEFAULT 0,
+  is_returning INTEGER NOT NULL DEFAULT 0,
+  device_type TEXT NOT NULL DEFAULT 'unknown',
+  path TEXT NOT NULL DEFAULT '/',
+  referrer TEXT NOT NULL DEFAULT '',
+  user_agent TEXT NOT NULL DEFAULT '',
+  page_views INTEGER NOT NULL DEFAULT 1,
+  first_seen_at INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_site_visits_visitor ON site_visits(visitor_id, last_seen_at DESC);
+CREATE INDEX IF NOT EXISTS idx_site_visits_last_seen ON site_visits(last_seen_at DESC);
+CREATE INDEX IF NOT EXISTS idx_site_visits_admin_seen ON site_visits(is_admin, last_seen_at DESC);
+
+CREATE TABLE IF NOT EXISTS site_usage_sessions (
+  session_id TEXT PRIMARY KEY,
+  visitor_id TEXT NOT NULL,
+  user_id TEXT NOT NULL DEFAULT '',
+  is_admin INTEGER NOT NULL DEFAULT 0,
+  active_seconds INTEGER NOT NULL DEFAULT 0,
+  first_seen_at INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_site_usage_last_seen ON site_usage_sessions(last_seen_at DESC);
+CREATE INDEX IF NOT EXISTS idx_site_usage_admin_seen ON site_usage_sessions(is_admin, last_seen_at DESC);
+
+CREATE TABLE IF NOT EXISTS site_usage_daily (
+  visitor_id TEXT NOT NULL,
+  day TEXT NOT NULL,
+  active_seconds INTEGER NOT NULL DEFAULT 0,
+  is_admin INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(visitor_id, day)
+);
+
+CREATE TABLE IF NOT EXISTS site_page_view_events (
+  event_id TEXT PRIMARY KEY,
+  visit_id TEXT NOT NULL,
+  visitor_id TEXT NOT NULL,
+  user_id TEXT NOT NULL DEFAULT '',
+  is_admin INTEGER NOT NULL DEFAULT 0,
+  path TEXT NOT NULL DEFAULT '/',
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_site_pv_visit ON site_page_view_events(visit_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS registration_events (
+  user_id TEXT PRIMARY KEY,
+  visitor_id TEXT NOT NULL DEFAULT '',
+  visit_id TEXT NOT NULL DEFAULT '',
+  auth_method TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_registration_events_created ON registration_events(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_registration_events_visitor ON registration_events(visitor_id);
+
+CREATE TABLE IF NOT EXISTS analytics_counters (
+  day TEXT NOT NULL,
+  metric TEXT NOT NULL,
+  count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(day, metric)
+);
 
 CREATE TABLE IF NOT EXISTS passkeys (
   id TEXT PRIMARY KEY,
@@ -377,6 +472,7 @@ CREATE TABLE IF NOT EXISTS discover_videos (
   verification_status TEXT NOT NULL DEFAULT 'unverified',
   verification_source TEXT NOT NULL DEFAULT '',
   owner_user_id TEXT,
+  product_id TEXT NOT NULL DEFAULT '',
   upstream_platform TEXT NOT NULL DEFAULT '',
   upstream_post_ref TEXT NOT NULL DEFAULT '',
   upstream_video_url TEXT NOT NULL DEFAULT '',
@@ -593,4 +689,18 @@ CREATE TABLE IF NOT EXISTS user_moderation_status (
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_user_mod_email ON user_moderation_status(email_normalized);
+
+CREATE TABLE IF NOT EXISTS shopping_message_destinations (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL UNIQUE,
+  phone_hash TEXT NOT NULL UNIQUE,
+  verified_by_user INTEGER NOT NULL DEFAULT 0,
+  verified_at INTEGER,
+  active INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_shopping_dest_active ON shopping_message_destinations(active, verified_by_user);
+CREATE INDEX IF NOT EXISTS idx_shopping_dest_phone_hash ON shopping_message_destinations(phone_hash);
 
