@@ -979,9 +979,12 @@
             '<span class="pxw-id-val" data-wallet-id="1">' + escHtml(wal.wallet_id || "—") + '</span>' +
             '<button type="button" class="pxw-icon-btn" aria-label="Copy Wallet ID" title="Copy Wallet ID" onclick="walletCopyMyId()">' + pxwIcon("copy") + '</button>' +
           '</div>' +
-          '<button type="button" class="pxw-withdraw-btn' + (W.sub === "withdraw" ? ' on' : '') + '" data-wallet-action="withdraw" aria-label="Withdraw" title="Withdraw" onclick="walletSwitchSub(\'withdraw\')">' +
-            pxwIcon("withdraw") +
-          '</button>' +
+          '<div style="display:flex;flex-direction:column;align-items:center;gap:4px">' +
+            '<button type="button" class="pxw-withdraw-btn' + (W.sub === "withdraw" ? ' on' : '') + '" data-wallet-action="withdraw" aria-label="Withdraw" title="Withdraw" onclick="walletSwitchSub(\'withdraw\')">' +
+              pxwIcon("withdraw") +
+            '</button>' +
+            '<span class="pxw-act-label"' + (W.sub === "withdraw" ? ' style="color:var(--act)"' : '') + '>Withdraw</span>' +
+          '</div>' +
         '</div>' +
       '</header>';
 
