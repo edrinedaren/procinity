@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 58" width="88" height="58">
+  <rect width="88" height="58" rx="12" fill="#0C1B2E"/>
+  <rect x="0.5" y="0.5" width="87" height="57" rx="11.5" fill="none" stroke="rgba(255,255,255,0.12)"/>
+  <g transform="translate(18, 9)">
+    <path fill="#2ECC71" d="M26 1L3 11h46L26 1z"/>
+    <rect x="5" y="12.5" width="42" height="2" fill="#E2E8F0"/>
+    <rect x="8" y="16" width="4.5" height="13" rx="1" fill="#E2E8F0"/>
+    <rect x="17.5" y="16" width="4.5" height="13" rx="1" fill="#E2E8F0"/>
+    <rect x="27" y="16" width="4.5" height="13" rx="1" fill="#E2E8F0"/>
+    <rect x="36.5" y="16" width="4.5" height="13" rx="1" fill="#E2E8F0"/>
+    <rect x="5" y="30.5" width="42" height="3" rx="1" fill="#E2E8F0"/>
+    <rect x="2" y="35" width="48" height="2" fill="#64748B"/>
+  </g>
+  <text x="44" y="51" text-anchor="middle" fill="#94A3B8" font-family="'Inter', system-ui, -apple-system, sans-serif" font-weight="700" font-size="7.5" letter-spacing="1">EFT · RTGS</text>
+</svg>

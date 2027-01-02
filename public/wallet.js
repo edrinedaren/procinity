@@ -250,7 +250,15 @@
       ".pxw-row-date{font-size:11.5px;color:var(--mu);margin-top:2px}",
       ".pxw-rail-ico{width:36px;height:36px;border-radius:10px;background:var(--pxw-soft);color:var(--mu);display:grid;place-items:center;flex:none}",
       ".pxw-rail-ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}",
-      ".pxw-rail-curr{font-size:12px;font-weight:500;color:var(--mu);text-align:right;flex:0 1 auto;max-width:42%;line-height:1.3;overflow-wrap:break-word}",
+      ".pxw-rail-badge{display:flex;align-items:center;justify-content:center;width:44px;height:29px;border-radius:7px;overflow:hidden;flex:none;background:var(--pxw-surf);box-shadow:0 1px 3px rgba(0,0,0,.35)}",
+      ".pxw-rail-badge-img{width:100%;height:100%;object-fit:cover;display:block}",
+      ".pxw-rail-sub{font-size:12px;color:var(--mu);margin-top:2px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".pxw-rail-right{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:0 0 auto;max-width:44%;text-align:right}",
+      ".pxw-speed-tag{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.07);color:var(--mu);font-size:11px;font-weight:600;white-space:nowrap;line-height:1.2}",
+      ".pxw-speed-tag.instant{background:rgba(46,255,185,.12);color:var(--act)}",
+      "html[data-theme='light'] .pxw-speed-tag.instant{background:rgba(0,163,122,.12);color:#059669}",
+      ".pxw-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor}",
+      ".pxw-rail-curr{font-size:11.5px;font-weight:550;color:var(--mu);font-variant-numeric:tabular-nums;white-space:nowrap}",
       ".pxw-empty{padding:10px 0 6px;font-size:13.5px;color:var(--mu)}",
       ".pxw-divider{height:1px;background:var(--pxw-div);margin:14px 0}",
       ".pxw-form{display:grid;grid-template-columns:minmax(0,1fr);width:100%;max-width:100%;min-width:0;gap:14px;padding-top:4px}",
@@ -279,7 +287,7 @@
       ".pxw-err{color:var(--pxw-err);font-size:13px;font-weight:500;overflow-wrap:anywhere}",
       ".pxw-ok{color:var(--act);font-size:13px;font-weight:500;overflow-wrap:anywhere}",
       ".pxw-guest{display:grid;grid-template-columns:minmax(0,1fr);width:100%;min-width:0;padding:28px 0;gap:14px}",
-      "@media (max-width:345px){.pxw-id-inline{font-size:11.5px;gap:4px}.pxw-withdraw-btn{min-height:32px;padding:0 9px;font-size:11.5px}.pxw-actions{gap:4px}.pxw-act-circle{width:40px;height:40px}.pxw-act-circle svg{width:17px;height:17px}.pxw-act-label{font-size:10.5px}.pxw-tabs{gap:12px}.pxw-tab{font-size:13px}.pxw-rail-curr{max-width:46%;font-size:11px}}",
+      "@media (max-width:345px){.pxw-id-inline{font-size:11.5px;gap:4px}.pxw-withdraw-btn{min-height:32px;padding:0 9px;font-size:11.5px}.pxw-actions{gap:4px}.pxw-act-circle{width:40px;height:40px}.pxw-act-circle svg{width:17px;height:17px}.pxw-act-label{font-size:10.5px}.pxw-tabs{gap:12px}.pxw-tab{font-size:13px}.pxw-rail-badge{width:38px;height:25px}.pxw-rail-sub{font-size:11px}.pxw-speed-tag{font-size:10px;padding:1px 5px}.pxw-rail-curr{font-size:10.5px}}",
     ].join("\n");
     document.head.appendChild(s);
   }
@@ -323,6 +331,26 @@
     if (id.indexOf("card") !== -1 || lbl.indexOf("visa") !== -1 || lbl.indexOf("mastercard") !== -1 || lbl.indexOf("card") !== -1) return "card";
     if (id.indexOf("bank") !== -1 || lbl.indexOf("bank") !== -1) return "bank";
     return "globe";
+  }
+
+  function railBadgeHTML(m) {
+    var id = String((m && (m.id || m.method_type)) || m || "").toLowerCase();
+    var src = "assets/payment-logos/international.svg";
+    var alt = "International Payment Methods";
+    if (id.indexOf("mtn") !== -1 || id.indexOf("momo") !== -1) {
+      src = "assets/payment-logos/mtn-momo.svg";
+      alt = "MTN Mobile Money";
+    } else if (id.indexOf("airtel") !== -1) {
+      src = "assets/payment-logos/airtel-money.svg";
+      alt = "Airtel Money";
+    } else if (id.indexOf("visa") !== -1 || id.indexOf("mastercard") !== -1 || id.indexOf("card") !== -1) {
+      src = "assets/payment-logos/visa-mastercard.svg";
+      alt = "Visa & Mastercard";
+    } else if (id.indexOf("bank") !== -1) {
+      src = "assets/payment-logos/bank-transfer.svg";
+      alt = "Bank Transfer";
+    }
+    return '<span class="pxw-rail-badge" title="' + escHtml(alt) + '"><img src="' + escHtml(src) + '" alt="' + escHtml(alt) + '" class="pxw-rail-badge-img" width="44" height="29" loading="eager" decoding="async"></span>';
   }
 
   function txIconName(tx) {
@@ -708,7 +736,7 @@
         '<div class="pxw-list">' +
           (q.recipient
             ? '<div class="pxw-kv"><span class="pxw-kv-k">Recipient</span><span class="pxw-kv-v">' + escHtml(q.recipient.name) + (q.recipient.handle ? ' (@' + escHtml(q.recipient.handle) + ')' : '') + ' · ' + escHtml(q.recipient.wallet_id) + '</span></div>'
-            : '<div class="pxw-kv"><span class="pxw-kv-k">Payment method</span><span class="pxw-kv-v">' + escHtml((q.method && q.method.label) || W.method) + '</span></div>') +
+            : '<div class="pxw-kv"><span class="pxw-kv-k">Payment method</span><span class="pxw-kv-v" style="display:inline-flex;align-items:center;gap:8px">' + railBadgeHTML(W.method) + '<span>' + escHtml((q.method && q.method.label) || W.method) + '</span></span></div>') +
           (W.accountNumber && action !== "p2p_send"
             ? '<div class="pxw-kv"><span class="pxw-kv-k">Account</span><span class="pxw-kv-v">' + escHtml(W.accountNumber) + '</span></div>'
             : '') +
@@ -1021,15 +1049,38 @@
           '</div>' +
           '<div class="pxw-list">' +
             catalog.map(function (m) {
+              var id = String(m.id || "").toLowerCase();
+              var subText = "";
+              var speedBadge = "";
+              if (id.indexOf("mtn") !== -1) {
+                subText = "Instant deposit & withdrawal · 077, 078, 076";
+                speedBadge = '<span class="pxw-speed-tag instant"><span class="pxw-dot"></span>Instant</span>';
+              } else if (id.indexOf("airtel") !== -1) {
+                subText = "Instant deposit & withdrawal · 070, 075, 074";
+                speedBadge = '<span class="pxw-speed-tag instant"><span class="pxw-dot"></span>Instant</span>';
+              } else if (id.indexOf("card") !== -1 || id.indexOf("visa") !== -1) {
+                subText = "Debit & credit cards · 3D Secure";
+                speedBadge = '<span class="pxw-speed-tag instant"><span class="pxw-dot"></span>Instant</span>';
+              } else if (id.indexOf("bank") !== -1) {
+                subText = "Stanbic, Centenary, ABSA & all local banks";
+                speedBadge = '<span class="pxw-speed-tag">EFT / RTGS</span>';
+              } else {
+                subText = "SWIFT wire, cross-border remittance & cards";
+                speedBadge = '<span class="pxw-speed-tag">1–2 days</span>';
+              }
               return (
                 '<div class="pxw-row">' +
                   '<div class="pxw-row-lead">' +
-                    '<span class="pxw-rail-ico" aria-hidden="true">' + pxwIcon(railIconName(m)) + '</span>' +
+                    railBadgeHTML(m) +
                     '<div class="pxw-row-main">' +
-                      '<div class="pxw-row-title" style="font-weight:550">' + escHtml(m.label) + '</div>' +
+                      '<div class="pxw-row-title" style="font-weight:600">' + escHtml(m.label) + '</div>' +
+                      '<div class="pxw-rail-sub">' + escHtml(subText) + '</div>' +
                     '</div>' +
                   '</div>' +
-                  '<span class="pxw-rail-curr">' + escHtml(m.currencies.join(" · ")) + '</span>' +
+                  '<div class="pxw-rail-right">' +
+                    speedBadge +
+                    '<div class="pxw-rail-curr">' + escHtml(m.currencies.join(" · ")) + '</div>' +
+                  '</div>' +
                 '</div>'
               );
             }).join("") +
@@ -1201,9 +1252,12 @@
             ? '<div class="pxw-list">' + savedPMs.map(function (pm) {
                 return (
                   '<div class="pxw-row">' +
-                    '<div class="pxw-row-main">' +
-                      '<div class="pxw-row-title">' + escHtml(pm.label) + '</div>' +
-                      '<div class="pxw-row-meta">' + escHtml(pm.masked_account) + ' · ' + escHtml(pm.currency) + '</div>' +
+                    '<div class="pxw-row-lead">' +
+                      railBadgeHTML(pm.method_type) +
+                      '<div class="pxw-row-main">' +
+                        '<div class="pxw-row-title">' + escHtml(pm.label) + '</div>' +
+                        '<div class="pxw-row-meta">' + escHtml(pm.masked_account) + ' · ' + escHtml(pm.currency) + '</div>' +
+                      '</div>' +
                     '</div>' +
                     '<button type="button" class="pxw-sm-btn" onclick="walletRemovePaymentMethod(\'' + escHtml(pm.id) + '\')">Remove</button>' +
                   '</div>'

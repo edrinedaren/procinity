@@ -49,7 +49,7 @@ export const SUPPORTED_PAYMENT_METHODS = Object.freeze([
     feeFlatMinor: 1000,
     minAmountMinor: 5000,
     maxAmountMinor: 20000000,
-    accountHint: "Card tokenized via licensed processor",
+    accountHint: "Debit or credit card (Visa, Mastercard · 3D Secure)",
   },
   {
     id: "bank_transfer",
@@ -64,7 +64,7 @@ export const SUPPORTED_PAYMENT_METHODS = Object.freeze([
     feeFlatMinor: 2500,
     minAmountMinor: 10000,
     maxAmountMinor: 50000000,
-    accountHint: "Bank name & account number",
+    accountHint: "Stanbic, Centenary, ABSA, Equity or local bank account (EFT / RTGS)",
   },
   {
     id: "international",
@@ -79,7 +79,7 @@ export const SUPPORTED_PAYMENT_METHODS = Object.freeze([
     feeFlatMinor: 2000,
     minAmountMinor: 10000,
     maxAmountMinor: 25000000,
-    accountHint: "SWIFT / IBAN / cross-border wallet",
+    accountHint: "SWIFT code, IBAN, or international card account",
   },
 ]);
 

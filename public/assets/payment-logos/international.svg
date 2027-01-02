@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 58" width="88" height="58">
+  <rect width="88" height="58" rx="12" fill="#092233"/>
+  <rect x="0.5" y="0.5" width="87" height="57" rx="11.5" fill="none" stroke="rgba(255,255,255,0.12)"/>
+  <g transform="translate(24, 7)">
+    <circle cx="20" cy="20" r="15" fill="none" stroke="#38BDF8" stroke-width="1.8"/>
+    <ellipse cx="20" cy="20" rx="7" ry="15" fill="none" stroke="#38BDF8" stroke-width="1.3" opacity="0.85"/>
+    <line x1="5" y1="20" x2="35" y2="20" stroke="#38BDF8" stroke-width="1.3" opacity="0.85"/>
+    <line x1="7.5" y1="12" x2="32.5" y2="12" stroke="#38BDF8" stroke-width="1" opacity="0.65"/>
+    <line x1="7.5" y1="28" x2="32.5" y2="28" stroke="#38BDF8" stroke-width="1" opacity="0.65"/>
+    <path d="M7 10 C18 2, 36 8, 38 20 C39 28, 28 35, 12 33" fill="none" stroke="#2ECC71" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 3"/>
+    <circle cx="38" cy="20" r="2.2" fill="#2ECC71"/>
+  </g>
+  <text x="44" y="51" text-anchor="middle" fill="#7DD3FC" font-family="'Inter', system-ui, -apple-system, sans-serif" font-weight="750" font-size="7.5" letter-spacing="1">SWIFT · GLOBAL</text>
+</svg>
