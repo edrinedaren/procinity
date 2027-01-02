@@ -141,7 +141,7 @@ test("UI & SW integration: Wallet placed between My business and Work in Me tab 
     "Expected Wallet button in adminTopNav"
   );
   assert.ok(swJs.includes('"/wallet.js"'), "Expected /wallet.js in Service Worker shell cache");
-  assert.ok(swJs.includes("procinity-v30"), "Expected bumped service worker cache version");
+  assert.ok(/procinity-v3\d+/.test(swJs), "Expected service worker cache version procinity-v30 or newer");
 });
 
 test("Security, Auth, RBAC, Custody-Lock fail-closed, and Zero secret exposure", async () => {

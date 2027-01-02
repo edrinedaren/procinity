@@ -99,6 +99,13 @@ import {
   adminReviewWithdrawal,
   adminListAuditLog,
 } from "./wallet.js";
+import {
+  getFoundingStatus,
+  getFounderAccess,
+  createFoundingCheckout,
+  verifyFoundingCheckout,
+  processFoundingWebhook,
+} from "./founding.js";
 import staticFirebaseConfig from "../firebase-applet-config.json" with { type: "json" };
 
 function getFirebaseConfig(env) {
@@ -950,6 +957,8 @@ function publicUser(u) {
     google: !!u.google_sub,
     is_premium: premium,
     is_admin: !!u.is_admin,
+    is_founding_member: !!(u.is_founding_member === 1 || u.is_founding_member === true),
+    founding_member_number: (Number(u.founding_member_number || 0) > 0) ? Number(u.founding_member_number) : null,
     business_limit: premium ? BIZ_MAX_PER_USER : BIZ_MAX_FREE,
     created_at: u.created_at,
   };
@@ -4779,6 +4788,21 @@ async function handle(request, env, url, ctx = null) {
     return json(await processProviderWebhook(env, providerCode, request.headers, rawBody, request));
   }
 
+  // --- Procinity Founding Membership public status & verified webhooks ---
+  if (path === "founding/status" && method === "GET") {
+    await limit(env, "founding_status:" + ip, 120, 60);
+    const maybeUser = await currentUser(env, request).catch(() => null);
+    return json(await getFoundingStatus(env, maybeUser));
+  }
+
+  if (path.match(/^founding\/webhooks\/[^/]+$/) && method === "POST") {
+    await limit(env, "founding_wh:" + ip, 120, 60);
+    const providerCode = decodeURIComponent(path.slice("founding/webhooks/".length));
+    const rawBody = await request.text();
+    if (rawBody.length > 256 * 1024) throw bad("Webhook payload too large.", 413);
+    return json(await processFoundingWebhook(env, providerCode, request.headers, rawBody));
+  }
+
   // ===== everything below needs a session =====
   const user = await requireUser(env, request);
 
@@ -6036,6 +6060,8 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
       hasCreated ? (normCreated + " AS created_at") : "NULL AS created_at",
       cols.has("is_admin") ? "is_admin" : "0 AS is_admin",
       cols.has("is_premium") ? "is_premium" : "0 AS is_premium",
+      cols.has("is_founding_member") ? "is_founding_member" : "0 AS is_founding_member",
+      cols.has("founding_member_number") ? "founding_member_number" : "NULL AS founding_member_number",
       hasGoogle ? "CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END AS has_google" : "0 AS has_google",
       hasPw ? "CASE WHEN pw_hash IS NOT NULL AND trim(pw_hash)<>'' THEN 1 ELSE 0 END AS has_password" : "0 AS has_password",
       "(SELECT COUNT(*) FROM passkeys p WHERE p.user_id=users.id) AS passkey_count",
@@ -6072,6 +6098,8 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
         created_at: row.created_at || null,
         is_admin: Number(row.is_admin || 0) === 1,
         is_premium: Number(row.is_premium || 0) === 1,
+        is_founding_member: Number(row.is_founding_member || 0) === 1,
+        founding_member_number: (Number(row.founding_member_number || 0) > 0) ? Number(row.founding_member_number) : null,
         status: st.status,
         status_label: st.status_label,
         is_suspended: st.is_suspended,
@@ -6265,6 +6293,8 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
       (uCols.has("avatar") ? "avatar," : "'' AS avatar,") +
       (uCols.has("is_admin") ? "is_admin," : "0 AS is_admin,") +
       (uCols.has("is_premium") ? "is_premium," : "0 AS is_premium,") +
+      (uCols.has("is_founding_member") ? "is_founding_member," : "0 AS is_founding_member,") +
+      (uCols.has("founding_member_number") ? "founding_member_number," : "NULL AS founding_member_number,") +
       normCreated + " AS created_at," +
       (uCols.has("updated_at") ? "updated_at," : "NULL AS updated_at,") +
       (uCols.has("google_sub") ? "CASE WHEN google_sub IS NOT NULL AND trim(google_sub)<>'' THEN 1 ELSE 0 END AS has_google," : "0 AS has_google,") +
@@ -6423,6 +6453,8 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
         avatar: safeAccountAvatar(row.avatar),
         is_admin: Number(row.is_admin || 0) === 1,
         is_premium: Number(row.is_premium || 0) === 1,
+        is_founding_member: Number(row.is_founding_member || 0) === 1,
+        founding_member_number: (Number(row.founding_member_number || 0) > 0) ? Number(row.founding_member_number) : null,
         is_following: isFollowing,
         status: accountStatus.status,
         status_label: accountStatus.status_label,
@@ -9911,6 +9943,25 @@ if (path.startsWith("admin/posts/photos/") && path.endsWith("/update") && method
         created_at: now,
       },
     }, 201);
+  }
+
+  // --- Procinity Founding Membership authenticated endpoints ---
+  if (path === "founding/checkout" && method === "POST") {
+    const u = await requireUser(env, request);
+    await limit(env, "founding_co:" + u.id, 20, 600);
+    return json(await createFoundingCheckout(env, u, await body(), request));
+  }
+
+  if (path === "founding/verify" && method === "POST") {
+    const u = await requireUser(env, request);
+    await limit(env, "founding_vf:" + u.id, 30, 600);
+    return json(await verifyFoundingCheckout(env, u, await body()));
+  }
+
+  if (path === "founding/founder-access" && method === "GET") {
+    const u = await requireUser(env, request);
+    await limit(env, "founding_fa:" + u.id, 40, 600);
+    return json(await getFounderAccess(env, u));
   }
 
   // --- Procinity Wallet endpoints ---

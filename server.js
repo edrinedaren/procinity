@@ -275,6 +275,13 @@ const env = {
   WALLET_WEBHOOK_SECRET: process.env.WALLET_WEBHOOK_SECRET || '',
   WALLET_PROVIDER_COLLECTION_URL: process.env.WALLET_PROVIDER_COLLECTION_URL || '',
   WALLET_PROVIDER_PAYOUT_URL: process.env.WALLET_PROVIDER_PAYOUT_URL || '',
+  STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY || '',
+  STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET || '',
+  FOUNDING_CHECKOUT_PROVIDER: process.env.FOUNDING_CHECKOUT_PROVIDER || '',
+  FOUNDING_PSP_SECRET_KEY: process.env.FOUNDING_PSP_SECRET_KEY || '',
+  FOUNDING_WEBHOOK_SECRET: process.env.FOUNDING_WEBHOOK_SECRET || '',
+  FOUNDING_CHECKOUT_URL: process.env.FOUNDING_CHECKOUT_URL || '',
+  FOUNDING_VERIFY_URL: process.env.FOUNDING_VERIFY_URL || '',
   async VIDEO_FRAME_EXTRACTOR({ bytes, mimeType }) {
     const execFile = (cmd, args, timeoutMs = 10000) =>
       new Promise((resolve, reject) => {
